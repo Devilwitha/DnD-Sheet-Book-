@@ -245,7 +245,8 @@ def test_stale_preflight_cannot_start_host_or_skip_next_check(monkeypatch):
     monkeypatch.setattr(module.windows_network, 'supported', lambda: True)
     monkeypatch.setattr(module.windows_network, 'firewall_status', lambda: {'configured': True})
     callbacks = []
-    monkeypatch.setattr(module.Clock, 'schedule_once', lambda fn: callbacks.append(fn))
+    # Eigenen Clock einsetzen: der gemeinsame Kivy-Mock kann durch andere Tests verändert sein.
+    monkeypatch.setattr(module, 'Clock', SimpleNamespace(schedule_once=lambda fn: callbacks.append(fn)))
     monkeypatch.setattr(module.threading, 'Thread', lambda target, **kwargs: SimpleNamespace(start=target))
     start = MagicMock()
     module.prepare_host(screen, start)
