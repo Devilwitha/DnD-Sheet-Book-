@@ -7,11 +7,15 @@ on:
     branches: [ "main", "beta", "alpha" ]
   pull_request:
     branches: [ "main", "beta", "alpha" ]
+  workflow_dispatch:
 
 jobs:
   build-android:
     # Der Workflow läuft auf dem neuesten Ubuntu-Runner
     runs-on: ubuntu-latest
+    permissions:
+      # Zum Anlegen der GitHub-Releases, aus denen sich die App selbst aktualisiert
+      contents: write
 
     steps:
       # Schritt 1: Code aus dem Repository auschecken
@@ -63,11 +67,37 @@ jobs:
         run: |
           echo "Creating source database for packaging..."
           python scripts/prepare_build.py
-          echo "Listing utils/data contents:" 
+          echo "Listing utils/data contents:"
           ls -la utils/data || true
+
+      # Schritt 6.2: Signierschlüssel vorbereiten
+      # Android installiert ein Update nur, wenn es mit demselben Schlüssel
+      # signiert ist wie die installierte App. Mit den vier Secrets (siehe
+      # README) entsteht ein signiertes Release-APK, sonst wie bisher ein
+      # Debug-APK, das sich nicht als Update installieren lässt.
+      - name: Prepare signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Signier-Secrets fehlen: Es wird ein Debug-APK ohne GitHub-Release gebaut."
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+          fi
 
       # Schritt 7: Build mit Buildozer (korrigierte Reihenfolge)
       - name: Build with Buildozer
+        env:
+          P4A_RELEASE_KEYSTORE: ${{ runner.temp }}/release.keystore
+          P4A_RELEASE_KEYSTORE_PASSWD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          P4A_RELEASE_KEYALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          P4A_RELEASE_KEYALIAS_PASSWD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           # 1. Zuerst die Android-Plattform-Werkzeuge (SDK, NDK, p4a) herunterladen/aktualisieren.
           # Dieser Schritt erstellt das Verzeichnis, das vorher gefehlt hat.
@@ -77,8 +107,8 @@ jobs:
           # Dieser Befehl wird nun erfolgreich ausgeführt.
           buildozer -v android clean
 
-          # 3. Den eigentlichen Build-Prozess für die Debug-APK starten.
-          buildozer -v android debug
+          # 3. Den eigentlichen Build-Prozess starten (debug oder signiertes release).
+          buildozer -v android ${{ steps.signing.outputs.mode }}
 
       # Schritt 8: Den gebauten APK-Dateinamen finden
       - name: Get APK Name
@@ -89,16 +119,16 @@ jobs:
             echo "Fehler: Das 'bin'-Verzeichnis wurde nicht gefunden. Der Build ist wahrscheinlich fehlgeschlagen."
             exit 1
           fi
-          
+
           # APK finden und den Pfad für den nächsten Schritt speichern
           APK_PATH=$(find bin -name "*.apk" | head -n 1)
-          
+
           if [ -z "$APK_PATH" ]; then
             echo "Fehler: Keine APK-Datei im 'bin'-Verzeichnis gefunden."
             ls -lR bin
             exit 1
           fi
-          
+
           echo "Gefundene APK: $APK_PATH"
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
@@ -106,6 +136,29 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: dndapp-debug-apk
+          name: dndapp-${{ steps.signing.outputs.mode }}-apk
           path: ${{ env.APK_PATH }}
 
+      # Schritt 10: GitHub-Release für das Selbst-Update der App
+      # Nur bei einem Push auf main oder beta mit Signierschlüssel. Der Tag
+      # kommt aus version.txt (v<Version>). Gibt es das Release schon, bleibt
+      # alles unverändert: Für ein neues Update die Version erhöhen.
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && steps.signing.outputs.mode == 'release' && (github.ref_name == 'main' || github.ref_name == 'beta')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(head -n 1 version.txt | tr -d '\r[:space:]')"
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG existiert bereits. Für ein neues Update die Version in version.txt erhöhen."
+            exit 0
+          fi
+          ASSET="DnD-Lokal-$VERSION.apk"
+          cp "$APK_PATH" "$ASSET"
+          # Erster Abschnitt aus changelog.txt (bis zur ersten Leerzeile) als Beschreibung
+          awk 'NR==1 {next} /^[[:space:]]*$/ {exit} {print}' changelog.txt > release-notes.txt
+          gh release create "$TAG" "$ASSET" \
+            --target "$GITHUB_SHA" \
+            --title "DnD Lokal $VERSION" \
+            --notes-file release-notes.txt

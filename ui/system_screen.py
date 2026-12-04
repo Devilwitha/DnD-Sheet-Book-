@@ -31,23 +31,24 @@ class SystemScreen(Screen):
         settings = load_settings()
         self.ids.keyboard_switch.active = settings.get('keyboard_enabled', sys.platform.startswith('linux'))
 
-        is_linux = sys.platform.startswith('linux')
+        # sys.platform ist auch auf Android 'linux'; kivy.utils.platform unterscheidet.
+        from kivy.utils import platform
+        is_linux_desktop = platform == 'linux'
+        visibility = {
+            'shutdown_button': is_linux_desktop,
+            'restart_button': is_linux_desktop,
+            'wifi_button': is_linux_desktop,
+            'update_button': is_linux_desktop or platform == 'android',
+            'restart_app_button': platform != 'android',
+        }
 
-        linux_only_buttons = ['shutdown_button', 'restart_button', 'update_button', 'wifi_button']
-
-        for btn_id in linux_only_buttons:
+        for btn_id, visible in visibility.items():
             button = self.ids.get(btn_id)
             if button:
-                if is_linux:
-                    button.size_hint_y = None
-                    button.height = 80
-                    button.opacity = 1
-                    button.disabled = False
-                else:
-                    button.size_hint_y = None
-                    button.height = 0
-                    button.opacity = 0
-                    button.disabled = True
+                button.size_hint_y = None
+                button.height = 80 if visible else 0
+                button.opacity = 1 if visible else 0
+                button.disabled = not visible
 
     def go_to_screen(self, screen_name):
         self.app.change_screen(screen_name)
@@ -109,7 +110,12 @@ class SystemScreen(Screen):
         popup.open()
 
     def update_app(self):
-        """Local builds are updated manually; never stop the app or spawn git."""
+        """Android lädt Updates von GitHub; andere Builds werden manuell aktualisiert."""
+        from kivy.utils import platform
+        if platform == 'android':
+            from ui.update_dialog import start_android_update
+            start_android_update()
+            return
         message = (
             "Dies ist ein lokaler Build.\n"
             "Updates müssen manuell mit dem Installer durchgeführt werden\n"

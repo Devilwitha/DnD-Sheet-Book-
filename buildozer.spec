@@ -8,12 +8,12 @@ source.exclude_dirs = tests,scripts,recipes,.github,.git,.venv,venv,.delegate,.l
 source.exclude_patterns = requirements*.txt
 version.regex = ^([0-9]+\.[0-9]+\.[0-9]+)
 version.filename = %(source.dir)s/version.txt
-requirements = python3,kivy==2.3.1,pyjnius,android,zeroconf==0.147.0,ifaddr==0.2.0,psutil==7.0.0,sqlite3,segno==1.6.6,Pillow==9.5.0,reportlab,charset-normalizer
+requirements = python3,kivy==2.3.1,pyjnius,android,zeroconf==0.147.0,ifaddr==0.2.0,psutil==7.0.0,sqlite3,segno==1.6.6,Pillow==9.5.0,reportlab,charset-normalizer,certifi
 icon.filename = %(source.dir)s/logo/logo.png
 presplash.filename = %(source.dir)s/logo/logo.png
 orientation = portrait,landscape,portrait-reverse,landscape-reverse
 fullscreen = 0
-android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE,CHANGE_WIFI_MULTICAST_STATE,CAMERA
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE,CHANGE_WIFI_MULTICAST_STATE,CAMERA,REQUEST_INSTALL_PACKAGES
 android.api = 33
 android.minapi = 21
 android.ndk = 25b
@@ -25,6 +25,10 @@ android.gradle_dependencies = com.google.zxing:core:3.5.4
 android.add_compile_options = "sourceCompatibility = 1.8", "targetCompatibility = 1.8"
 android.manifest.orientation = sensor
 android.archs = arm64-v8a
+
+# Release-Builds als APK (nicht AAB), damit die App sich selbst aktualisieren kann.
+# Signiert wird mit den Umgebungsvariablen P4A_RELEASE_* (siehe README).
+android.release_artifact = apk
 android.allow_backup = False
 p4a.branch = v2024.01.21
 p4a.bootstrap = sdl2
