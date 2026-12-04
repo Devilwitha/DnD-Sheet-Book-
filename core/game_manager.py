@@ -200,7 +200,7 @@ class GameManager:
             die = random.randint(1, 20) if natural_roll is None else natural_roll
             final_roll = die + bonus
             detail = f'W20: {die} | Angriffsbonus: {bonus:+d} | Gesamt: {final_roll}'
-        self.logger(f'{attacker.name} → {target.name}: {detail}')
+        self.logger(f'{attacker.name} greift {target.name} an: {detail}')
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
                    'attack_total': final_roll, 'roll_detail': detail}
         critical = die == 20
@@ -220,6 +220,13 @@ class GameManager:
                 except (ValueError, TypeError):
                     return {'success': False, 'reason': 'Ungültiger Schadensausdruck. Bitte Angriff beim DM prüfen.'}
             if isinstance(target, Character):
+                if target.hit_points <= 0:
+                    from core.rules import damage_at_zero
+                    status = damage_at_zero(target, critical)
+                    outcome['death_saves'] = dict(target.death_saves)
+                    self.logger(f'{target.name} erleidet bei 0 TP Schaden: '
+                                f"{'zwei Fehlschläge' if critical else 'ein Fehlschlag'} beim Todesrettungswurf"
+                                f"{' – tot.' if status == 'dead' else '.'}")
                 target.hit_points = max(0, target.hit_points - damage)
                 outcome['target_hp'] = target.hit_points
             else:
@@ -233,7 +240,7 @@ class GameManager:
             if outcome['target_hp'] <= 0:
                 if isinstance(target, Character):
                     outcome['incapacitated'] = True
-                    self.logger(f'{target.name} hat 0 TP und bleibt auf der Karte. Zustand und Todesrettungswürfe: DM entscheidet.')
+                    self.logger(f'{target.name} hat 0 TP und bleibt auf der Karte. Todesrettungswürfe über den Charakterbogen.')
                     if self.get_current_turn_info()['name'] == target.name:
                         self.turn_action_state.update(movement_left=0, attacks_left=0)
                 else:
@@ -407,13 +414,9 @@ class GameManager:
             info['to_hit'] = getattr(attacker, 'attack_bonus', 0) + getattr(attacker, 'proficiency', 0)
             return info
         if isinstance(attacker, Character):
-            from utils.data_manager import WEAPON_DATA
-            info = dict(WEAPON_DATA.get(attacker.equipped_weapon, WEAPON_DATA.get('Unbewaffneter Schlag', {'damage': '1', 'range': 1})))
-            ability = info.get('ability') or 'Stärke'
-            modifier = (attacker.abilities.get(ability, 10) - 10) // 2
-            info['to_hit'] = modifier + (2 + (attacker.level - 1) // 4)
-            info['damage_modifier'] = modifier
-            return info
+            # Finesse (bessere von ST/GE) und Reichweite von Fernkampf-/Wurfwaffen
+            from core.rules import weapon_profile
+            return weapon_profile(attacker)
         cands = [a for a in (getattr(attacker, 'attacks', None) or []) if isinstance(a, dict)]
         if attack_name:
             for a in cands:

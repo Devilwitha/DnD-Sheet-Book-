@@ -624,7 +624,7 @@ class MapEditorTools(EditorPanel, AssetAndRegionTools, CartographyTools, Drawing
         self.update_grid_visuals()
 
     def show_info_popup(self):
-        text = ('Welt → Region → Ort → Innenraum\n\n'
+        text = ('Welt » Region » Ort » Innenraum\n\n'
                     'Beim ersten Speichern eine neue Welt benennen. Aktuellen Kartennamen antippen zum Umbenennen. '
                     'Unter „Karte …“ legt „Speichern unter“ eine unabhängige Kopie des gesamten Atlas an.\n\n'
                     'Beim Erstellen reale Breite × Höhe in km oder m angeben. Maßstab ändern ist oben jederzeit verfügbar. Die Leiste auf der Karte zeigt eine horizontale Entfernung. Kampfregeln werden dadurch nicht geändert.\n\n'

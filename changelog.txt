@@ -1,3 +1,19 @@
+0.10.0-local.1 (04.12.2026)
+- Charakterbogen: Rettungswürfe mit Klassen-Übung, alle 18 Fertigkeiten würfelbar, Übungsbonus und Passive Wahrnehmung.
+- Zauberwirker sehen Zauber-SG (8 + Übung + Attributsmodifikator) und Zauberangriff.
+- Waffen: Finesse nutzt den besseren Wert aus ST/GE, Reichweite in Feldern, Angriff mit natürlicher 20 (doppelte Schadenswürfel) und natürlicher 1.
+- Vorteil/Nachteil für alle W20-Würfe des Bogens; neuer Würfeldialog (W4 bis W100, Anzahl, Bonus, letzte Würfe).
+- Todesrettungswürfe bei 0 TP: 10+ Erfolg, natürliche 1 zählt doppelt, natürliche 20 bringt 1 TP zurück; Schaden bei 0 TP zählt als Fehlschlag.
+- Im Netzwerkspiel führt der Host Todesrettungswürfe aus; Würfe der Spieler erscheinen im DM-Protokoll.
+- Fernkampfwaffen erreichen auf der Karte entfernte Ziele; Nahkampfwaffen wie bisher nur angrenzende Felder.
+- Breite Ansicht: beide Spalten des Charakterbogens beginnen oben; Pfeilzeichen, die die Schrift nicht darstellt, ersetzt.
+- Android: "Nach Updates suchen" lädt neue Versionen von GitHub und installiert sie nach Bestätigung im Android-Dialog.
+- Android: Die Systemeinstellungen zeigen kein Herunterfahren, keinen Systemneustart und kein Linux-WLAN mehr.
+- GitHub Actions veröffentlicht ein signiertes Release, sobald version.txt erhöht und auf main oder beta gepusht wird.
+- Voraussetzung: Signierschlüssel als GitHub-Secrets (siehe README). Ist es ein anderer Schlüssel als bei der installierten App, einmalig neu installieren und vorher Charaktere und Kampagnen sichern.
+- Aufgeräumt: Python-Cache-Dateien werden nicht mehr eingecheckt; ein reihenfolgeabhängiger Test ist stabil.
+- Host und Spieler müssen wegen Protokoll 7 gemeinsam aktualisiert werden.
+
 0.9.0-local.1 (13.10.2026)
 - Stabilitätsupdate: vollständige Übertragungscodes, sichere Lobby-Navigation und eindeutige Dialogabschlüsse.
 - Individuelle Wiederverbindungsnachweise, Freigabeschutz, begrenzte Fehlversuche pro Absender und zuverlässige Abmeldungen.

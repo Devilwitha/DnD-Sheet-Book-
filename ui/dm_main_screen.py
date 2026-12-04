@@ -641,7 +641,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
 
     def _execute_dm_attack(self, attacker, target_name, attack):
         result = self.game_manager.handle_attack(attacker.name, target_name, attack_name=(attack or {}).get('name'), dm_override=True)
-        self.log_message(f'DM-Angriff: {attacker.name} → {target_name}.')
+        self.log_message(f'DM-Angriff: {attacker.name} greift {target_name} an.')
         self.map_feedback(attack_result_text(attacker.name, target_name, result))
         if result.get('success'):
             self.update_ui()

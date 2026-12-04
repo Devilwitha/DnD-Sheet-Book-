@@ -184,6 +184,8 @@ def validate_character(data):
     if len(set(abilities)) != len(abilities) or any(a not in ABILITIES or a == 'Charisma' for a in abilities):
         raise ValidationError('invalid half-elf ability choices')
     out['half_elf_bonuses'] = {'abilities': abilities, 'skills': _slist(hb.get('skills', []), 'half_elf skills', 2)} if hb else {}
+    ds = _dict(g('death_saves', {}), 'death_saves')
+    out['death_saves'] = {k: _int(ds.get(k, 0), 0, 3, 'death_saves.' + k) for k in ('successes', 'failures')}
     ic = g('initialization_complete', mhp > 0)
     if not isinstance(ic, bool):
         raise ValidationError('initialization_complete must be bool')

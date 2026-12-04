@@ -44,6 +44,7 @@ class Character:
         self.selected_skills = []
         self.selected_languages = []
         self.half_elf_bonuses = {}
+        self.death_saves = {'successes': 0, 'failures': 0}
         self.initialization_complete = False
 
     def initialize_character(self):
@@ -287,6 +288,7 @@ class Character:
             'selected_skills': self.selected_skills,
             'selected_languages': self.selected_languages,
             'half_elf_bonuses': self.half_elf_bonuses,
+            'death_saves': self._death_save_state(),
             'initialization_complete': self.initialization_complete,
             'attacks': getattr(self, 'attacks', []),
             'attack_bonus': getattr(self, 'attack_bonus', 0),
@@ -309,6 +311,7 @@ class Character:
             'ideals', 'bonds', 'flaws', 'features', 'proficiencies', 'languages', 'spells',
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
+            'death_saves',
         ]
         for key in fields:
             if key in data:
@@ -320,6 +323,10 @@ class Character:
         if 'abilities' not in data:
             char.update_race_bonuses_and_speed()
         return char
+    def _death_save_state(self):
+        from core.rules import death_save_state  # lazy import avoids import cycle
+        return death_save_state(self)
+
     def recalculate_derived(self):
         """Recalculates derived values while preserving HP, resources, choices and inventory."""
         old_mod = (self.abilities.get('Konstitution', 10) - 10) // 2

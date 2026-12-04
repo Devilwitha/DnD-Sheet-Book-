@@ -36,6 +36,13 @@ Quellcode. `DND_DATA_DIR` kann für ein separates Testprofil gesetzt werden.
   in Kampagnen wiederverwenden.
 - Das **Sitzungsarchiv** hält Ereignisse und DM-Notizen fest und erlaubt Exporte
   zur Vorbereitung des nächsten Spielabends.
+- Der **Charakterbogen** rechnet nach D&D 5e: Rettungswürfe und Fertigkeiten mit
+  Übungsbonus, Passive Wahrnehmung, Zauber-SG und Zauberangriff, Finesse-Waffen
+  und Waffenreichweiten. Alle W20-Würfe lassen sich mit Vorteil oder Nachteil
+  würfeln; der Würfeldialog würfelt frei von W4 bis W100. Bei 0 TP erscheinen die
+  Todesrettungswürfe. Im Netzwerkspiel wertet der Host sie aus, und die Würfe der
+  Spieler erscheinen im DM-Protokoll. Die Regeln liegen gesammelt in
+  `core/rules.py`.
 
 ## Tests
 
@@ -91,11 +98,63 @@ Insbesondere müssen die nativen Pakete Pillow und psutil mit der festgelegten
 python-for-android-Version geprüft und gegebenenfalls ihre Baurezepte angepasst
 werden. Der manuelle Android-Workflow ist daher noch kein bestätigter Release-Build.
 
-Vor einer Android-Veröffentlichung müssen Paketkennung, Versionscode und Signierung
-festgelegt werden. Ein Update einer vorhandenen Installation benötigt dieselbe
-Paketkennung und denselben Signaturschlüssel sowie einen passenden Versionscode.
-Die Build-Workflows werden manuell gestartet und erzeugen nur Build-Artefakte;
-sie veröffentlichen keine Releases.
+Ein Update einer vorhandenen Installation benötigt dieselbe Paketkennung
+(`ch.bollisoft.dndlocal`), denselben Signaturschlüssel und eine höhere Version.
+
+## Android-Selbstupdate über GitHub
+
+In der Android-App lädt **Optionen → System → Nach Updates suchen** das neueste
+GitHub-Release, zeigt Version und Änderungen an und installiert es nach
+Bestätigung im Android-Dialog. Beim ersten Mal fragt Android, ob die App Updates
+installieren darf ("Dieser Quelle vertrauen").
+
+Ein Release entsteht automatisch, wenn `version.txt` erhöht und auf `main` oder
+`beta` gepusht wird: Der Workflow `Build Android APK` baut ein signiertes APK und
+legt das Release `v<Version>` mit dem ersten Abschnitt aus `changelog.txt` an.
+Existiert das Release schon, passiert nichts.
+
+### Einmalige Einrichtung: Signierschlüssel
+
+Android installiert ein Update nur, wenn es mit demselben Schlüssel signiert ist
+wie die installierte App. Der Schlüssel wird deshalb als Secret in GitHub
+hinterlegt: unter **Settings → Secrets and variables → Actions → New repository
+secret**.
+
+| Secret                      | Inhalt                                   |
+|-----------------------------|------------------------------------------|
+| `ANDROID_KEYSTORE_BASE64`   | Keystore-Datei als Base64-Text           |
+| `ANDROID_KEYSTORE_PASSWORD` | Passwort des Keystores                   |
+| `ANDROID_KEY_ALIAS`         | Alias des Schlüssels                     |
+| `ANDROID_KEY_PASSWORD`      | Passwort des Schlüssels                  |
+
+Am besten den Schlüssel verwenden, mit dem die bereits installierten APKs
+signiert wurden. Dann lassen sich vorhandene Installationen direkt
+aktualisieren. Sonst einen neuen Schlüssel erzeugen (`keytool` gehört zum JDK
+bzw. Android Studio):
+
+```sh
+keytool -genkeypair -v -keystore dndlocal.keystore -alias dndlocal \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Base64-Text für das erste Secret:
+
+```sh
+base64 -w0 dndlocal.keystore              # Linux / WSL
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("dndlocal.keystore"))   # Windows
+```
+
+Keystore und Passwörter sicher aufbewahren. Geht der Schlüssel verloren, kann
+keine vorhandene Installation mehr aktualisiert werden. Mit einem neuen
+Schlüssel muss die App einmalig deinstalliert und neu installiert werden;
+vorher Charaktere und Kampagnen sichern, denn dabei werden die App-Daten
+gelöscht.
+
+Ohne die Secrets baut der Workflow wie bisher nur ein Debug-APK als Artefakt
+und legt kein Release an.
 
 ## Ressourcen und Lizenzen
 

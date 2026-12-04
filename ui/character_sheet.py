@@ -1,5 +1,6 @@
 from kivy.metrics import dp
 import random
+from collections import deque
 from functools import partial
 from utils.storage import CharacterRepository, safe_save_path
 from utils.non_ui_helpers import roll_dice
@@ -18,6 +19,7 @@ from kivy.uix.checkbox import CheckBox
 from kivy.properties import ObjectProperty, BooleanProperty
 from kivy.app import App
 
+from core import rules
 from utils.data_manager import WEAPON_DATA, SKILL_LIST, SPELL_DATA
 from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup, get_user_saves_dir
 
@@ -31,6 +33,8 @@ class CharacterSheet(Screen):
         self.character = None
         self.currency_labels = {}
         self._rendering_weapon = False
+        self.roll_mode = rules.NORMAL
+        self.roll_history = deque(maxlen=12)
 
     def on_pre_enter(self, *args):
         self.client_mode = self.is_client()
@@ -85,9 +89,30 @@ class CharacterSheet(Screen):
         self.ids.stats_box.add_widget(Label(text=f"{self.character.speed * 1.5:g}m ({self.character.speed} Felder)"))
         self.ids.stats_box.add_widget(Label(text="Trefferwürfel:"))
         self.ids.stats_box.add_widget(Label(text=f"{self.character.hit_dice}/{self.character.max_hit_dice}"))
+        self.ids.stats_box.add_widget(Label(text="Übungsbonus:"))
+        self.ids.stats_box.add_widget(Label(text=rules.signed(rules.proficiency_bonus(self.character.level))))
+        self.ids.stats_box.add_widget(Label(text="Passive Wahrnehmung:"))
+        self.ids.stats_box.add_widget(Label(text=str(rules.passive_perception(self.character))))
+        spell_dc = rules.spell_save_dc(self.character)
+        if spell_dc is not None:
+            self.ids.stats_box.add_widget(Label(text="Zauber-SG:"))
+            self.ids.stats_box.add_widget(Label(text=str(spell_dc)))
+            self.ids.stats_box.add_widget(Label(text="Zauberangriff:"))
+            self.ids.stats_box.add_widget(Label(text=rules.signed(rules.spell_attack_bonus(self.character))))
+
+        self.ids.saves_box.clear_widgets()
+        save_proficiencies = rules.saving_throw_proficiencies(self.character)
+        for ability in rules.ABILITIES:
+            mark = ' •' if ability in save_proficiencies else ''
+            btn = Button(text=f"{rules.ABILITY_SHORT[ability]} {rules.signed(rules.saving_throw_bonus(self.character, ability))}{mark}")
+            btn.bind(on_press=partial(self.roll_save, ability))
+            apply_styles_to_widget(btn)
+            self.ids.saves_box.add_widget(btn)
+        self.update_mode_buttons()
 
 
         self.ids.hp_label.text = f"HP: {self.character.hit_points} / {self.character.max_hit_points}"
+        self.update_death_box()
 
         self._rendering_weapon = True
         try:
@@ -98,6 +123,7 @@ class CharacterSheet(Screen):
             self.ids.weapon_spinner.values = sorted(owned & WEAPON_DATA.keys()) if self.is_client() else sorted(WEAPON_DATA)
         finally:
             self._rendering_weapon = False
+        self.update_weapon_info()
 
         self.ids.currency_box.clear_widgets()
         for curr in ["KP", "SP", "EP", "GM", "PP"]:
@@ -149,6 +175,7 @@ class CharacterSheet(Screen):
                 self._rendering_weapon = False
             return
         self.character.equipped_weapon = text
+        self.update_weapon_info()
         self.sync_character()
 
     def change_hp(self, amount):
@@ -157,6 +184,7 @@ class CharacterSheet(Screen):
         self.character.hit_points += amount
         self.character.hit_points = max(0, min(self.character.hit_points, self.character.max_hit_points))
         self.ids.hp_label.text = f"HP: {self.character.hit_points} / {self.character.max_hit_points}"
+        self.update_death_box()
         self.sync_character()
 
     def sync_character(self):
@@ -356,18 +384,6 @@ class CharacterSheet(Screen):
         apply_styles_to_widget(content)
         popup.open()
 
-    def roll_damage(self):
-        weapon_name = self.character.equipped_weapon
-        weapon_info = WEAPON_DATA.get(weapon_name, WEAPON_DATA["Unbewaffneter Schlag"])
-        ability_name = weapon_info["ability"]
-        modifier = (self.character.abilities[ability_name] - 10) // 2
-        roll_total = roll_dice(weapon_info['damage'])
-        total_damage = roll_total + modifier
-        self.show_popup(
-            "Schadenswurf",
-            f"{weapon_info['damage']} ({roll_total}) + {ability_name[:3]}-Mod ({modifier}) = {max(1, total_damage)} Schaden"
-        )
-
     def show_feature_popup(self, feature, instance):
         self.show_popup(feature['name'], feature['desc'])
 
@@ -379,13 +395,16 @@ class CharacterSheet(Screen):
             features_text = "\n\n[b]Klassenmerkmale:[/b]\n"
             for feature in self.character.features:
                 features_text += f"- {feature['name']}\n"
-        skills_text = "\n\n[b]Fähigkeiten:[/b]\n"
-        for skill, ability in SKILL_LIST.items():
-            modifier = (self.character.abilities[ability] - 10) // 2
-            if skill in self.character.proficiencies:
-                modifier += self.character.get_proficiency_bonus()
-            sign = "+" if modifier >= 0 else ""
-            skills_text += f"- {skill}: {sign}{modifier}\n"
+        skills_text = "\n\n[b]Fertigkeiten[/b] (• = geübt):\n"
+        for skill in SKILL_LIST:
+            mark = ' •' if rules.skill_proficient(self.character, skill) else ''
+            skills_text += f"- {skill}: {rules.signed(rules.skill_bonus(self.character, skill))}{mark}\n"
+        saves = rules.saving_throw_proficiencies(self.character)
+        skills_text += "\n[b]Rettungswürfe:[/b]\n"
+        for ability in rules.ABILITIES:
+            mark = ' •' if ability in saves else ''
+            skills_text += f"- {ability}: {rules.signed(rules.saving_throw_bonus(self.character, ability))}{mark}\n"
+        skills_text += "\n"
         text = (
             f"[b]Gesinnung:[/b] {self.character.alignment}\n\n"
             f"[b]Hintergrund:[/b] {self.character.background}\n\n"
@@ -404,6 +423,12 @@ class CharacterSheet(Screen):
         content = ScrollView()
         grid = GridLayout(cols=1, size_hint_y=None, spacing=5, padding=10)
         grid.bind(minimum_height=grid.setter('height'))
+        spell_dc = rules.spell_save_dc(self.character)
+        if spell_dc is not None:
+            ability = rules.spellcasting_ability(self.character)
+            grid.add_widget(Label(
+                text=f"Zauber-SG {spell_dc} · Zauberangriff {rules.signed(rules.spell_attack_bonus(self.character))} ({ability})",
+                size_hint_y=None, height=dp(40)))
         if not self.character.spells:
             grid.add_widget(Label(text="Dieser Charakter kann nicht zaubern.", size_hint_y=None, height=dp(48)))
         else:
@@ -479,14 +504,220 @@ class CharacterSheet(Screen):
         except Exception as e:
             self.show_popup("Fehler", f"Fehler beim Speichern: {e}")
 
+    # ------------------------------------------------------------------
+    # Würfe (Regeln in core/rules.py). Reine Würfe ändern den Spielstand
+    # nicht und sind deshalb auch im Netzwerkspiel lokal erlaubt.
+    # ------------------------------------------------------------------
+    def set_roll_mode(self, mode):
+        self.roll_mode = mode if mode in rules.MODE_LABELS else rules.NORMAL
+        self.update_mode_buttons()
+
+    def update_mode_buttons(self):
+        for mode, widget_id in ((rules.NORMAL, 'mode_normal'), (rules.ADVANTAGE, 'mode_advantage'),
+                                (rules.DISADVANTAGE, 'mode_disadvantage')):
+            label = rules.MODE_LABELS[mode]
+            self.ids[widget_id].text = f'[b][u]{label}[/u][/b]' if mode == self.roll_mode else label
+
+    def update_weapon_info(self):
+        if not self.character:
+            return
+        profile = rules.weapon_profile(self.character)
+        reach = profile['range']
+        reach_text = '1 Feld' if reach == 1 else f'{reach} Felder'
+        self.ids.weapon_info_label.text = (
+            f"Angriff {rules.signed(profile['to_hit'])} · Schaden {rules.damage_text(profile)} · {reach_text}")
+
+    def update_death_box(self):
+        box = self.ids.death_box
+        status = rules.death_status(self.character)
+        visible = status != 'conscious'
+        box.height = dp(96) if visible else 0
+        box.opacity = 1 if visible else 0
+        box.disabled = not visible
+        if not visible:
+            return
+        state = rules.death_save_state(self.character)
+        headline = {'dying': 'Bewusstlos', 'stable': 'Stabil', 'dead': 'Tot'}[status]
+        self.ids.death_label.text = (f"{headline} · Erfolge {state['successes']}/3 · "
+                                     f"Fehlschläge {state['failures']}/3")
+        self.ids.death_button.disabled = status != 'dying'
+
+    def _report_roll(self, title, text, short):
+        """Zeigt den Wurf, merkt ihn für den Würfeldialog und meldet ihn im Netzwerkspiel dem DM."""
+        self.roll_history.appendleft(f'{title}: {short}')
+        if self.is_client():
+            try:
+                App.get_running_app().network_manager.send_to_dm('LOG', f"{title}: {text.replace(chr(10), ' ')}")
+            except Exception:
+                pass
+        self.show_popup(title, text)
+
+    def roll_save(self, ability, *_args):
+        result = rules.check(rules.saving_throw_bonus(self.character, ability), self.roll_mode)
+        self._report_roll(f'Rettungswurf {ability}', rules.describe_check(result), str(result['total']))
+
+    def roll_skill(self, skill, *_args):
+        ability = rules.ABILITY_SHORT.get(SKILL_LIST.get(skill, ''), '')
+        result = rules.check(rules.skill_bonus(self.character, skill), self.roll_mode)
+        self._report_roll(f'{skill} ({ability})', rules.describe_check(result), str(result['total']))
+
+    def roll_attack(self):
+        result = rules.attack(self.character, self.roll_mode)
+        profile = result['profile']
+        text = f"{profile['name']} ({rules.ABILITY_SHORT.get(profile['ability'], '')}"
+        text += ', Finesse)' if profile['finesse'] else ')'
+        text += '\n' + rules.describe_check(result)
+        if result['fumble']:
+            text += '\nDer Angriff verfehlt automatisch.'
+            short = f"{result['total']}, verfehlt"
+        else:
+            text += '\n\nSchaden bei Treffer: ' + rules.describe_damage(result['damage'])
+            short = f"{result['total']}, {result['damage']['total']} Schaden"
+        self._report_roll('Angriff', text, short)
+
+    def roll_damage(self):
+        profile = rules.weapon_profile(self.character)
+        damage = rules.roll_damage(profile)
+        self._report_roll('Schadenswurf', f"{profile['name']} ({rules.damage_text(profile)}):\n"
+                          + rules.describe_damage(damage), f"{damage['total']} Schaden")
+
+    def roll_death_save(self):
+        if not self.character:
+            return
+        if self.is_client():
+            App.get_running_app().request_character_action('death_save')
+            return
+        try:
+            result = rules.death_save(self.character)
+        except ValueError as error:
+            self.show_popup('Todesrettungswurf', str(error))
+            return
+        self.update_sheet()
+        self.sync_character()
+        self._report_roll('Todesrettungswurf',
+                          f"W20: {result['roll']}\n{result['message']}\n\n"
+                          f"Erfolge {result['successes']}/3 · Fehlschläge {result['failures']}/3",
+                          f"{result['roll']}, {result['message']}")
+
+    def show_skills_popup(self):
+        if not self.character:
+            return
+        grid = GridLayout(cols=1, size_hint_y=None, spacing=dp(4), padding=dp(6))
+        grid.bind(minimum_height=grid.setter('height'))
+        grid.add_widget(Label(text=f'Würfe mit: {rules.MODE_LABELS[self.roll_mode]}  ·  • = geübt',
+                              size_hint_y=None, height=dp(32)))
+        order = lambda s: s.replace('Ä', 'A').replace('Ö', 'O').replace('Ü', 'U')
+        for skill in sorted(SKILL_LIST, key=order):
+            ability = rules.ABILITY_SHORT.get(SKILL_LIST[skill], '')
+            mark = ' •' if rules.skill_proficient(self.character, skill) else ''
+            btn = Button(text=f'{skill} ({ability}) {rules.signed(rules.skill_bonus(self.character, skill))}{mark}',
+                         size_hint_y=None, height=dp(44))
+            btn.bind(on_press=partial(self.roll_skill, skill))
+            grid.add_widget(btn)
+        scroll = ScrollView()
+        scroll.add_widget(grid)
+        apply_styles_to_widget(scroll)
+        create_styled_popup(title='Fertigkeiten', content=scroll, size_hint=(0.85, 0.9)).open()
+
+    def show_dice_roller(self):
+        """Freier Würfeldialog: Würfelart, Anzahl, Bonus, Vorteil/Nachteil und Verlauf."""
+        content = BoxLayout(orientation='vertical', spacing=dp(6), padding=dp(8))
+        selected = {'sides': 20}
+        dice_buttons = {}
+        mode_buttons = {}
+
+        def refresh():
+            for sides, btn in dice_buttons.items():
+                btn.text = f'[b][u]W{sides}[/u][/b]' if sides == selected['sides'] else f'W{sides}'
+            for mode, btn in mode_buttons.items():
+                label = rules.MODE_LABELS[mode]
+                btn.text = f'[b][u]{label}[/u][/b]' if mode == self.roll_mode else label
+
+        def choose_die(sides, *_):
+            selected['sides'] = sides
+            refresh()
+
+        def choose_mode(mode, *_):
+            self.set_roll_mode(mode)
+            refresh()
+
+        dice_grid = GridLayout(cols=4, size_hint_y=None, height=dp(96), spacing=dp(4))
+        for sides in rules.DICE_SIDES:
+            btn = Button(markup=True)
+            btn.bind(on_press=partial(choose_die, sides))
+            dice_buttons[sides] = btn
+            dice_grid.add_widget(btn)
+        content.add_widget(dice_grid)
+
+        numbers = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+        count_input = TextInput(text='1', input_filter='int', multiline=False)
+        bonus_input = TextInput(text='0', input_filter='int', multiline=False)
+        numbers.add_widget(Label(text='Anzahl'))
+        numbers.add_widget(count_input)
+        numbers.add_widget(Label(text='Bonus'))
+        numbers.add_widget(bonus_input)
+        content.add_widget(numbers)
+
+        modes = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(4))
+        for mode in (rules.NORMAL, rules.ADVANTAGE, rules.DISADVANTAGE):
+            btn = Button(markup=True)
+            btn.bind(on_press=partial(choose_mode, mode))
+            mode_buttons[mode] = btn
+            modes.add_widget(btn)
+        content.add_widget(modes)
+
+        result_label = Label(text='Vorteil/Nachteil gilt für einen einzelnen W20.', size_hint_y=None,
+                             height=dp(64), halign='center', valign='middle')
+        result_label.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)))
+        content.add_widget(result_label)
+
+        roll_btn = Button(text='Würfeln', size_hint_y=None, height=dp(48))
+        content.add_widget(roll_btn)
+
+        history_label = Label(text='', size_hint_y=None, halign='left', valign='top')
+        history_label.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)),
+                           texture_size=lambda inst, ts: setattr(inst, 'height', ts[1]))
+        history = ScrollView()
+        history.add_widget(history_label)
+        content.add_widget(Label(text='Letzte Würfe', size_hint_y=None, height=dp(26)))
+        content.add_widget(history)
+
+        def show_history():
+            history_label.text = '\n'.join(self.roll_history) or '–'
+
+        def do_roll(*_):
+            try:
+                count = int(count_input.text or 1)
+                bonus = int(bonus_input.text or 0)
+                if not 1 <= count <= 100 or abs(bonus) > 1000:
+                    raise ValueError
+            except ValueError:
+                result_label.text = 'Anzahl 1 bis 100, Bonus -1000 bis 1000.'
+                return
+            result = rules.roll_dice(count, selected['sides'], bonus, self.roll_mode)
+            result_label.text = result['text']
+            self.roll_history.appendleft(f"{result['label']}: {result['total']}")
+            show_history()
+            if self.is_client():
+                try:
+                    App.get_running_app().network_manager.send_to_dm(
+                        'LOG', f"würfelt {result['text'].replace(chr(10), ' ')}")
+                except Exception:
+                    pass
+
+        roll_btn.bind(on_press=do_roll)
+        refresh()
+        show_history()
+        apply_styles_to_widget(content)
+        create_styled_popup(title='Würfeln', content=content, size_hint=(0.9, 0.95)).open()
+
     def roll_d20(self):
-        roll = random.randint(1, 20)
-        self.show_popup("d20 Wurf", f"Du hast eine {roll} gewürfelt.")
+        result = rules.check(0, self.roll_mode)
+        self._report_roll('W20', rules.describe_check(result), str(result['total']))
 
     def roll_initiative(self):
-        roll = random.randint(1, 20)
-        total = roll + self.character.initiative
-        self.show_popup("Initiativewurf", f"Wurf: {roll} + {self.character.initiative} = {total}")
+        result = rules.check(self.character.initiative, self.roll_mode)
+        self._report_roll('Initiative', rules.describe_check(result), str(result['total']))
 
     def show_rest_popup(self):
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)

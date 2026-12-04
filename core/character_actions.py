@@ -64,6 +64,10 @@ def apply_character_action(character, action, args):
     elif action == 'long_rest':
         changed.long_rest()
         message = f'{changed.name} macht eine lange Rast.'
+    elif action == 'death_save':
+        from core.rules import death_save  # the host rolls; clients only send the intent
+        result = death_save(changed)
+        message = f"{changed.name}: Todesrettungswurf {result['roll']}. {result['message']}"
     else:
         raise ValueError('Diese Charakteränderung kann nur die Spielleitung vornehmen.')
     return changed, message

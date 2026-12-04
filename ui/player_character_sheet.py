@@ -144,15 +144,13 @@ class PlayerCharacterSheet(Screen):
         create_styled_popup(title=f"{ability_name} Wurf", content=Label(text=result_text), size_hint=(0.5, 0.3)).open()
 
     def roll_damage(self):
-        weapon_name = self.character.equipped_weapon
-        weapon_info = WEAPON_DATA.get(weapon_name)
-        if not weapon_info: return
-        damage_str = weapon_info.get('damage', '1d4')
-        ability_mod = (self.character.abilities.get(weapon_info.get('ability', 'Stärke'), 10) - 10) // 2
-        roll = roll_dice(damage_str)
-        total_damage = roll + ability_mod
-        result_text = f"Schaden: {roll} + {ability_mod} = {total_damage}"
-        self.send_log_to_dm(f"verursacht {total_damage} Schaden mit {weapon_name}.")
+        from core import rules  # Finesse und Schadensmodifikator wie im DM-Spiel
+        if not self.character:
+            return
+        profile = rules.weapon_profile(self.character)
+        damage = rules.roll_damage(profile)
+        result_text = f"{profile['name']}: {rules.describe_damage(damage)}"
+        self.send_log_to_dm(f"verursacht {damage['total']} Schaden mit {profile['name']}.")
         create_styled_popup(title="Schadenswurf", content=Label(text=result_text), size_hint=(0.5, 0.3)).open()
 
     def show_rest_popup(self):

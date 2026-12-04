@@ -40,7 +40,7 @@ class CampaignBrowser(Popup):
     def overview(self):
         self.cid = None
         self.body.clear_widgets()
-        self.body.add_widget(label('1. Kampagne öffnen   →   2. Spielabend vorbereiten   →   3. Gemeinsam spielen', 64))
+        self.body.add_widget(label('1. Kampagne öffnen   »   2. Spielabend vorbereiten   »   3. Gemeinsam spielen', 64))
         self.body.add_widget(button('Neue Kampagne', lambda *_: self.create_campaign()))
         rows = self.rows()
         campaigns = self.store.campaign_list()
