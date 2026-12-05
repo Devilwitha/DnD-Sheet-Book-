@@ -11,8 +11,9 @@ on:
 
 jobs:
   build-android:
-    # Der Workflow läuft auf dem neuesten Ubuntu-Runner
-    runs-on: ubuntu-latest
+    # Fest auf 24.04: python-for-android v2024.01.21 ist auf neueren Images
+    # (Ubuntu 26, CMake 4, neue Compiler) nicht erprobt.
+    runs-on: ubuntu-24.04
     permissions:
       # Zum Anlegen der GitHub-Releases, aus denen sich die App selbst aktualisiert
       contents: write
@@ -59,6 +60,10 @@ jobs:
           python -m pip install --upgrade pip
           # Es ist eine gute Praxis, die Buildozer-Version zu fixieren
           python -m pip install "buildozer==1.5.0" cython==0.29.36
+          # CMake 4 lehnt alte Projekte ab (libjpeg-turbo 2.0.1 für Pillow verlangt 2.8.12).
+          # CMake 3 aus pip liegt im PATH vor der System-Version.
+          python -m pip install "cmake>=3.22,<4"
+          cmake --version
           # Falls du eine requirements_android.txt hast, kannst du sie hier installieren:
           # python -m pip install -r requirements_android.txt
 
