@@ -97,6 +97,27 @@ jobs:
           fi
 
       # Schritt 7: Build mit Buildozer (korrigierte Reihenfolge)
+      # JCenter ist abgeschaltet. Die Gradle-Vorlage von python-for-android
+      # v2024.01.21 nennt nur google() und jcenter(); Abhängigkeiten des Android
+      # Gradle Plugins (z. B. error_prone_annotations) liegen auf Maven Central.
+      # Ein Init-Skript ergänzt Maven Central für jeden Gradle-Lauf.
+      - name: Add Maven Central for Gradle
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central.gradle <<'EOF'
+          allprojects {
+              buildscript {
+                  repositories {
+                      mavenCentral()
+                  }
+              }
+              repositories {
+                  mavenCentral()
+              }
+          }
+          EOF
+          cat ~/.gradle/init.d/maven-central.gradle
+
       - name: Build with Buildozer
         id: build
         env:
