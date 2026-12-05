@@ -89,14 +89,22 @@ buildozer -v android debug
 ```
 
 `buildozer.spec` bindet den Java-QR-Scanner, ZXing, Kartenbilder und PDF-Schrift ein.
-`recipes/reportlab` verwendet ReportLab 4 ohne optionale native Beschleuniger.
+Eigene Baurezepte unter `recipes/` ersetzen die von python-for-android v2024.01.21:
+
+- `reportlab`: ReportLab 4 ohne optionale native Beschleuniger.
+- `Pillow`: Version 9.5.0 (ReportLab 4 braucht Pillow ≥ 9). Der mitgelieferte
+  Patch von python-for-android passt nur zu Pillow 8.4.0.
+- `zeroconf`: 0.147.0 als reines Python, ohne Cython-Erweiterungen.
+- `ifaddr`: 0.2.0 mit `libifaddrs` für ältere Android-Versionen.
+
+psutil ist bewusst nicht im Android-Paket, weil python-for-android kein Rezept
+dafür hat. Lokale Adressen ermittelt die App dort über `ifaddr`.
+
 Dieser native Android-Buildpfad ist noch nicht durch einen vollständigen Neubau
 und Gerätetest verifiziert. Die vorhandenen lokal installierten APKs wurden über
 einen separaten Paketierungsweg erstellt; dessen lokale Werkzeuge und Schlüssel
-sind kein Bestandteil des Projekts.
-Insbesondere müssen die nativen Pakete Pillow und psutil mit der festgelegten
-python-for-android-Version geprüft und gegebenenfalls ihre Baurezepte angepasst
-werden. Der manuelle Android-Workflow ist daher noch kein bestätigter Release-Build.
+sind kein Bestandteil des Projekts. Schlägt der Build im Workflow fehl, stehen
+die letzten Fehlerzeilen als Annotationen auf der Übersichtsseite des Laufs.
 
 Ein Update einer vorhandenen Installation benötigt dieselbe Paketkennung
 (`ch.bollisoft.dndlocal`), denselben Signaturschlüssel und eine höhere Version.

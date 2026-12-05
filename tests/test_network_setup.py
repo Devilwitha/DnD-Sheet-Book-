@@ -1,6 +1,7 @@
 import copy
 import json
 import socket
+import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 import pytest
@@ -25,6 +26,37 @@ def test_physical_interfaces_are_preferred_with_virtual_fallback(monkeypatch):
     assert result[0]['address'] == '192.168.4.22'
     assert result[-1]['address'] == '169.254.2.3'
     assert {r['address'] for r in result} == {'192.168.4.22', '172.27.0.1', '10.50.0.2', '169.254.2.3'}
+
+
+def fake_ifaddr(adapters):
+    return SimpleNamespace(get_adapters=lambda: [
+        SimpleNamespace(name=name, nice_name=name, ips=[SimpleNamespace(ip=ip) for ip in ips])
+        for name, ips in adapters.items()])
+
+
+def test_ifaddr_fallback_without_psutil(monkeypatch):
+    """Android-Build ohne psutil: Adressen kommen aus ifaddr, WLAN vor Mobilfunk."""
+    monkeypatch.setitem(sys.modules, 'psutil', None)  # import psutil -> ImportError
+    monkeypatch.setitem(sys.modules, 'ifaddr', fake_ifaddr({
+        'rmnet_data0': ['10.120.4.7'], 'wlan0': [('fe80::1', 0, 3), '192.168.1.40'],
+        'lo': ['127.0.0.1'], 'v4-rmnet_data0': ['192.0.0.4']}))
+    result = local_interfaces()
+    assert [r['address'] for r in result] == ['192.168.1.40', '10.120.4.7']
+    assert result[1]['mobile'] and not result[0]['mobile']
+
+
+def test_empty_psutil_result_falls_back_to_ifaddr(monkeypatch):
+    import psutil
+    monkeypatch.setattr(psutil, 'net_if_stats', lambda: {})
+    monkeypatch.setattr(psutil, 'net_if_addrs', lambda: {})
+    monkeypatch.setitem(sys.modules, 'ifaddr', fake_ifaddr({'wlan0': ['192.168.1.40']}))
+    assert [r['address'] for r in local_interfaces()] == ['192.168.1.40']
+
+
+def test_no_interface_source_returns_empty_list(monkeypatch):
+    monkeypatch.setitem(sys.modules, 'psutil', None)
+    monkeypatch.setitem(sys.modules, 'ifaddr', None)
+    assert local_interfaces() == []
 
 
 def test_qr_multihost_roundtrip_and_legacy_compatibility():

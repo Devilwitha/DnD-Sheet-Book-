@@ -93,22 +93,46 @@ jobs:
 
       # Schritt 7: Build mit Buildozer (korrigierte Reihenfolge)
       - name: Build with Buildozer
+        id: build
         env:
           P4A_RELEASE_KEYSTORE: ${{ runner.temp }}/release.keystore
           P4A_RELEASE_KEYSTORE_PASSWD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           P4A_RELEASE_KEYALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           P4A_RELEASE_KEYALIAS_PASSWD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          # Ausgabe zusätzlich in buildozer.log, damit der nächste Schritt Fehler zeigen kann.
+          set -o pipefail
+
           # 1. Zuerst die Android-Plattform-Werkzeuge (SDK, NDK, p4a) herunterladen/aktualisieren.
-          # Dieser Schritt erstellt das Verzeichnis, das vorher gefehlt hat.
-          buildozer -v android update
+          buildozer -v android update 2>&1 | tee -a buildozer.log
 
           # 2. Jetzt den Build-Cache bereinigen, um Architektur-Konflikte zu vermeiden.
-          # Dieser Befehl wird nun erfolgreich ausgeführt.
-          buildozer -v android clean
+          buildozer -v android clean 2>&1 | tee -a buildozer.log
 
           # 3. Den eigentlichen Build-Prozess starten (debug oder signiertes release).
-          buildozer -v android ${{ steps.signing.outputs.mode }}
+          buildozer -v android ${{ steps.signing.outputs.mode }} 2>&1 | tee -a buildozer.log
+
+      # Bei einem Fehler die letzten Fehlerzeilen als Annotationen ausgeben. Sie
+      # stehen auf der Übersichtsseite des Laufs und sind auch ohne Admin-Rechte
+      # über die API lesbar (Check-Run-Annotationen), anders als das volle Log.
+      - name: Show build errors
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          python - <<'PY'
+          import re
+          ansi = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
+          try:
+              lines = [ansi.sub('', l) for l in open('buildozer.log', encoding='utf-8', errors='replace').read().splitlines()]
+          except FileNotFoundError:
+              lines = ['buildozer.log fehlt']
+          def esc(text):
+              return text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          pattern = re.compile(r'error|failed|traceback|exception|no such file|not found', re.I)
+          for line in [l for l in lines if pattern.search(l)][-8:]:
+              print('::error title=Buildozer-Fehler::' + esc(line.strip()[:1000]))
+          tail = '\n'.join(l[:300] for l in lines[-60:])
+          print('::error title=Buildozer-Logende::' + esc(tail[-15000:]))
+          PY
 
       # Schritt 8: Den gebauten APK-Dateinamen finden
       - name: Get APK Name

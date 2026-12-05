@@ -11,6 +11,8 @@
 - Android: Die Systemeinstellungen zeigen kein Herunterfahren, keinen Systemneustart und kein Linux-WLAN mehr.
 - GitHub Actions veröffentlicht ein signiertes Release, sobald version.txt erhöht und auf main oder beta gepusht wird.
 - Voraussetzung: Signierschlüssel als GitHub-Secrets (siehe README). Ist es ein anderer Schlüssel als bei der installierten App, einmalig neu installieren und vorher Charaktere und Kampagnen sichern.
+- Android-Build: eigene Rezepte für Pillow 9.5.0 und zeroconf 0.147.0; psutil entfällt im Android-Paket.
+- Android: Lokale Adressen für Sitzungscode und QR-Code kommen über ifaddr; WLAN steht vor Mobilfunk.
 - Aufgeräumt: Python-Cache-Dateien werden nicht mehr eingecheckt; ein reihenfolgeabhängiger Test ist stabil.
 - Host und Spieler müssen wegen Protokoll 7 gemeinsam aktualisiert werden.
 
