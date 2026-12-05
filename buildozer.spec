@@ -11,7 +11,7 @@ version.filename = %(source.dir)s/version.txt
 # psutil fehlt bewusst: python-for-android hat kein Rezept dafür, pip würde es für den
 # Build-Rechner kompilieren. Lokale Adressen liefert auf Android ifaddr (utils/network_setup.py).
 # Eigene Rezepte unter recipes/: Pillow 9.5.0, zeroconf 0.147.0 (reines Python), ifaddr, reportlab.
-requirements = python3,kivy==2.3.1,pyjnius,android,zeroconf==0.147.0,ifaddr==0.2.0,sqlite3,segno==1.6.6,Pillow==9.5.0,reportlab,charset-normalizer,certifi
+requirements = python3,kivy==2.3.1,filetype==1.2.0,pyjnius,android,zeroconf==0.147.0,ifaddr==0.2.0,sqlite3,segno==1.6.6,Pillow==9.5.0,reportlab,charset-normalizer,certifi
 icon.filename = %(source.dir)s/logo/logo.png
 presplash.filename = %(source.dir)s/logo/logo.png
 orientation = portrait,landscape,portrait-reverse,landscape-reverse
