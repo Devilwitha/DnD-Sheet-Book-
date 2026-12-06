@@ -14,10 +14,27 @@ ITEMS = (
     ('counter', 'Theke', 'Möbel', True, False),
     ('throne', 'Thron', 'Möbel', True, False),
     ('rug', 'Teppich', 'Möbel', False, False),
+    ('shelf', 'Regal', 'Möbel', True, False),
+    ('wardrobe', 'Schrank', 'Möbel', True, False),
+    ('desk', 'Schreibtisch', 'Möbel', True, False),
+    ('round_table', 'Runder Tisch', 'Möbel', True, False),
+    ('bench', 'Bank', 'Möbel', True, False),
+    ('stool', 'Hocker', 'Möbel', True, False),
+    ('candelabra', 'Kerzenständer', 'Möbel', True, False),
     ('chest', 'Truhe', 'Behälter', True, False),
     ('crate', 'Kiste', 'Behälter', True, False),
     ('barrel', 'Fass', 'Behälter', True, False),
     ('sarcophagus', 'Sarkophag', 'Behälter', True, False),
+    ('sack', 'Säcke', 'Behälter', True, False),
+    ('loot', 'Beutehaufen', 'Behälter', False, False),
+    ('anvil', 'Amboss', 'Werkstatt & Dorf', True, False),
+    ('forge', 'Schmiedeesse', 'Werkstatt & Dorf', True, False),
+    ('cart', 'Karren', 'Werkstatt & Dorf', True, False),
+    ('hay', 'Heuballen', 'Werkstatt & Dorf', True, False),
+    ('market_stall', 'Marktstand', 'Werkstatt & Dorf', True, False),
+    ('well', 'Ziehbrunnen', 'Werkstatt & Dorf', True, False),
+    ('tent', 'Zelt', 'Werkstatt & Dorf', True, False),
+    ('fence', 'Zaun', 'Werkstatt & Dorf', True, False),
     ('altar', 'Altar', 'Tempel & Deko', True, False),
     ('statue', 'Statue', 'Tempel & Deko', True, False),
     ('pillar', 'Säule', 'Tempel & Deko', True, False),
@@ -26,14 +43,29 @@ ITEMS = (
     ('weapon_rack', 'Waffenständer', 'Tempel & Deko', True, False),
     ('cauldron', 'Kessel', 'Tempel & Deko', True, False),
     ('cage', 'Käfig', 'Tempel & Deko', True, False),
+    ('banner', 'Banner', 'Tempel & Deko', False, False),
+    ('wall_torch', 'Wandfackel', 'Tempel & Deko', False, False),
+    ('grave', 'Grab', 'Tempel & Deko', True, False),
     ('campfire', 'Lagerfeuer', 'Natur', True, False),
     ('tree', 'Baum', 'Natur', True, False),
     ('rock', 'Felsen', 'Natur', True, False),
     ('bush', 'Gebüsch', 'Natur', False, False),
+    ('pine', 'Tanne', 'Natur', True, False),
+    ('dead_tree', 'Toter Baum', 'Natur', True, False),
+    ('stump', 'Baumstumpf', 'Natur', True, False),
+    ('log', 'Baumstamm', 'Natur', True, False),
+    ('tall_grass', 'Hohes Gras', 'Natur', False, False),
+    ('flowers', 'Blumen', 'Natur', False, False),
+    ('mushrooms', 'Pilze', 'Natur', False, False),
+    ('reeds', 'Schilf', 'Natur', False, False),
+    ('puddle', 'Pfütze', 'Natur', False, False),
+    ('stalagmite', 'Stalagmit', 'Natur', True, False),
+    ('crystals', 'Kristalle', 'Natur', True, False),
     ('stairs', 'Treppe', 'Wege & Gefahren', False, False),
     ('lever', 'Hebel', 'Wege & Gefahren', True, False),
     ('bones', 'Knochen', 'Wege & Gefahren', False, False),
     ('trap', 'Falle (verborgen)', 'Wege & Gefahren', False, True),
+    ('start', 'Startfeld Helden', 'Wege & Gefahren', False, True),
 )
 # Zustände, die erst im Spiel entstehen (nicht in der Palette)
 EXTRA_ITEMS = (('trap_sprung', 'Ausgelöste Falle', 'Wege & Gefahren', False, False),)
@@ -42,11 +74,15 @@ _ALL = {key: (label, group, blocks, hidden) for key, label, group, blocks, hidde
 # Ältere Karten speichern deutsche oder englische Anzeigenamen (Table, Bookcase, Truhe, …).
 _ALIASES = {'truhe': 'chest', 'kiste': 'crate', 'fass': 'barrel', 'tisch': 'table', 'stuhl': 'chair',
             'bett': 'bed', 'regal': 'bookcase', 'bücherregal': 'bookcase', 'weapon rack': 'weapon_rack',
-            'falle': 'trap', 'baum': 'tree', 'felsen': 'rock', 'säule': 'pillar', 'statue': 'statue'}
+            'falle': 'trap', 'baum': 'tree', 'felsen': 'rock', 'säule': 'pillar', 'statue': 'statue',
+            'wandregal': 'shelf', 'beute': 'loot', 'schrank': 'wardrobe', 'sack': 'sack'}
 for _key, (_label, *_rest) in list(_ALL.items()):
     _ALIASES.setdefault(_label.casefold(), _key)
 GROUPS = tuple(dict.fromkeys(group for _key, _label, group, _b, _h in ITEMS))
-CONTAINERS = ('chest', 'crate', 'barrel', 'sarcophagus')
+CONTAINERS = ('chest', 'crate', 'barrel', 'sarcophagus', 'sack', 'loot')
+# Möbel, in denen Gegenstände liegen können (Inhalt im Karteneditor, Beute im Spiel)
+STORAGE = CONTAINERS + ('bookcase', 'shelf', 'wardrobe', 'desk', 'weapon_rack', 'cauldron', 'table',
+                        'round_table', 'altar', 'cart', 'market_stall', 'counter')
 TRAP_DAMAGE = '2d6'
 
 
@@ -101,14 +137,14 @@ def palette(group=None):
 
 
 # --------------------------------------------------------------------------- Raumvorlagen
-# Zeichen: # Wand, . Boden, + Tür, Leerzeichen = Feld bleibt unverändert,
+# Zeichen: # Wand, . Boden, + Tür, ! Auslöser (Meldung aus "trigger"), Leerzeichen = Feld bleibt unverändert,
 # Ziffern = Gegner aus "enemies", m = Truhe, die ein Mimic ist; übrige Zeichen siehe CHARS.
 CHARS = {
     'T': 'table', 'c': 'chair', 'B': 'bed', 'R': 'bookcase', 'h': 'counter', 'H': 'throne', '=': 'rug',
     'C': 'chest', 'k': 'crate', 'b': 'barrel', 'X': 'sarcophagus', 'A': 'altar', 'S': 'statue',
     'P': 'pillar', 'F': 'brazier', 'O': 'fountain', 'W': 'weapon_rack', 'K': 'cauldron', 'Z': 'cage',
     'L': 'campfire', 'Y': 'tree', 'r': 'rock', 'v': 'bush', '>': 'stairs', 'l': 'lever', 'x': 'bones',
-    '^': 'trap', 'm': 'chest',
+    '^': 'trap', 'm': 'chest', 's': 'start',
 }
 
 TEMPLATES = (
@@ -249,7 +285,7 @@ TEMPLATES = (
               '#..^..#',
               '###+###')},
     {'key': 'crypt', 'label': 'Gruft', 'group': 'Abenteuer',
-     'description': 'Sarkophage, Knochen und zwei Skelette.',
+     'description': 'Sarkophage, Knochen und zwei Skelette; Startfelder am Eingang.',
      'enemies': {'1': 'Skeleton'},
      'rows': ('#########',
               '#X.X.X.X#',
@@ -257,7 +293,7 @@ TEMPLATES = (
               '#x.1...x#',
               '#...S...#',
               '#x...1.x#',
-              '#.......#',
+              '#.ss.ss.#',
               '#X.F.F.X#',
               '####+####')},
     {'key': 'goblin_lair', 'label': 'Goblin-Versteck', 'group': 'Abenteuer',
@@ -270,8 +306,24 @@ TEMPLATES = (
               '#.........#',
               '#..2...k..#',
               '##.......##',
-              '###..C..###',
-              '####...####')},
+              '###s.C..###',
+              '####sss####')},
+    {'key': 'goblin_cave', 'label': 'Goblinhöhle (Probe-Abenteuer)', 'group': 'Abenteuer',
+     'description': 'Die ganze Karte des Probe-Abenteuers: Halle mit drei Goblins und Ork, Mimic-Truhe '
+                    'und Auslöser im Nebenraum.',
+     'enemies': {'1': 'Goblin', '2': 'Orc'},
+     'trigger': 'Ein Bodenstein gibt nach – irgendwo klickt ein Mechanismus.',
+     'rows': ('####################',
+              '#.....#............#',
+              '#.s...#..R....1....#',
+              '#..s..+.......1....#',
+              '#.s...#..T.c....2..#',
+              '#.....#.........1..#',
+              '##+####............#',
+              '#.....#....bb......#',
+              '#.!.m.+............#',
+              '#B....#.....C......#',
+              '####################')},
     {'key': 'cave', 'label': 'Höhle', 'group': 'Natur',
      'description': 'Unregelmäßige Höhle mit Felsen und Feuerstelle, unten offen.',
      'rows': ('  #######  ',
@@ -281,8 +333,8 @@ TEMPLATES = (
               '#..r...L..#',
               '#.........#',
               '##....r..##',
-              ' ##.....## ',
-              '  ##...##  ')},
+              ' ##.s...## ',
+              '  ##sss##  ')},
     {'key': 'clearing', 'label': 'Waldlichtung', 'group': 'Natur',
      'description': 'Bäume, Gebüsch und ein Lagerfeuer unter freiem Himmel.',
      'rows': ('YY.....YY',
@@ -295,6 +347,13 @@ TEMPLATES = (
               'YY..v..YY')},
 )
 TEMPLATE_BY_KEY = {t['key']: t for t in TEMPLATES}
+
+
+def start_tiles(map_data):
+    """Startfelder der Helden (Zeile, Spalte) in fester Reihenfolge."""
+    tiles = (map_data or {}).get('tiles') or {}
+    return sorted(pos for pos, tile in tiles.items()
+                  if isinstance(tile, dict) and item_key(furniture_type(tile.get('furniture'))) == 'start')
 
 
 def template(key):
@@ -362,16 +421,20 @@ def apply_template(map_data, key, center, rotation=0, valid_enemy=None):
             if not isinstance(tile, dict):
                 result['clipped'] = True
                 continue
-            kind = 'Wall' if ch == '#' else 'Door' if ch == '+' else 'Floor'
+            kind = 'Wall' if ch == '#' else 'Door' if ch == '+' else 'Trigger' if ch == '!' else 'Floor'
             item = CHARS.get(ch)
             tile.pop('trigger_message', None)
             if tile.get('object'):
                 # Figuren nie überschreiben: Feld begehbar lassen, passende Deko darunter legen.
-                tile['type'] = 'Door' if kind == 'Door' else 'Floor'
+                tile['type'] = kind if kind in ('Door', 'Trigger') else 'Floor'
                 tile['furniture'] = {'type': item, 'is_mimic': False} if item and not item_blocks(item) else None
+                if kind == 'Trigger':
+                    tile['trigger_message'] = tpl.get('trigger') or 'Ein Mechanismus wird ausgelöst.'
                 result['changed'] += 1
                 continue
             tile['type'] = kind
+            if kind == 'Trigger':
+                tile['trigger_message'] = tpl.get('trigger') or 'Ein Mechanismus wird ausgelöst.'
             tile['furniture'] = {'type': item, 'is_mimic': ch == 'm'} if item else None
             enemy = enemies.get(ch)
             if enemy and (valid_enemy is None or valid_enemy(enemy)):

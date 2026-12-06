@@ -185,15 +185,21 @@ class LegacyMapEditorScreen(Screen):
                     tile_data['type'] = paint_tool
                     tile_data.pop('trigger_message', None)
                     if paint_tool == 'Wall': tile_data['object'], tile_data['furniture'] = None, None
+                    if hasattr(self, 'painted_style'):
+                        from ui.map_editor_materials import apply_style
+                        apply_style(tile_data, self.painted_style(paint_tool))
             self.update_grid_visuals()
 
     def prompt_for_trigger_message(self, tile_data):
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        message_input = TextInput(hint_text="Enter trigger message...", text=tile_data.get('trigger_message') or '', multiline=True)
-        save_btn = Button(text="Save Trigger")
+        message_input = TextInput(hint_text='Was passiert, wenn eine Figur das Feld betritt? '
+                                            'z. B. „Ein Bodenstein gibt nach …“',
+                                  text=tile_data.get('trigger_message') or '', multiline=True)
+        save_btn = Button(text='Auslöser speichern', size_hint_y=None, height=dp(48))
         content.add_widget(message_input)
         content.add_widget(save_btn)
-        popup = create_styled_popup(title="Set Trigger Message", content=content, size_hint=(0.7, 0.5))
+        popup = create_styled_popup(title='Auslöser: Meldung für die Spielleitung', content=content,
+                                    size_hint=(0.7, 0.5))
         def save_action(instance):
             tile_data['type'], tile_data['trigger_message'] = 'Trigger', message_input.text
             self.update_grid_visuals()
@@ -375,7 +381,35 @@ class LegacyMapEditorScreen(Screen):
             mimic_button.bind(on_press=mimic_action)
             content.add_widget(mimic_button)
 
+            from utils.map_templates import STORAGE, item_key
+            if item_key(tile_data['furniture'].get('type')) in STORAGE:
+                from core.loot import describe, is_empty
+                contents = tile_data['furniture'].get('contents')
+                state = 'zufällig beim Öffnen' if contents is None else 'leer' if is_empty(contents)                     else describe(contents)
+                contents_button = Button(text=f'Inhalt bearbeiten … ({state})'[:60], size_hint_y=None,
+                                         height=dp(48))
+
+                def contents_action(instance):
+                    popup.dismiss()
+                    self.edit_tile_contents(row, col)
+
+                contents_button.bind(on_press=contents_action)
+                content.add_widget(contents_button)
+
         popup.open()
+
+    def edit_tile_contents(self, row, col):
+        """Inhalt einer Truhe, eines Regals … festlegen (nur die Spielleitung sieht ihn)."""
+        tile_data = self.map_data['tiles'].get((row, col))
+        if not tile_data or not isinstance(tile_data.get('furniture'), dict):
+            return None
+        from ui.contents_editor import open_contents_editor  # Rückgängig-Punkt setzt bereits das Kontextmenü
+
+        def changed():
+            if hasattr(self, 'dirty'):
+                self.dirty = True
+            self.update_grid_visuals()
+        return open_contents_editor(tile_data['furniture'], changed)
 
     def toggle_mimic(self, row, col):
         tile_data = self.map_data['tiles'].get((row, col))
@@ -391,6 +425,7 @@ class LegacyMapEditorScreen(Screen):
             tile_data['object'] = None
             tile_data['furniture'] = None
             tile_data.pop('trigger_message', None)
+            tile_data.pop('style', None)
             self.update_grid_visuals()
 
 

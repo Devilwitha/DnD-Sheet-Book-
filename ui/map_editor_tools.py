@@ -18,8 +18,10 @@ from ui.map_editor_drawing import DrawingTools
 from ui.map_editor_panel import EditorPanel
 from ui.map_asset_tools import AssetAndRegionTools
 from ui.map_cartography import CartographyTools
+from ui.map_editor_gamecheck import GameCheckTools
 from ui.map_editor_placement import PlacementTools
-from utils.map_scale import KEY as SCALE_KEY, scale_title, suggested_scale, grid_for_scale
+from ui.map_editor_materials import MaterialTools
+from utils.map_scale import KEY as SCALE_KEY, scale_title, suggested_scale, grid_for_level
 from utils.map_document import Atlas, LEVELS, LEVEL_LABELS, LAYER_NAMES, color_tuple, new_map, read_atlas
 from utils.formats import decode_map, encode_map, validate_primitive
 from utils.helpers import create_styled_popup, get_user_saves_dir
@@ -27,7 +29,8 @@ from utils.storage import atomic_write_json, read_json, safe_save_path
 from utils.data_manager import ENEMY_DATA
 
 
-class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, CartographyTools, DrawingTools):
+class MapEditorTools(EditorPanel, GameCheckTools, PlacementTools, MaterialTools, AssetAndRegionTools,
+                     CartographyTools, DrawingTools):
     asset_id = StringProperty('BAU-003')
     asset_name = StringProperty('Weide')
     asset_size = NumericProperty(4)
@@ -155,7 +158,11 @@ class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, Cartograp
                 Clock.schedule_once(lambda _: self.app.go_back_screen(), 0)
                 return
         if self.atlas is None:
-            self.atlas = Atlas(new_map(50,50), name='Unbenannte Welt')
+            if self.purpose in ('session', 'preparation'):
+                from utils.map_playability import new_battle_map
+                self.atlas = Atlas(new_battle_map(), name='Neue Kampfkarte', level='interior')
+            else:
+                self.atlas = Atlas(new_map(50,50), name='Unbenannte Welt')
         self._activate()
         self.populate_spinners()
 
@@ -231,6 +238,8 @@ class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, Cartograp
         self.sync_asset_controls()
         self.sync_level_controls()
         self.scale_title = scale_title(self.map_data)
+        if hasattr(self, 'sync_look_button'):
+            self.sync_look_button()
         if hasattr(self, 'sync_region_controls'):
             self.sync_region_controls()
 
@@ -294,7 +303,7 @@ class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, Cartograp
             else:
                 atlas = None
         if atlas is None:
-            atlas = Atlas(data, name='Importierte Karte', level='interior')
+            atlas = Atlas(data, name=str(data.get('editor_title') or 'Importierte Karte')[:80], level='interior')
         # Preserve the established offline-character import, using the new renderer.
         if self.purpose == 'session':
             super().load_existing_map(data)
@@ -446,10 +455,17 @@ class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, Cartograp
             self.status = f'Eigenen Atlas „{name}“ gespeichert. Die bisherige Datei bleibt erhalten.'
         self._prompt('Gesamten Atlas speichern unter …', initial, save_copy)
 
-    def go_back(self):
+    def go_back(self, checked=False):
         if self.atlas and self.dirty and self._needs_name():
             self._name_before(self.go_back)
             return False
+        if not checked and self.atlas and self.purpose != 'library':
+            # Vor der Übergabe an Sitzung oder Vorbereitung: Spieltauglichkeit prüfen.
+            from utils.map_playability import blocking_issues
+            problems = blocking_issues(self.game_issues())
+            if problems:
+                self.show_game_check(problems, proceed=lambda: self.go_back(checked=True))
+                return False
         if self.atlas and not self._persist(current_map=self.purpose != 'library'):
             return False
         if self.purpose != 'library':
@@ -489,7 +505,7 @@ class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, Cartograp
                 return False
             candidate = copy.deepcopy(self.atlas)
             cid = candidate.add_child(name, x, y, boundary=boundary)
-            r, c = grid_for_scale(scale)
+            r, c = grid_for_level(scale, level)
             candidate.maps[cid]['map'] = new_map(r, c, level)
             candidate.maps[cid]['map'][SCALE_KEY] = scale
             candidate.navigate(nid)
@@ -562,7 +578,7 @@ class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, Cartograp
     def new_atlas_popup(self):
         def submit(name, scale, level):
             lev = next(k for k, v in LEVEL_LABELS.items() if v == level)
-            r, c = grid_for_scale(scale)
+            r, c = grid_for_level(scale, lev)
             data = new_map(r, c, lev)
             data[SCALE_KEY] = scale
             atlas = Atlas(data, name=name or 'Unbenannte Welt', level=lev)
@@ -588,6 +604,11 @@ class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, Cartograp
                 getattr(self.ids, key).text = 'None'
         if hasattr(self.ids, 'mimic_checkbox'):
             self.ids.mimic_checkbox.active = False
+        shape = self.ids.get('tile_shape_spinner') if hasattr(self.ids, 'get') else None
+        if shape is not None and getattr(self.ids.get('tile_type_spinner'), 'text', '') in ('Tür', 'Auslöser', 'Optionen'):
+            from utils.map_shapes import SHAPES, SINGLE
+            shape.text = SHAPES[SINGLE]  # Türen und Auslöser setzt man einzeln
+        self.sync_style_spinner()
         self.set_tool('tile')
 
     def choose_placement(self, key, value):

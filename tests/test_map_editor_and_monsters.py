@@ -28,7 +28,8 @@ def floor_map(rows=20, cols=24):
 def test_templates_are_well_formed(tpl):
     rows = tpl['rows']
     assert len({len(r) for r in rows}) == 1, 'alle Zeilen gleich breit'
-    allowed = set(CHARS) | set('#.+ ') | set(tpl.get('enemies', {}))
+    allowed = set(CHARS) | set('#.+! ') | set(tpl.get('enemies', {}))
+    assert ('!' in ''.join(rows)) == bool(tpl.get('trigger')), 'Auslöser nur mit Meldung'
     assert set(''.join(rows)) <= allowed
     for ch in tpl.get('enemies', {}):
         assert ch in ''.join(rows)

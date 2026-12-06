@@ -17,7 +17,7 @@ from utils import pairing, wire
 from utils.wire import get_local_ipv4s
 
 log = logging.getLogger('dnd.local.network')
-PROTOCOL = 7  # 7: death saves in character state; host and clients must use the same version.
+PROTOCOL = 8  # 8: item catalog, item actions and enemy factions (7: death saves); host and clients must use the same version.
 MAX_CLIENTS = 16
 QUEUE_SIZE = 256
 MAX_QUEUE_BYTES = 32 * 1024 * 1024  # per-connection outbound budget (>= 8 MiB background must fit)

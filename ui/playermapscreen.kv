@@ -119,14 +119,20 @@
                         text: 'Angreifen'
                         on_release: root.select_action('attack')
                     Button:
+                        id: item_button
+                        text: 'Gegenstand'
+                        on_release: root.choose_item_action()
+                    Button:
                         id: interact_button
                         text: 'Benutzen'
                         on_release: root.interact()
-                    Button:
-                        id: end_turn_button
-                        text: 'Zug beenden'
-                        bold: True
-                        on_release: root.end_turn()
+                Button:
+                    id: end_turn_button
+                    text: 'Zug beenden'
+                    bold: True
+                    size_hint_y: None
+                    height: dp(50)
+                    on_release: root.end_turn()
                 Widget:
                 Button:
                     text: 'Zurück zum Charakterbogen'

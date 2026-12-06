@@ -1,0 +1,267 @@
+"""Kampfregeln für Schaden, Rettungswürfe und Flächen (D&D 5e, SRD 5.1).
+
+Reine Funktionen ohne Kivy. Figuren sind core.character.Character (Helden) oder core.enemy.Enemy
+(Gegner und NPCs); beide werden nur über Attribute angesprochen, damit Tests einfache Objekte nutzen können.
+"""
+import math
+import random
+
+from core.items import PHYSICAL, immunities, resistances, roll
+
+SHAPE_LABELS = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis',
+                'ziel': 'Ziel'}
+CONE_HALF_ANGLE = math.degrees(math.atan(0.5))  # Kegel: Breite = Abstand zum Ursprung
+
+
+def is_hero(figure):
+    return hasattr(figure, 'hit_points') and hasattr(figure, 'char_class')
+
+
+def hp_of(figure):
+    return figure.hit_points if is_hero(figure) else getattr(figure, 'hp', 0)
+
+
+def creature_type(figure):
+    return 'humanoid' if is_hero(figure) else str(getattr(figure, 'creature_type', '') or '')
+
+
+# -- Schaden ----------------------------------------------------------------------
+def defenses(figure, magical=False):
+    """(Resistenzen, Immunitäten, Anfälligkeiten) als Mengen deutscher Schadensarten."""
+    if is_hero(figure):
+        return resistances(figure), immunities(figure), set()
+    resist = set(getattr(figure, 'resist', None) or ())
+    immune = set(getattr(figure, 'immune', None) or ())
+    vulnerable = set(getattr(figure, 'vulnerable', None) or ())
+    if not magical:
+        resist |= set(getattr(figure, 'resist_nonmagical', None) or ())
+        immune |= set(getattr(figure, 'immune_nonmagical', None) or ())
+    return resist, immune, vulnerable
+
+
+def adjust_damage(figure, amount, damage_type='', magical=False):
+    """Schaden nach Immunität (0), Resistenz (halbiert, abgerundet) und Anfälligkeit (doppelt)."""
+    if amount <= 0 or not damage_type:
+        return max(0, amount), ''
+    resist, immune, vulnerable = defenses(figure, magical)
+    if damage_type in immune:
+        return 0, f'immun gegen {damage_type}'
+    if damage_type in resist:
+        amount //= 2
+        note = f'resistent gegen {damage_type}'
+    else:
+        note = ''
+    if damage_type in vulnerable:
+        amount *= 2
+        note = f'anfällig für {damage_type}'
+    return amount, note
+
+
+def apply_damage(figure, amount, critical=False):
+    """Zieht Schaden ab (temporäre TP zuerst). Liefert {'hp', 'absorbed', 'death_status'}."""
+    out = {'absorbed': 0}
+    if is_hero(figure):
+        temp = int(getattr(figure, 'temp_hp', 0) or 0)
+        if temp and amount > 0:
+            used = min(temp, amount)
+            figure.temp_hp = temp - used
+            amount -= used
+            out['absorbed'] = used
+        if figure.hit_points <= 0 and amount > 0:
+            from core.rules import damage_at_zero
+            out['death_status'] = damage_at_zero(figure, critical)
+        figure.hit_points = max(0, figure.hit_points - amount)
+        out['hp'] = figure.hit_points
+    else:
+        figure.hp -= amount
+        out['hp'] = figure.hp
+    out['damage'] = amount
+    return out
+
+
+def heal(figure, amount):
+    if is_hero(figure):
+        before = max(0, figure.hit_points)
+        figure.hit_points = min(figure.max_hit_points, before + max(0, amount))
+        if before <= 0 < figure.hit_points:
+            figure.death_saves = {'successes': 0, 'failures': 0}
+        return figure.hit_points - before
+    before = figure.hp
+    figure.hp = min(getattr(figure, 'max_hp', figure.hp), figure.hp + max(0, amount))
+    return figure.hp - before
+
+
+# -- Rettungswürfe ----------------------------------------------------------------
+def save_bonus(figure, ability):
+    if is_hero(figure):
+        from core.rules import saving_throw_bonus
+        return saving_throw_bonus(figure, ability)
+    saves = getattr(figure, 'saves', None) or {}
+    try:
+        return int(saves.get(ability, 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def roll_save(figure, ability, dc, rng=random, magical=False):
+    """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge."""
+    advantage = magical and bool((getattr(figure, 'traits', None) or {}).get('magic_resistance'))
+    die = rng.randint(1, 20)
+    if advantage:
+        die = max(die, rng.randint(1, 20))
+    total = die + save_bonus(figure, ability)
+    success = total >= dc
+    note = ''
+    if not success and not is_hero(figure):
+        left = getattr(figure, 'legendary_left', None)
+        if left is None:
+            left = int((getattr(figure, 'traits', None) or {}).get('legendary_resistance', 0) or 0)
+        if left > 0:
+            figure.legendary_left = left - 1
+            success, note = True, 'legendäre Resistenz'
+    return {'success': success, 'total': total, 'die': die, 'advantage': advantage, 'note': note}
+
+
+# -- Flächen ------------------------------------------------------------------------
+def _cheb(a, b):
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
+
+def area_tiles(origin, target, area, rows, cols):
+    """Felder einer Fläche. origin = Feld des Wirkenden, target = gewähltes Feld (Richtung bzw. Mitte)."""
+    area = area or {'shape': 'ziel', 'size': 1}
+    shape, size = area.get('shape', 'ziel'), max(1, int(area.get('size', 1)))
+    out = set()
+    if shape == 'ziel':
+        return {tuple(target)}
+    if shape in ('kugel', 'aura', 'wuerfel'):
+        center = tuple(origin) if shape == 'aura' else tuple(target)
+        radius = size if shape != 'wuerfel' else max(0, size // 2)
+        for r in range(center[0] - radius, center[0] + radius + 1):
+            for c in range(center[1] - radius, center[1] + radius + 1):
+                if 0 <= r < rows and 0 <= c < cols:
+                    out.add((r, c))
+        if shape == 'aura':
+            out.discard(tuple(origin))
+        return out
+    dr, dc = target[0] - origin[0], target[1] - origin[1]
+    length = math.hypot(dr, dc)
+    if length == 0:
+        return set()
+    ur, uc = dr / length, dc / length
+    for r in range(max(0, origin[0] - size), min(rows, origin[0] + size + 1)):
+        for c in range(max(0, origin[1] - size), min(cols, origin[1] + size + 1)):
+            vr, vc = r - origin[0], c - origin[1]
+            if (r, c) == tuple(origin):
+                continue
+            along = vr * ur + vc * uc
+            if along <= 0 or along > size + 0.5:
+                continue
+            if shape == 'linie':
+                across = abs(vr * uc - vc * ur)
+                if across <= 0.5:
+                    out.add((r, c))
+            elif shape == 'kegel':
+                angle = math.degrees(math.atan2(abs(vr * uc - vc * ur), along))
+                if angle <= CONE_HALF_ANGLE + 1e-6:
+                    out.add((r, c))
+    return out
+
+
+def in_range(origin, target, ability):
+    """Reicht die Fähigkeit bis zum gewählten Feld? Flächen am eigenen Körper (Kegel, Linie) nur Richtung."""
+    shape = (ability.get('area') or {}).get('shape', 'ziel')
+    if shape in ('kegel', 'linie', 'aura'):
+        return tuple(origin) != tuple(target) or shape == 'aura'
+    return _cheb(origin, target) <= max(1, int(ability.get('range', 1)))
+
+
+# -- Auflösung --------------------------------------------------------------------
+def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False):
+    """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
+
+    ability: {'kind': attack|save|auto|heal|stabilize, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
+              'heal', 'only_vs', 'magical'}
+    """
+    kind = ability.get('kind', 'auto')
+    results = []
+    magical = bool(ability.get('magical', True))
+    only_vs = ability.get('only_vs')
+    mod = int(ability.get('mod', 0) or 0)
+    for figure, pos in targets:
+        entry = {'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': ''}
+        if only_vs and creature_type(figure) not in only_vs:
+            entry['note'] = 'keine Wirkung'
+            results.append(entry)
+            continue
+        if kind == 'heal':
+            if creature_type(figure) in ('undead', 'construct'):
+                entry['note'] = 'keine Wirkung'
+            else:
+                entry['healed'] = heal(figure, max(0, roll(ability.get('heal', '1d4'), rng, mod)))
+            entry['hp'] = hp_of(figure)
+            results.append(entry)
+            continue
+        if kind == 'stabilize':
+            if is_hero(figure) and figure.hit_points <= 0:
+                figure.death_saves = {'successes': 3, 'failures': 0}
+                entry['note'] = 'stabilisiert'
+            else:
+                entry['note'] = 'nicht nötig'
+            results.append(entry)
+            continue
+        critical = False
+        hit, factor = True, 1.0
+        if kind == 'attack':
+            die = rng.randint(1, 20)
+            bonus = int(ability.get('to_hit', attack_bonus) or 0)
+            total = die + bonus
+            ac = figure.armor_class
+            critical = die == 20
+            hit = critical or (die != 1 and total >= ac)
+            entry['roll'] = f'W20 {die} {bonus:+d} = {total} gegen RK {ac}'
+        elif kind == 'save':
+            save = roll_save(figure, ability.get('save', 'Geschicklichkeit'), int(ability.get('dc', 10)), rng,
+                             magical=spell or magical)
+            entry['saved'] = save['success']
+            entry['roll'] = f"Rettungswurf {save['total']} gegen SG {ability.get('dc', 10)}"
+            if save['note']:
+                entry['roll'] += f" ({save['note']})"
+            if save['success']:
+                factor = 0.5 if ability.get('half') else 0.0
+        if not hit:
+            entry['note'] = 'verfehlt'
+            results.append(entry)
+            continue
+        dice = str(ability.get('damage', '0'))
+        amount = max(0, roll(dice, rng, mod))
+        if critical:
+            amount += max(0, roll(dice.split('+')[0].split('-')[0], rng))
+        amount = int(amount * factor)
+        amount, note = adjust_damage(figure, amount, ability.get('type', ''), magical)
+        dealt = apply_damage(figure, amount, critical)
+        entry.update(damage=dealt['damage'] + dealt['absorbed'], hp=dealt['hp'], critical=critical)
+        notes = [n for n in (note, f"{dealt['absorbed']} von temporären TP" if dealt['absorbed'] else '') if n]
+        entry['note'] = ', '.join(notes)
+        if 'death_status' in dealt:
+            entry['death_status'] = dealt['death_status']
+        results.append(entry)
+    return results
+
+
+def describe_results(name, results):
+    """Kurze Protokollzeile für alle Ziele."""
+    parts = []
+    for r in results:
+        if r.get('healed'):
+            parts.append(f"{r['name']} +{r['healed']} TP")
+        elif r.get('note') in ('verfehlt', 'keine Wirkung', 'stabilisiert', 'nicht nötig'):
+            parts.append(f"{r['name']}: {r['note']}")
+        else:
+            text = f"{r['name']} {r.get('damage', 0)} Schaden"
+            if r.get('saved'):
+                text += ' (gerettet)'
+            if r.get('note'):
+                text += f" ({r['note']})"
+            parts.append(text)
+    return f"{name}: " + ('; '.join(parts) if parts else 'niemand getroffen') + '.'

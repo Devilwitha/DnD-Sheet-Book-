@@ -8,7 +8,7 @@ from kivy.logger import Logger
 from kivy.properties import ObjectProperty
 from kivy.uix.stencilview import StencilView
 
-from utils.map_document import color_tuple, new_artwork
+from utils.map_document import color_tuple, map_look, new_artwork
 
 _ORDER = ('terrain', 'objects', 'labels')
 _LABELS = {}
@@ -191,14 +191,16 @@ def _region_context(context, x, top, unit, rows, cols, cache):
         StencilPop()
 
 
-def draw_artwork(artwork, x, top, unit, rows, cols, label_cache=None, region_context=None):
+def draw_artwork(artwork, x, top, unit, rows, cols, label_cache=None, region_context=None, background=True):
     '''Draw background and visible elements. Call inside a canvas context.
-    Screen X = x + mx*unit, screen Y = top - my*unit. No tiles/grid drawn.'''
+    Screen X = x + mx*unit, screen Y = top - my*unit. No tiles/grid drawn.
+    background=False: only the elements (Spieldarstellung: über dem Steinboden).'''
     art = artwork or {}
-    Color(*((.16, .20, .22, 1) if region_context else _col(art.get('background') or '#1b1b1f', (.1, .1, .12, 1))))
-    Rectangle(pos=(x, top - rows * unit), size=(cols * unit, rows * unit))
-    if region_context:
-        _region_context(region_context, x, top, unit, rows, cols, label_cache)
+    if background:
+        Color(*((.16, .20, .22, 1) if region_context else _col(art.get('background') or '#1b1b1f', (.1, .1, .12, 1))))
+        Rectangle(pos=(x, top - rows * unit), size=(cols * unit, rows * unit))
+        if region_context:
+            _region_context(region_context, x, top, unit, rows, cols, label_cache)
     vis = {}
     for lay in art.get('layers') or []:
         try:
@@ -282,6 +284,8 @@ class EditorCanvas(StencilView):
         self._end()
         self._hover = None
         if isinstance(data, dict) and not data.get('artwork'):
+            if data.get('look') not in ('spiel', 'zeichnung'):
+                data['look'] = 'spiel'  # bisher ohne Zeichnung: weiter wie im Spiel darstellen
             data['artwork'] = new_artwork('interior')
         self.map_data = data
         self.pins = list(pins or [])
@@ -478,11 +482,16 @@ class EditorCanvas(StencilView):
                 return
             x, top, u = self._geometry()
             art = d.get('artwork') or {}
+            stone = map_look(d) == 'spiel'
             try:
-                draw_artwork(art, x, top, u, r, c, self._labels, d.get('region_context'))
+                if stone:
+                    from ui.tile_render import draw_background
+                    draw_background(x, top - r * u, c * u, r * u)
+                else:
+                    draw_artwork(art, x, top, u, r, c, self._labels, d.get('region_context'))
             except Exception:
                 Logger.exception('EditorCanvas: artwork failed')
-            for fn, args in ((self._tiles, (d, x, top, u, r, c)),
+            for fn, args in ((self._tiles, (d, x, top, u, r, c, stone, art)),
                              (self._grid, (art, x, top, u, r, c)),
                              (self._border, (x, top, u, r, c)),
                              (self._draw_pins, (x, top, u)),
@@ -494,8 +503,37 @@ class EditorCanvas(StencilView):
                 except Exception:
                     Logger.exception('EditorCanvas: overlay failed')
 
+    def _shape_preview(self, x, top, u):
+        g = getattr(self.controller, '_gesture', None)
+        if not g or g.get('tool') != 'tile' or not g.get('shape'):
+            return False
+        from utils.map_shapes import LINE, ROOM, line_cells
+        (r0, c0), (r1, c1) = g['cells']
+        if g['shape'] == LINE:
+            Color(.98, .84, .35, .45)
+            for r, c in line_cells((r0, c0), (r1, c1)):
+                Rectangle(pos=(x + c * u, top - (r + 1) * u), size=(u, u))
+            return True
+        top_r, left, bottom, right = min(r0, r1), min(c0, c1), max(r0, r1), max(c0, c1)
+        bx, by = x + left * u, top - (bottom + 1) * u
+        bw, bh = (right - left + 1) * u, (bottom - top_r + 1) * u
+        if g['shape'] == ROOM:
+            Color(.12, .12, .16, .55)  # künftiger Wandrand
+            Rectangle(pos=(bx, by), size=(bw, bh))
+            if bw > 2 * u and bh > 2 * u:
+                Color(.98, .84, .35, .28)  # künftiger Boden
+                Rectangle(pos=(bx + u, by + u), size=(bw - 2 * u, bh - 2 * u))
+        else:
+            Color(.98, .84, .35, .3)
+            Rectangle(pos=(bx, by), size=(bw, bh))
+        Color(.98, .84, .35, .95)
+        Line(rectangle=(bx, by, bw, bh), width=1.6)
+        return True
+
     def _preview(self, x, top, u, rows, cols):
-        if self._hover is None or self.controller is None:
+        if self.controller is None or self._shape_preview(x, top, u):
+            return
+        if self._hover is None:
             return
         mx, my = self._hover
         tool = self.controller.tool
@@ -516,59 +554,70 @@ class EditorCanvas(StencilView):
         Color(1, 1, 1, .5)
         Line(rectangle=(x, top - r * u, c * u, r * u), width=1)
 
-    def _tiles(self, d, x, top, u, r, c):
+    def _tiles(self, d, x, top, u, r, c, stone=False, art=None):
+        """Felder wie in der Sitzung (ui.tile_render), dazu Figuren als Spielfiguren mit Sprite."""
+        from ui import tile_render
         tiles = d.get('tiles') or {}
-        r0, r1, c0, c1 = self._view_range(x, top, u, r, c)
-        walls, doors, trigs, badges = [], [], [], []
+        rng = self._view_range(x, top, u, r, c)
+
+        def painted():
+            if stone and art:
+                draw_artwork(art, x, top, u, r, c, self._labels, background=False)
+        tile_render.draw_tiles(tiles, r, c, lambda rr, cc: (x + cc * u, top - (rr + 1) * u), u, stone,
+                               not stone, rng=rng, mimic_hint=u >= 6, between=painted)
+        if u < 8:
+            return
+        r0, r1, c0, c1 = rng
         for rr in range(r0, r1):
             for cc in range(c0, c1):
                 t = tiles.get((rr, cc))
-                if not t:
+                name = t.get('object') if isinstance(t, dict) else None
+                if not name:
                     continue
-                px, py = x + cc * u, top - (rr + 1) * u
-                k = t.get('type')
-                if k == 'Wall':
-                    walls.append((px, py))
-                elif k == 'Door':
-                    doors.append((px, py))
-                elif k == 'Trigger':
-                    trigs.append((px, py))
-                if t.get('furniture') or t.get('object'):
-                    badges.append((px, py, t.get('furniture'), t.get('object')))
-        Color(.12, .12, .15, .92)
-        for px, py in walls:
-            Rectangle(pos=(px, py), size=(u, u))
-        for px, py in doors:
-            _rc((.55, .35, .15, .95), px + u * .1, py + u * .1, u * .8, u * .8)
-            Color(.95, .8, .4, 1)
-            Line(rectangle=(px + u * .1, py + u * .1, u * .8, u * .8), width=1)
-        for px, py in trigs:
-            _rc((.8, .2, .9, .35), px, py, u, u)
-            Color(.9, .4, 1, .9)
-            Line(rectangle=(px + u * .15, py + u * .15, u * .7, u * .7), width=1.2)
-        if u < 6:
-            return
-        from ui.map_props import draw_prop, draw_mimic_hint
-        for px, py, f, o in badges:
-            if isinstance(f, dict) and f.get('type'):
-                draw_prop(f['type'], px, py, u)
-                if f.get('is_mimic'):
-                    draw_mimic_hint(px, py, u)
-        if u < 12:
-            return
-        fs = max(8, int(u * .32) // 2 * 2)
-        for px, py, f, o in badges:
-            mimic = False
-            txt = str(o or '')[:2]
-            if not txt:
-                continue
-            bs = u * .55
-            cx, cy = px + u / 2.0, py + u / 2.0
-            _rc((.7, .1, .1, .85) if mimic else (.1, .1, .1, .8), cx - bs / 2, cy - bs / 2, bs, bs)
-            tex = _tex(self._labels, txt, fs)
-            if tex:
-                Color(1, 1, 1, 1)
-                Rectangle(texture=tex, pos=(cx - tex.width / 2, cy - tex.height / 2), size=tex.size)
+                side, texture = self._figure(str(name))
+                tile_render.draw_token(texture, side, x + (cc + .5) * u, top - (rr + .5) * u, u)
+
+    def _figure(self, name):
+        """Seite und Sprite einer Kartenfigur: Gegner aus der Gegnerliste, sonst Held."""
+        cache = self.__dict__.setdefault('_figures', {})
+        if name not in cache:
+            base = name.split('#')[0].strip()
+            try:
+                from utils.data_manager import ENEMY_DATA
+                enemy = base in ENEMY_DATA or '#' in name
+            except Exception:
+                enemy = '#' in name
+            texture = None
+            try:
+                from ui import avatar
+                if enemy:
+                    texture = avatar.enemy_texture(name)
+                else:
+                    look = self._hero_look(name)
+                    texture = avatar.character_texture(look.get('look') or {}, look.get('race') or '')
+            except Exception:
+                Logger.exception('EditorCanvas: figure sprite failed')
+            if len(cache) > 256:
+                cache.clear()
+            cache[name] = ('enemy' if enemy else 'player', texture)
+        return cache[name]
+
+    def _hero_look(self, name):
+        """Aussehen eines Helden aus der laufenden Sitzung oder Vorbereitung, falls bekannt."""
+        try:
+            from kivy.app import App
+            gm = getattr(App.get_running_app(), 'game_manager', None)
+            for hero in (gm.all_characters() if gm and hasattr(gm, 'all_characters') else []):
+                if getattr(hero, 'name', None) == name:
+                    from ui.avatar import look_of
+                    return {'look': look_of(hero), 'race': getattr(hero, 'race', '')}
+        except Exception:
+            pass
+        for key in ('offline_players', 'online_players'):
+            for hero in getattr(self.controller, '_preparation_party', {}).get(key, []) or []:
+                if isinstance(hero, dict) and hero.get('name') == name:
+                    return {'look': hero.get('appearance') or {}, 'race': hero.get('race') or ''}
+        return {}
 
     def _grid(self, art, x, top, u, r, c):
         if not art.get('grid') or u < 4:

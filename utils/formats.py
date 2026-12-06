@@ -200,6 +200,28 @@ def validate_character(data):
         out['appearance'] = normalize(look, race, out['character_id'])
     else:
         out['appearance'] = {}
+    out['temp_hp'] = _int(g('temp_hp', 0), 0, 1000, 'temp_hp')
+    out['active_effects'] = _active_effects(g('active_effects', []))
+    return out
+
+
+def _active_effects(value):
+    """Tränke u. Ä. auf Zeit: nur bekannte, begrenzte Wirkungen (siehe core/items.py)."""
+    from core.items import DAMAGE_TYPES
+    out = []
+    for raw in _list(value, 'active_effects', 20):
+        e = _dict(raw, 'active effect')
+        item = {'name': _str(e.get('name', 'Wirkung'), 'effect name', 1, 120),
+                'rounds': _int(e.get('rounds', 10), 0, 100000, 'effect rounds')}
+        if 'resist' in e:
+            item['resist'] = [t for t in _slist(e['resist'], 'effect resist', 13, 20) if t in DAMAGE_TYPES]
+        if 'set' in e:
+            item['set'] = {a: _int(v, 1, 30, 'effect set') for a, v in _dict(e['set'], 'effect set').items()
+                           if a in ABILITIES}
+        for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10)):
+            if key in e:
+                item[key] = _int(e[key], lo, hi, 'effect ' + key)
+        out.append(item)
     return out
 
 
@@ -238,8 +260,19 @@ def _tile(t):
         if not isinstance(mimic, bool):
             raise ValidationError('is_mimic must be bool')
         fur = {'type': _str(f.get('type'), 'furniture.type', 0, 120), 'is_mimic': mimic}
-    return {'type': ty, 'object': _opt_str(d.get('object'), 'object', 120), 'furniture': fur,
-            'trigger_message': _opt_str(d.get('trigger_message'), 'trigger_message')}
+        if f.get('contents') is not None:
+            # Inhalt von Truhen, Regalen und Beutehaufen (nur die Spielleitung sieht ihn)
+            from core.loot import normalize_contents
+            fur['contents'] = normalize_contents(_dict(f['contents'], 'furniture.contents'))
+    out = {'type': ty, 'object': _opt_str(d.get('object'), 'object', 120), 'furniture': fur,
+           'trigger_message': _opt_str(d.get('trigger_message'), 'trigger_message')}
+    style = d.get('style')
+    if style is not None:
+        # Unbekannte oder nicht zum Feldtyp passende Materialien fallen weg (Darstellung ohne Textur).
+        from core.tile_sprites import FLOOR_STYLES, WALL_STYLES
+        if isinstance(style, str) and style in (WALL_STYLES if ty == 'Wall' else FLOOR_STYLES):
+            out['style'] = style
+    return out
 
 
 def validate_attacks(value):
@@ -253,6 +286,13 @@ def validate_attacks(value):
         for key, lo, hi in [('to_hit', -100, 100), ('damage_modifier', -100, 100), ('range', 1, 1000)]:
             if key in a:
                 item[key] = _int(a[key], lo, hi, key)
+        from core.enemy import DAMAGE_TYPES, _special
+        if a.get('type') in DAMAGE_TYPES:
+            item['type'] = a['type']
+        rider = _special(dict(a['rider'], name='Zusatz')) if isinstance(a.get('rider'), dict) else None
+        if rider:
+            rider.pop('name', None)
+            item['rider'] = rider
         result.append(item)
     return result
 
@@ -333,12 +373,14 @@ def decode_map(data):
     if 'cartography_scale' in d:
         from utils.map_scale import validate_scale
         out['cartography_scale'] = validate_scale(d['cartography_scale'])
+    if d.get('look') in ('spiel', 'zeichnung'):
+        out['look'] = d['look']
     if 'region_context' in d:
         from utils.map_region_context import validate_context
         out['region_context'] = validate_context(d['region_context'], rows, cols)
     cnt = [0]
     for k, v in d.items():
-        if k not in out and k not in ('format', 'version'):
+        if k not in out and k not in ('format', 'version', 'look'):
             out[_str(k, 'key', 1, 120)] = _prim(v, 0, cnt)
     return out
 

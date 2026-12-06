@@ -44,7 +44,11 @@ def scale_title(map_data):
     if KEY not in map_data:
         return 'Maßstab festlegen …'
     w, h, unit = display_values(map_data[KEY])
-    return f'{w} × {h} {unit}'
+    size = field_size_m(map_data)
+    if size is None:
+        return f'{w} × {h} {unit}'
+    field = f'{size / 1000:.1f} km' if size >= 1000 else f'{size:.1f} m'
+    return f"{w} × {h} {unit} · 1 Feld = {field.replace('.', ',')}"
 
 
 def suggested_scale(parent, boundary, level):
@@ -58,6 +62,42 @@ def suggested_scale(parent, boundary, level):
             pass
     w, h, unit = DEFAULTS[level]
     return parse_scale(str(w), str(h), unit)
+
+
+# Kampfraster: Das Spiel rechnet Bewegung und Reichweiten in Feldern zu 5 Fuß (1,5 m).
+FIELD_M = 1.5
+MIN_FIELDS, MAX_FIELDS = 4, 100
+
+
+def combat_grid(scale):
+    """Zeilen und Spalten, bei denen ein Feld 1,5 m misst (begrenzt auf 4..100 Felder)."""
+    scale = validate_scale(scale)
+    def fields(metres):
+        return max(MIN_FIELDS, min(MAX_FIELDS, int(round(metres / FIELD_M))))
+    return fields(scale['height_m']), fields(scale['width_m'])
+
+
+def grid_for_level(scale, level):
+    """Innenräume sind Kampfkarten mit 1,5-m-Feldern; Welt, Region und Ort sind Zeichenflächen."""
+    return combat_grid(scale) if level == 'interior' else grid_for_scale(scale)
+
+
+def combat_scale(rows, cols):
+    """Maßstab, bei dem jedes Feld der Karte 1,5 m misst."""
+    return validate_scale({'width_m': cols * FIELD_M, 'height_m': rows * FIELD_M})
+
+
+def field_size_m(map_data):
+    """Kantenlänge eines Feldes in Metern laut Maßstab, sonst None."""
+    scale = (map_data or {}).get(KEY)
+    cols, rows = (map_data or {}).get('cols'), (map_data or {}).get('rows')
+    if not isinstance(scale, dict) or not cols or not rows:
+        return None
+    try:
+        scale = validate_scale(scale)
+    except ValueError:
+        return None
+    return (scale['width_m'] / cols + scale['height_m'] / rows) / 2.0
 
 
 def grid_for_scale(scale):

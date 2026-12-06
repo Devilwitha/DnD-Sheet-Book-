@@ -1,6 +1,7 @@
 """Karteneditor: Gegenstände platzieren und Raumvorlagen einsetzen (Mixin für MapEditorTools)."""
 from kivy.metrics import dp
 from kivy.uix.gridlayout import GridLayout
+from kivy.uix.label import Label
 
 from utils.map_templates import (CONTAINERS, GROUPS, ITEMS, TEMPLATES, apply_template, item_blocks, item_label,
                                  template, template_size)
@@ -40,8 +41,11 @@ class PlacementTools:
         labels = [t['label'] for t in TEMPLATES]
         self._template_spinner = spin(template(self.template_key)['label'], labels, self._choose_template)
         self._template_preview = TemplatePreview(size_hint_y=None, height=dp(150))
-        self._template_info = Factory.AtlasLabel(text='', size_hint_y=None, height=dp(58), font_size='12sp')
-        self._template_info.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)))
+        # Normales Label (nicht AtlasLabel, dessen text_size an size hängt): die Höhe folgt dem Text.
+        self._template_info = Label(text='', size_hint_y=None, height=dp(58), font_size='12sp',
+                                    color=(.72, .8, .81, 1), halign='left', valign='top')
+        self._template_info.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
+                                 texture_size=lambda w, s: setattr(w, 'height', max(dp(40), s[1] + dp(6))))
         template_hint = Factory.AtlasLabel(text='Auf die Karte tippen: Die Vorlage wird mittig eingesetzt. '
                                                 'Figuren bleiben stehen. „Rückgängig“ entfernt sie wieder.',
                                            size_hint_y=None, height=dp(62), font_size='12sp')
@@ -83,6 +87,8 @@ class PlacementTools:
         self._sync_mimic_button()
         if self.tool != 'items':
             self.set_tool('items')
+            if self.tool != 'items':  # nur auf Kampfkarten (Innenräume) erlaubt; Hinweis steht in der Statuszeile
+                return
         if kind == ERASE:
             self.status = 'Entfernen: Felder antippen oder überziehen, um Gegenstände zu entfernen.'
         else:

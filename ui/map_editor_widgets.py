@@ -1,12 +1,12 @@
 """Widgets des Karteneditors für Gegenstandspalette und Vorlagenvorschau."""
-from kivy.graphics import Color, Ellipse, Line, Rectangle, RoundedRectangle
+from kivy.graphics import Color, Line, RoundedRectangle
 from kivy.metrics import dp
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
 
-from ui.map_props import draw_prop, draw_mimic_hint
+from ui.map_props import draw_prop
 from utils.map_templates import CHARS, TEMPLATES, template, template_cells, template_size
 
 ERASE = '__erase__'
@@ -87,23 +87,23 @@ class TemplatePreview(Widget):
         ox = self.x + (self.width - unit * cols) / 2
         oy = self.y + (self.height - unit * rows) / 2
         enemies = template(self.key).get('enemies') or {}
+        tiles, figures = {}, []
+        for r, c, ch in template_cells(self.key, self.rotation):
+            kind = 'Wall' if ch == '#' else 'Door' if ch == '+' else 'Trigger' if ch == '!' else 'Floor'
+            item = CHARS.get(ch)
+            tiles[(r, c)] = {'type': kind, 'furniture': {'type': item, 'is_mimic': ch == 'm'} if item else None}
+            if ch in enemies:
+                figures.append((r, c, enemies[ch]))
+        from ui import tile_render
         with self.canvas:
-            Color(0.1, 0.12, 0.14, 1)
-            Rectangle(pos=(ox, oy), size=(unit * cols, unit * rows))
-            for r, c, ch in template_cells(self.key, self.rotation):
-                x, y = ox + c * unit, oy + (rows - 1 - r) * unit
-                if ch == '#':
-                    Color(0.2, 0.19, 0.25, 1)
-                elif ch == '+':
-                    Color(0.55, 0.36, 0.2, 1)
-                else:
-                    Color(0.36, 0.36, 0.42, 1)
-                Rectangle(pos=(x + 0.5, y + 0.5), size=(unit - 1, unit - 1))
-                kind = CHARS.get(ch)
-                if kind:
-                    draw_prop(kind, x, y, unit)
-                    if ch == 'm':
-                        draw_mimic_hint(x, y, unit)
-                elif ch in enemies:
-                    Color(0.9, 0.3, 0.32, 1)
-                    Ellipse(pos=(x + unit * 0.15, y + unit * 0.15), size=(unit * 0.7, unit * 0.7))
+            tile_render.draw_background(ox, oy, unit * cols, unit * rows)
+            # Wie auf der Spielkarte: Steinboden, Wände mit Kanten, Türen, Auslöser, Gegenstände, Gegner
+            tile_render.draw_tiles(tiles, rows, cols, lambda r, c: (ox + c * unit, oy + (rows - 1 - r) * unit),
+                                   unit, True, False, mimic_hint=True)
+            for r, c, name in figures:
+                try:
+                    from ui.avatar import enemy_texture
+                    texture = enemy_texture(name)
+                except Exception:
+                    texture = None
+                tile_render.draw_token(texture, 'enemy', ox + (c + 0.5) * unit, oy + (rows - 0.5 - r) * unit, unit)

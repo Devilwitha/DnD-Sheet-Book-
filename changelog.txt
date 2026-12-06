@@ -1,3 +1,23 @@
+0.12.0-local.1 (06.12.2026)
+- Update in der App stürzt nicht mehr ab: In 0.11 beendete sich die App direkt nach "Installieren", weil der Ladebalken des neuen Designs fehlerhaft war. Von 0.11.0 und 0.11.1 aus muss 0.12 deshalb einmalig von der Download-Seite installiert werden; danach klappt das Update wieder in der App.
+- Gegenstandskatalog aus dem SRD 5.1 auf Deutsch: 538 Waffen, Rüstungen, Ausrüstung, Werkzeuge, Tränke, Schriftrollen, Ringe, Zauberstäbe und wundersame Gegenstände, jeweils mit eigenem Pixel-Symbol, Seltenheit, Preis und Gewicht.
+- Charakterbogen: Gegenstände aus dem Katalog hinzufügen (Suche, Kategorie, Grundgegenstand bei "Waffe +1" und Ähnlichem) oder wie bisher eigene anlegen. Anlegen, Einstimmen (höchstens drei) und Benutzen per Knopf; Anzeige von RK-Aufschlüsselung, Traglast, temporären TP und laufenden Wirkungen.
+- Regeln für Ausrüstung: Rüstung, Schild und magische Boni bestimmen die RK; Zweihandwaffen und Schild schließen sich aus; zu schwere Rüstung oder Überladung kostet Bewegung; Ringe, Umhänge und Steine wirken erst eingestimmt.
+- Tränke heilen, geben Resistenzen, Riesenstärke oder Schnelligkeit für ihre Dauer; eine lange Rast füllt Ladungen auf.
+- Schadensarten im Kampf: Resistenz, Immunität und Anfälligkeit von Gegnern und Helden zählen; Zusatzschaden wie bei Flammenzunge oder Drachentöter, Gift an Gegnerangriffen, Rudeltaktik, temporäre TP fangen Schaden ab.
+- Gegner mit Odemwaffen und anderen Spezialangriffen setzen sie in der Gegner-KI ein (Kegel, Linie, Kugel; Aufladung mit W6); Trolle und andere regenerieren.
+- Gegenstandsaktionen in der Sitzung: Zauberstab der Feuerbälle, Halskette der Feuerbälle, Säure, Alchemistenfeuer, Heilerset, Stiefel der Schnelligkeit u. a. über den neuen Knopf "Gegenstand", für Spieler und DM.
+- Fraktionen: Kartenfiguren sind feindlich, verbündet oder neutral (Umschalter in der Gegnerliste). Verbündete kämpfen mit den Helden, Neutrale halten sich heraus; der Sieg zählt nur feindliche Gegner.
+- Beute: Besiegte Gegner lassen ihre Ausrüstung und Münzen als Beutehaufen fallen. Truhen, Regale, Schränke und Fässer enthalten passende Gegenstände; Spieler nehmen sie mit "Benutzen".
+- Karteneditor: Materialien für Böden (Stein, Holz, Fliesen, Marmor, Gras, Erde, Sand, Schnee, Wasser, Teppich u. a.) und Wände (Stein, Ziegel, Holz, Fels, Hecke, Palisade, Eis) als Pixel-Texturen.
+- Karteneditor: 31 neue Gegenstände, darunter Regal, Schrank, Schreibtisch, Bank, Hocker, runder Tisch, Kerzenständer, Säcke, Amboss, Schmiedeesse, Karren, Heuballen, Marktstand, Ziehbrunnen, Zelt, Zaun, Banner, Wandfackel, Grab, Tanne, toter Baum, Baumstumpf, Baumstamm, hohes Gras, Blumen, Pilze, Schilf, Pfütze, Stalagmit und Kristalle.
+- Karteneditor: Inhalt von Truhen und Regalen festlegen (Rechtsklick oder "Optionen" → "Inhalt bearbeiten"): Gegenstände aus dem Katalog, Münzen oder zufällige Beute nach Stufe. Ohne Festlegung füllt sich ein Behälter beim ersten Öffnen passend zur Gruppe.
+- Karteneditor-Verbesserungen für das Spiel: Startfelder der Helden, Prüfung vor dem Verlassen (unerreichbare Gegner, fehlende Startfelder) und Kampfraster im passenden Maßstab.
+- Karteneditor zeigt Karten wie die Sitzung: Steinboden, Wände mit Kanten, Holztüren, Auslöser, Gegenstände und Figuren mit ihren Sprites. Neue Kampfkarten haben den Steinboden des Spiels; unter "Karte …" lässt sich auf Pergament umschalten. Das Probe-Abenteuer und andere Karten ohne Zeichnung behalten nach dem Bearbeiten ihr Aussehen.
+- Werkzeug "Spielfelder" mit Formen und Vorschau: Raum aufziehen (Rand wird Wand, Inneres Boden, Türen bleiben), Rechteck füllen (z. B. alles mit Wand) und gerade Linie.
+- Neue Vorlage "Goblinhöhle (Probe-Abenteuer)": die ganze Karte des Probe-Abenteuers mit Gegnern, Startfeldern, Mimic-Truhe und Auslöser zum Weiterbauen. Vorlagen können jetzt Auslöser mit Meldung enthalten; der Auslöser-Dialog ist auf Deutsch.
+- Host und Spieler müssen gemeinsam aktualisieren: Das Netzwerkprotokoll steigt auf 8.
+
 0.11.1-local.1 (06.12.2026)
 - Changelog wieder lesbar: Der Text erscheint in kleinen Abschnitten statt als eine riesige Grafik, die Handys und manche Grafikkarten nur schwarz darstellen.
 - DM-Karte: Figuren lassen sich auch in der Kartenmitte antippen und bewegen, und die gezoomte Karte lässt sich überall verschieben. Der unsichtbare Hinweis "Noch keine Karte" fing dort alle Berührungen ab.

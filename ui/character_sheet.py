@@ -247,26 +247,140 @@ class CharacterSheet(Screen):
         self.sync_character()
 
     def update_inventory_display(self):
-        self.ids.inventory_layout.clear_widgets()
-        for index, item in enumerate(self.character.inventory):
-            item_row = BoxLayout(size_hint_y=None, height=dp(48), spacing=10)
-            text = f"{item['name']} ({item['quantity']})"
-            if 'healing' in item:
-                text += f" (Heilung: {item['healing']['count']}d{item['healing']['dice']})"
-            item_label = Label(text=text, halign='left', valign='middle')
+        """Inventar mit Symbolen, Regelzeile und Knöpfen für Anlegen, Einstimmen und Benutzen."""
+        from core import items
+        from core.item_data import ITEMS
+        from ui.item_picker import icon_widget, _escape
+        layout = self.ids.inventory_layout
+        layout.clear_widgets()
+        ch = self.character
+        client = self.is_client()
+        summary = Label(text=self.inventory_summary(), markup=True, halign='left', valign='top', size_hint_y=None,
+                        font_size='13sp')
+        summary.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
+                     texture_size=lambda w, v: setattr(w, 'height', v[1] + dp(8)))
+        layout.add_widget(summary)
+        for index, item in enumerate(ch.inventory):
+            if not isinstance(item, dict):
+                continue
+            info = items.resolve(item)
+            catalog = info['item'] or {}
+            item_row = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8))
+            item_row.add_widget(icon_widget(catalog or {'icon': info['icon']}, size=dp(40)))
+            color = items.RARITY_COLORS.get(catalog.get('rarity') or '', 'ffffff') if info['magic'] else 'ffffff'
+            badges = []
+            if item.get('equipped'):
+                badges.append('[color=3cc98a]ausgerüstet[/color]')
+            if item.get('attuned'):
+                badges.append('[color=b06ae8]eingestimmt[/color]')
+            title = f"[b][color={color}]{_escape(item['name'])}[/color][/b]"
+            if item.get('quantity', 1) != 1:
+                title += f" ×{item['quantity']}"
+            if 'healing' in item and not catalog:
+                title += f" (Heilung: {item['healing']['count']}W{item['healing']['dice']})"
+            rules_line = items.describe(item)
+            text = title + (' · ' + ' · '.join(badges) if badges else '')
+            if rules_line:
+                text += f"\n[size=12sp][color=a8b0b8]{_escape(rules_line)}[/color][/size]"
+            item_label = Label(text=text, markup=True, halign='left', valign='middle')
             item_label.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)))
             item_row.add_widget(item_label)
-            btn_box = BoxLayout(size_hint_x=None if self.is_client() else 0.5,
-                                width=dp(104) if self.is_client() else dp(160))
-            if 'healing' in item:
-                btn_box.add_widget(Button(text="Benutzen", on_press=partial(self.use_healing_item, index)))
-            if not self.is_client():
-                btn_box.add_widget(Button(text="-", on_press=partial(self.adjust_item_quantity, index, -1)))
-                btn_box.add_widget(Button(text="+", on_press=partial(self.adjust_item_quantity, index, 1)))
-            if btn_box.children:
+            btn_box = BoxLayout(size_hint_x=None, spacing=dp(4))
+            buttons = []
+            if info['slot']:
+                buttons.append(('Ablegen' if item.get('equipped') else 'Anlegen',
+                                partial(self.item_action, 'equip_item', index)))
+            if info['attune']:
+                buttons.append(('Lösen' if item.get('attuned') else 'Einstimmen',
+                                partial(self.item_action, 'attune_item', index)))
+            effects = info['effects']
+            if any(k in effects for k in ('heal', 'temp_hp', 'timed', 'learn', 'poison')):
+                if catalog:
+                    buttons.append(('Benutzen', partial(self.item_action, 'use_item', index)))
+                else:
+                    buttons.append(('Benutzen', partial(self.use_healing_item, index)))
+            if not client:
+                buttons.append(('−', partial(self.adjust_item_quantity, index, -1)))
+                buttons.append(('+', partial(self.adjust_item_quantity, index, 1)))
+                if catalog:
+                    buttons.append(('?', partial(self.show_item_details, index)))
+            elif catalog:
+                buttons.append(('?', partial(self.show_item_details, index)))
+            for label, action in buttons:
+                width = dp(40) if len(label) <= 1 else dp(98)
+                button = Button(text=label, size_hint_x=None, width=width, font_size='13sp')
+                button.bind(on_press=action)
+                btn_box.add_widget(button)
+            btn_box.width = sum(c.width for c in btn_box.children) + dp(4) * max(0, len(buttons) - 1)
+            if buttons:
                 item_row.add_widget(btn_box)
-            item_label.bind(texture_size=lambda w, v, row=item_row: setattr(row, 'height', max(dp(48), v[1] + dp(12))))
-            self.ids.inventory_layout.add_widget(item_row)
+            item_label.bind(texture_size=lambda w, v, row=item_row: setattr(row, 'height', max(dp(56), v[1] + dp(12))))
+            layout.add_widget(item_row)
+
+    def inventory_summary(self):
+        """RK-Aufschlüsselung, Traglast, Einstimmung, temporäre TP und laufende Wirkungen."""
+        from core import items
+        ch = self.character
+        ac, parts = items.armor_class(ch)
+        weight, capacity = items.carried_weight(ch), items.carrying_capacity(ch)
+        attuned = sum(1 for e in ch.inventory if isinstance(e, dict) and e.get('attuned'))
+        heavy = '[color=ef5b6b] – überladen![/color]' if weight > capacity else ''
+        fmt = lambda v: f'{v:.1f}'.replace('.', ',')
+        lines = [f"[b]RK {ac}[/b]: {', '.join(parts)}",
+                 f"Traglast: {fmt(weight)} / {fmt(capacity)} kg{heavy} · Einstimmung: {attuned}/{items.MAX_ATTUNED}"]
+        if getattr(ch, 'temp_hp', 0):
+            lines.append(f"Temporäre TP: {ch.temp_hp}")
+        effects = getattr(ch, 'active_effects', None) or []
+        if effects:
+            lines.append('Wirkungen: ' + ', '.join(
+                f"{e.get('name', 'Wirkung')} ({max(1, int(e.get('rounds', 0)) // 10)} min)" for e in effects))
+        if items.stealth_disadvantage(ch):
+            lines.append('Rüstung: Nachteil auf Heimlichkeit')
+        return '\n'.join(lines)
+
+    def item_action(self, action, index, instance=None):
+        """Anlegen, Einstimmen oder Benutzen; im Netzwerkspiel bestätigt der Host."""
+        if not self.character or not 0 <= index < len(self.character.inventory):
+            return
+        name = self.character.inventory[index].get('name')
+        if self.is_client():
+            App.get_running_app().request_character_action(action, index=index, name=name)
+            return
+        from core import items
+        handler = {'equip_item': items.equip, 'attune_item': items.attune, 'use_item': items.use}[action]
+        try:
+            message = handler(self.character, index)
+        except ValueError as exc:
+            self.show_popup('Gegenstand', str(exc))
+            return
+        self.character.refresh_item_effects()
+        self.update_sheet()
+        self.sync_character()
+        if action == 'use_item' or '(' in message:
+            self.show_popup('Gegenstand', message)
+
+    def show_item_details(self, index, instance=None):
+        from core import items
+        if not 0 <= index < len(self.character.inventory):
+            return
+        entry = self.character.inventory[index]
+        info = items.resolve(entry)
+        catalog = info['item'] or {}
+        lines = [f"[b]{entry['name']}[/b]", catalog.get('category', '')]
+        if catalog.get('rarity'):
+            lines.append(f"Seltenheit: {catalog['rarity']}" + (' · Einstimmung nötig' if info['attune'] else ''))
+        rules_line = items.describe(entry)
+        if rules_line:
+            lines.append(rules_line)
+        if catalog.get('cost'):
+            lines.append(f"Wert: {items.price_text(catalog['cost'])}")
+        if info['attune']:
+            reason = items.attune_requirement(self.character, info)
+            if reason:
+                lines.append(f'[color=ef5b6b]Einstimmung {reason}[/color]')
+        if catalog.get('desc'):
+            lines.append('\n' + catalog['desc'])
+        self.show_popup(entry['name'], '\n'.join(l for l in lines if l))
 
     def adjust_item_quantity(self, item_index, amount, instance):
         if not self.allow_dm_edit():
@@ -343,6 +457,20 @@ class CharacterSheet(Screen):
         popup.open()
 
     def show_add_item_popup(self):
+        """Gegenstand aus dem SRD-Katalog wählen (oder einen eigenen anlegen)."""
+        if not self.allow_dm_edit():
+            return
+        from core import items
+        from ui.item_picker import open_item_picker
+
+        def picked(entry):
+            items.add_to_inventory(self.character, entry)
+            self.character.refresh_item_effects()
+            self.update_sheet()
+            self.sync_character()
+        open_item_picker(picked, title='Gegenstand hinzufügen')
+
+    def show_custom_item_popup(self):
         if not self.allow_dm_edit():
             return
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)

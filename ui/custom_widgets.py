@@ -18,25 +18,14 @@ from kivy.metrics import dp, sp
 from kivy.properties import NumericProperty
 from kivy.uix.widget import Widget
 
-from ui import theme
+from ui import theme, tile_render
 
-FLOOR = (0.25, 0.25, 0.30)
-GROUT = (0.11, 0.11, 0.15)
-WALL = (0.17, 0.16, 0.22)
-WALL_TOP = (0.36, 0.34, 0.43)
-WALL_FRONT = (0.09, 0.09, 0.12)
-WOOD = (0.55, 0.36, 0.20)
-WOOD_DARK = (0.36, 0.22, 0.12)
 MIN_ZOOM, MAX_ZOOM = 1.0, 4.0
 FPS = 1 / 30.0
 
 
 def _clamp(value, low, high):
     return max(low, min(high, value))
-
-
-def _shade(rgb, amount):
-    return tuple(_clamp(v + amount, 0, 1) for v in rgb[:3])
 
 
 class MapGridWidget(Widget):
@@ -296,18 +285,22 @@ class MapGridWidget(Widget):
             PushMatrix()
             self._translate = Translate(ox, oy)
             self._scale = Scale(self.zoom, self.zoom, 1)
-            if artwork:
+            from utils.map_document import map_look
+            stone = map_look(self.map_data) == 'spiel'
+            region = self.map_data.get('region_context')
+            if artwork and not stone:
                 from ui.map_canvas import draw_artwork
-                draw_artwork(artwork, 0, rows * bs, bs, rows, cols, self._label_cache,
-                             self.map_data.get('region_context'))
+                draw_artwork(artwork, 0, rows * bs, bs, rows, cols, self._label_cache, region)
             else:
-                Color(*GROUT)
-                Rectangle(pos=(0, 0), size=(cols * bs, rows * bs))
-            for r in range(rows):
-                for c in range(cols):
-                    tile = tiles.get((r, c))
-                    if isinstance(tile, dict):
-                        self._draw_tile(tiles, tile, r, c, (c * bs, (rows - 1 - r) * bs), bs, bool(artwork))
+                tile_render.draw_background(0, 0, cols * bs, rows * bs)
+
+            def painted():
+                # Spieldarstellung: gemalte Elemente liegen über dem Steinboden, unter Wänden und Möbeln.
+                if artwork and stone:
+                    from ui.map_canvas import draw_artwork
+                    draw_artwork(artwork, 0, rows * bs, bs, rows, cols, self._label_cache, background=False)
+            tile_render.draw_tiles(tiles, rows, cols, lambda r, c: (c * bs, (rows - 1 - r) * bs), bs, stone,
+                                   bool(artwork) and not stone, between=painted)
             if artwork and artwork.get('grid'):
                 Color(0, 0, 0, 0.22)
                 for r in range(rows + 1):
@@ -322,46 +315,6 @@ class MapGridWidget(Widget):
         self._draw_dynamic()
         if self.current_turn_pos is not None or self.target_tiles:
             self._ensure_clock()
-
-    def _draw_tile(self, tiles, tile, r, c, origin, bs, artwork):
-        x, y = origin
-        kind = tile.get('type')
-        gap = max(1.0, bs * 0.045)
-        if kind == 'Wall':
-            Color(*(WALL + ((0.82,) if artwork else (1,))))
-            Rectangle(pos=(x, y), size=(bs, bs))
-            above = tiles.get((r - 1, c))
-            if not (isinstance(above, dict) and above.get('type') == 'Wall'):
-                Color(*WALL_TOP)
-                Rectangle(pos=(x, y + bs * 0.86), size=(bs, bs * 0.14))
-            below = tiles.get((r + 1, c))
-            if not (isinstance(below, dict) and below.get('type') == 'Wall'):
-                Color(*WALL_FRONT)
-                Rectangle(pos=(x, y), size=(bs, bs * 0.22))
-            return
-        if not artwork:
-            variation = ((r * 73856093) ^ (c * 19349663)) % 7
-            Color(*_shade(FLOOR, (variation - 3) * 0.012))
-            Rectangle(pos=(x + gap / 2, y + gap / 2), size=(bs - gap, bs - gap))
-        if kind == 'Door':
-            Color(*WOOD)
-            RoundedRectangle(pos=(x + bs * 0.12, y + bs * 0.06), size=(bs * 0.76, bs * 0.88), radius=[bs * 0.1])
-            Color(*WOOD_DARK)
-            for f in (0.37, 0.63):
-                Rectangle(pos=(x + bs * f - gap / 2, y + bs * 0.1), size=(gap, bs * 0.8))
-            Color(*theme.GOLD)
-            Ellipse(pos=(x + bs * 0.68, y + bs * 0.45), size=(bs * 0.1, bs * 0.1))
-        elif kind == 'Trigger':
-            Color(*theme.with_alpha(theme.GOLD, 0.65))
-            cx, cy, s = x + bs / 2, y + bs / 2, bs * 0.22
-            Line(points=[cx, cy + s, cx + s, cy, cx, cy - s, cx - s, cy], close=True, width=max(1, bs * 0.03))
-        furniture = tile.get('furniture')
-        if isinstance(furniture, dict):
-            self._draw_furniture(str(furniture.get('type') or ''), x, y, bs)
-
-    def _draw_furniture(self, kind, x, y, bs):
-        from ui.map_props import draw_prop
-        draw_prop(kind, x, y, bs)
 
     def _draw_highlights(self, rows, bs):
         soft = self.highlight_style == 'soft'
@@ -449,33 +402,25 @@ class MapGridWidget(Widget):
 
     def _draw_token(self, name, info, cx, cy, ts, active, selected, targeted, pulse):
         side = info.get('side')
-        ring = theme.PLAYER if side == 'player' else theme.ENEMY if side == 'enemy' else theme.NEUTRAL
         down = bool(info.get('down'))
-        d = ts * 0.8
         base_y = cy - ts * 0.06
-        Color(0, 0, 0, 0.35)
-        Ellipse(pos=(cx - d * 0.46, cy - ts * 0.47), size=(d * 0.92, d * 0.3))
+        tile_render.token_shadow(cx, cy, ts)
         if active:
             grow = ts * (0.46 + 0.05 * pulse)
             Color(*theme.with_alpha(theme.GOLD, 0.35 + 0.4 * pulse))
             Line(circle=(cx, base_y, grow), width=max(1.2, ts * 0.04))
-        Color(*ring[:3], 0.95)
-        Ellipse(pos=(cx - d / 2, base_y - d / 2), size=(d, d))
-        inner = d - max(2.0, ts * 0.09)
-        Color(*theme.color('SURFACE_HIGH'))
-        Ellipse(pos=(cx - inner / 2, base_y - inner / 2), size=(inner, inner))
+        base_y, d = tile_render.token_disc(cx, cy, ts, side)
         texture = self._texture_for(name, info)
         if texture is not None:
-            s = ts * 0.9
             if down:
+                s = ts * 0.9
                 Color(0.6, 0.6, 0.66, 0.85)
                 PushMatrix()
                 Rotate(angle=90, origin=(cx, base_y))
                 Rectangle(texture=texture, pos=(cx - s / 2, base_y - s / 2), size=(s, s))
                 PopMatrix()
             else:
-                Color(1, 1, 1, 1)
-                Rectangle(texture=texture, pos=(cx - s / 2, base_y - d / 2 + ts * 0.02), size=(s, s))
+                tile_render.token_sprite(texture, cx, base_y, d, ts)
         if selected:
             Color(*theme.color('ACCENT'))
             Line(circle=(cx, base_y, d / 2 + max(1.5, ts * 0.04)), width=max(1.4, ts * 0.035))

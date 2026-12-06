@@ -225,6 +225,8 @@ class DrawingTools:
             if g['tool'] == 'region':
                 self._finish_region(g)
                 return True
+            if g['tool'] == 'tile' and g.get('shape'):
+                self._apply_tile_shape(g)
             if g['rem']:
                 md.validate_artwork(self._art())
                 self._encode_check()  # Reject an unsavable gesture while undo can restore it.
@@ -327,11 +329,35 @@ class DrawingTools:
             return True
         placing = any(self._picked(self._w(n)) for n in
                       ('enemy_spinner', 'player_spinner', 'furniture_spinner'))
+        shape = self.tile_shape() if hasattr(self, 'tile_shape') else 'einzeln'
+        tt = str(getattr(self._w('tile_type_spinner'), 'text', '')).strip().lower()
+        if not placing and shape != 'einzeln' and tt in _PAINT:
+            # Raum, Rechteck oder Linie: erst beim Loslassen anwenden, bis dahin Vorschau
+            self._start('tile', x, y, placing=False, seen={rc}, shape=shape, cells=(rc, rc))
+            self.ids.map_canvas.refresh()
+            return True
         g = self._start('tile', x, y, placing=placing, seen={rc})
         self._mark(g)
         t = _Touch(x, y)
         self.on_tile_touch_down(rc[0], rc[1], t, t)
         return True
+
+    def _clamped_cell(self, x, y):
+        w, h = self._size()
+        return (int(min(max(0, math.floor(y)), max(0, (h or 1) - 1))),
+                int(min(max(0, math.floor(x)), max(0, (w or 1) - 1))))
+
+    def _apply_tile_shape(self, g):
+        from utils.map_shapes import SHAPES, apply_shape
+        tt = str(getattr(self._w('tile_type_spinner'), 'text', '')).strip()
+        kind = {'Boden': 'Floor', 'Wand': 'Wall', 'Tür': 'Door'}.get(tt, 'Floor')
+        wall_style, floor_style = self.shape_styles() if hasattr(self, 'shape_styles') else (None, None)
+        a, b = g['cells']
+        self._mark(g)
+        changed = apply_shape(self._m(), g['shape'], a, b, kind, wall_style, floor_style)
+        size = f'{abs(b[0] - a[0]) + 1} × {abs(b[1] - a[1]) + 1}'
+        label = SHAPES[g['shape']].split(': ', 1)[-1]
+        self.status = f'{label}: {size} Felder, {changed} geändert.' if changed else f'{label}: nichts geändert.'
 
     def _sel_down(self, t, x, y):
         r = max(.5, float(self.brush_width) / 2)
@@ -395,6 +421,13 @@ class DrawingTools:
                 g['area'].append([x, y])
                 g['last'] = (x, y)
             self.ids.map_canvas.refresh()
+            return True
+        if t == 'tile' and g.get('shape'):
+            rc = self._clamped_cell(x, y)
+            if rc != g['cells'][1]:
+                g['cells'] = (g['cells'][0], rc)
+                g['moved'] = True
+                self.ids.map_canvas.refresh()
             return True
         if t == 'tile':
             tt = str(getattr(self._w('tile_type_spinner'), 'text', '')).strip().lower()

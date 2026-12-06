@@ -40,6 +40,7 @@ CHILD_ROWS = 24
 CHILD_COLS = 32
 
 _WATER = '#8fa9b5'
+LOOKS = ('spiel', 'zeichnung')
 _PARCHMENT = '#e6d8b8'
 _ART_KEYS = {'version', 'background', 'grid', 'layers', 'elements'}
 _LAYER_KEYS = {'id', 'name', 'visible', 'locked'}
@@ -395,14 +396,29 @@ def _tile():
     return {'type': 'Floor', 'object': None, 'furniture': None, 'trigger_message': None}
 
 
+def map_look(map_data):
+    """Darstellung der Spielfelder: 'spiel' (Steinboden wie in der Sitzung) oder 'zeichnung' (Pergament).
+
+    Ohne Angabe: Karten ohne Zeichnung (z. B. das Probe-Abenteuer) sehen wie das Spiel aus, gezeichnete
+    Karten behalten ihr Pergament.
+    """
+    look = (map_data or {}).get('look')
+    if look in LOOKS:
+        return look
+    return 'zeichnung' if (map_data or {}).get('artwork') else 'spiel'
+
+
 def new_map(rows=24, cols=32, level='world'):
     _level(level)
     for v in (rows, cols):
         if not _is_int(v) or not 1 <= v <= MAX_DIM:
             raise ValueError(f'Kartengrösse muss 1..{MAX_DIM} sein')
-    return {'rows': rows, 'cols': cols,
+    data = {'rows': rows, 'cols': cols,
             'tiles': {(r, c): _tile() for r in range(rows) for c in range(cols)},
             'artwork': new_artwork(level)}
+    if level == 'interior':
+        data['look'] = 'spiel'  # Innenräume sind Kampfkarten: gleich wie im Spiel
+    return data
 
 
 def _normalize_map(m, level):
@@ -426,6 +442,11 @@ def _normalize_map(m, level):
         tile.update(t)
         tiles[k] = tile
     out['tiles'] = tiles
+    if out.get('look') not in LOOKS:
+        out.pop('look', None)
+        if out.get('artwork') is None:
+            # Eine Karte ohne Zeichnung bekommt gleich ein Pergament; sie soll trotzdem aussehen wie bisher.
+            out['look'] = 'spiel'
     if 'cartography_scale' in out:
         from utils.map_scale import validate_scale
         out['cartography_scale'] = validate_scale(out['cartography_scale'])

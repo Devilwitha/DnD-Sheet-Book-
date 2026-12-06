@@ -361,15 +361,409 @@ def _default(p):
     p.rrect(0.2, 0.2, 0.6, 0.6, 0.1)
 
 
+def _start(p):
+    """Startfeld der Helden: blauer Kreis mit Fahne (nur die Spielleitung sieht es)."""
+    blue = (0.30, 0.64, 1.0)
+    p.color(blue, 0.18)
+    p.circle(0.5, 0.5, 0.42)
+    p.color(blue, 0.95)
+    p.ring(0.5, 0.5, 0.4, 0.035)
+    p.color(_shade(WOOD, 0.1))
+    p.line([0.42, 0.24, 0.42, 0.78], 0.04)
+    p.color(blue)
+    p.tri([0.44, 0.78, 0.44, 0.52, 0.72, 0.65])
+
+
+# -- Weitere Möbel, Werkstatt, Lager und Natur ----------------------------------------------
+CLOTH = (0.72, 0.62, 0.42)
+PINE = (0.16, 0.40, 0.26)
+CRYSTAL = (0.56, 0.42, 0.92)
+
+
+def _shelf(p):
+    """Wandregal mit Flaschen, Töpfen und Bündeln."""
+    p.color(WOOD_DARK)
+    p.rect(0.06, 0.22, 0.88, 0.56)
+    p.color(WOOD_LIGHT)
+    for fy in (0.24, 0.48, 0.72):
+        p.rect(0.06, fy, 0.88, 0.05)
+    for fx, rgb in ((0.16, (0.35, 0.65, 0.45)), (0.3, (0.75, 0.3, 0.3)), (0.44, (0.4, 0.5, 0.85))):
+        p.color(rgb)
+        p.rrect(fx, 0.29, 0.09, 0.16, 0.03)
+    p.color(_shade(STONE, 0.1))
+    p.circle(0.68, 0.36, 0.07)
+    p.color(CLOTH)
+    p.rrect(0.2, 0.53, 0.2, 0.14, 0.04)
+    p.color((0.9, 0.85, 0.6))
+    p.rect(0.56, 0.53, 0.06, 0.15)
+    p.rect(0.66, 0.53, 0.06, 0.12)
+    p.color((0.75, 0.3, 0.3))
+    p.rect(0.76, 0.53, 0.06, 0.14)
+
+
+def _bench(p):
+    p.color(WOOD)
+    p.rrect(0.04, 0.36, 0.92, 0.28, 0.05)
+    p.color(_shade(WOOD, 0.12))
+    p.line([0.06, 0.5, 0.94, 0.5], 0.015)
+    p.color(WOOD_DARK)
+    for fx in (0.1, 0.84):
+        p.rect(fx, 0.34, 0.06, 0.32)
+
+
+def _wardrobe(p):
+    p.color(WOOD_DARK)
+    p.rrect(0.1, 0.16, 0.8, 0.68, 0.04)
+    p.color(WOOD)
+    p.rect(0.14, 0.2, 0.35, 0.6)
+    p.rect(0.51, 0.2, 0.35, 0.6)
+    p.color(GOLD)
+    p.circle(0.45, 0.5, 0.025)
+    p.circle(0.55, 0.5, 0.025)
+
+
+def _desk(p):
+    p.color(WOOD)
+    p.rrect(0.06, 0.24, 0.88, 0.52, 0.04)
+    p.color((0.94, 0.9, 0.78))
+    p.rect(0.18, 0.36, 0.26, 0.3)
+    p.color((0.3, 0.26, 0.24))
+    for fy in (0.42, 0.5, 0.58):
+        p.line([0.22, fy, 0.4, fy], 0.008)
+    p.color((0.12, 0.12, 0.16))
+    p.circle(0.66, 0.6, 0.05)
+    p.color((0.95, 0.95, 0.95))
+    p.line([0.66, 0.6, 0.8, 0.74], 0.012)
+    p.color((0.95, 0.88, 0.6))
+    p.rect(0.74, 0.32, 0.06, 0.12)
+    p.color(FIRE_IN)
+    p.circle(0.77, 0.47, 0.025)
+
+
+def _stool(p):
+    p.color(WOOD)
+    p.circle(0.5, 0.5, 0.2)
+    p.color(_shade(WOOD, 0.12))
+    p.ring(0.5, 0.5, 0.13, 0.015)
+
+
+def _round_table(p):
+    p.color(_shade(WOOD, 0.05))
+    p.circle(0.5, 0.5, 0.38)
+    p.color(_shade(WOOD, 0.16))
+    p.ring(0.5, 0.5, 0.32, 0.015)
+    p.color((0.85, 0.85, 0.8))
+    p.circle(0.42, 0.56, 0.07)
+    p.color(WOOD_DARK)
+    p.circle(0.6, 0.44, 0.05)
+
+
+def _candelabra(p):
+    p.color(GOLD)
+    p.circle(0.5, 0.5, 0.12)
+    p.line([0.24, 0.5, 0.76, 0.5], 0.03)
+    p.line([0.5, 0.24, 0.5, 0.76], 0.03)
+    for fx, fy in ((0.24, 0.5), (0.76, 0.5), (0.5, 0.24), (0.5, 0.76), (0.5, 0.5)):
+        p.color((0.96, 0.92, 0.8))
+        p.circle(fx, fy, 0.05)
+        p.color(FIRE_IN)
+        p.circle(fx, fy, 0.025)
+
+
+def _sack(p):
+    for fx, fy, r in ((0.36, 0.38, 0.2), (0.64, 0.4, 0.18), (0.5, 0.62, 0.18)):
+        p.color(_shade(CLOTH, -0.08))
+        p.circle(fx, fy, r)
+        p.color(CLOTH)
+        p.circle(fx - 0.03, fy + 0.03, r * 0.72)
+        p.color(_shade(CLOTH, -0.3))
+        p.circle(fx, fy + r * 0.75, 0.03)
+
+
+def _loot(p):
+    """Beutehaufen besiegter Gegner: Münzen, Beutel und eine Klinge."""
+    p.color((0, 0, 0), 0.25)
+    p.ellipse(0.14, 0.18, 0.72, 0.5)
+    p.color(CLOTH)
+    p.circle(0.38, 0.46, 0.15)
+    p.color(_shade(CLOTH, -0.3))
+    p.circle(0.38, 0.6, 0.03)
+    p.color(METAL)
+    p.line([0.5, 0.26, 0.84, 0.6], 0.035)
+    p.color(WOOD_DARK)
+    p.line([0.5, 0.26, 0.44, 0.2], 0.05)
+    for fx, fy in ((0.58, 0.44), (0.66, 0.36), (0.3, 0.26), (0.7, 0.24), (0.52, 0.56)):
+        p.color(_shade(GOLD, -0.18))
+        p.circle(fx, fy, 0.06)
+        p.color(GOLD)
+        p.circle(fx - 0.01, fy + 0.01, 0.045)
+
+
+def _anvil(p):
+    p.color(STONE_DARK)
+    p.rect(0.36, 0.16, 0.28, 0.3)
+    p.color((0.24, 0.24, 0.28))
+    p.rrect(0.18, 0.46, 0.56, 0.2, 0.04)
+    p.tri([0.74, 0.46, 0.74, 0.66, 0.9, 0.6])
+    p.color(_shade(METAL, -0.1))
+    p.rect(0.2, 0.6, 0.52, 0.05)
+
+
+def _forge(p):
+    p.color(STONE_DARK)
+    p.rrect(0.08, 0.12, 0.84, 0.76, 0.08)
+    p.color(STONE)
+    p.rrect(0.14, 0.18, 0.72, 0.64, 0.06)
+    p.color((0.2, 0.1, 0.06))
+    p.rect(0.24, 0.3, 0.52, 0.36)
+    p.color(FIRE)
+    p.rect(0.28, 0.34, 0.44, 0.28)
+    p.color(FIRE_IN)
+    for fx in (0.36, 0.5, 0.62):
+        p.circle(fx, 0.44, 0.05)
+
+
+def _cart(p):
+    p.color(WOOD_DARK)
+    p.line([0.5, 0.86, 0.5, 0.98], 0.04)
+    p.color(WOOD)
+    p.rect(0.2, 0.14, 0.6, 0.7)
+    p.color(WOOD_DARK)
+    p.frame(0.2, 0.14, 0.6, 0.7, 0.025)
+    for fy in (0.33, 0.52, 0.7):
+        p.line([0.2, fy, 0.8, fy], 0.012)
+    p.color((0.18, 0.14, 0.12))
+    for fx in (0.12, 0.8):
+        p.rect(fx, 0.3, 0.08, 0.26)
+
+
+def _hay(p):
+    p.color((0.78, 0.66, 0.3))
+    p.rrect(0.12, 0.2, 0.76, 0.6, 0.1)
+    p.color((0.9, 0.8, 0.42))
+    for fy in (0.32, 0.46, 0.6, 0.72):
+        p.line([0.16, fy, 0.84, fy + 0.02], 0.012)
+    p.color(WOOD_DARK)
+    p.line([0.38, 0.2, 0.38, 0.8], 0.02)
+    p.line([0.62, 0.2, 0.62, 0.8], 0.02)
+
+
+def _market_stall(p):
+    p.color(WOOD)
+    p.rect(0.06, 0.18, 0.88, 0.3)
+    for i in range(6):
+        p.color((0.85, 0.25, 0.25) if i % 2 == 0 else (0.95, 0.92, 0.85))
+        p.rect(0.04 + i * 0.153, 0.5, 0.153, 0.42)
+    p.color((0.4, 0.7, 0.3))
+    p.circle(0.24, 0.32, 0.07)
+    p.color((0.9, 0.55, 0.2))
+    p.circle(0.44, 0.32, 0.07)
+    p.color((0.8, 0.2, 0.25))
+    p.circle(0.64, 0.32, 0.07)
+
+
+def _banner(p):
+    p.color(WOOD_DARK)
+    p.line([0.2, 0.86, 0.8, 0.86], 0.04)
+    p.color(RED)
+    p.rect(0.3, 0.26, 0.4, 0.58)
+    p.tri([0.3, 0.26, 0.5, 0.26, 0.3, 0.12])
+    p.tri([0.5, 0.26, 0.7, 0.26, 0.7, 0.12])
+    p.color(GOLD)
+    p.circle(0.5, 0.58, 0.1)
+    p.frame(0.33, 0.3, 0.34, 0.52, 0.015)
+
+
+def _wall_torch(p):
+    p.color(METAL)
+    p.rect(0.42, 0.74, 0.16, 0.08)
+    p.color(WOOD_DARK)
+    p.line([0.5, 0.3, 0.5, 0.74], 0.05)
+    _flame(p, 0.5, 0.26, 0.11)
+    Color(1.0, 0.75, 0.3, 0.12)
+    p.circle(0.5, 0.3, 0.46)
+
+
+def _tent(p):
+    p.color(_shade(CLOTH, -0.15))
+    p.tri([0.06, 0.12, 0.94, 0.12, 0.5, 0.92])
+    p.color(CLOTH)
+    p.tri([0.5, 0.12, 0.94, 0.12, 0.5, 0.92])
+    p.color((0.2, 0.15, 0.1))
+    p.tri([0.42, 0.12, 0.58, 0.12, 0.5, 0.4])
+    p.color(WOOD_DARK)
+    p.line([0.5, 0.92, 0.5, 0.98], 0.03)
+
+
+def _grave(p):
+    p.color((0.32, 0.24, 0.16))
+    p.rrect(0.24, 0.1, 0.52, 0.5, 0.06)
+    p.color(STONE_DARK)
+    p.rrect(0.28, 0.58, 0.44, 0.34, 0.16)
+    p.color(STONE)
+    p.rrect(0.32, 0.62, 0.36, 0.26, 0.14)
+    p.color(STONE_DARK)
+    p.line([0.5, 0.66, 0.5, 0.84], 0.02)
+    p.line([0.43, 0.77, 0.57, 0.77], 0.02)
+
+
+def _pine(p):
+    Color(0, 0, 0, 0.25)
+    p.circle(0.54, 0.44, 0.4)
+    for r, shade in ((0.44, -0.06), (0.32, 0.0), (0.2, 0.08)):
+        p.color(_shade(PINE, shade))
+        p.tri([0.5 - r, 0.5 - r * 0.7, 0.5 + r, 0.5 - r * 0.7, 0.5, 0.5 + r * 1.05])
+    p.color(_shade(PINE, 0.18))
+    p.circle(0.5, 0.56, 0.04)
+
+
+def _dead_tree(p):
+    Color(0, 0, 0, 0.2)
+    p.circle(0.54, 0.44, 0.3)
+    p.color((0.36, 0.3, 0.26))
+    p.circle(0.5, 0.5, 0.1)
+    for pts in ([0.5, 0.5, 0.14, 0.8], [0.5, 0.5, 0.86, 0.76], [0.5, 0.5, 0.8, 0.18], [0.5, 0.5, 0.2, 0.2],
+                [0.3, 0.68, 0.36, 0.92], [0.7, 0.66, 0.94, 0.56]):
+        p.line(pts, 0.03)
+
+
+def _stump(p):
+    p.color(WOOD_DARK)
+    p.circle(0.5, 0.48, 0.26)
+    p.color(WOOD_LIGHT)
+    p.circle(0.5, 0.48, 0.2)
+    p.color(WOOD)
+    p.ring(0.5, 0.48, 0.12, 0.012)
+    p.ring(0.5, 0.48, 0.06, 0.012)
+    p.color(LEAF)
+    p.circle(0.74, 0.32, 0.06)
+
+
+def _flowers(p):
+    p.color(LEAF, 0.9)
+    for fx, fy in ((0.24, 0.3), (0.5, 0.22), (0.76, 0.34), (0.34, 0.62), (0.64, 0.7), (0.5, 0.46)):
+        p.circle(fx, fy, 0.07)
+    for (fx, fy), rgb in zip(((0.26, 0.34), (0.52, 0.26), (0.74, 0.38), (0.36, 0.66), (0.62, 0.74), (0.5, 0.5)),
+                             ((0.95, 0.85, 0.3), (0.9, 0.35, 0.45), (0.95, 0.95, 0.95), (0.7, 0.45, 0.9),
+                              (0.95, 0.6, 0.25), (0.9, 0.35, 0.45))):
+        p.color(rgb)
+        p.circle(fx, fy, 0.045)
+
+
+def _tall_grass(p):
+    for i, fx in enumerate((0.14, 0.24, 0.34, 0.44, 0.54, 0.64, 0.74, 0.84)):
+        p.color(_shade(LEAF, 0.12 if i % 2 else 0.0), 0.95)
+        lean = 0.06 if i % 3 else -0.06
+        p.line([fx, 0.14 + (i % 2) * 0.1, fx + lean, 0.78 - (i % 3) * 0.08], 0.025)
+        p.line([fx + 0.03, 0.2, fx - lean, 0.62], 0.02)
+
+
+def _mushrooms(p):
+    for fx, fy, r, rgb in ((0.34, 0.38, 0.14, (0.8, 0.22, 0.2)), (0.64, 0.56, 0.11, (0.85, 0.6, 0.3)),
+                           (0.6, 0.28, 0.08, (0.8, 0.22, 0.2))):
+        p.color((0.92, 0.88, 0.78))
+        p.rect(fx - r * 0.3, fy - r * 1.1, r * 0.6, r)
+        p.color(rgb)
+        p.circle(fx, fy, r)
+        p.color((0.98, 0.96, 0.9))
+        p.circle(fx - r * 0.35, fy + r * 0.25, r * 0.2)
+        p.circle(fx + r * 0.3, fy - r * 0.1, r * 0.16)
+
+
+def _log(p):
+    p.color(WOOD_DARK)
+    p.rrect(0.06, 0.34, 0.84, 0.32, 0.16)
+    p.color(WOOD)
+    p.line([0.12, 0.44, 0.82, 0.44], 0.012)
+    p.line([0.16, 0.56, 0.76, 0.56], 0.012)
+    p.color(WOOD_LIGHT)
+    p.ellipse(0.8, 0.34, 0.14, 0.32)
+    p.color(WOOD)
+    p.ellipse(0.835, 0.42, 0.07, 0.16)
+
+
+def _reeds(p):
+    p.color(WATER, 0.35)
+    p.ellipse(0.08, 0.08, 0.84, 0.5)
+    for i, fx in enumerate((0.2, 0.32, 0.44, 0.56, 0.68, 0.8)):
+        p.color((0.42, 0.56, 0.28))
+        p.line([fx, 0.22, fx + (0.04 if i % 2 else -0.03), 0.86 - (i % 3) * 0.08], 0.022)
+        p.color((0.45, 0.3, 0.18))
+        p.rrect(fx - 0.025 + (0.04 if i % 2 else -0.03), 0.66 - (i % 3) * 0.08, 0.05, 0.14, 0.025)
+
+
+def _stalagmite(p):
+    p.color(STONE_DARK)
+    p.circle(0.5, 0.36, 0.26)
+    p.tri([0.26, 0.34, 0.74, 0.34, 0.5, 0.92])
+    p.color(STONE)
+    p.tri([0.36, 0.34, 0.6, 0.34, 0.48, 0.82])
+    p.color(_shade(STONE_DARK, -0.05))
+    p.circle(0.24, 0.24, 0.1)
+    p.circle(0.76, 0.22, 0.08)
+
+
+def _crystals(p):
+    p.color(STONE_DARK)
+    p.ellipse(0.18, 0.14, 0.64, 0.26)
+    for x0, w, h, shade in ((0.24, 0.16, 0.5, -0.1), (0.4, 0.2, 0.7, 0.05), (0.58, 0.16, 0.46, -0.04)):
+        p.color(_shade(CRYSTAL, shade))
+        p.tri([x0, 0.26, x0 + w, 0.26, x0 + w / 2, 0.26 + h])
+        p.color(_shade(CRYSTAL, shade + 0.25), 0.8)
+        p.tri([x0 + w / 2, 0.26, x0 + w, 0.26, x0 + w / 2, 0.26 + h])
+    Color(0.7, 0.55, 1.0, 0.14)
+    p.circle(0.5, 0.5, 0.46)
+
+
+def _fence(p):
+    p.color(WOOD_DARK)
+    p.rect(0.0, 0.42, 1.0, 0.06)
+    p.rect(0.0, 0.62, 1.0, 0.06)
+    p.color(WOOD)
+    for fx in (0.08, 0.5, 0.92):
+        p.rect(fx - 0.05, 0.3, 0.1, 0.5)
+        p.tri([fx - 0.05, 0.8, fx + 0.05, 0.8, fx, 0.88])
+
+
+def _puddle(p):
+    p.color(WATER, 0.55)
+    p.ellipse(0.16, 0.2, 0.68, 0.48)
+    p.ellipse(0.4, 0.5, 0.36, 0.28)
+    p.color((0.85, 0.95, 1.0), 0.6)
+    p.line([0.3, 0.44, 0.44, 0.48], 0.012)
+
+
+def _well(p):
+    p.color(STONE_DARK)
+    p.circle(0.5, 0.5, 0.38)
+    p.color(STONE)
+    p.ring(0.5, 0.5, 0.32, 0.05)
+    p.color((0.05, 0.08, 0.14))
+    p.circle(0.5, 0.5, 0.24)
+    p.color(WOOD_DARK)
+    p.line([0.1, 0.5, 0.9, 0.5], 0.035)
+    p.color(WOOD)
+    p.rect(0.44, 0.44, 0.12, 0.12)
+
+
 DRAW = {
     'table': _table, 'chair': _chair, 'bed': _bed, 'bookcase': _bookcase, 'counter': _counter,
     'throne': _throne, 'rug': _rug, 'chest': _chest, 'crate': _crate, 'barrel': _barrel,
     'sarcophagus': _sarcophagus, 'altar': _altar, 'statue': _statue, 'pillar': _pillar, 'brazier': _brazier,
     'fountain': _fountain, 'weapon_rack': _weapon_rack, 'cauldron': _cauldron, 'cage': _cage,
     'campfire': _campfire, 'tree': _tree, 'rock': _rock, 'bush': _bush, 'stairs': _stairs, 'lever': _lever,
-    'bones': _bones, 'trap': _trap, 'trap_sprung': lambda p: _trap(p, sprung=True),
+    'bones': _bones, 'trap': _trap, 'trap_sprung': lambda p: _trap(p, sprung=True), 'start': _start,
+    'shelf': _shelf, 'bench': _bench, 'wardrobe': _wardrobe, 'desk': _desk, 'stool': _stool,
+    'round_table': _round_table, 'candelabra': _candelabra, 'sack': _sack, 'loot': _loot, 'anvil': _anvil,
+    'forge': _forge, 'cart': _cart, 'hay': _hay, 'market_stall': _market_stall, 'banner': _banner,
+    'wall_torch': _wall_torch, 'tent': _tent, 'grave': _grave, 'pine': _pine, 'dead_tree': _dead_tree,
+    'stump': _stump, 'flowers': _flowers, 'tall_grass': _tall_grass, 'mushrooms': _mushrooms, 'log': _log,
+    'reeds': _reeds, 'stalagmite': _stalagmite, 'crystals': _crystals, 'fence': _fence, 'puddle': _puddle,
+    'well': _well,
 }
-_NO_SHADOW = ('rug', 'stairs', 'trap', 'trap_sprung', 'bones', 'bush', 'tree', 'counter', 'pillar', 'fountain')
+_NO_SHADOW = ('rug', 'stairs', 'trap', 'trap_sprung', 'start', 'bones', 'bush', 'tree', 'counter', 'pillar', 'fountain',
+              'loot', 'pine', 'dead_tree', 'flowers', 'tall_grass', 'mushrooms', 'reeds', 'puddle', 'wall_torch',
+              'crystals', 'fence', 'well', 'sack', 'stool', 'candelabra')
 
 
 def draw_prop(kind, x, y, size):

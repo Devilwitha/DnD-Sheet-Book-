@@ -17,14 +17,39 @@ def apply_character_action(character, action, args):
     if not isinstance(args, dict):
         raise ValueError('Ungültige Aktion.')
     changed = copy.deepcopy(character)
+    if action in ('equip_item', 'attune_item', 'use_item'):
+        from core import items
+        index = args.get('index')
+        if type(index) is not int:
+            raise ValueError('Gegenstand nicht mehr vorhanden.')
+        expected = args.get('name')
+        inv = changed.inventory
+        if isinstance(expected, str) and (not 0 <= index < len(inv) or inv[index].get('name') != expected):
+            raise ValueError('Das Inventar hat sich geändert. Bitte erneut versuchen.')
+        handler = {'equip_item': items.equip, 'attune_item': items.attune, 'use_item': items.use}[action]
+        message = handler(changed, index)
+        changed.refresh_item_effects()
+        return changed, message
     if action == 'equip_weapon':
         weapon = args.get('weapon')
         owned = {i['name'] for i in changed.inventory if i.get('quantity', 1) > 0}
         owned.update(changed.equipment)
         owned.update(('Unbewaffneter Schlag', changed.equipped_weapon))
-        if not isinstance(weapon, str) or weapon not in WEAPON_DATA or weapon not in owned:
+        from core import items
+        catalog_weapon = isinstance(weapon, str) and any(
+            e.get('name') == weapon and items.resolve(e)['weapon'] for e in changed.inventory)
+        if not isinstance(weapon, str) or (weapon not in WEAPON_DATA and not catalog_weapon) or weapon not in owned:
             raise ValueError('Diese Waffe ist nicht im Inventar des DM-Spielstands.')
-        changed.equipped_weapon = weapon
+        if catalog_weapon:
+            index = next(i for i, e in enumerate(changed.inventory) if e.get('name') == weapon)
+            if not changed.inventory[index].get('equipped'):
+                items.equip(changed, index)
+        else:
+            for entry in changed.inventory:
+                if entry.get('equipped') and items.resolve(entry)['slot'] == 'waffe':
+                    entry.pop('equipped', None)
+            changed.equipped_weapon = weapon
+        changed.refresh_item_effects()
         message = f'{changed.name} rüstet {weapon} aus.'
     elif action == 'healing_item':
         index = args.get('index')

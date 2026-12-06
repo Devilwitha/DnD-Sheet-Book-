@@ -47,6 +47,7 @@ INFO = _hex('4da3ff')
 PLAYER = _hex('4da3ff')
 ENEMY = _hex('ef5b6b')
 NEUTRAL = _hex('c9a46a')
+ALLY = _hex('3cc98a')
 
 # Aktuelle Schemafarben (werden von apply() gesetzt)
 BG_TOP = BG_BOTTOM = SURFACE = SURFACE_HIGH = BUTTON = ACCENT = FIELD = FIELD_EDGE = MUTED = None

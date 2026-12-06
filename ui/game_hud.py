@@ -14,7 +14,7 @@ from ui.avatar import AvatarView
 
 def side_color(info):
     side = (info or {}).get('side')
-    return theme.PLAYER if side == 'player' else theme.ENEMY if side == 'enemy' else theme.NEUTRAL
+    return theme.PLAYER if side == 'player' else theme.ENEMY if side == 'enemy' else theme.ALLY if side == 'ally' else theme.NEUTRAL
 
 
 def avatar_kwargs(name, info):

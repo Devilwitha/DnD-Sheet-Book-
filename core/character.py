@@ -46,6 +46,8 @@ class Character:
         self.selected_languages = []
         self.half_elf_bonuses = {}
         self.death_saves = {'successes': 0, 'failures': 0}
+        self.temp_hp = 0
+        self.active_effects = []  # Tränke u. Ä. auf Zeit (core/items.py)
         self.initialization_complete = False
 
     def initialize_character(self):
@@ -77,6 +79,10 @@ class Character:
                 self.abilities[ability] += 1
         speed_in_meters = race_info.get('speed', 9)
         self.speed = int(speed_in_meters / 1.5)
+        # Gegenstände: Attributswerte (z. B. Gürtel der Riesenstärke) und Bewegung (Rüstung, Traglast, Stiefel)
+        from core import items
+        self.abilities = items.adjust_abilities(self, self.abilities)
+        self.speed = items.adjust_speed(self, self.speed)[0]
 
     def collect_proficiencies_and_languages(self):
         """Collects proficiencies and languages from race, class and stored choices."""
@@ -118,7 +124,11 @@ class Character:
         # Man erhält die Hälfte der maximalen Trefferwürfel zurück (mindestens 1)
         recovered_dice = max(1, self.max_hit_dice // 2)
         self.hit_dice = min(self.max_hit_dice, self.hit_dice + recovered_dice)
-        # Hier könnten weitere Dinge zurückgesetzt werden, z.B. bestimmte Klassen-Features
+        # Ladungen magischer Gegenstände auffüllen; Tränke auf Zeit und temporäre TP enden
+        from core import items
+        items.long_rest(self)
+        self.refresh_item_effects()
+        self.hit_points = self.max_hit_points
 
     def short_rest(self, dice_to_spend):
         """Führt eine kurze Rast aus und gibt die Menge der geheilten HP zurück."""
@@ -233,22 +243,9 @@ class Character:
         return (self.level - 1) // 4 + 2
 
     def calculate_armor_class(self):
-        dex_modifier = (self.abilities['Geschicklichkeit'] - 10) // 2
-        ac = 10 + dex_modifier
-        # Unarmored Defense (equipment values are additive AC bonuses)
-        armor_words = ('rüstung', 'armor', 'ketten', 'leder', 'platten', 'brustpanzer', 'schienen', 'schuppen')
-        armored = any(any(word in item.casefold() for word in armor_words) for item in self.equipment)
-        shield = any('schild' in item.casefold() or 'shield' in item.casefold() for item in self.equipment)
-        if not armored and self.char_class in ('Barbar', 'Barbarian'):
-            ac += (self.abilities['Konstitution'] - 10) // 2
-        elif not armored and not shield and self.char_class in ('Mönch', 'Monk'):
-            ac += (self.abilities['Weisheit'] - 10) // 2
-        for item, bonus in (self.equipment or {}).items():
-            try:
-                ac += int(bonus)
-            except (TypeError, ValueError):
-                continue
-        self.armor_class = ac
+        """RK aus Rüstung, Schild, magischen Gegenständen, Ungerüsteter Verteidigung und älteren RK-Boni."""
+        from core import items
+        self.armor_class = items.armor_class(self)[0]
 
     def to_dict(self):
         """Serializes the character object to a dictionary."""
@@ -295,6 +292,8 @@ class Character:
             'attack_bonus': getattr(self, 'attack_bonus', 0),
             'proficiency': getattr(self, 'proficiency', 0),
             'appearance': dict(getattr(self, 'appearance', None) or {}),
+            'temp_hp': int(getattr(self, 'temp_hp', 0) or 0),
+            'active_effects': copy.deepcopy(getattr(self, 'active_effects', None) or []),
         }
 
     @classmethod
@@ -313,7 +312,7 @@ class Character:
             'ideals', 'bonds', 'flaws', 'features', 'proficiencies', 'languages', 'spells',
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
-            'death_saves', 'appearance',
+            'death_saves', 'appearance', 'temp_hp', 'active_effects',
         ]
         for key in fields:
             if key in data:
@@ -328,6 +327,20 @@ class Character:
     def _death_save_state(self):
         from core.rules import death_save_state  # lazy import avoids import cycle
         return death_save_state(self)
+
+    def refresh_item_effects(self):
+        """Nach Ausrüsten, Einstimmen oder Tränken: Attribute, Bewegung, Initiative und RK neu berechnen.
+
+        Ändert sich die Konstitution (z. B. Amulett der Gesundheit), ändern sich die maximalen TP mit.
+        """
+        old_mod = (self.abilities.get('Konstitution', 10) - 10) // 2
+        self.update_race_bonuses_and_speed()
+        delta = ((self.abilities.get('Konstitution', 10) - 10) // 2 - old_mod) * self.level
+        if delta and self.max_hit_points > 0:
+            self.max_hit_points = max(1, self.max_hit_points + delta)
+            self.hit_points = max(0, min(self.max_hit_points, self.hit_points + delta))
+        self.calculate_initiative()
+        self.calculate_armor_class()
 
     def recalculate_derived(self):
         """Recalculates derived values while preserving HP, resources, choices and inventory."""

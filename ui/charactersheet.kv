@@ -246,12 +246,18 @@
                             spacing: 5
                             size_hint_y: None
                             height: self.minimum_height
-                        Button:
-                            text: "Item hinzufügen"
-                            disabled: root.client_mode
-                            on_press: root.show_add_item_popup()
+                        BoxLayout:
                             size_hint_y: None
                             height: dp(48)
+                            spacing: dp(6)
+                            Button:
+                                text: "Gegenstand aus Katalog"
+                                disabled: root.client_mode
+                                on_press: root.show_add_item_popup()
+                            Button:
+                                text: "Eigener Gegenstand"
+                                disabled: root.client_mode
+                                on_press: root.show_custom_item_popup()
 
                         Label:
                             text: "Ausrüstung"

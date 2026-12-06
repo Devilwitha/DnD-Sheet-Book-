@@ -176,7 +176,7 @@
             rgba: theme.accent(1, theme.palette.revision)
         RoundedRectangle:
             pos: self.x, self.center_y - dp(5)
-            size: (max(dp(10), self.width * self.value_normalized) if self.value > self.min else 0), dp(10)
+            size: (max(dp(10), self.width * self.value_normalized) if self.value > 0 else 0), dp(10)
             radius: [dp(5)]
 
 <ScrollView>:

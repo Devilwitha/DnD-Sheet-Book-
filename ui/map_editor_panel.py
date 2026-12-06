@@ -134,15 +134,19 @@ class EditorPanel:
 
         # Spielfelder
         # Normales Label (nicht AtlasLabel, dessen text_size an size hängt): die Höhe folgt dem Text.
-        hint = Label(text='Wände: Typ "Wand" wählen, dann Felder antippen oder ziehen. '
-                          'Wände blockieren Bewegung. Mehr Gegenstände und ganze Räume: '
+        hint = Label(text='Typ wählen und Felder antippen oder ziehen. „Raum“ zieht einen Raum mit Wänden auf, '
+                          '„Rechteck füllen“ füllt eine Fläche (z. B. alles mit Wand). Möbel und ganze Räume: '
                           'Werkzeuge „Gegenstände“ und „Vorlagen“.', size_hint_y=None, height=dp(96),
                      font_size='13sp', color=(.72, .8, .81, 1), halign='left', valign='middle')
         hint.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
                   texture_size=lambda w, s: setattr(w, 'height', max(dp(40), s[1] + dp(8))))
         tile_type = spin('Boden', ['Boden', 'Wand', 'Tür', 'Auslöser', 'Optionen'],
                          lambda _: self.choose_tile_type(), 'tile_type_spinner')
-        tile_widgets = [hint, tile_type]
+        from ui.map_editor_materials import style_values
+        material = spin('Material: Standard', style_values('Boden'), self.choose_tile_style, 'tile_style_spinner')
+        from utils.map_shapes import SHAPES, SINGLE
+        shape = spin(SHAPES[SINGLE], list(SHAPES.values()), self.choose_tile_shape, 'tile_shape_spinner')
+        tile_widgets = [hint, tile_type, shape, material]
         for id_, title in (('player_spinner', 'Spieler (in einer Sitzung)'), ('enemy_spinner', 'Gegner platzieren'),
                            ('furniture_spinner', 'Möbel platzieren (blockieren)')):
             tile_widgets += [head(title), spin('None', ['None'], lambda v, k=id_: self.choose_placement(k, v), id_)]
@@ -177,8 +181,10 @@ class EditorPanel:
         rows_in = Label(text='24', font_size='16sp')
         cols_in = Label(text='32', font_size='16sp')
         self.ids.rows_input, self.ids.cols_input = rows_in, cols_in
+        self._look_button = btn(self.look_title(), self.toggle_look)
         settings_widgets = [
             scale_button,
+            self._look_button,
             btn('Karte umbenennen', self.rename_map),
             btn('Speichern unter …', self.save_as),
             btn('Hintergrund färben', self.set_background),

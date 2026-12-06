@@ -83,7 +83,8 @@ def saving_throw_bonus(character, ability):
     bonus = ability_modifier(character, ability)
     if ability in saving_throw_proficiencies(character):
         bonus += proficiency_bonus(character.level)
-    return bonus
+    from core.items import save_bonus  # Ring/Umhang des Schutzes, Glücksstein …
+    return bonus + save_bonus(character)
 
 
 def skill_proficient(character, skill):
@@ -95,7 +96,8 @@ def skill_bonus(character, skill):
     bonus = ability_modifier(character, ability)
     if skill_proficient(character, skill):
         bonus += proficiency_bonus(character.level)
-    return bonus
+    from core.items import check_bonus  # Glücksstein
+    return bonus + check_bonus(character)
 
 
 def passive_perception(character):
@@ -123,8 +125,25 @@ def spell_attack_bonus(character):
 
 # -- Waffen -------------------------------------------------------------------
 def weapon_profile(character, weapon_name=None):
-    """Angriffsbonus, Schaden und Reichweite der Waffe für diesen Charakter."""
+    """Angriffsbonus, Schaden und Reichweite der Waffe für diesen Charakter.
+
+    Waffen aus dem Gegenstandskatalog (core/items.py) bringen Eigenschaften wie Vielseitig, Finesse,
+    Wurfweite, Schadensart, Übung und magische Boni mit; ältere Namen fallen auf weapons.json zurück.
+    """
+    from core import items
+    inventory = [e for e in (getattr(character, 'inventory', None) or []) if isinstance(e, dict)]
+    if weapon_name is None:
+        profile = items.weapon_profile(character)
+        if profile:
+            return profile
+    else:
+        for entry in inventory:
+            if entry.get('name') == weapon_name and items.resolve(entry)['weapon']:
+                return items.weapon_profile(character, entry)
     name = weapon_name or getattr(character, 'equipped_weapon', None) or 'Unbewaffneter Schlag'
+    catalog = items.lookup(name)
+    if catalog and catalog.get('weapon'):
+        return items.weapon_profile(character, {'name': name, 'item': name, 'quantity': 1, 'equipped': True})
     if name not in WEAPON_DATA:
         name = 'Unbewaffneter Schlag'
     info = WEAPON_DATA.get(name) or {'damage': '1', 'ability': 'Stärke'}
@@ -144,6 +163,8 @@ def weapon_profile(character, weapon_name=None):
         'to_hit': mod + proficiency_bonus(getattr(character, 'level', 1)),
         'range': max(1, reach),
         'finesse': name in FINESSE_WEAPONS,
+        'type': 'Wucht' if name == 'Unbewaffneter Schlag' else '',
+        'magical': False,
     }
 
 

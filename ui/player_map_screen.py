@@ -93,7 +93,8 @@ class PlayerMapScreen(Screen):
         for name, info in list(raw.items())[:MAX_FIGURES]:
             if not isinstance(name, str) or not isinstance(info, dict) or len(name) > 120:
                 continue
-            item = {'side': info.get('side') if info.get('side') in ('player', 'enemy', 'neutral') else 'neutral'}
+            item = {'side': info.get('side') if info.get('side') in ('player', 'enemy', 'ally', 'neutral')
+                    else 'neutral'}
             for key in ('hp', 'max_hp', 'ac', 'speed'):
                 value = info.get(key)
                 if isinstance(value, int) and not isinstance(value, bool) and -100000 < value < 100000:
@@ -212,19 +213,25 @@ class PlayerMapScreen(Screen):
         self.ids.move_button.disabled = not active or self.turn_action_state.get('movement_left', 0) <= 0
         self.ids.attack_button.disabled = not active or self.turn_action_state.get('attacks_left', 0) <= 0
         self.ids.interact_button.disabled = not active
+        if 'item_button' in self.ids:
+            self.ids.item_button.disabled = not active
         self.ids.end_turn_button.disabled = not self.is_my_turn or self._pending
         try:
             from ui import theme
             active_color = tuple(theme.ACCENT_FILL)
         except Exception:
             active_color = (0.25, 0.65, 1, 1)
-        for ident, mode in (('move_button', 'move'), ('attack_button', 'attack'), ('interact_button', 'interact')):
-            self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
+        for ident, mode in (('move_button', 'move'), ('attack_button', 'attack'), ('interact_button', 'interact'),
+                            ('item_button', 'item')):
+            if ident in self.ids:
+                self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
+        choice = getattr(self, '_item_choice', None) or {}
         instructions = {'inspect': 'Aktion wählen oder eine Figur antippen.',
                         'move': 'Bewegen: Ein markiertes Feld antippen.',
                         'attack': 'Angreifen: Eine rot markierte Zielfigur antippen.',
-                        'interact': 'Interagieren: Einen benachbarten Gegenstand antippen.'}
-        self.ids.action_hint.text = self._feedback or instructions[self.action_mode]
+                        'interact': 'Interagieren: Einen benachbarten Gegenstand antippen (Truhe, Regal, Beute …).',
+                        'item': f"{choice.get('name', 'Gegenstand')}: Zielfeld antippen."}
+        self.ids.action_hint.text = self._feedback or instructions.get(self.action_mode, '')
 
     def attack_targets(self, pos):
         """Gegnerfiguren in Reichweite (Reichweite prüft der DM verbindlich; hier nur Anzeige)."""
@@ -289,6 +296,10 @@ class PlayerMapScreen(Screen):
                 self.open_attack_popup(target, pos, (row, col))
         elif self.action_mode == 'interact':
             self._send('INTERACT_WITH_OBJECT', {'pos': [row, col]})
+        elif self.action_mode == 'item' and getattr(self, '_item_choice', None):
+            choice = self._item_choice
+            self._send('USE_ITEM_ACTION', {'index': choice['index'], 'name': choice['name'], 'pos': [row, col]})
+            self.action_mode = 'inspect'
 
     def _send(self, kind, payload):
         if self._pending:
@@ -365,6 +376,21 @@ class PlayerMapScreen(Screen):
 
     def interact(self):
         self.select_action('interact')
+
+    def choose_item_action(self):
+        """Zauberstab, Wurfgegenstand, Heilerset …: Gegenstand wählen, dann das Zielfeld antippen."""
+        if self._pending or not self.is_my_turn or self.my_position() is None:
+            self.update_ui()
+            return
+        from ui.item_action_picker import needs_target, open_item_action_picker
+
+        def picked(entry):
+            self._item_choice = {'index': entry['index'], 'name': entry['name']}
+            if needs_target(entry['action']):
+                self.select_action('item')
+            else:
+                self._send('USE_ITEM_ACTION', {'index': entry['index'], 'name': entry['name']})
+        return open_item_action_picker(self.app.character, picked)
 
     def go_back(self):
         self.manager.current = 'player_sheet'

@@ -87,6 +87,11 @@
                     width: self.minimum_width
                     spacing: dp(4)
             AtlasButton:
+                text: 'Prüfen'
+                size_hint_x: None
+                width: dp(68)
+                on_release: root.check_for_game()
+            AtlasButton:
                 text: 'Atlas'
                 size_hint_x: None
                 width: dp(60)

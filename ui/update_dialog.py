@@ -54,6 +54,7 @@ class UpdateDialog:
         self.status_label = None
         self._progress = (0, 0)
         self._progress_scheduled = False
+        self._downloading = False
 
     # -- Anzeige ---------------------------------------------------------
     def _open(self, title, content, closable=True):
@@ -144,13 +145,20 @@ class UpdateDialog:
 
         content = BoxLayout(orientation='vertical', padding=dp(10), spacing=dp(10))
         self.status_label = _label('Lade Update …')
-        self.progress_bar = ProgressBar(max=100, value=0, size_hint_y=None, height=dp(30))
         content.add_widget(self.status_label)
-        content.add_widget(self.progress_bar)
+        try:
+            # Ein Fehler im Design des Balkens darf das Update nie verhindern: Das Update ist
+            # der Weg, genau solche Fehler zu beheben. Ohne Balken zeigt der Text den Fortschritt.
+            self.progress_bar = ProgressBar(max=100, value=0, size_hint_y=None, height=dp(30))
+            content.add_widget(self.progress_bar)
+        except Exception as e:
+            _record('update_progress_bar', e)
+            self.progress_bar = None
         content.add_widget(self._buttons(('Abbrechen', self._cancel_download)))
         self._open('Update wird geladen', content, closable=False)
 
         self.cancel_event = threading.Event()
+        self._downloading = True
         threading.Thread(target=self._download_worker, args=(self.info, self.cancel_event),
                          daemon=True).start()
 
@@ -183,8 +191,8 @@ class UpdateDialog:
             self.cancel_event.set()
 
     def _download_worker(self, info, cancel_event):
-        target = os.path.join(get_user_saves_dir('temp'), DOWNLOAD_NAMES[self.kind])
         try:
+            target = os.path.join(get_user_saves_dir('temp'), DOWNLOAD_NAMES[self.kind])
             app_update.download(info['url'], target, info['size'],
                                 progress=self._on_progress, cancel_event=cancel_event)
         except app_update.UpdateCancelled:
@@ -198,6 +206,9 @@ class UpdateDialog:
             _record('update_download', e)
             Clock.schedule_once(lambda dt: self._message('Download fehlgeschlagen.'))
             return
+        finally:
+            # Späte Fortschrittsmeldungen dürfen die folgenden Hinweise nicht überschreiben
+            self._downloading = False
         if self.kind == 'android':
             Clock.schedule_once(lambda dt: self._install(target))
         elif self.kind == 'windows':
@@ -217,10 +228,11 @@ class UpdateDialog:
     def _show_progress(self, _dt):
         self._progress_scheduled = False
         loaded, total = self._progress
-        if self.status_label is None or self.progress_bar is None:
+        if self.status_label is None or not self._downloading:
             return
         if total:
-            self.progress_bar.value = min(100, loaded * 100 / total)
+            if self.progress_bar is not None:
+                self.progress_bar.value = min(100, loaded * 100 / total)
             self.status_label.text = f'Lade Update … {_mb(loaded)} von {_mb(total)}'
         else:
             self.status_label.text = f'Lade Update … {_mb(loaded)}'

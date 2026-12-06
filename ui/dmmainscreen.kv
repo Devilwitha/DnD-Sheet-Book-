@@ -177,7 +177,7 @@
                                 size_hint_y: None
                                 height: max(dp(36), self.texture_size[1] + dp(6))
                             GridLayout:
-                                cols: 3
+                                cols: 4
                                 spacing: dp(5)
                                 size_hint_y: None
                                 height: dp(102)
@@ -189,6 +189,10 @@
                                     id: dm_attack_button
                                     text: 'Angreifen'
                                     on_release: root.select_map_action('attack')
+                                Button:
+                                    id: dm_item_button
+                                    text: 'Gegenstand'
+                                    on_release: root.choose_item_action()
                                 Button:
                                     id: dm_interact_button
                                     text: 'Benutzen'

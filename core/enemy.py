@@ -1,3 +1,4 @@
+from copy import deepcopy
 MAX_TILE_SPEED = 14  # Bewegung in Feldern; größere Werte gelten als Fuß (ältere Spielstände)
 
 
@@ -23,10 +24,78 @@ def enemy_from_data(name, data):
     return Enemy.from_dict(payload)
 
 
+FOE, ALLY, NEUTRAL = 'feind', 'verbuendet', 'neutral'
+FACTIONS = (FOE, ALLY, NEUTRAL)
+FACTION_LABELS = {FOE: 'Feindlich', ALLY: 'Verbündet', NEUTRAL: 'Neutral'}
+DAMAGE_TYPES = ('Wucht', 'Stich', 'Hieb', 'Feuer', 'Kälte', 'Blitz', 'Donner', 'Gift', 'Säure', 'Nekrotisch',
+                'Gleißend', 'Psychisch', 'Energie')
+ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
+SHAPES = ('kugel', 'kegel', 'linie', 'wuerfel', 'aura', 'ziel')
+RULE_FIELDS = ('creature_type', 'faction', 'resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical',
+               'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used')
+TRAIT_KEYS = {'magic_resistance': bool, 'pack_tactics': bool, 'magic_weapons': bool, 'undead_fortitude': bool,
+              'sunlight_sensitivity': bool, 'legendary_resistance': int, 'regeneration': int}
+
+
+def _int(value, lo, hi):
+    return value if type(value) is int and lo <= value <= hi else None
+
+
+def _dice(value):
+    import re
+    return isinstance(value, str) and re.fullmatch(r'\d{1,3}d\d{1,3}([+-]\d{1,4})?|\d{1,4}', value) is not None
+
+
+def _special(raw):
+    """Spezialangriff (z. B. Odemwaffe) aus Spielständen oder Regeldaten prüfen."""
+    if not isinstance(raw, dict) or not isinstance(raw.get('name'), str) or not _dice(raw.get('damage')):
+        return None
+    area = raw.get('area') if isinstance(raw.get('area'), dict) else {}
+    out = {'name': raw['name'][:60], 'damage': raw['damage'],
+           'save': raw.get('save') if raw.get('save') in ABILITIES else 'Geschicklichkeit',
+           'dc': _int(raw.get('dc'), 1, 40) or 10, 'type': raw.get('type') if raw.get('type') in DAMAGE_TYPES else '',
+           'half': raw.get('half') is True,
+           'area': {'shape': area.get('shape') if area.get('shape') in SHAPES else 'ziel',
+                    'size': _int(area.get('size'), 1, 60) or 1}}
+    for key, hi in (('recharge', 6), ('per_day', 9)):
+        if _int(raw.get(key), 1, hi):
+            out[key] = raw[key]
+    return out
+
+
+def _rule_fields(raw):
+    out = {}
+    if isinstance(raw.get('creature_type'), str):
+        out['creature_type'] = raw['creature_type'][:40]
+    if raw.get('faction') in FACTIONS:
+        out['faction'] = raw['faction']
+    for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical'):
+        if isinstance(raw.get(key), list):
+            out[key] = sorted({t for t in raw[key] if t in DAMAGE_TYPES})
+    if isinstance(raw.get('loot'), list):
+        out['loot'] = [str(x)[:80] for x in raw['loot'] if isinstance(x, str)][:12]
+    if isinstance(raw.get('saves'), dict):
+        out['saves'] = {a: v for a, v in raw['saves'].items() if a in ABILITIES and _int(v, -10, 30) is not None}
+    if isinstance(raw.get('specials'), list):
+        out['specials'] = [s for s in (_special(x) for x in raw['specials'][:6]) if s]
+    if isinstance(raw.get('traits'), dict):
+        out['traits'] = {k: v for k, v in raw['traits'].items() if k in TRAIT_KEYS and type(v) is TRAIT_KEYS[k]}
+    if isinstance(raw.get('cr_value'), (int, float)) and not isinstance(raw.get('cr_value'), bool):
+        out['cr_value'] = max(0.0, min(30.0, float(raw['cr_value'])))
+    if _int(raw.get('xp'), 0, 1000000) is not None:
+        out['xp'] = raw['xp']
+    if _int(raw.get('legendary_left'), 0, 9) is not None:
+        out['legendary_left'] = raw['legendary_left']
+    if isinstance(raw.get('special_used'), dict):
+        out['special_used'] = {str(k)[:60]: v for k, v in raw['special_used'].items()
+                               if type(v) is int and 0 <= v <= 9}
+    return out
+
+
 class Enemy:
     """A simple class to represent an enemy."""
     def __init__(self, name, hp, armor_class, attacks, speed=6, actions_per_turn=1, initiative=0, notes="", max_hp=None,
-                 routine=None):
+                 routine=None, **rules):
         self.name = name
         self.hp = hp
         self.max_hp = max(hp, max_hp) if isinstance(max_hp, int) and not isinstance(max_hp, bool) else hp
@@ -39,6 +108,21 @@ class Enemy:
         self.notes = notes
         # Reihenfolge des Mehrfachangriffs (Angriffsnamen), z. B. Biss, Klaue, Klaue
         self.routine = [str(r)[:80] for r in routine][:8] if isinstance(routine, (list, tuple)) else []
+        # Regeldaten aus dem SRD (siehe RULE_FIELDS); fehlen bei älteren Spielständen
+        clean = _rule_fields(rules)
+        self.creature_type = clean.get('creature_type', '')
+        self.faction = clean.get('faction', FOE)
+        for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical', 'loot'):
+            setattr(self, key, clean.get(key, []))
+        self.saves = clean.get('saves', {})
+        self.specials = clean.get('specials', [])
+        self.traits = clean.get('traits', {})
+        self.cr_value = clean.get('cr_value', 0.0)
+        self.xp = clean.get('xp', 0)
+        if 'legendary_left' in clean:
+            self.legendary_left = clean['legendary_left']
+        if 'special_used' in clean:
+            self.special_used = clean['special_used']
 
     def to_dict(self):
         """Serializes the enemy object to a dictionary."""
@@ -54,7 +138,24 @@ class Enemy:
             "initiative": self.initiative,
             "notes": self.notes,
             "routine": list(getattr(self, 'routine', [])),
+            **self.rule_dict(),
         }
+
+    def rule_dict(self):
+        out = {'creature_type': getattr(self, 'creature_type', ''), 'faction': getattr(self, 'faction', FOE)}
+        for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical', 'loot', 'specials'):
+            value = getattr(self, key, None)
+            if value:
+                out[key] = deepcopy(value)
+        for key in ('saves', 'traits'):
+            value = getattr(self, key, None)
+            if value:
+                out[key] = dict(value)
+        for key in ('cr_value', 'xp', 'legendary_left', 'special_used'):
+            value = getattr(self, key, None)
+            if value is not None:
+                out[key] = deepcopy(value)
+        return out
 
     @classmethod
     def from_dict(cls, data):
@@ -85,6 +186,9 @@ class Enemy:
             notes=str(data.get('notes', '')),
             max_hp=cls._num(data.get('max_hp'), None, 1, 10000) if data.get('max_hp') is not None else None,
             routine=[r for r in data.get('routine') or [] if isinstance(r, str)] if isinstance(data.get('routine'), list) else None,
+            **{k: data[k] for k in RULE_FIELDS if k in data},
+            **({'creature_type': data['type']} if isinstance(data.get('type'), str) and 'creature_type' not in data
+               else {}),
         )
     @staticmethod
     def _num(value, default, lo, hi):

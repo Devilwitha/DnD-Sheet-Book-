@@ -124,4 +124,7 @@ def attack_result_text(attacker, target, result):
               else ' Ziel besiegt.' if result.get('defeated') else f" {result['target_hp']} LP verbleiben.")
     if result.get('critical'):
         detail += 'Kritischer Treffer.\n'
-    return detail + f"{attacker} trifft {target}: {result['damage']} Schaden." + suffix
+    dtype = result.get('damage_type')
+    damage = f"{result['damage']} {dtype}-Schaden" if dtype else f"{result['damage']} Schaden"
+    notes = f" ({'; '.join(result['notes'])})" if result.get('notes') else ''
+    return detail + f"{attacker} trifft {target}: {damage}{notes}." + suffix
