@@ -33,12 +33,13 @@ class SystemScreen(Screen):
 
         # sys.platform ist auch auf Android 'linux'; kivy.utils.platform unterscheidet.
         from kivy.utils import platform
+        from utils.app_update import update_kind
         is_linux_desktop = platform == 'linux'
         visibility = {
             'shutdown_button': is_linux_desktop,
             'restart_button': is_linux_desktop,
             'wifi_button': is_linux_desktop,
-            'update_button': is_linux_desktop or platform == 'android',
+            'update_button': update_kind() is not None,
             'restart_app_button': platform != 'android',
         }
 
@@ -110,19 +111,11 @@ class SystemScreen(Screen):
         popup.open()
 
     def update_app(self):
-        """Android lädt Updates von GitHub; andere Builds werden manuell aktualisiert."""
-        from kivy.utils import platform
-        if platform == 'android':
-            from ui.update_dialog import start_android_update
-            start_android_update()
-            return
-        message = (
-            "Dies ist ein lokaler Build.\n"
-            "Updates müssen manuell mit dem Installer durchgeführt werden\n"
-            "(install_on_pi.sh bzw. install_on_Linux_Debian.sh).\n"
-            "Die Anwendung wird nicht automatisch aktualisiert."
-        )
-        self.show_popup("Update", message)
+        """Lädt das neueste GitHub-Release, installiert es und startet die App neu."""
+        from ui.update_dialog import start_update
+        if not start_update():
+            self.show_popup("Update", "Für diese Installation gibt es kein automatisches Update.\n"
+                                      "Bitte die neue Version von GitHub herunterladen.")
 
     def restart_app_popup(self):
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)

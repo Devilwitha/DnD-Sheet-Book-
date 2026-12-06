@@ -1,3 +1,9 @@
+0.10.1-local.1 (06.12.2026)
+- Update-Knopf für alle Plattformen: Optionen → System → Nach Updates suchen installiert neue Versionen auf Android (APK), Windows (ZIP-Paket) und Linux (git-Tag bzw. Quellarchiv) und startet die App neu.
+- Releases enthalten jetzt das signierte APK und das Windows-Paket.
+- Android: Absturz beim Abbrechen des QR-Scans behoben; DM-Spiel (Sitzung hosten, vorbereiten, laden, Archiv) auch auf Android verfügbar.
+- Android-Paket als Release-Build mit festem Schlüssel: keine 16-KB-Kompatibilitätswarnung mehr, Updates ohne Neuinstallation.
+
 0.10.0-local.1 (04.12.2026)
 - Charakterbogen: Rettungswürfe mit Klassen-Übung, alle 18 Fertigkeiten würfelbar, Übungsbonus und Passive Wahrnehmung.
 - Zauberwirker sehen Zauber-SG (8 + Übung + Attributsmodifikator) und Zauberangriff.

@@ -9,6 +9,9 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    permissions:
+      # Zum Anhängen des Windows-Pakets an das GitHub-Release (Selbst-Update)
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,3 +41,36 @@ jobs:
         with:
           name: dndapp-windows
           path: dist/DnDApp
+
+      # GitHub-Release für das Selbst-Update: Das ZIP enthält den Inhalt von
+      # dist/DnDApp (DnDApp.exe und _internal). Die App lädt es über
+      # "Nach Updates suchen", tauscht ihre Dateien aus und startet neu.
+      - name: Package for release
+        shell: pwsh
+        run: |
+          $version = (Get-Content version.txt -TotalCount 1).Trim()
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Compress-Archive -Path dist/DnDApp/* -DestinationPath "DnD-Lokal-$version-windows.zip"
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'beta')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VERSION"
+          ASSET="DnD-Lokal-$VERSION-windows.zip"
+          awk 'NR==1 {next} /^[[:space:]]*$/ {exit} {print}' changelog.txt > release-notes.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$ASSET"; then
+              echo "Release $TAG enthält $ASSET bereits. Für ein neues Update die Version in version.txt erhöhen."
+            else
+              gh release upload "$TAG" "$ASSET"
+            fi
+          else
+            gh release create "$TAG" "$ASSET" \
+              --target "$GITHUB_SHA" \
+              --title "DnD Lokal $VERSION" \
+              --notes-file release-notes.txt \
+              || gh release upload "$TAG" "$ASSET"
+          fi

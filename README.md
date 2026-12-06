@@ -109,17 +109,30 @@ die letzten Fehlerzeilen als Annotationen auf der Übersichtsseite des Laufs.
 Ein Update einer vorhandenen Installation benötigt dieselbe Paketkennung
 (`ch.bollisoft.dndlocal`), denselben Signaturschlüssel und eine höhere Version.
 
-## Android-Selbstupdate über GitHub
+## Selbstupdate über GitHub (Android, Windows, Linux)
 
-In der Android-App lädt **Optionen → System → Nach Updates suchen** das neueste
-GitHub-Release, zeigt Version und Änderungen an und installiert es nach
-Bestätigung im Android-Dialog. Beim ersten Mal fragt Android, ob die App Updates
-installieren darf ("Dieser Quelle vertrauen").
+**Optionen → System → Nach Updates suchen** lädt das neueste GitHub-Release,
+zeigt Version und Änderungen an, installiert es und startet die App neu:
+
+- **Android:** Das APK wird über den Android-Installationsdialog eingespielt.
+  Beim ersten Mal fragt Android, ob die App Updates installieren darf
+  ("Dieser Quelle vertrauen").
+- **Windows (PyInstaller-Paket):** Die App lädt `DnD-Lokal-<Version>-windows.zip`,
+  beendet sich, ein Hilfsskript kopiert die neuen Dateien in den Programmordner
+  und startet `DnDApp.exe` neu. Der Programmordner muss beschreibbar sein.
+- **Linux / Raspberry Pi (Quellinstallation):** Ein sauberer git-Checkout wechselt
+  auf den Release-Tag (`git checkout --detach v<Version>`), sonst wird das
+  Quellarchiv des Tags über den Programmordner entpackt. Danach aktualisiert
+  `pip` die Pakete der `.venv` aus `requirements_linux.txt`, und die App startet
+  neu. Bei eigenen Änderungen im Checkout bricht das Update ab.
+
+Benutzerdaten liegen getrennt vom Programmordner und bleiben erhalten.
 
 Ein Release entsteht automatisch, wenn `version.txt` erhöht und auf `main` oder
-`beta` gepusht wird: Der Workflow `Build Android APK` baut ein signiertes APK und
-legt das Release `v<Version>` mit dem ersten Abschnitt aus `changelog.txt` an.
-Existiert das Release schon, passiert nichts.
+`beta` gepusht wird: `Build Android APK` hängt das signierte APK und
+`Build Windows Executable` das Windows-ZIP an das Release `v<Version>`; wer
+zuerst fertig ist, legt es mit dem ersten Abschnitt aus `changelog.txt` an.
+Enthält das Release die Datei schon, passiert nichts.
 
 ### Einmalige Einrichtung: Signierschlüssel
 

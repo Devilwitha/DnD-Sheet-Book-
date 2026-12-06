@@ -92,6 +92,26 @@ def server():
     httpd.server_close()
 
 
+def test_find_update_per_platform():
+    with_windows = release('v0.9.3-local.1')
+    with_windows['assets'].append({'name': 'DnD-Lokal-0.9.3-local.1-windows.zip', 'size': 5,
+                                   'browser_download_url': 'https://example.invalid/w.zip'})
+    with_windows['tarball_url'] = 'https://api.github.invalid/tarball/v0.9.3-local.1'
+    only_apk = release('v0.9.4-local.1')
+    releases = [with_windows, only_apk]
+
+    windows = app_update.find_update(releases, '0.9.1-local.1', app_update.ASSET_SUFFIXES['windows'])
+    assert windows['version'] == '0.9.3-local.1'
+    assert windows['url'] == 'https://example.invalid/w.zip'
+
+    android = app_update.find_update(releases, '0.9.1-local.1', app_update.ASSET_SUFFIXES['android'])
+    assert android['version'] == '0.9.4-local.1'
+
+    source = app_update.find_update(releases, '0.9.1-local.1', app_update.ASSET_SUFFIXES['source'])
+    assert source['tag'] == 'v0.9.3-local.1'
+    assert source['url'] == 'https://api.github.invalid/tarball/v0.9.3-local.1'
+
+
 def test_check_for_update_over_http(server):
     base, routes = server
     routes['/releases'] = (200, json.dumps([release('v0.9.2-local.1')]).encode(), {})

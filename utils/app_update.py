@@ -1,12 +1,14 @@
 """Prüft GitHub-Releases auf eine neuere App-Version und lädt das Paket herunter.
 
 Ohne Kivy-Import, damit die Logik ohne Bildschirm testbar ist. Die
-Installation auf Android übernimmt utils/android_install.py.
+Installation übernimmt utils/android_install.py (Android) bzw.
+utils/self_update.py (Windows-Paket und Quellinstallation).
 """
 import json
 import os
 import re
 import ssl
+import sys
 import urllib.error
 import urllib.request
 
@@ -17,6 +19,18 @@ RELEASES_URL = f'https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=20
 USER_AGENT = 'DnD-Lokal-Updater'
 MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
+
+# Release-Datei je Installationsart; None = Quellarchiv des Release-Tags
+ASSET_SUFFIXES = {'android': '.apk', 'windows': '-windows.zip', 'source': None}
+
+
+def update_kind():
+    """'android', 'windows' (PyInstaller-Paket), 'source' (aus dem Quellcode) oder None."""
+    if os.environ.get('ANDROID_ARGUMENT') or os.environ.get('ANDROID_PRIVATE'):
+        return 'android'
+    if getattr(sys, 'frozen', False):
+        return 'windows' if sys.platform == 'win32' else None
+    return 'source'
 
 
 class UpdateError(Exception):
@@ -78,17 +92,30 @@ def fetch_releases(url=RELEASES_URL, timeout=15):
     return data
 
 
+def _source_asset(release, tag):
+    url = str(release.get('tarball_url') or '')
+    if not url.startswith('https://'):
+        return None
+    return {'name': f'{tag}.tar.gz', 'size': 0, 'browser_download_url': url}
+
+
 def find_update(releases, current, asset_suffix='.apk'):
-    """Neuestes veröffentlichtes Release mit passender Datei, falls neuer als current."""
+    """Neuestes veröffentlichtes Release mit passender Datei, falls neuer als current.
+
+    asset_suffix=None nimmt das Quellarchiv des Tags (für Quellinstallationen).
+    """
     best = None
     for release in releases:
         if not isinstance(release, dict) or release.get('draft') or release.get('prerelease'):
             continue
         tag = str(release.get('tag_name') or '')
-        asset = next((a for a in release.get('assets') or []
-                      if isinstance(a, dict)
-                      and str(a.get('name', '')).lower().endswith(asset_suffix)
-                      and str(a.get('browser_download_url', '')).startswith('https://')), None)
+        if asset_suffix is None:
+            asset = _source_asset(release, tag)
+        else:
+            asset = next((a for a in release.get('assets') or []
+                          if isinstance(a, dict)
+                          and str(a.get('name', '')).lower().endswith(asset_suffix)
+                          and str(a.get('browser_download_url', '')).startswith('https://')), None)
         if not tag or asset is None or not is_newer(tag, current):
             continue
         if best is None or parse_version(tag) > parse_version(best['version']):

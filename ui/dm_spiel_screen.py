@@ -1,7 +1,6 @@
 from kivy.metrics import dp
 import json
 import os
-import sys
 from functools import partial
 from kivy.app import App
 from kivy.uix.screenmanager import Screen
