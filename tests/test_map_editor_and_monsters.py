@@ -311,13 +311,62 @@ def test_player_turn_starts_in_move_mode():
     screen.app = SimpleNamespace(character=SimpleNamespace(name='Nara'))
     screen.figures, screen.initiative, screen.round_number = {}, [], 1
     screen.is_my_turn, screen.action_mode = False, 'inspect'
+    screen._pending, screen._feedback = False, ''
     screen.update_ui = MagicMock()
     screen.update_game_state({'current_turn': 'Goblin #1', 'turn_action_state': {}})
     assert screen.action_mode == 'inspect'
+    screen._feedback = 'Zug beendet. Die nächste Figur ist am Zug.'
     screen.update_game_state({'current_turn': 'Nara', 'turn_action_state': {'movement_left': 6}})
     assert screen.action_mode == 'move'
+    assert screen._feedback == '', 'die Meldung vom letzten Zug verschwindet zu Beginn des neuen Zugs'
     screen.action_mode = 'attack'
     screen.update_game_state({'current_turn': 'Nara', 'turn_action_state': {'movement_left': 6}})
     assert screen.action_mode == 'attack', 'eine bewusst gewählte Aktion bleibt im laufenden Zug'
     screen.update_game_state({'current_turn': 'Goblin #1', 'turn_action_state': {}})
     assert screen.action_mode == 'inspect'
+
+
+class _Ids(dict):
+    __getattr__ = dict.__getitem__
+
+
+def _player_screen(hit_points):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from ui.player_map_screen import PlayerMapScreen
+    screen = object.__new__(PlayerMapScreen)
+    screen.app = SimpleNamespace(character=SimpleNamespace(name='Nara', hit_points=hit_points),
+                                 request_character_action=MagicMock())
+    screen.ids = _Ids({k: SimpleNamespace(text='', disabled=False, background_color=None) for k in (
+        'turn_status_label', 'move_button', 'attack_button', 'interact_button', 'item_button', 'end_turn_button',
+        'action_hint')})
+    screen.map_data = {'rows': 1, 'cols': 2, 'tiles': {(0, 0): {'type': 'Floor', 'object': 'Nara'},
+                                                       (0, 1): {'type': 'Floor', 'object': None}}}
+    screen.figures = {'Nara': {'side': 'player', 'hp': hit_points, 'down': hit_points <= 0}}
+    screen.current_turn_name, screen.is_my_turn = 'Nara', True
+    screen.turn_action_state = {'movement_left': 0, 'attacks_left': 0}
+    screen.action_mode, screen._pending, screen._feedback = 'inspect', False, ''
+    return screen
+
+
+def test_knocked_out_player_gets_death_save_button_only():
+    screen = _player_screen(0)
+    assert screen.is_down()
+    screen.update_turn_status_ui()
+    ids = screen.ids
+    assert 'K.O.' in ids.turn_status_label.text and ids.item_button.text == 'Todesrettungswurf'
+    assert ids.move_button.disabled and ids.attack_button.disabled and ids.interact_button.disabled
+    assert not ids.item_button.disabled and not ids.end_turn_button.disabled
+    screen.choose_item_action()
+    screen.app.request_character_action.assert_called_once_with('death_save')
+    screen.turn_action_state['death_save_done'] = True
+    screen.update_turn_status_ui()
+    assert ids.item_button.disabled and 'Zug beenden' in ids.turn_status_label.text
+
+
+def test_conscious_player_keeps_item_button():
+    screen = _player_screen(7)
+    screen.turn_action_state = {'movement_left': 6, 'attacks_left': 1}
+    screen.update_turn_status_ui()
+    assert not screen.is_down() and screen.ids.item_button.text == 'Gegenstand'
+    assert not screen.ids.move_button.disabled and not screen.ids.attack_button.disabled

@@ -1697,8 +1697,16 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             if pos is None:
                 send(source, 'ERROR', 'Ungueltige Zielposition.')
                 return
+            start = self.game_manager.find_object_pos(actor)
+            try:
+                path = self.game_manager.path_for_move(actor, pos)
+            except Exception:
+                path = []  # nur für die Animation; die Regeln prüft move_object
             success, reason = self.game_manager.move_object(actor, pos)
             if success:
+                # Die Spielleitung sieht Spielerzüge wie eigene: Animation und Ereigniszeile
+                self._play_events([{'type': 'move', 'name': actor,
+                                    'path': path if len(path) >= 2 else [start, pos]}])
                 self.update_ui()
                 self.broadcast_map_data()
                 self.check_for_trigger(actor, pos)
@@ -1719,19 +1727,23 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             if payload.get('type') == 'manual':
                 kwargs['attack_roll'] = payload.get('attack_roll')
                 kwargs['damage_roll'] = payload.get('damage')
+            target_name = payload.get('enemy_name')
+            target_pos = self.game_manager.find_object_pos(target_name) if isinstance(target_name, str) else None
             result = self.game_manager.handle_attack(
                 attacker_name=actor,
-                target_name=payload.get('enemy_name'),
+                target_name=target_name,
                 attack_name=payload.get('attack_name'),
                 **kwargs
             )
             if result.get('success'):
+                self._play_events([{'type': 'attack', 'attacker': actor, 'target': target_name,
+                                    'pos': target_pos, 'result': result}])
                 self.update_ui()
                 self.broadcast_map_data()
                 self.broadcast_game_state()
-                send(source, 'ACTION_RESULT', {'message': attack_result_text(actor, payload.get('enemy_name'), result)})
+                send(source, 'ACTION_RESULT', {'message': attack_result_text(actor, target_name, result)})
                 if result.get('combat_result') == 'VICTORY':
-                    self.network_manager.broadcast_message('VICTORY', 'Alle Gegner wurden besiegt. Die Sitzung läuft weiter.')
+                    self.announce_victory()
             else:
                 send(source, 'ERROR', action_reason(result.get('reason')))
 
@@ -1752,7 +1764,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                 self.broadcast_game_state()
                 send(source, 'ACTION_RESULT', {'message': result.get('text', 'Gegenstand eingesetzt.')})
                 if result.get('combat_result') == 'VICTORY':
-                    self.network_manager.broadcast_message('VICTORY', 'Alle Gegner wurden besiegt. Die Sitzung läuft weiter.')
+                    self.announce_victory()
             else:
                 send(source, 'ERROR', action_reason(result.get('reason')))
 

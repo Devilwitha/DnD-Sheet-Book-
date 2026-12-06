@@ -69,8 +69,14 @@ class CharacterAuthority:
                     raise ValueError('Die Spielleitung hat die Rast abgelehnt.')
                 if current is None or payload.get('state') != state_token(current):
                     raise ValueError('Der DM-Spielstand hat sich geändert. Anzeige aktualisiert; bitte Aktion erneut auswählen.')
+                in_turn = self._turn_rule(current.name, payload.get('action'))
                 changed, message = apply_character_action(current, payload.get('action'), payload.get('args', {}))
+                if in_turn:
+                    self.game_manager.turn_action_state['death_save_done'] = True
                 self.commit_character(changed, message)
+                if hasattr(self, '_feed_lines'):
+                    # Spieleraktionen (Todesrettungswurf, Trank, Rast …) auch in der Ereigniszeile der Spielansicht.
+                    self.feed(message)
             except ValueError as exc:
                 self._character_reply(addr, client, request_id, False, str(exc))
             else:
@@ -87,6 +93,23 @@ class CharacterAuthority:
                    finish, lambda: finish(False))
         else:
             finish()
+
+    def _turn_rule(self, name, action):
+        """Todesrettungswurf im Kampf: nur im eigenen Zug und einmal pro Zug (sonst ValueError).
+
+        Liefert True, wenn der Wurf zum laufenden Zug zählt; ohne Initiative entscheidet die Spielleitung.
+        """
+        if action != 'death_save':
+            return False
+        gm = self.game_manager
+        current = gm.get_current_turn_info()['name']
+        if current is None:
+            return False
+        if current != name:
+            raise ValueError('Den Todesrettungswurf würfelst du in deinem eigenen Zug.')
+        if gm.turn_action_state.get('death_save_done'):
+            raise ValueError('Todesrettungswurf für diesen Zug schon gewürfelt. Beende jetzt deinen Zug.')
+        return True
 
     def _character_reply(self, addr, client, request_id, success, message):
         client.setdefault('character_requests', {})[request_id] = (success, message)

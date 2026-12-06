@@ -275,3 +275,33 @@ def test_spell_uses_known_host_spell_and_slot_not_client_claims():
     with pytest.raises(ValueError):
         apply_character_action(changed, 'cast_spell', {'spell': spell})
     assert char.current_spell_slots['1'] == 1
+
+
+def test_death_save_only_in_own_turn_and_once_per_turn(monkeypatch):
+    dm, addr, char = setup_host()
+    gm = dm.game_manager
+    char.hit_points = 0
+    monkeypatch.setattr('core.rules.random.randint', lambda a, b: 12)
+    request(dm, addr, char, 'death_save')
+    assert result(dm)['success'], result(dm)
+    hero = gm.online_players[char.name]
+    assert hero.death_saves == {'successes': 1, 'failures': 0} and gm.turn_action_state['death_save_done']
+    request(dm, addr, hero, 'death_save', request_id='again')
+    assert not result(dm)['success'] and 'schon gewürfelt' in result(dm)['message']
+    assert gm.online_players[char.name].death_saves['successes'] == 1, 'kein zweiter Wurf im selben Zug'
+    gm.end_turn()  # Goblin ist am Zug
+    request(dm, addr, hero, 'death_save', request_id='foreign')
+    assert not result(dm)['success'] and 'eigenen Zug' in result(dm)['message']
+    gm.end_turn()  # wieder Nara: neuer Zug, neuer Wurf
+    assert not gm.turn_action_state.get('death_save_done')
+    request(dm, addr, hero, 'death_save', request_id='next')
+    assert result(dm)['success'] and gm.online_players[char.name].death_saves['successes'] == 2
+
+
+def test_death_save_without_initiative_is_left_to_the_dm(monkeypatch):
+    dm, addr, char = setup_host()
+    dm.game_manager.initiative_order, dm.game_manager.current_turn_index = [], -1
+    char.hit_points = 0
+    monkeypatch.setattr('core.rules.random.randint', lambda a, b: 3)
+    request(dm, addr, char, 'death_save')
+    assert result(dm)['success'] and dm.game_manager.online_players[char.name].death_saves['failures'] == 1

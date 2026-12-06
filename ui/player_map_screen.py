@@ -152,9 +152,13 @@ class PlayerMapScreen(Screen):
                                self.current_turn_name == self.app.character.name)
         if not self.is_my_turn:
             self.action_mode = 'inspect'
-        elif not was_my_turn and self.action_mode == 'inspect':
-            # Zu Beginn des eigenen Zugs gleich „Bewegen“: Antippen eines Feldes läuft dorthin.
-            self.action_mode = 'move'
+        elif not was_my_turn:
+            # Neuer eigener Zug: die alte Meldung („Zug beendet …“) gehört zum letzten Zug.
+            if not self._pending:
+                self._feedback = ''
+            if self.action_mode == 'inspect' and not self.is_down():
+                # Zu Beginn des eigenen Zugs gleich „Bewegen“: Antippen eines Feldes läuft dorthin.
+                self.action_mode = 'move'
         self.update_ui()
 
     def show_turn_popup(self):
@@ -203,18 +207,25 @@ class PlayerMapScreen(Screen):
             status = 'Kampf noch nicht gestartet: Die Spielleitung würfelt Initiative.'
         elif pos is None:
             status = 'Deine Figur fehlt auf der Karte. Die Spielleitung kann sie platzieren.'
+        elif self.is_my_turn and self.is_down():
+            status = ('Du bist K.O. (0 TP) | Todesrettungswurf gewürfelt: Zug beenden'
+                      if self.turn_action_state.get('death_save_done')
+                      else 'Du bist K.O. (0 TP) | Todesrettungswurf würfeln, dann Zug beenden')
         elif self.is_my_turn:
             status = (f"Dein Zug | Bewegung: {self.turn_action_state.get('movement_left', 0)} Felder"
                       f" | Angriffe: {self.turn_action_state.get('attacks_left', 0)}")
         else:
             status = f'Am Zug: {self.current_turn_name}'
         self.ids.turn_status_label.text = status
+        down = self.is_down()
         active = self.is_my_turn and pos is not None and not self._pending
-        self.ids.move_button.disabled = not active or self.turn_action_state.get('movement_left', 0) <= 0
-        self.ids.attack_button.disabled = not active or self.turn_action_state.get('attacks_left', 0) <= 0
-        self.ids.interact_button.disabled = not active
+        self.ids.move_button.disabled = not active or down or self.turn_action_state.get('movement_left', 0) <= 0
+        self.ids.attack_button.disabled = not active or down or self.turn_action_state.get('attacks_left', 0) <= 0
+        self.ids.interact_button.disabled = not active or down
         if 'item_button' in self.ids:
-            self.ids.item_button.disabled = not active
+            # K.O.: Aus „Gegenstand“ wird der Todesrettungswurf (würfelt der DM-Host).
+            self.ids.item_button.text = 'Todesrettungswurf' if down else 'Gegenstand'
+            self.ids.item_button.disabled = not active or (down and bool(self.turn_action_state.get('death_save_done')))
         self.ids.end_turn_button.disabled = not self.is_my_turn or self._pending
         try:
             from ui import theme
@@ -377,10 +388,24 @@ class PlayerMapScreen(Screen):
     def interact(self):
         self.select_action('interact')
 
+    def is_down(self):
+        """Eigene Figur bei 0 TP (laut Spielstand des DM, sonst laut eigenem Charakter)."""
+        name = getattr(self.app.character, 'name', None)
+        info = self.figures.get(name) if name else None
+        if isinstance(info, dict) and 'down' in info:
+            return bool(info['down'])
+        try:
+            return int(getattr(self.app.character, 'hit_points', 1)) <= 0
+        except (TypeError, ValueError):
+            return False
+
     def choose_item_action(self):
         """Zauberstab, Wurfgegenstand, Heilerset …: Gegenstand wählen, dann das Zielfeld antippen."""
         if self._pending or not self.is_my_turn or self.my_position() is None:
             self.update_ui()
+            return
+        if self.is_down():
+            self.app.request_character_action('death_save')
             return
         from ui.item_action_picker import needs_target, open_item_action_picker
 

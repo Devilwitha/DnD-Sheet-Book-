@@ -1,3 +1,8 @@
+0.12.1-local.1 (06.12.2026)
+- Spielleitung sieht Angriffe und Bewegungen der Spieler: Sie erscheinen als Animation auf der DM-Karte und in den Ereignissen (z. B. "Kira verfehlt Goblin #1 mit Langschwert (Wurf 13)"). Gewinnt ein Spieler den Kampf, kommt die Siegmeldung auch beim DM.
+- Spieler bei 0 TP: Bewegen, Angreifen und Benutzen sind gesperrt, aus "Gegenstand" wird "Todesrettungswurf" (würfelt der DM-Host). Im Kampf geht der Wurf nur im eigenen Zug und einmal pro Zug; das Ergebnis steht auch in den Ereignissen der Spielleitung.
+- Spieler: Die Meldung "Zug beendet …" verschwindet zu Beginn des nächsten eigenen Zugs.
+
 0.12.0-local.1 (06.12.2026)
 - Update in der App stürzt nicht mehr ab: In 0.11 beendete sich die App direkt nach "Installieren", weil der Ladebalken des neuen Designs fehlerhaft war. Von 0.11.0 und 0.11.1 aus muss 0.12 deshalb einmalig von der Download-Seite installiert werden; danach klappt das Update wieder in der App.
 - Gegenstandskatalog aus dem SRD 5.1 auf Deutsch: 538 Waffen, Rüstungen, Ausrüstung, Werkzeuge, Tränke, Schriftrollen, Ringe, Zauberstäbe und wundersame Gegenstände, jeweils mit eigenem Pixel-Symbol, Seltenheit, Preis und Gewicht.
