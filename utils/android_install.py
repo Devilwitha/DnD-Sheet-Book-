@@ -138,6 +138,7 @@ def _listen(action, on_status):
     from android import activity
     from jnius import cast
     from kivy.clock import Clock
+    from utils.android_jni import is_null
 
     _stop_listening()
 
@@ -145,7 +146,7 @@ def _listen(action, on_status):
         Clock.schedule_once(lambda dt: on_status(text, finished))
 
     def on_new_intent(intent):
-        if intent is None or intent.getAction() != action:
+        if is_null(intent) or intent.getAction() != action:
             return
         status = intent.getIntExtra(EXTRA_STATUS, -999)
         if status == STATUS_PENDING_USER_ACTION:

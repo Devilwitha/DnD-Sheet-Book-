@@ -38,6 +38,9 @@ public final class QrScanActivity extends Activity implements SurfaceHolder.Call
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        // "Scan abbrechen" und die Zurück-Geste beenden ohne eigenes Ergebnis;
+        // so kommt trotzdem ein Intent zurück statt null.
+        setResult(RESULT_CANCELED, new Intent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);

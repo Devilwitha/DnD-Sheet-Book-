@@ -14,14 +14,20 @@ def start_scan(callback):
     from android import activity
     from kivy.clock import Clock
     from jnius import autoclass
+    from utils.android_jni import is_null
     def on_result(request, result, intent):
         global _callback
         if request != REQUEST_CODE:
             return
         activity.unbind(on_activity_result=on_result)
         _callback = None
-        text = str(intent.getStringExtra('dnd_qr')) if result == -1 and intent is not None else None
-        error = intent.getStringExtra('dnd_error') if intent is not None else None
+        text = error = None
+        # Abbrechen per Zurück-Geste liefert kein Intent (Java-null).
+        if not is_null(intent):
+            if result == -1:
+                text = intent.getStringExtra('dnd_qr')
+            error = intent.getStringExtra('dnd_error')
+        text = str(text) if text else None
         Clock.schedule_once(lambda dt: callback(text, str(error) if error else None))
     try:
         host = autoclass('org.kivy.android.PythonActivity').mActivity

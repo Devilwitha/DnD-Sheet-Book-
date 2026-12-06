@@ -13,6 +13,7 @@ def save_document(path, completed):
     from android import activity
     from jnius import autoclass
     from kivy.clock import Clock
+    from utils.android_jni import is_null
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
     Intent = autoclass('android.content.Intent')
     current = PythonActivity.mActivity
@@ -24,7 +25,7 @@ def save_document(path, completed):
         activity.unbind(on_activity_result=result)
         _pending = None
         message = 'Export abgebrochen.'
-        if code == -1 and data is not None:
+        if code == -1 and not is_null(data):
             stream = None
             try:
                 stream = current.getContentResolver().openOutputStream(data.getData(), 'w')
