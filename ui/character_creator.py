@@ -60,6 +60,7 @@ class CharacterCreator(Screen):
                                    size_hint_y=None, height=dp(100 if step == 2 else 50))
             self.inputs[name] = widget
             panel.add_widget(widget)
+        self._build_appearance_block(self._creator_panels[0])
         panel = self._creator_panels[1]
         explanations = {'Stärke': 'Körperkraft', 'Geschicklichkeit': 'Beweglichkeit', 'Konstitution': 'Widerstandskraft',
                         'Intelligenz': 'Wissen', 'Weisheit': 'Wahrnehmung', 'Charisma': 'Auftreten'}
@@ -74,6 +75,37 @@ class CharacterCreator(Screen):
             panel.add_widget(row)
         panel.add_widget(Button(text='Attribute auswürfeln', size_hint_y=None, height=dp(52), on_release=self.roll_abilities))
         self.show_creator_step(0)
+
+    # ---------- Aussehen (Pixel-Sprite) ----------
+    def _build_appearance_block(self, panel):
+        from core import appearance
+        from ui import theme
+        from ui.avatar import AvatarView
+        self.appearance = appearance.random_appearance(self.inputs['Rasse'].text)
+        panel.add_widget(Label(text='Aussehen:', size_hint_y=None, height=dp(32), halign='left'))
+        row = BoxLayout(size_hint_y=None, height=dp(120), spacing=dp(12))
+        self.avatar_preview = AvatarView(size_hint_x=None, width=dp(120), look=self.appearance,
+                                         race=self.inputs['Rasse'].text, ring_color=theme.accent())
+        row.add_widget(self.avatar_preview)
+        column = BoxLayout(orientation='vertical', spacing=dp(8))
+        column.add_widget(Button(text='Aussehen gestalten', on_release=lambda *_: self.edit_appearance()))
+        column.add_widget(Button(text='Zufälliges Aussehen', on_release=lambda *_: self.randomize_appearance()))
+        row.add_widget(column)
+        panel.add_widget(row)
+        self.inputs['Rasse'].bind(text=lambda _w, race: setattr(self.avatar_preview, 'race', race))
+
+    def edit_appearance(self):
+        from ui.avatar_editor import open_avatar_editor
+
+        def done(look):
+            self.appearance = look
+            self.avatar_preview.look = dict(look)
+        open_avatar_editor(self.appearance, self.inputs['Rasse'].text, done)
+
+    def randomize_appearance(self):
+        from core import appearance
+        self.appearance = appearance.random_appearance(self.inputs['Rasse'].text)
+        self.avatar_preview.look = dict(self.appearance)
 
     def show_creator_step(self, step):
         self._creator_step = max(0, min(2, step))
@@ -126,6 +158,9 @@ class CharacterCreator(Screen):
         character.ideals = self.inputs['Ideale'].text
         character.bonds = self.inputs['Bindungen'].text
         character.flaws = self.inputs['Makel'].text
+        from core import appearance
+        character.appearance = appearance.normalize(getattr(self, 'appearance', None), character.race,
+                                                    character.character_id)
 
         class_data = CLASS_DATA.get(character.char_class, {})
 

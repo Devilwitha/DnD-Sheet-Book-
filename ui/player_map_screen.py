@@ -7,7 +7,9 @@ from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
 from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup
 from utils.formats import decode_map
-from utils.map_actions import reachable_tiles, action_reason
+from utils.map_actions import reachable_tiles, action_reason, find_path, chebyshev
+
+MAX_FIGURES = 400
 
 
 class PlayerMapScreen(Screen):
@@ -26,6 +28,9 @@ class PlayerMapScreen(Screen):
         self._map_widget_bound = False
         self._pending = False
         self._feedback = ''
+        self.figures = {}
+        self.initiative = []
+        self.round_number = 0
 
     def on_pre_enter(self, *args):
         apply_background(self)
@@ -44,6 +49,9 @@ class PlayerMapScreen(Screen):
         self.action_mode = 'inspect'
         self._pending = False
         self._feedback = ''
+        self.figures = {}
+        self.initiative = []
+        self.round_number = 0
         self.update_ui()
 
     def my_position(self):
@@ -51,11 +59,89 @@ class PlayerMapScreen(Screen):
         return next((pos for pos, tile in (self.map_data or {}).get('tiles', {}).items()
                      if name and tile.get('object') == name), None)
 
+    @staticmethod
+    def _positions(map_data):
+        return {tile.get('object'): pos for pos, tile in ((map_data or {}).get('tiles') or {}).items()
+                if isinstance(tile, dict) and tile.get('object')}
+
+    def _map_widget(self):
+        ids = getattr(self, 'ids', None)
+        try:
+            return ids['player_map_grid'] if ids is not None and 'player_map_grid' in ids else None
+        except Exception:
+            return None
+
     def set_map_data(self, map_data):
+        old_map = self.map_data
         self.map_data = decode_map(map_data)
+        widget = self._map_widget()
+        if widget is not None and old_map:
+            before, after = self._positions(old_map), self._positions(self.map_data)
+            for name, pos in after.items():
+                start = before.get(name)
+                if start is not None and start != pos:
+                    path = find_path(old_map, start, pos)
+                    widget.animate_move(name, path if len(path) >= 2 else [start, pos])
         self.update_ui()
 
+    @staticmethod
+    def _clean_figures(raw):
+        """Figurendaten vom DM: nur bekannte Felder mit passenden Typen übernehmen."""
+        out = {}
+        if not isinstance(raw, dict):
+            return out
+        for name, info in list(raw.items())[:MAX_FIGURES]:
+            if not isinstance(name, str) or not isinstance(info, dict) or len(name) > 120:
+                continue
+            item = {'side': info.get('side') if info.get('side') in ('player', 'enemy', 'neutral') else 'neutral'}
+            for key in ('hp', 'max_hp', 'ac', 'speed'):
+                value = info.get(key)
+                if isinstance(value, int) and not isinstance(value, bool) and -100000 < value < 100000:
+                    item[key] = value
+            ratio = info.get('ratio')
+            if isinstance(ratio, (int, float)) and not isinstance(ratio, bool):
+                item['ratio'] = max(0.0, min(1.0, float(ratio)))
+            for key in ('race', 'kind', 'enemy'):
+                if isinstance(info.get(key), str):
+                    item[key] = info[key][:120]
+            if isinstance(info.get('look'), dict):
+                item['look'] = {k: v for k, v in list(info['look'].items())[:16]
+                                if isinstance(k, str) and isinstance(v, (str, int)) and not isinstance(v, bool)}
+            item['down'] = bool(info.get('down'))
+            out[name] = item
+        return out
+
+    def _show_changes(self, old, new):
+        widget = self._map_widget()
+        if widget is None or not old:
+            return
+        from ui import theme
+        positions = self._positions(self.map_data)
+        for name, info in new.items():
+            before, pos = old.get(name), positions.get(name)
+            if not before or pos is None:
+                continue
+            if 'hp' in info and 'hp' in before and info['hp'] != before['hp']:
+                change = info['hp'] - before['hp']
+                widget.float_text(pos, f'{change:+d}', theme.SUCCESS if change > 0 else theme.DANGER)
+                if change < 0:
+                    widget.burst(pos, theme.DANGER)
+            elif 'ratio' in info and 'ratio' in before and info['ratio'] < before['ratio']:
+                widget.float_text(pos, 'Treffer!', theme.DANGER)
+                widget.burst(pos, theme.DANGER)
+
     def update_game_state(self, game_state):
+        if 'figures' in game_state:
+            figures = self._clean_figures(game_state.get('figures'))
+            self._show_changes(self.figures, figures)
+            self.figures = figures
+        initiative = game_state.get('initiative')
+        if isinstance(initiative, list):
+            self.initiative = [(e[0], e[1]) for e in initiative[:MAX_FIGURES]
+                               if isinstance(e, (list, tuple)) and len(e) == 2 and isinstance(e[1], str)]
+        rnd = game_state.get('round')
+        if isinstance(rnd, int) and not isinstance(rnd, bool):
+            self.round_number = rnd
         self.current_turn_name = game_state.get('current_turn')
         self.turn_action_state = game_state.get('turn_action_state') or {}
         pos = game_state.get('current_turn_pos')
@@ -73,6 +159,34 @@ class PlayerMapScreen(Screen):
     def update_ui(self):
         self.update_turn_status_ui()
         self.update_map_widget()
+        self.refresh_hud()
+
+    def refresh_hud(self):
+        ids = getattr(self, 'ids', None)
+        if ids is None or 'my_figure_card' not in ids:
+            return
+        name = getattr(self.app.character, 'name', None)
+        ids['my_figure_card'].show(name, self.figures.get(name) or ({'side': 'player'} if name else None),
+                                   self.turn_action_state, active=self.is_my_turn)
+        if 'round_label' in ids:
+            ids['round_label'].text = (f'Runde\n[size=24sp]{self.round_number or 1}[/size]' if self.current_turn_name
+                                       else 'Vor dem\nKampf')
+        if 'initiative_bar' in ids:
+            from ui.game_hud import InitiativeChip
+            bar = ids['initiative_bar']
+            bar.clear_widgets()
+            for roll, figure in self.initiative:
+                bar.add_widget(InitiativeChip(figure, roll, self.figures.get(figure),
+                                              active=figure == self.current_turn_name, selected=figure == name))
+
+    def zoom_map(self, factor):
+        widget = self._map_widget()
+        if widget is None:
+            return
+        if factor is None:
+            widget.reset_view()
+        else:
+            widget.zoom_by(factor)
 
     def update_turn_status_ui(self):
         if 'turn_status_label' not in self.ids:
@@ -95,19 +209,43 @@ class PlayerMapScreen(Screen):
         self.ids.attack_button.disabled = not active or self.turn_action_state.get('attacks_left', 0) <= 0
         self.ids.interact_button.disabled = not active
         self.ids.end_turn_button.disabled = not self.is_my_turn or self._pending
+        try:
+            from ui import theme
+            active_color = tuple(theme.ACCENT_FILL)
+        except Exception:
+            active_color = (0.25, 0.65, 1, 1)
         for ident, mode in (('move_button', 'move'), ('attack_button', 'attack'), ('interact_button', 'interact')):
-            self.ids[ident].background_color = (0.25, 0.65, 1, 1) if mode == self.action_mode else (1, 1, 1, 1)
+            self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
         instructions = {'inspect': 'Aktion wählen oder eine Figur antippen.',
-                        'move': 'Bewegen: Ein gelb markiertes Feld antippen.',
-                        'attack': 'Angreifen: Die Zielfigur antippen.',
+                        'move': 'Bewegen: Ein markiertes Feld antippen.',
+                        'attack': 'Angreifen: Eine rot markierte Zielfigur antippen.',
                         'interact': 'Interagieren: Einen benachbarten Gegenstand antippen.'}
         self.ids.action_hint.text = self._feedback or instructions[self.action_mode]
+
+    def attack_targets(self, pos):
+        """Gegnerfiguren in Reichweite (Reichweite prüft der DM verbindlich; hier nur Anzeige)."""
+        if pos is None or not self.is_my_turn or self.turn_action_state.get('attacks_left', 0) <= 0:
+            return []
+        reach = 1
+        try:
+            from core.rules import weapon_profile
+            reach = weapon_profile(self.app.character)['range']
+        except Exception:
+            pass
+        out = []
+        for name, other in self._positions(self.map_data).items():
+            info = self.figures.get(name) or {}
+            if info.get('side', 'enemy' if '#' in name else 'neutral') == 'enemy' and chebyshev(pos, other) <= reach:
+                out.append(other)
+        return out
 
     def update_map_widget(self):
         pos = self.my_position()
         self.highlighted_tiles = list(reachable_tiles(self.map_data, pos,
             self.turn_action_state.get('movement_left', 0))) if self.action_mode == 'move' and self.is_my_turn else []
-        self.ids.player_map_grid.set_data(self.map_data, self.highlighted_tiles, self.current_turn_pos, selected_pos=pos)
+        targets = self.attack_targets(pos) if self.action_mode in ('move', 'attack') else []
+        self.ids.player_map_grid.set_data(self.map_data, self.highlighted_tiles, self.current_turn_pos, selected_pos=pos,
+                                          figures=self.figures, target_tiles=targets)
 
     def select_action(self, mode):
         if self._pending:
@@ -135,7 +273,9 @@ class PlayerMapScreen(Screen):
         if pos is None:
             self.update_ui()
             return
-        if self.action_mode == 'move':
+        if self.action_mode == 'move' and tile.get('object') and (row, col) in self.attack_targets(pos):
+            self.open_attack_popup(tile['object'], pos, (row, col))
+        elif self.action_mode == 'move':
             self._send('MOVE_OBJECT', {'name': self.app.character.name, 'to_pos': [row, col]})
         elif self.action_mode == 'attack':
             target = tile.get('object')

@@ -95,8 +95,8 @@ class LegacyMapEditorScreen(Screen):
             print(f"[WARN] Could not get offline player list: {e}")
         self.ids.player_spinner.values = ["None"] + sorted(player_names)
 
-        furniture_items = ["None", "Table", "Chair", "Chest", "Bed", "Barrel", "Bookcase"]
-        self.ids.furniture_spinner.values = sorted(furniture_items)
+        from utils.map_templates import ITEMS
+        self.ids.furniture_spinner.values = ["None"] + [label for _key, label, _g, _b, _h in ITEMS]
 
     def create_grid(self):
         try:
@@ -177,7 +177,8 @@ class LegacyMapEditorScreen(Screen):
                         return
                     tile_data['object'], tile_data['furniture'] = object_to_place, None
             elif furniture_to_place != "None":
-                tile_data['object'], tile_data['furniture'] = None, {'type': furniture_to_place, 'is_mimic': self.ids.mimic_checkbox.active}
+                from utils.map_templates import item_key
+                tile_data['object'], tile_data['furniture'] = None, {'type': item_key(furniture_to_place), 'is_mimic': self.ids.mimic_checkbox.active}
             else:
                 if paint_tool == 'Trigger': self.prompt_for_trigger_message(tile_data)
                 else:

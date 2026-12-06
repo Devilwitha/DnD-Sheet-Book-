@@ -1,3 +1,20 @@
+0.11.0-local.1 (06.12.2026)
+- Neue Oberfläche: abgerundete, farbige Flächen statt grauer Kästen; Farbschema, Akzentfarbe und Eckenradius in den Einstellungen anpassbar.
+- Charaktereditor mit 2D-Pixel-Sprites je Rasse; das Bild erscheint im Charakterbogen wie auf einem Ausweis.
+- Spielbare 2D-Sitzung: Karte mit Figuren-Sprites, Runden und Initiative, Gegnerzüge mit Bewegung und Angriffen, Treffer- und Schadensanzeigen, Kampfprotokoll und Siegmeldung; Probe-Abenteuer zum Ausprobieren.
+- Spieler sehen Karte und Figuren, aber keine Gegnerwerte, verborgenen Fallen oder Mimics.
+- Karteneditor: Werkzeug "Gegenstände" mit 27 Möbeln, Behältern, Deko, Naturobjekten, Treppen und Fallen; blockierende Gegenstände halten Figuren auf.
+- Karteneditor: Werkzeug "Vorlagen" mit 19 fertigen Räumen (Taverne, Bibliothek, Tempel, Kerker, Schatzkammer, Gruft, Goblin-Versteck, Höhle, Gänge u. a.), drehbar und mit Rückgängig.
+- Verborgene Fallen: Wer hineintritt, erleidet 2W6 Schaden; danach ist die Falle sichtbar.
+- Neue Kampagnen legen auf Wunsch gleich eine Weltkarte im Karteneditor an; die Kampagnenansicht öffnet Welt und Level über "Weltkarte & Level bearbeiten".
+- DM-Sitzung: Ohne Karte erscheinen "Karte erstellen" und "Karte laden"; das Menü "Karte ..." erstellt, bearbeitet oder lädt Karten.
+- Gegnerliste: alle 334 Monster aus dem SRD 5.1 (plus der bisherige "Dragon Wyrmling") mit TP, RK, Tempo, Angriffen, Herausforderungsgrad, Typ und Größe; jeder Gegner hat ein eigenes Pixel-Sprite.
+- Kreaturen außerhalb des SRD 5.1 (z. B. Beholder oder Gedankenschinder) sind aus Lizenzgründen nicht enthalten.
+- Gegnerauswahl mit Suche (auch deutsche Begriffe wie "Skelett" oder "Drache rot" und "HG 1/4"), Typfilter, Sortierung nach Herausforderung, Anzahl und Sprite-Vorschau; in DM-Sitzung, Spielvorbereitung und Karteneditor.
+- Das Kampfprotokoll nennt den Angriff auf Deutsch, z. B. "Goblin trifft Aria mit Krummsäbel".
+- Lizenzhinweis für das SRD 5.1 (CC-BY-4.0) unter licenses und in CREDITS.txt.
+- Host und Spieler sollten gemeinsam aktualisieren, damit neue Gegenstände und Figurenbilder überall erscheinen; das Netzwerkprotokoll bleibt 7.
+
 0.10.1-local.1 (06.12.2026)
 - Update-Knopf für alle Plattformen: Optionen → System → Nach Updates suchen installiert neue Versionen auf Android (APK), Windows (ZIP-Paket) und Linux (git-Tag bzw. Quellarchiv) und startet die App neu.
 - Releases enthalten jetzt das signierte APK und das Windows-Paket.

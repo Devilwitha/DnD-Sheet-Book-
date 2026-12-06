@@ -43,7 +43,9 @@ class PlayerCharacterSheet(Screen):
         if not self.character: return
         self.ids.name_label.text = f"{self.character.name}"
         self.ids.class_label.text = f"{self.character.race} {self.character.char_class} {self.character.level}"
-        self.ids.alignment_label.text = f"Gesinnung: {self.character.alignment}"
+        self.ids.alignment_label.text = f"Gesinnung: {self.character.alignment}" if self.character.alignment else ''
+        if 'id_card' in self.ids:
+            self.ids.id_card.refresh(self.character)
         self.ids.hp_label.text = f"HP: {self.character.hit_points} / {self.character.max_hit_points}"
         self.ids.weapon_label.text = f"Waffe: {self.character.equipped_weapon}"
 

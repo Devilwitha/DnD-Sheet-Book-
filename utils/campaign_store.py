@@ -33,6 +33,9 @@ class CampaignStore(SessionArchive):
                 CREATE TABLE IF NOT EXISTS campaign_sessions (
                     session_id TEXT PRIMARY KEY REFERENCES sessions(id),
                     campaign_id TEXT NOT NULL REFERENCES campaigns(id));
+                CREATE TABLE IF NOT EXISTS campaign_worlds (
+                    campaign_id TEXT PRIMARY KEY REFERENCES campaigns(id),
+                    atlas_id TEXT NOT NULL);
             ''')
             # Existing journal entries keep their IDs, snapshots and original labels.
             for row in db.execute('''SELECT s.id,s.campaign FROM sessions s LEFT JOIN campaign_sessions c
@@ -59,6 +62,21 @@ class CampaignStore(SessionArchive):
             cid = self._campaign_id(db, name)
             db.execute('UPDATE campaigns SET description=? WHERE id=?', (text(description), cid))
         return cid
+
+    def world_atlas(self, cid):
+        """Atlas-ID der Weltkarte einer Kampagne (Kartenbibliothek) oder None."""
+        with self.connect() as db:
+            row = db.execute('SELECT atlas_id FROM campaign_worlds WHERE campaign_id=?', (cid,)).fetchone()
+        return row[0] if row else None
+
+    def set_world_atlas(self, cid, atlas_id):
+        import re
+        if not re.fullmatch('[a-f0-9]{32}', str(atlas_id or '')):
+            raise ValueError('Ungültige Atlas-ID.')
+        with self.connect() as db:
+            if not db.execute('SELECT 1 FROM campaigns WHERE id=?', (cid,)).fetchone():
+                raise ValueError('Kampagne nicht gefunden.')
+            db.execute('INSERT OR REPLACE INTO campaign_worlds VALUES(?,?)', (cid, atlas_id))
 
     def campaign_list(self):
         with self.connect() as db:

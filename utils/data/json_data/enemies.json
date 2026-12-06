@@ -1,173 +1,9284 @@
 {
-    "Goblin": {
-        "hp": 7,
-        "ac": 15,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Scimitar",
-                "to_hit": 4,
-                "damage": "1d6+2"
-            }
-        ]
-    },
-    "Orc": {
-        "hp": 15,
-        "ac": 13,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Greataxe",
-                "to_hit": 5,
-                "damage": "1d12+3"
-            }
-        ]
-    },
-    "Skeleton": {
-        "hp": 13,
-        "ac": 13,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Shortsword",
-                "to_hit": 4,
-                "damage": "1d6+2"
-            }
-        ]
-    },
-    "Kobold": {
-        "hp": 5,
-        "ac": 12,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Dagger",
-                "to_hit": 4,
-                "damage": "1d4+2"
-            },
-            {
-                "name": "Sling",
-                "to_hit": 4,
-                "damage": "1d4+2"
-            }
-        ]
-    },
-    "Zombie": {
-        "hp": 22,
-        "ac": 8,
-        "speed": 20,
-        "attacks": [
-            {
-                "name": "Slam",
-                "to_hit": 3,
-                "damage": "1d6+1"
-            }
-        ]
-    },
-    "Bugbear": {
-        "hp": 27,
-        "ac": 16,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Morningstar",
-                "to_hit": 4,
-                "damage": "2d8+2"
-            }
-        ]
-    },
-    "Giant Spider": {
-        "hp": 26,
-        "ac": 14,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Bite",
-                "to_hit": 5,
-                "damage": "1d8+3"
-            }
-        ]
-    },
-    "Wolf": {
-        "hp": 11,
-        "ac": 13,
-        "speed": 40,
-        "attacks": [
-            {
-                "name": "Bite",
-                "to_hit": 4,
-                "damage": "2d4+2"
-            }
-        ]
-    },
-    "Dire Wolf": {
-        "hp": 37,
-        "ac": 14,
-        "speed": 50,
-        "attacks": [
-            {
-                "name": "Bite",
-                "to_hit": 5,
-                "damage": "2d6+3"
-            }
-        ]
-    },
-    "Gnoll": {
-        "hp": 22,
-        "ac": 15,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Bite",
-                "to_hit": 4,
-                "damage": "1d4+2"
-            },
-            {
-                "name": "Spear",
-                "to_hit": 4,
-                "damage": "1d6+2"
-            }
-        ]
-    },
-    "Ogre": {
-        "hp": 59,
-        "ac": 11,
-        "speed": 40,
-        "attacks": [
-            {
-                "name": "Greatclub",
-                "to_hit": 6,
-                "damage": "2d8+4"
-            }
-        ]
-    },
-    "Troll": {
-        "hp": 84,
-        "ac": 15,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Bite",
-                "to_hit": 7,
-                "damage": "1d6+4"
-            },
-            {
-                "name": "Claw",
-                "to_hit": 7,
-                "damage": "2d6+4"
-            }
-        ]
-    },
-    "Dragon Wyrmling": {
-        "hp": 33,
-        "ac": 17,
-        "speed": 30,
-        "attacks": [
-            {
-                "name": "Bite",
-                "to_hit": 4,
-                "damage": "1d10+2"
-            }
-        ]
-    }
+ "Aboleth": {
+  "hp": 135,
+  "ac": 17,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Tentacle",
+    "to_hit": 9,
+    "damage": "2d6+11",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 9,
+    "damage": "3d6+5",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": -1,
+  "cr": "10",
+  "cr_value": 10.0,
+  "xp": 5900,
+  "type": "aberration",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Tentacle",
+   "Tentacle",
+   "Tentacle"
+  ],
+  "notes": "Sonderaktionen: Enslave"
+ },
+ "Acolyte": {
+  "hp": 9,
+  "ac": 10,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Club",
+    "to_hit": 2,
+    "damage": "1d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Adult Black Dragon": {
+  "hp": 195,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 11,
+    "damage": "2d10+10",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 11,
+    "damage": "2d6+6",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 11,
+    "damage": "2d8+6",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "14",
+  "cr_value": 14.0,
+  "xp": 11500,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Acid Breath"
+ },
+ "Adult Blue Dragon": {
+  "hp": 225,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 12,
+    "damage": "2d10+12",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 12,
+    "damage": "2d6+7",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 12,
+    "damage": "2d8+7",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "16",
+  "cr_value": 16.0,
+  "xp": 15000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Lightning Breath"
+ },
+ "Adult Brass Dragon": {
+  "hp": 172,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 11,
+    "damage": "2d10+6",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 11,
+    "damage": "2d6+6",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 11,
+    "damage": "2d8+6",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons"
+ },
+ "Adult Bronze Dragon": {
+  "hp": 212,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 12,
+    "damage": "2d10+7",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 12,
+    "damage": "2d6+7",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 12,
+    "damage": "2d8+7",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "15",
+  "cr_value": 15.0,
+  "xp": 13000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons"
+ },
+ "Adult Copper Dragon": {
+  "hp": 184,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 11,
+    "damage": "2d10+6",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 11,
+    "damage": "2d6+6",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 11,
+    "damage": "2d8+6",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "14",
+  "cr_value": 14.0,
+  "xp": 11500,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons"
+ },
+ "Adult Gold Dragon": {
+  "hp": 256,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 14,
+    "damage": "2d10+8",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 14,
+    "damage": "2d6+8",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 14,
+    "damage": "2d8+8",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "17",
+  "cr_value": 17.0,
+  "xp": 18000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons"
+ },
+ "Adult Green Dragon": {
+  "hp": 207,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 11,
+    "damage": "2d10+13",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 11,
+    "damage": "2d6+6",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 11,
+    "damage": "2d8+6",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "15",
+  "cr_value": 15.0,
+  "xp": 13000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Poison Breath"
+ },
+ "Adult Red Dragon": {
+  "hp": 256,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 14,
+    "damage": "2d10+15",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 14,
+    "damage": "2d6+8",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 14,
+    "damage": "2d8+8",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "17",
+  "cr_value": 17.0,
+  "xp": 18000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Fire Breath"
+ },
+ "Adult Silver Dragon": {
+  "hp": 243,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 13,
+    "damage": "2d10+8",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 13,
+    "damage": "2d6+8",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 13,
+    "damage": "2d8+8",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "16",
+  "cr_value": 16.0,
+  "xp": 15000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons"
+ },
+ "Adult White Dragon": {
+  "hp": 200,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 11,
+    "damage": "2d10+10",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 11,
+    "damage": "2d6+6",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 11,
+    "damage": "2d8+6",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "dragon",
+  "size": "Huge",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Cold Breath"
+ },
+ "Air Elemental": {
+  "hp": 90,
+  "ac": 15,
+  "speed": 90,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 8,
+    "damage": "2d8+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 5,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "elemental",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Whirlwind"
+ },
+ "Ancient Black Dragon": {
+  "hp": 367,
+  "ac": 22,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 15,
+    "damage": "2d10+17",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 15,
+    "damage": "2d6+8",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 15,
+    "damage": "2d8+8",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "21",
+  "cr_value": 21.0,
+  "xp": 33000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Acid Breath"
+ },
+ "Ancient Blue Dragon": {
+  "hp": 481,
+  "ac": 22,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 16,
+    "damage": "2d10+20",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 16,
+    "damage": "2d6+9",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 16,
+    "damage": "2d8+9",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "23",
+  "cr_value": 23.0,
+  "xp": 50000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Lightning Breath"
+ },
+ "Ancient Brass Dragon": {
+  "hp": 297,
+  "ac": 20,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 14,
+    "damage": "2d10+8",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 14,
+    "damage": "2d6+8",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 14,
+    "damage": "2d8+8",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "20",
+  "cr_value": 20.0,
+  "xp": 25000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons, Change Shape"
+ },
+ "Ancient Bronze Dragon": {
+  "hp": 444,
+  "ac": 22,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 16,
+    "damage": "2d10+9",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 16,
+    "damage": "2d6+9",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 16,
+    "damage": "2d8+9",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "22",
+  "cr_value": 22.0,
+  "xp": 41000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons, Change Shape"
+ },
+ "Ancient Copper Dragon": {
+  "hp": 350,
+  "ac": 21,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 15,
+    "damage": "2d10+8",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 15,
+    "damage": "2d6+8",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 15,
+    "damage": "2d8+8",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "21",
+  "cr_value": 21.0,
+  "xp": 33000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons, Change Shape"
+ },
+ "Ancient Gold Dragon": {
+  "hp": 546,
+  "ac": 22,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 17,
+    "damage": "2d10+10",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 17,
+    "damage": "2d6+10",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 17,
+    "damage": "2d8+10",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "24",
+  "cr_value": 24.0,
+  "xp": 62000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons, Change Shape"
+ },
+ "Ancient Green Dragon": {
+  "hp": 385,
+  "ac": 21,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 15,
+    "damage": "2d10+18",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 15,
+    "damage": "4d6+8",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 15,
+    "damage": "2d8+8",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "22",
+  "cr_value": 22.0,
+  "xp": 41000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Poison Breath"
+ },
+ "Ancient Red Dragon": {
+  "hp": 546,
+  "ac": 22,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 17,
+    "damage": "2d10+24",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 17,
+    "damage": "2d6+10",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 17,
+    "damage": "2d8+10",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "24",
+  "cr_value": 24.0,
+  "xp": 62000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Fire Breath"
+ },
+ "Ancient Silver Dragon": {
+  "hp": 487,
+  "ac": 22,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 17,
+    "damage": "2d10+10",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 17,
+    "damage": "2d6+10",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 17,
+    "damage": "2d8+10",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "23",
+  "cr_value": 23.0,
+  "xp": 50000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Breath Weapons, Change Shape"
+ },
+ "Ancient White Dragon": {
+  "hp": 333,
+  "ac": 20,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 14,
+    "damage": "2d10+17",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 14,
+    "damage": "2d6+8",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 14,
+    "damage": "2d8+8",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "20",
+  "cr_value": 20.0,
+  "xp": 25000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Cold Breath"
+ },
+ "Androsphinx": {
+  "hp": 199,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 12,
+    "damage": "2d10+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "17",
+  "cr_value": 17.0,
+  "xp": 18000,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Roar"
+ },
+ "Animated Armor": {
+  "hp": 33,
+  "ac": 18,
+  "speed": 25,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "construct",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ]
+ },
+ "Ankheg": {
+  "hp": 39,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "2d6+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Acid Spray"
+ },
+ "Ape": {
+  "hp": 19,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Fist",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Rock",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 5
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Fist",
+   "Fist"
+  ]
+ },
+ "Archmage": {
+  "hp": 99,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Dagger",
+    "to_hit": 6,
+    "damage": "1d4+2",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "12",
+  "cr_value": 12.0,
+  "xp": 8400,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Assassin": {
+  "hp": 78,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Shortsword",
+    "to_hit": 6,
+    "damage": "1d6+27",
+    "range": 1
+   },
+   {
+    "name": "Light Crossbow",
+    "to_hit": 6,
+    "damage": "1d8+27",
+    "range": 16
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 3,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Shortsword",
+   "Shortsword"
+  ]
+ },
+ "Awakened Shrub": {
+  "hp": 10,
+  "ac": 9,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Rake",
+    "to_hit": 1,
+    "damage": "1d4-1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "plant",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Awakened Tree": {
+  "hp": 59,
+  "ac": 13,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 6,
+    "damage": "3d6+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "plant",
+  "size": "Huge",
+  "flies": false,
+  "swims": false
+ },
+ "Axe Beak": {
+  "hp": 19,
+  "ac": 11,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Azer": {
+  "hp": 39,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Warhammer",
+    "to_hit": 5,
+    "damage": "1d8+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "elemental",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Baboon": {
+  "hp": 3,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 1,
+    "damage": "1d4-1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Badger": {
+  "hp": 3,
+  "ac": 10,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 2,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false
+ },
+ "Balor": {
+  "hp": 262,
+  "ac": 19,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 14,
+    "damage": "3d8+21",
+    "range": 2
+   },
+   {
+    "name": "Whip",
+    "to_hit": 14,
+    "damage": "2d6+18",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "19",
+  "cr_value": 19.0,
+  "xp": 22000,
+  "type": "fiend",
+  "size": "Huge",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Longsword",
+   "Whip"
+  ],
+  "notes": "Sonderaktionen: Teleport"
+ },
+ "Bandit": {
+  "hp": 11,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Scimitar",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   },
+   {
+    "name": "Light Crossbow",
+    "to_hit": 3,
+    "damage": "1d8+1",
+    "range": 16
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Bandit Captain": {
+  "hp": 65,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Scimitar",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Dagger",
+    "to_hit": 5,
+    "damage": "1d4+3",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Scimitar",
+   "Scimitar",
+   "Dagger"
+  ]
+ },
+ "Barbed Devil": {
+  "hp": 110,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 6,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 6,
+    "damage": "2d6+3",
+    "range": 1
+   },
+   {
+    "name": "Hurl Flame",
+    "to_hit": 5,
+    "damage": "3d6",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Tail",
+   "Claw",
+   "Claw"
+  ]
+ },
+ "Basilisk": {
+  "hp": 52,
+  "ac": 12,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "2d6+10",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Bat": {
+  "hp": 1,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 0,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false
+ },
+ "Bearded Devil": {
+  "hp": 52,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Beard",
+    "to_hit": 5,
+    "damage": "1d8+2",
+    "range": 1
+   },
+   {
+    "name": "Glaive",
+    "to_hit": 5,
+    "damage": "1d10+3",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Beard",
+   "Glaive"
+  ]
+ },
+ "Behir": {
+  "hp": 168,
+  "ac": 17,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 10,
+    "damage": "3d10+6",
+    "range": 2
+   },
+   {
+    "name": "Constrict",
+    "to_hit": 10,
+    "damage": "2d10+23",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 3,
+  "cr": "11",
+  "cr_value": 11.0,
+  "xp": 7200,
+  "type": "monstrosity",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Constrict"
+  ],
+  "notes": "Sonderaktionen: Lightning Breath, Swallow"
+ },
+ "Berserker": {
+  "hp": 67,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Greataxe",
+    "to_hit": 5,
+    "damage": "1d12+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Black Bear": {
+  "hp": 19,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 3,
+    "damage": "2d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Black Dragon Wyrmling": {
+  "hp": 33,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": true,
+  "notes": "Sonderaktionen: Acid Breath"
+ },
+ "Black Pudding": {
+  "hp": 85,
+  "ac": 7,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Pseudopod",
+    "to_hit": 5,
+    "damage": "1d6+21",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -3,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "ooze",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Blink Dog": {
+  "hp": 22,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "fey",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Teleport"
+ },
+ "Blood Hawk": {
+  "hp": 7,
+  "ac": 12,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Small",
+  "flies": true,
+  "swims": false
+ },
+ "Blue Dragon Wyrmling": {
+  "hp": 52,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d10+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Lightning Breath"
+ },
+ "Boar": {
+  "hp": 11,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Tusk",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Bone Devil": {
+  "hp": 142,
+  "ac": 19,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 8,
+    "damage": "1d8+4",
+    "range": 2
+   },
+   {
+    "name": "Sting",
+    "to_hit": 8,
+    "damage": "2d8+21",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "fiend",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw",
+   "Sting"
+  ]
+ },
+ "Brass Dragon Wyrmling": {
+  "hp": 16,
+  "ac": 16,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 100,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Bronze Dragon Wyrmling": {
+  "hp": 32,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d10+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": true,
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Brown Bear": {
+  "hp": 34,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d8+4",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 5,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Bugbear": {
+  "hp": 27,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Morningstar",
+    "to_hit": 4,
+    "damage": "2d8+2",
+    "range": 1
+   },
+   {
+    "name": "Javelin",
+    "to_hit": 4,
+    "damage": "2d6+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Bulette": {
+  "hp": 94,
+  "ac": 17,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "4d12+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Deadly Leap"
+ },
+ "Camel": {
+  "hp": 15,
+  "ac": 9,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Cat": {
+  "hp": 2,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 0,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false
+ },
+ "Centaur": {
+  "hp": 45,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Pike",
+    "to_hit": 6,
+    "damage": "1d10+4",
+    "range": 2
+   },
+   {
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Pike",
+   "Hooves"
+  ]
+ },
+ "Chain Devil": {
+  "hp": 85,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Chain",
+    "to_hit": 8,
+    "damage": "2d6+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Chain",
+   "Chain"
+  ],
+  "notes": "Sonderaktionen: Animate Chains"
+ },
+ "Chimera": {
+  "hp": 114,
+  "ac": 14,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   },
+   {
+    "name": "Horns",
+    "to_hit": 7,
+    "damage": "1d12+4",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Horns",
+   "Claws"
+  ],
+  "notes": "Sonderaktionen: Fire Breath"
+ },
+ "Chuul": {
+  "hp": 93,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Pincer",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "aberration",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Pincer",
+   "Pincer"
+  ],
+  "notes": "Sonderaktionen: Tentacles"
+ },
+ "Clay Golem": {
+  "hp": 133,
+  "ac": 14,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 8,
+    "damage": "2d10+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "construct",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Haste"
+ },
+ "Cloaker": {
+  "hp": 78,
+  "ac": 14,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "2d6+3",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 6,
+    "damage": "1d8+3",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "aberration",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Tail"
+  ],
+  "notes": "Sonderaktionen: Moan, Phantasms"
+ },
+ "Cloud Giant": {
+  "hp": 200,
+  "ac": 14,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Morningstar",
+    "to_hit": 12,
+    "damage": "3d8+8",
+    "range": 2
+   },
+   {
+    "name": "Rock",
+    "to_hit": 12,
+    "damage": "4d10+8",
+    "range": 12
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "giant",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Morningstar",
+   "Morningstar"
+  ]
+ },
+ "Cockatrice": {
+  "hp": 27,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d4+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "monstrosity",
+  "size": "Small",
+  "flies": true,
+  "swims": false
+ },
+ "Commoner": {
+  "hp": 4,
+  "ac": 10,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Club",
+    "to_hit": 2,
+    "damage": "1d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Constrictor Snake": {
+  "hp": 13,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Constrict",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true
+ },
+ "Copper Dragon Wyrmling": {
+  "hp": 22,
+  "ac": 16,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Couatl": {
+  "hp": 97,
+  "ac": 19,
+  "speed": 90,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 8,
+    "damage": "1d6+5",
+    "range": 1
+   },
+   {
+    "name": "Constrict",
+    "to_hit": 6,
+    "damage": "2d6+3",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 5,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "celestial",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Change Shape"
+ },
+ "Crab": {
+  "hp": 2,
+  "ac": 11,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 0,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": true
+ },
+ "Crocodile": {
+  "hp": 19,
+  "ac": 12,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true
+ },
+ "Cult Fanatic": {
+  "hp": 22,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Dagger",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Dagger",
+   "Dagger"
+  ]
+ },
+ "Cultist": {
+  "hp": 9,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Scimitar",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Darkmantle": {
+  "hp": 22,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Crush",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "monstrosity",
+  "size": "Small",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Darkness Aura"
+ },
+ "Death Dog": {
+  "hp": 39,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Bite"
+  ]
+ },
+ "Deep Gnome (Svirfneblin)": {
+  "hp": 16,
+  "ac": 15,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "War Pick",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   },
+   {
+    "name": "Poisoned Dart",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 50,
+  "type": "humanoid",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Deer": {
+  "hp": 4,
+  "ac": 13,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 2,
+    "damage": "1d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Deva": {
+  "hp": 136,
+  "ac": 17,
+  "speed": 90,
+  "attacks": [
+   {
+    "name": "Mace",
+    "to_hit": 8,
+    "damage": "1d6+22",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 4,
+  "cr": "10",
+  "cr_value": 10.0,
+  "xp": 5900,
+  "type": "celestial",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Mace",
+   "Mace"
+  ],
+  "notes": "Sonderaktionen: Healing Touch, Change Shape"
+ },
+ "Dire Wolf": {
+  "hp": 37,
+  "ac": 14,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Djinni": {
+  "hp": 161,
+  "ac": 17,
+  "speed": 90,
+  "attacks": [
+   {
+    "name": "Scimitar",
+    "to_hit": 9,
+    "damage": "2d6+8",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "11",
+  "cr_value": 11.0,
+  "xp": 7200,
+  "type": "elemental",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Scimitar",
+   "Scimitar",
+   "Scimitar"
+  ],
+  "notes": "Sonderaktionen: Create Whirlwind"
+ },
+ "Doppelganger": {
+  "hp": 52,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 6,
+    "damage": "1d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 4,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Read Thoughts"
+ },
+ "Draft Horse": {
+  "hp": 19,
+  "ac": 10,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": "2d4+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Dragon Turtle": {
+  "hp": 341,
+  "ac": 20,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 13,
+    "damage": "3d12+7",
+    "range": 3
+   },
+   {
+    "name": "Claw",
+    "to_hit": 13,
+    "damage": "2d8+7",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 13,
+    "damage": "3d12+7",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "17",
+  "cr_value": 17.0,
+  "xp": 18000,
+  "type": "dragon",
+  "size": "Gargantuan",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bite"
+  ],
+  "notes": "Sonderaktionen: Steam Breath"
+ },
+ "Dragon Wyrmling": {
+  "hp": 33,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+2"
+   }
+  ],
+  "type": "dragon",
+  "size": "Medium",
+  "cr": "?",
+  "cr_value": 0.0
+ },
+ "Dretch": {
+  "hp": 18,
+  "ac": 11,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 2,
+    "damage": "1d6",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 2,
+    "damage": "2d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 25,
+  "type": "fiend",
+  "size": "Small",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws"
+  ],
+  "notes": "Sonderaktionen: Fetid Cloud"
+ },
+ "Drider": {
+  "hp": 123,
+  "ac": 19,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d4+9",
+    "range": 1
+   },
+   {
+    "name": "Longsword",
+    "to_hit": 6,
+    "damage": "1d8+3",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 6,
+    "damage": "1d8+7",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Longsword",
+   "Longsword",
+   "Longsword"
+  ]
+ },
+ "Drow": {
+  "hp": 13,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Hand Crossbow",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Druid": {
+  "hp": 27,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Quarterstaff",
+    "to_hit": 2,
+    "damage": "1d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Dryad": {
+  "hp": 22,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Club",
+    "to_hit": 2,
+    "damage": "1d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "fey",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Fey Charm"
+ },
+ "Duergar": {
+  "hp": 26,
+  "ac": 16,
+  "speed": 25,
+  "attacks": [
+   {
+    "name": "War Pick",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   },
+   {
+    "name": "Javelin",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Enlarge, Invisibility"
+ },
+ "Dust Mephit": {
+  "hp": 17,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "elemental",
+  "size": "Small",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Blinding Breath"
+ },
+ "Eagle": {
+  "hp": 3,
+  "ac": 12,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Talons",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Small",
+  "flies": true,
+  "swims": false
+ },
+ "Earth Elemental": {
+  "hp": 126,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 8,
+    "damage": "2d8+5",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "elemental",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ]
+ },
+ "Efreeti": {
+  "hp": 200,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Scimitar",
+    "to_hit": 10,
+    "damage": "2d6+13",
+    "range": 1
+   },
+   {
+    "name": "Hurl Flame",
+    "to_hit": 7,
+    "damage": "5d6",
+    "range": 24
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 1,
+  "cr": "11",
+  "cr_value": 11.0,
+  "xp": 7200,
+  "type": "elemental",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Scimitar",
+   "Scimitar"
+  ]
+ },
+ "Elephant": {
+  "hp": 76,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Gore",
+    "to_hit": 8,
+    "damage": "3d8+6",
+    "range": 1
+   },
+   {
+    "name": "Stomp",
+    "to_hit": 8,
+    "damage": "3d10+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": false
+ },
+ "Elk": {
+  "hp": 13,
+  "ac": 10,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Ram",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Hooves",
+    "to_hit": 5,
+    "damage": "2d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Erinyes": {
+  "hp": 153,
+  "ac": 18,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 8,
+    "damage": "1d8+17",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 7,
+    "damage": "1d8+16",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "12",
+  "cr_value": 12.0,
+  "xp": 8400,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Longsword",
+   "Longsword",
+   "Longsword"
+  ]
+ },
+ "Ettercap": {
+  "hp": 44,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d8+6",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 4,
+    "damage": "2d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws"
+  ],
+  "notes": "Sonderaktionen: Web"
+ },
+ "Ettin": {
+  "hp": 85,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Battleaxe",
+    "to_hit": 7,
+    "damage": "2d8+5",
+    "range": 1
+   },
+   {
+    "name": "Morningstar",
+    "to_hit": 7,
+    "damage": "2d8+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "giant",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Battleaxe",
+   "Morningstar"
+  ]
+ },
+ "Fire Elemental": {
+  "hp": 102,
+  "ac": 13,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Touch",
+    "to_hit": 6,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 3,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "elemental",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Touch",
+   "Touch"
+  ]
+ },
+ "Fire Giant": {
+  "hp": 162,
+  "ac": 18,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Greatsword",
+    "to_hit": 11,
+    "damage": "6d6+7",
+    "range": 2
+   },
+   {
+    "name": "Rock",
+    "to_hit": 11,
+    "damage": "4d10+7",
+    "range": 12
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "giant",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Greatsword",
+   "Greatsword"
+  ]
+ },
+ "Flesh Golem": {
+  "hp": 93,
+  "ac": 9,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 7,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "construct",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ]
+ },
+ "Flying Snake": {
+  "hp": 5,
+  "ac": 14,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "8",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": true,
+  "swims": true
+ },
+ "Flying Sword": {
+  "hp": 17,
+  "ac": 17,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 3,
+    "damage": "1d8+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "construct",
+  "size": "Small",
+  "flies": true,
+  "swims": false
+ },
+ "Frog": {
+  "hp": 1,
+  "ac": 11,
+  "speed": 20,
+  "attacks": [],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 0,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": true
+ },
+ "Frost Giant": {
+  "hp": 138,
+  "ac": 15,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Greataxe",
+    "to_hit": 9,
+    "damage": "3d12+6",
+    "range": 2
+   },
+   {
+    "name": "Rock",
+    "to_hit": 9,
+    "damage": "4d10+6",
+    "range": 12
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "giant",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Greataxe",
+   "Greataxe"
+  ]
+ },
+ "Gargoyle": {
+  "hp": 52,
+  "ac": 15,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "elemental",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Gelatinous Cube": {
+  "hp": 84,
+  "ac": 6,
+  "speed": 15,
+  "attacks": [
+   {
+    "name": "Pseudopod",
+    "to_hit": 4,
+    "damage": "3d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -4,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "ooze",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Engulf"
+ },
+ "Ghast": {
+  "hp": 36,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "2d8+3",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Ghost": {
+  "hp": 45,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Withering Touch",
+    "to_hit": 5,
+    "damage": "4d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "undead",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Etherealness, Horrifying Visage, Possession"
+ },
+ "Ghoul": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 2,
+    "damage": "2d6+2",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 4,
+    "damage": "2d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Ape": {
+  "hp": 157,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Fist",
+    "to_hit": 9,
+    "damage": "3d10+6",
+    "range": 2
+   },
+   {
+    "name": "Rock",
+    "to_hit": 9,
+    "damage": "7d6+6",
+    "range": 10
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "7",
+  "cr_value": 7.0,
+  "xp": 2900,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Fist",
+   "Fist"
+  ]
+ },
+ "Giant Badger": {
+  "hp": 13,
+  "ac": 10,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 3,
+    "damage": "2d4+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Giant Bat": {
+  "hp": 22,
+  "ac": 13,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Large",
+  "flies": true,
+  "swims": false
+ },
+ "Giant Boar": {
+  "hp": 42,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Tusk",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Centipede": {
+  "hp": 4,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Constrictor Snake": {
+  "hp": 60,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 2
+   },
+   {
+    "name": "Constrict",
+    "to_hit": 6,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": true
+ },
+ "Giant Crab": {
+  "hp": 13,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": true
+ },
+ "Giant Crocodile": {
+  "hp": 85,
+  "ac": 14,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 8,
+    "damage": "3d10+5",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 8,
+    "damage": "2d8+5",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Tail"
+  ]
+ },
+ "Giant Eagle": {
+  "hp": 26,
+  "ac": 13,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Talons",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 3,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Beak",
+   "Talons"
+  ]
+ },
+ "Giant Elk": {
+  "hp": 42,
+  "ac": 14,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Ram",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 2
+   },
+   {
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": "4d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Fire Beetle": {
+  "hp": 4,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 1,
+    "damage": "1d6-1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Frog": {
+  "hp": 18,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": true,
+  "notes": "Sonderaktionen: Swallow"
+ },
+ "Giant Goat": {
+  "hp": 19,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Ram",
+    "to_hit": 5,
+    "damage": "2d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Hyena": {
+  "hp": 45,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Lizard": {
+  "hp": 19,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Octopus": {
+  "hp": 52,
+  "ac": 11,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Tentacles",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 3
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "notes": "Sonderaktionen: Ink Cloud"
+ },
+ "Giant Owl": {
+  "hp": 19,
+  "ac": 12,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Talons",
+    "to_hit": 3,
+    "damage": "2d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Large",
+  "flies": true,
+  "swims": false
+ },
+ "Giant Poisonous Snake": {
+  "hp": 11,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d4+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": true
+ },
+ "Giant Rat": {
+  "hp": 7,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Rat (Diseased)": {
+  "hp": 7,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Scorpion": {
+  "hp": 52,
+  "ac": 15,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   },
+   {
+    "name": "Sting",
+    "to_hit": 4,
+    "damage": "1d10+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw",
+   "Sting"
+  ]
+ },
+ "Giant Sea Horse": {
+  "hp": 16,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Ram",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true
+ },
+ "Giant Shark": {
+  "hp": 126,
+  "ac": 13,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 9,
+    "damage": "3d10+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": true
+ },
+ "Giant Spider": {
+  "hp": 26,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Web"
+ },
+ "Giant Toad": {
+  "hp": 39,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+7",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "notes": "Sonderaktionen: Swallow"
+ },
+ "Giant Vulture": {
+  "hp": 22,
+  "ac": 10,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 4,
+    "damage": "2d4+2",
+    "range": 1
+   },
+   {
+    "name": "Talons",
+    "to_hit": 4,
+    "damage": "2d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Beak",
+   "Talons"
+  ]
+ },
+ "Giant Wasp": {
+  "hp": 13,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Sting",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Medium",
+  "flies": true,
+  "swims": true
+ },
+ "Giant Weasel": {
+  "hp": 9,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Giant Wolf Spider": {
+  "hp": 11,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Gibbering Mouther": {
+  "hp": 67,
+  "ac": 9,
+  "speed": 10,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 2,
+    "damage": "5d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "aberration",
+  "size": "Medium",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bites"
+  ],
+  "notes": "Sonderaktionen: Blinding Spittle"
+ },
+ "Glabrezu": {
+  "hp": 157,
+  "ac": 17,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Pincer",
+    "to_hit": 9,
+    "damage": "2d10+5",
+    "range": 2
+   },
+   {
+    "name": "Fist",
+    "to_hit": 9,
+    "damage": "2d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 4,
+  "initiative": 2,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "fiend",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Pincer",
+   "Pincer",
+   "Fist",
+   "Fist"
+  ]
+ },
+ "Gladiator": {
+  "hp": 112,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Spear",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 4
+   },
+   {
+    "name": "Shield Bash",
+    "to_hit": 7,
+    "damage": "2d4+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Spear",
+   "Spear",
+   "Spear"
+  ]
+ },
+ "Gnoll": {
+  "hp": 22,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   },
+   {
+    "name": "Spear",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 4
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 3,
+    "damage": "1d8+1",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Goat": {
+  "hp": 4,
+  "ac": 10,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Ram",
+    "to_hit": 3,
+    "damage": "1d4+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Goblin": {
+  "hp": 7,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Scimitar",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Shortbow",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 16
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "humanoid",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Gold Dragon Wyrmling": {
+  "hp": 60,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d10+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": true,
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Gorgon": {
+  "hp": 114,
+  "ac": 19,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Gore",
+    "to_hit": 8,
+    "damage": "2d12+5",
+    "range": 1
+   },
+   {
+    "name": "Hooves",
+    "to_hit": 8,
+    "damage": "2d10+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Petrifying Breath"
+ },
+ "Gray Ooze": {
+  "hp": 22,
+  "ac": 8,
+  "speed": 10,
+  "attacks": [
+   {
+    "name": "Pseudopod",
+    "to_hit": 3,
+    "damage": "1d6+8",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "ooze",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Green Dragon Wyrmling": {
+  "hp": 38,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": true,
+  "notes": "Sonderaktionen: Poison Breath"
+ },
+ "Green Hag": {
+  "hp": 82,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 6,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "fey",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Illusory Appearance, Invisible Passage"
+ },
+ "Grick": {
+  "hp": 27,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Tentacles",
+    "to_hit": 4,
+    "damage": "2d6+2",
+    "range": 1
+   },
+   {
+    "name": "Beak",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Tentacles",
+   "Beak"
+  ]
+ },
+ "Griffon": {
+  "hp": 59,
+  "ac": 12,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 6,
+    "damage": "1d8+4",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Beak",
+   "Claws"
+  ]
+ },
+ "Grimlock": {
+  "hp": 11,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Spiked Bone Club",
+    "to_hit": 5,
+    "damage": "1d4+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Guard": {
+  "hp": 11,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Spear",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Guardian Naga": {
+  "hp": 127,
+  "ac": 18,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 8,
+    "damage": "1d8+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "10",
+  "cr_value": 10.0,
+  "xp": 5900,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Spit Poison"
+ },
+ "Gynosphinx": {
+  "hp": 136,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 9,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "11",
+  "cr_value": 11.0,
+  "xp": 7200,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw"
+  ]
+ },
+ "Half-Red Dragon Veteran": {
+  "hp": 65,
+  "ac": 18,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   },
+   {
+    "name": "Shortsword",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Heavy Crossbow",
+    "to_hit": 3,
+    "damage": "1d10+1",
+    "range": 20
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Longsword",
+   "Longsword",
+   "Shortsword"
+  ],
+  "notes": "Sonderaktionen: Fire Breath"
+ },
+ "Harpy": {
+  "hp": 38,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 3,
+    "damage": "2d4+1",
+    "range": 1
+   },
+   {
+    "name": "Club",
+    "to_hit": 3,
+    "damage": "1d4+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 1,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Claws",
+   "Club"
+  ],
+  "notes": "Sonderaktionen: Luring Song"
+ },
+ "Hawk": {
+  "hp": 1,
+  "ac": 13,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Talons",
+    "to_hit": 5,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false
+ },
+ "Hell Hound": {
+  "hp": 45,
+  "ac": 15,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d8+10",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Fire Breath"
+ },
+ "Hezrou": {
+  "hp": 136,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+4",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "fiend",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws",
+   "Claws"
+  ]
+ },
+ "Hill Giant": {
+  "hp": 105,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Greatclub",
+    "to_hit": 8,
+    "damage": "3d8+5",
+    "range": 2
+   },
+   {
+    "name": "Rock",
+    "to_hit": 8,
+    "damage": "3d10+5",
+    "range": 12
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "giant",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Greatclub",
+   "Greatclub"
+  ]
+ },
+ "Hippogriff": {
+  "hp": 19,
+  "ac": 11,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 5,
+    "damage": "1d10+3",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 1,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Beak",
+   "Claws"
+  ]
+ },
+ "Hobgoblin": {
+  "hp": 11,
+  "ac": 18,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 3,
+    "damage": "1d8+1",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 3,
+    "damage": "1d8+1",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Homunculus": {
+  "hp": 5,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "construct",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false
+ },
+ "Horned Devil": {
+  "hp": 178,
+  "ac": 18,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Fork",
+    "to_hit": 10,
+    "damage": "2d8+6",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 10,
+    "damage": "1d8+6",
+    "range": 2
+   },
+   {
+    "name": "Hurl Flame",
+    "to_hit": 7,
+    "damage": "4d6",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "11",
+  "cr_value": 11.0,
+  "xp": 7200,
+  "type": "fiend",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Fork",
+   "Fork",
+   "Tail"
+  ]
+ },
+ "Hunter Shark": {
+  "hp": 45,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true
+ },
+ "Hydra": {
+  "hp": 172,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 8,
+    "damage": "1d10+5",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "monstrosity",
+  "size": "Huge",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bite"
+  ]
+ },
+ "Hyena": {
+  "hp": 5,
+  "ac": 11,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 2,
+    "damage": "1d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Ice Devil": {
+  "hp": 180,
+  "ac": 18,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 10,
+    "damage": "2d6+15",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 10,
+    "damage": "2d4+15",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 10,
+    "damage": "2d6+15",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "14",
+  "cr_value": 14.0,
+  "xp": 11500,
+  "type": "fiend",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws",
+   "Tail"
+  ],
+  "notes": "Sonderaktionen: Wall of Ice"
+ },
+ "Ice Mephit": {
+  "hp": 21,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 3,
+    "damage": "1d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "elemental",
+  "size": "Small",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Frost Breath"
+ },
+ "Imp": {
+  "hp": 10,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Sting (Bite in Beast Form)",
+    "to_hit": 5,
+    "damage": "1d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "fiend",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Invisibility"
+ },
+ "Invisible Stalker": {
+  "hp": 104,
+  "ac": 14,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 6,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 4,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "elemental",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ]
+ },
+ "Iron Golem": {
+  "hp": 210,
+  "ac": 20,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 13,
+    "damage": "3d8+7",
+    "range": 1
+   },
+   {
+    "name": "Sword",
+    "to_hit": 13,
+    "damage": "3d10+7",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "16",
+  "cr_value": 16.0,
+  "xp": 15000,
+  "type": "construct",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Poison Breath"
+ },
+ "Jackal": {
+  "hp": 3,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 1,
+    "damage": "1d4-1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Killer Whale": {
+  "hp": 90,
+  "ac": 12,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "5d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": true
+ },
+ "Knight": {
+  "hp": 52,
+  "ac": 18,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Greatsword",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   },
+   {
+    "name": "Heavy Crossbow",
+    "to_hit": 2,
+    "damage": "1d10",
+    "range": 20
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Greatsword",
+   "Greatsword"
+  ],
+  "notes": "Sonderaktionen: Leadership"
+ },
+ "Kobold": {
+  "hp": 5,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Dagger",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   },
+   {
+    "name": "Sling",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "humanoid",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Kraken": {
+  "hp": 472,
+  "ac": 18,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "3d8+10",
+    "range": 1
+   },
+   {
+    "name": "Tentacle",
+    "to_hit": 7,
+    "damage": "3d6+10",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "23",
+  "cr_value": 23.0,
+  "xp": 50000,
+  "type": "monstrosity",
+  "size": "Gargantuan",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Tentacle",
+   "Tentacle",
+   "Tentacle"
+  ],
+  "notes": "Sonderaktionen: Fling, Lightning Storm"
+ },
+ "Lamia": {
+  "hp": 97,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 5,
+    "damage": "2d10+3",
+    "range": 1
+   },
+   {
+    "name": "Dagger",
+    "to_hit": 5,
+    "damage": "1d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 1,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Claws",
+   "Dagger"
+  ],
+  "notes": "Sonderaktionen: Intoxicating Touch"
+ },
+ "Lemure": {
+  "hp": 13,
+  "ac": 7,
+  "speed": 15,
+  "attacks": [
+   {
+    "name": "Fist",
+    "to_hit": 3,
+    "damage": "1d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -3,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Lich": {
+  "hp": 135,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Paralyzing Touch",
+    "to_hit": 12,
+    "damage": "3d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "21",
+  "cr_value": 21.0,
+  "xp": 33000,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Lion": {
+  "hp": 26,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Lizard": {
+  "hp": 2,
+  "ac": 10,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 0,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false
+ },
+ "Lizardfolk": {
+  "hp": 22,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Heavy Club",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Javelin",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 6
+   },
+   {
+    "name": "Spiked Shield",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Heavy Club"
+  ]
+ },
+ "Mage": {
+  "hp": 40,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Dagger",
+    "to_hit": 5,
+    "damage": "1d4+2",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Magma Mephit": {
+  "hp": 22,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 3,
+    "damage": "1d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "elemental",
+  "size": "Small",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Fire Breath"
+ },
+ "Magmin": {
+  "hp": 9,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Touch",
+    "to_hit": 4,
+    "damage": "2d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "elemental",
+  "size": "Small",
+  "flies": false,
+  "swims": false
+ },
+ "Mammoth": {
+  "hp": 126,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Gore",
+    "to_hit": 10,
+    "damage": "4d8+7",
+    "range": 2
+   },
+   {
+    "name": "Stomp",
+    "to_hit": 10,
+    "damage": "4d10+7",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": false
+ },
+ "Manticore": {
+  "hp": 68,
+  "ac": 14,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Tail Spike",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 20
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 3,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ]
+ },
+ "Marilith": {
+  "hp": 189,
+  "ac": 18,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 9,
+    "damage": "2d8+4",
+    "range": 1
+   },
+   {
+    "name": "Tail",
+    "to_hit": 9,
+    "damage": "2d10+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 7,
+  "initiative": 5,
+  "cr": "16",
+  "cr_value": 16.0,
+  "xp": 15000,
+  "type": "fiend",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Longsword",
+   "Longsword",
+   "Longsword",
+   "Longsword",
+   "Longsword",
+   "Longsword",
+   "Tail"
+  ],
+  "notes": "Sonderaktionen: Teleport"
+ },
+ "Mastiff": {
+  "hp": 5,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Medusa": {
+  "hp": 127,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Snake Hair",
+    "to_hit": 5,
+    "damage": "1d4+16",
+    "range": 1
+   },
+   {
+    "name": "Shortsword",
+    "to_hit": 5,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 5,
+    "damage": "1d8+9",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Snake Hair",
+   "Shortsword",
+   "Shortsword"
+  ]
+ },
+ "Merfolk": {
+  "hp": 11,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Spear",
+    "to_hit": 2,
+    "damage": "1d6",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": true
+ },
+ "Merrow": {
+  "hp": 45,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d8+4",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 6,
+    "damage": "2d4+4",
+    "range": 1
+   },
+   {
+    "name": "Harpoon",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Mimic": {
+  "hp": 58,
+  "ac": 12,
+  "speed": 15,
+  "attacks": [
+   {
+    "name": "Pseudopod",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   },
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d8+7",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Minotaur": {
+  "hp": 76,
+  "ac": 14,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Greataxe",
+    "to_hit": 6,
+    "damage": "2d12+4",
+    "range": 1
+   },
+   {
+    "name": "Gore",
+    "to_hit": 6,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Minotaur Skeleton": {
+  "hp": 67,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Greataxe",
+    "to_hit": 6,
+    "damage": "2d12+4",
+    "range": 1
+   },
+   {
+    "name": "Gore",
+    "to_hit": 6,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "undead",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Mule": {
+  "hp": 11,
+  "ac": 10,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 2,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Mummy": {
+  "hp": 58,
+  "ac": 11,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Rotting Fist",
+    "to_hit": 5,
+    "damage": "2d6+13",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Rotting Fist"
+  ],
+  "notes": "Sonderaktionen: Dreadful Glare"
+ },
+ "Mummy Lord": {
+  "hp": 97,
+  "ac": 17,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Rotting Fist",
+    "to_hit": 9,
+    "damage": "3d6+25",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "15",
+  "cr_value": 15.0,
+  "xp": 13000,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Rotting Fist"
+  ],
+  "notes": "Sonderaktionen: Dreadful Glare"
+ },
+ "Nalfeshnee": {
+  "hp": 184,
+  "ac": 18,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 10,
+    "damage": "5d10+5",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 10,
+    "damage": "3d6+5",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "fiend",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Horror Nimbus, Teleport"
+ },
+ "Night Hag": {
+  "hp": 112,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claws (Hag Form Only)",
+    "to_hit": 7,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Change Shape, Etherealness, Nightmare Haunting"
+ },
+ "Nightmare": {
+  "hp": 68,
+  "ac": 13,
+  "speed": 90,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": "2d8+11",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "fiend",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Ethereal Stride"
+ },
+ "Noble": {
+  "hp": 9,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Rapier",
+    "to_hit": 3,
+    "damage": "1d8+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Ochre Jelly": {
+  "hp": 45,
+  "ac": 8,
+  "speed": 10,
+  "attacks": [
+   {
+    "name": "Pseudopod",
+    "to_hit": 4,
+    "damage": "2d6+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "ooze",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Octopus": {
+  "hp": 3,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Tentacles",
+    "to_hit": 4,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Small",
+  "flies": false,
+  "swims": true,
+  "notes": "Sonderaktionen: Ink Cloud"
+ },
+ "Ogre": {
+  "hp": 59,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Greatclub",
+    "to_hit": 6,
+    "damage": "2d8+4",
+    "range": 1
+   },
+   {
+    "name": "Javelin",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "giant",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Ogre Zombie": {
+  "hp": 85,
+  "ac": 8,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Morningstar",
+    "to_hit": 6,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "undead",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Oni": {
+  "hp": 110,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claw (Oni Form Only)",
+    "to_hit": 7,
+    "damage": "1d8+4",
+    "range": 1
+   },
+   {
+    "name": "Glaive",
+    "to_hit": 7,
+    "damage": "2d10+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "7",
+  "cr_value": 7.0,
+  "xp": 2900,
+  "type": "giant",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Glaive",
+   "Glaive"
+  ],
+  "notes": "Sonderaktionen: Change Shape"
+ },
+ "Orc": {
+  "hp": 15,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Greataxe",
+    "to_hit": 5,
+    "damage": "1d12+3",
+    "range": 1
+   },
+   {
+    "name": "Javelin",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Otyugh": {
+  "hp": 114,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "2d8+3",
+    "range": 1
+   },
+   {
+    "name": "Tentacle",
+    "to_hit": 6,
+    "damage": "1d8+7",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "aberration",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Tentacle",
+   "Tentacle"
+  ],
+  "notes": "Sonderaktionen: Tentacle Slam"
+ },
+ "Owl": {
+  "hp": 1,
+  "ac": 11,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Talons",
+    "to_hit": 3,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false
+ },
+ "Owlbear": {
+  "hp": 59,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 7,
+    "damage": "1d10+5",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 7,
+    "damage": "2d8+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Beak",
+   "Claws"
+  ]
+ },
+ "Panther": {
+  "hp": 13,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Pegasus": {
+  "hp": 59,
+  "ac": 12,
+  "speed": 90,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "celestial",
+  "size": "Large",
+  "flies": true,
+  "swims": false
+ },
+ "Phase Spider": {
+  "hp": 32,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Pit Fiend": {
+  "hp": 300,
+  "ac": 19,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 14,
+    "damage": "4d6+8",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 14,
+    "damage": "2d8+8",
+    "range": 2
+   },
+   {
+    "name": "Mace",
+    "to_hit": 14,
+    "damage": "2d6+8",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 14,
+    "damage": "3d10+8",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 4,
+  "initiative": 2,
+  "cr": "20",
+  "cr_value": 20.0,
+  "xp": 25000,
+  "type": "fiend",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Mace",
+   "Tail"
+  ]
+ },
+ "Planetar": {
+  "hp": 200,
+  "ac": 19,
+  "speed": 120,
+  "attacks": [
+   {
+    "name": "Greatsword",
+    "to_hit": 12,
+    "damage": "4d6+29",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 5,
+  "cr": "16",
+  "cr_value": 16.0,
+  "xp": 15000,
+  "type": "celestial",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Greatsword",
+   "Greatsword"
+  ],
+  "notes": "Sonderaktionen: Healing Touch"
+ },
+ "Plesiosaurus": {
+  "hp": 68,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "3d6+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true
+ },
+ "Poisonous Snake": {
+  "hp": 2,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": true
+ },
+ "Polar Bear": {
+  "hp": 42,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "1d8+5",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 7,
+    "damage": "2d6+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Pony": {
+  "hp": 11,
+  "ac": 10,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 4,
+    "damage": "2d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Priest": {
+  "hp": 27,
+  "ac": 13,
+  "speed": 25,
+  "attacks": [
+   {
+    "name": "Mace",
+    "to_hit": 2,
+    "damage": "1d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Pseudodragon": {
+  "hp": 7,
+  "ac": 13,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   },
+   {
+    "name": "Sting",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "dragon",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false
+ },
+ "Purple Worm": {
+  "hp": 247,
+  "ac": 18,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 9,
+    "damage": "3d8+9",
+    "range": 2
+   },
+   {
+    "name": "Tail Stinger",
+    "to_hit": 9,
+    "damage": "3d6+9",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -2,
+  "cr": "15",
+  "cr_value": 15.0,
+  "xp": 13000,
+  "type": "monstrosity",
+  "size": "Gargantuan",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Tail Stinger"
+  ]
+ },
+ "Quasit": {
+  "hp": 7,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Claw (Bite in Beast Form)",
+    "to_hit": 4,
+    "damage": "1d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "fiend",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Scare, Invisibility"
+ },
+ "Quipper": {
+  "hp": 1,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": true
+ },
+ "Rakshasa": {
+  "hp": 110,
+  "ac": 16,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 3,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw"
+  ]
+ },
+ "Rat": {
+  "hp": 1,
+  "ac": 10,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 0,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false
+ },
+ "Raven": {
+  "hp": 1,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 4,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false
+ },
+ "Red Dragon Wyrmling": {
+  "hp": 75,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d10+7",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Fire Breath"
+ },
+ "Reef Shark": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": true
+ },
+ "Remorhaz": {
+  "hp": 195,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 11,
+    "damage": "6d10+17",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "11",
+  "cr_value": 11.0,
+  "xp": 7200,
+  "type": "monstrosity",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Swallow"
+ },
+ "Rhinoceros": {
+  "hp": 45,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Gore",
+    "to_hit": 7,
+    "damage": "2d8+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Riding Horse": {
+  "hp": 13,
+  "ac": 10,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 5,
+    "damage": "2d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 25,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Roc": {
+  "hp": 248,
+  "ac": 15,
+  "speed": 120,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 13,
+    "damage": "4d8+9",
+    "range": 2
+   },
+   {
+    "name": "Talons",
+    "to_hit": 13,
+    "damage": "4d6+9",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "11",
+  "cr_value": 11.0,
+  "xp": 7200,
+  "type": "monstrosity",
+  "size": "Gargantuan",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Beak",
+   "Talons"
+  ]
+ },
+ "Roper": {
+  "hp": 93,
+  "ac": 20,
+  "speed": 10,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "4d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite"
+  ],
+  "notes": "Sonderaktionen: Tendril, Reel"
+ },
+ "Rug of Smothering": {
+  "hp": 33,
+  "ac": 12,
+  "speed": 10,
+  "attacks": [],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "construct",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Smother"
+ },
+ "Rust Monster": {
+  "hp": 27,
+  "ac": 14,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d8+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "monstrosity",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Antennae"
+ },
+ "Saber-Toothed Tiger": {
+  "hp": 52,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d10+5",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 6,
+    "damage": "2d6+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Sahuagin": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": "1d4+1",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 3,
+    "damage": "1d4+1",
+    "range": 1
+   },
+   {
+    "name": "Spear",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Salamander": {
+  "hp": 90,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Spear",
+    "to_hit": 7,
+    "damage": "2d6+7",
+    "range": 4
+   },
+   {
+    "name": "Tail",
+    "to_hit": 7,
+    "damage": "2d6+11",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "elemental",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Spear",
+   "Tail"
+  ]
+ },
+ "Satyr": {
+  "hp": 31,
+  "ac": 14,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Ram",
+    "to_hit": 3,
+    "damage": "2d4+1",
+    "range": 1
+   },
+   {
+    "name": "Shortsword",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Shortbow",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 16
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "fey",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Scorpion": {
+  "hp": 1,
+  "ac": 11,
+  "speed": 10,
+  "attacks": [
+   {
+    "name": "Sting",
+    "to_hit": 2,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false
+ },
+ "Scout": {
+  "hp": 16,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Shortsword",
+   "Shortsword"
+  ]
+ },
+ "Sea Hag": {
+  "hp": 52,
+  "ac": 14,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "fey",
+  "size": "Medium",
+  "flies": false,
+  "swims": true,
+  "notes": "Sonderaktionen: Death Glare, Illusory Appearance"
+ },
+ "Sea Horse": {
+  "hp": 1,
+  "ac": 11,
+  "speed": 20,
+  "attacks": [],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 0,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": true
+ },
+ "Shadow": {
+  "hp": 16,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Strength Drain",
+    "to_hit": 4,
+    "damage": "2d6+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Shambling Mound": {
+  "hp": 136,
+  "ac": 15,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 7,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "plant",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Engulf"
+ },
+ "Shield Guardian": {
+  "hp": 142,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Fist",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "7",
+  "cr_value": 7.0,
+  "xp": 2900,
+  "type": "construct",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Fist",
+   "Fist"
+  ]
+ },
+ "Shrieker": {
+  "hp": 13,
+  "ac": 5,
+  "speed": 0,
+  "attacks": [],
+  "actions_per_turn": 1,
+  "initiative": -5,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "plant",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Silver Dragon Wyrmling": {
+  "hp": 45,
+  "ac": 17,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d10+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Skeleton": {
+  "hp": 13,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Shortbow",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 16
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Solar": {
+  "hp": 243,
+  "ac": 21,
+  "speed": 150,
+  "attacks": [
+   {
+    "name": "Greatsword",
+    "to_hit": 15,
+    "damage": "4d6+35",
+    "range": 1
+   },
+   {
+    "name": "Slaying Longbow",
+    "to_hit": 13,
+    "damage": "2d8+33",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 6,
+  "cr": "21",
+  "cr_value": 21.0,
+  "xp": 33000,
+  "type": "celestial",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Greatsword",
+   "Greatsword"
+  ],
+  "notes": "Sonderaktionen: Flying Sword, Healing Touch"
+ },
+ "Specter": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Life Drain",
+    "to_hit": 4,
+    "damage": "3d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "undead",
+  "size": "Medium",
+  "flies": true,
+  "swims": false
+ },
+ "Spider": {
+  "hp": 1,
+  "ac": 12,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false
+ },
+ "Spirit Naga": {
+  "hp": 75,
+  "ac": 15,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "1d6+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Sprite": {
+  "hp": 2,
+  "ac": 15,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 2,
+    "damage": "1",
+    "range": 1
+   },
+   {
+    "name": "Shortbow",
+    "to_hit": 6,
+    "damage": "1",
+    "range": 8
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "fey",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Heart Sight, Invisibility"
+ },
+ "Spy": {
+  "hp": 27,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Hand Crossbow",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Shortsword",
+   "Shortsword"
+  ]
+ },
+ "Steam Mephit": {
+  "hp": 21,
+  "ac": 10,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Claws",
+    "to_hit": 2,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "elemental",
+  "size": "Small",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Steam Breath"
+ },
+ "Stirge": {
+  "hp": 2,
+  "ac": 14,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Blood Drain",
+    "to_hit": 5,
+    "damage": "1d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false
+ },
+ "Stone Giant": {
+  "hp": 126,
+  "ac": 17,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Greatclub",
+    "to_hit": 9,
+    "damage": "3d8+6",
+    "range": 3
+   },
+   {
+    "name": "Rock",
+    "to_hit": 9,
+    "damage": "4d10+6",
+    "range": 12
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "7",
+  "cr_value": 7.0,
+  "xp": 2900,
+  "type": "giant",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Greatclub",
+   "Greatclub"
+  ]
+ },
+ "Stone Golem": {
+  "hp": 178,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 10,
+    "damage": "3d8+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "10",
+  "cr_value": 10.0,
+  "xp": 5900,
+  "type": "construct",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Slow"
+ },
+ "Storm Giant": {
+  "hp": 230,
+  "ac": 16,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Greatsword",
+    "to_hit": 14,
+    "damage": "6d6+9",
+    "range": 2
+   },
+   {
+    "name": "Rock",
+    "to_hit": 14,
+    "damage": "4d12+9",
+    "range": 12
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "giant",
+  "size": "Huge",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Greatsword",
+   "Greatsword"
+  ],
+  "notes": "Sonderaktionen: Lightning Strike"
+ },
+ "Succubus/Incubus": {
+  "hp": 66,
+  "ac": 15,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Claw (Fiend Form Only)",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "fiend",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Charm, Draining Kiss, Etherealness"
+ },
+ "Swarm of Bats": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 4,
+    "damage": "2d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": true,
+  "swims": false
+ },
+ "Swarm of Beetles": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 3,
+    "damage": "4d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Swarm of Centipedes": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 3,
+    "damage": "4d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Swarm of Insects": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 3,
+    "damage": "4d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Swarm of Poisonous Snakes": {
+  "hp": 36,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 6,
+    "damage": "2d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": false,
+  "swims": true
+ },
+ "Swarm of Quippers": {
+  "hp": 28,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 5,
+    "damage": "4d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": false,
+  "swims": true
+ },
+ "Swarm of Rats": {
+  "hp": 24,
+  "ac": 10,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 2,
+    "damage": "2d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Swarm of Ravens": {
+  "hp": 24,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Beaks",
+    "to_hit": 4,
+    "damage": "2d6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": true,
+  "swims": false
+ },
+ "Swarm of Spiders": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 3,
+    "damage": "4d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Swarm of Wasps": {
+  "hp": 22,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bites",
+    "to_hit": 3,
+    "damage": "4d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "swarm of Tiny beasts",
+  "size": "Medium",
+  "flies": true,
+  "swims": false
+ },
+ "Tarrasque": {
+  "hp": 676,
+  "ac": 25,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 19,
+    "damage": "4d12+10",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 19,
+    "damage": "4d8+10",
+    "range": 3
+   },
+   {
+    "name": "Horns",
+    "to_hit": 19,
+    "damage": "4d10+10",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 19,
+    "damage": "4d6+10",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 5,
+  "initiative": 0,
+  "cr": "30",
+  "cr_value": 30.0,
+  "xp": 155000,
+  "type": "monstrosity",
+  "size": "Gargantuan",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw",
+   "Horns",
+   "Tail"
+  ],
+  "notes": "Sonderaktionen: Frightful Presence, Swallow"
+ },
+ "Thug": {
+  "hp": 32,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Mace",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Heavy Crossbow",
+    "to_hit": 2,
+    "damage": "1d10",
+    "range": 20
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Mace",
+   "Mace"
+  ]
+ },
+ "Tiger": {
+  "hp": 37,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d10+3",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1",
+  "cr_value": 1.0,
+  "xp": 200,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Treant": {
+  "hp": 138,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 10,
+    "damage": "3d6+6",
+    "range": 1
+   },
+   {
+    "name": "Rock",
+    "to_hit": 10,
+    "damage": "4d10+6",
+    "range": 12
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": -1,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "plant",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Animate Trees"
+ },
+ "Tribal Warrior": {
+  "hp": 11,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Spear",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "1/8",
+  "cr_value": 0.125,
+  "xp": 25,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Triceratops": {
+  "hp": 95,
+  "ac": 13,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Gore",
+    "to_hit": 9,
+    "damage": "4d8+6",
+    "range": 1
+   },
+   {
+    "name": "Stomp",
+    "to_hit": 9,
+    "damage": "3d10+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": false
+ },
+ "Troll": {
+  "hp": 84,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "1d6+4",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "giant",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ]
+ },
+ "Tyrannosaurus Rex": {
+  "hp": 136,
+  "ac": 13,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 10,
+    "damage": "4d12+7",
+    "range": 2
+   },
+   {
+    "name": "Tail",
+    "to_hit": 10,
+    "damage": "3d8+7",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "beast",
+  "size": "Huge",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Tail"
+  ]
+ },
+ "Unicorn": {
+  "hp": 67,
+  "ac": 12,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   },
+   {
+    "name": "Horn",
+    "to_hit": 7,
+    "damage": "1d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "celestial",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Hooves",
+   "Horn"
+  ],
+  "notes": "Sonderaktionen: Healing Touch, Teleport"
+ },
+ "Vampire Spawn": {
+  "hp": 82,
+  "ac": 15,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "1d6+10",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 6,
+    "damage": "2d4+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 3,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Claws",
+   "Claws"
+  ]
+ },
+ "Vampire, Bat Form": {
+  "hp": 144,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 9,
+    "damage": "1d6+14",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "undead",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Charm, Children of the Night"
+ },
+ "Vampire, Mist Form": {
+  "hp": 144,
+  "ac": 16,
+  "speed": 20,
+  "attacks": [],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "undead",
+  "size": "Medium",
+  "flies": true,
+  "swims": false
+ },
+ "Vampire, Vampire Form": {
+  "hp": 144,
+  "ac": 16,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Unarmed Strike",
+    "to_hit": 9,
+    "damage": "1d8+4",
+    "range": 1
+   },
+   {
+    "name": "Bite",
+    "to_hit": 9,
+    "damage": "1d6+14",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 4,
+  "cr": "13",
+  "cr_value": 13.0,
+  "xp": 10000,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Charm, Children of the Night"
+ },
+ "Veteran": {
+  "hp": 58,
+  "ac": 17,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Longsword",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   },
+   {
+    "name": "Shortsword",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Heavy Crossbow",
+    "to_hit": 3,
+    "damage": "1d10+1",
+    "range": 20
+   }
+  ],
+  "actions_per_turn": 4,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Longsword",
+   "Longsword",
+   "Shortsword",
+   "Shortsword"
+  ]
+ },
+ "Violet Fungus": {
+  "hp": 18,
+  "ac": 5,
+  "speed": 5,
+  "attacks": [
+   {
+    "name": "Rotting Touch",
+    "to_hit": 2,
+    "damage": "1d8",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -5,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "plant",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Rotting Touch"
+  ]
+ },
+ "Vrock": {
+  "hp": 104,
+  "ac": 15,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 6,
+    "damage": "2d6+3",
+    "range": 1
+   },
+   {
+    "name": "Talons",
+    "to_hit": 6,
+    "damage": "2d10+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "fiend",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Beak",
+   "Talons"
+  ],
+  "notes": "Sonderaktionen: Spores, Stunning Screech"
+ },
+ "Vulture": {
+  "hp": 5,
+  "ac": 10,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Beak",
+    "to_hit": 2,
+    "damage": "1d4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Medium",
+  "flies": true,
+  "swims": false
+ },
+ "Warhorse": {
+  "hp": 19,
+  "ac": 11,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "beast",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Warhorse Skeleton": {
+  "hp": 22,
+  "ac": 13,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "undead",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Water Elemental": {
+  "hp": 114,
+  "ac": 14,
+  "speed": 90,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 7,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "elemental",
+  "size": "Large",
+  "flies": false,
+  "swims": true,
+  "routine": [
+   "Slam",
+   "Slam"
+  ],
+  "notes": "Sonderaktionen: Whelm"
+ },
+ "Weasel": {
+  "hp": 1,
+  "ac": 13,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "0",
+  "cr_value": 0.0,
+  "xp": 10,
+  "type": "beast",
+  "size": "Tiny",
+  "flies": false,
+  "swims": false
+ },
+ "Werebear, Bear Form": {
+  "hp": 135,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+4",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d8+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw"
+  ]
+ },
+ "Werebear, Human Form": {
+  "hp": 135,
+  "ac": 10,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Greataxe",
+    "to_hit": 7,
+    "damage": "1d12+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Greataxe",
+   "Greataxe"
+  ]
+ },
+ "Werebear, Hybrid Form": {
+  "hp": 135,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+4",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d8+4",
+    "range": 1
+   },
+   {
+    "name": "Greataxe",
+    "to_hit": 7,
+    "damage": "1d12+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw"
+  ]
+ },
+ "Wereboar, Boar Form": {
+  "hp": 78,
+  "ac": 11,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Tusks",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Wereboar, Human Form": {
+  "hp": 78,
+  "ac": 10,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Maul",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Maul",
+   "Maul"
+  ]
+ },
+ "Wereboar, Hybrid Form": {
+  "hp": 78,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Maul",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   },
+   {
+    "name": "Tusks",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Maul",
+   "Maul"
+  ]
+ },
+ "Wererat, Human Form": {
+  "hp": 33,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Hand Crossbow",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Shortsword",
+   "Shortsword"
+  ]
+ },
+ "Wererat, Hybrid Form": {
+  "hp": 33,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   },
+   {
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Hand Crossbow",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 6
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Shortsword",
+   "Shortsword"
+  ]
+ },
+ "Wererat, Rat Form": {
+  "hp": 33,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Weretiger, Human Form": {
+  "hp": 120,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Scimitar",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Scimitar",
+   "Scimitar"
+  ]
+ },
+ "Weretiger, Hybrid Form": {
+  "hp": 120,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d10+3",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   },
+   {
+    "name": "Scimitar",
+    "to_hit": 5,
+    "damage": "1d6+3",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Scimitar",
+   "Scimitar"
+  ]
+ },
+ "Weretiger, Tiger Form": {
+  "hp": 120,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "1d10+3",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": "1d8+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "4",
+  "cr_value": 4.0,
+  "xp": 1100,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Werewolf, Human Form": {
+  "hp": 58,
+  "ac": 11,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Spear",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 4
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Spear",
+   "Spear"
+  ]
+ },
+ "Werewolf, Hybrid Form": {
+  "hp": 58,
+  "ac": 12,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   },
+   {
+    "name": "Claws",
+    "to_hit": 4,
+    "damage": "2d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claws"
+  ]
+ },
+ "Werewolf, Wolf Form": {
+  "hp": 58,
+  "ac": 12,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "humanoid",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "White Dragon Wyrmling": {
+  "hp": 32,
+  "ac": 16,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "1d10+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 0,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "dragon",
+  "size": "Medium",
+  "flies": true,
+  "swims": true,
+  "notes": "Sonderaktionen: Cold Breath"
+ },
+ "Wight": {
+  "hp": 45,
+  "ac": 14,
+  "speed": 30,
+  "attacks": [
+   {
+    "name": "Life Drain",
+    "to_hit": 4,
+    "damage": "1d6+2",
+    "range": 1
+   },
+   {
+    "name": "Longsword",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 1
+   },
+   {
+    "name": "Longbow",
+    "to_hit": 4,
+    "damage": "1d8+2",
+    "range": 30
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 2,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Longsword",
+   "Longsword"
+  ]
+ },
+ "Will-o'-Wisp": {
+  "hp": 22,
+  "ac": 19,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Shock",
+    "to_hit": 4,
+    "damage": "2d8",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 9,
+  "cr": "2",
+  "cr_value": 2.0,
+  "xp": 450,
+  "type": "undead",
+  "size": "Tiny",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Invisibility"
+ },
+ "Winter Wolf": {
+  "hp": 75,
+  "ac": 13,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "3",
+  "cr_value": 3.0,
+  "xp": 700,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false,
+  "notes": "Sonderaktionen: Cold Breath"
+ },
+ "Wolf": {
+  "hp": 11,
+  "ac": 13,
+  "speed": 40,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": "2d4+2",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "beast",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ },
+ "Worg": {
+  "hp": 26,
+  "ac": 13,
+  "speed": 50,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": "2d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 1,
+  "cr": "1/2",
+  "cr_value": 0.5,
+  "xp": 100,
+  "type": "monstrosity",
+  "size": "Large",
+  "flies": false,
+  "swims": false
+ },
+ "Wraith": {
+  "hp": 67,
+  "ac": 13,
+  "speed": 60,
+  "attacks": [
+   {
+    "name": "Life Drain",
+    "to_hit": 6,
+    "damage": "4d8+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": 3,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "undead",
+  "size": "Medium",
+  "flies": true,
+  "swims": false,
+  "notes": "Sonderaktionen: Create Specter"
+ },
+ "Wyvern": {
+  "hp": 110,
+  "ac": 13,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 2
+   },
+   {
+    "name": "Claws",
+    "to_hit": 7,
+    "damage": "2d8+4",
+    "range": 1
+   },
+   {
+    "name": "Stinger",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 2
+   }
+  ],
+  "actions_per_turn": 2,
+  "initiative": 0,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Stinger"
+  ]
+ },
+ "Xorn": {
+  "hp": 73,
+  "ac": 19,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": "3d6+3",
+    "range": 1
+   },
+   {
+    "name": "Claw",
+    "to_hit": 6,
+    "damage": "1d6+3",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 4,
+  "initiative": 0,
+  "cr": "5",
+  "cr_value": 5.0,
+  "xp": 1800,
+  "type": "elemental",
+  "size": "Medium",
+  "flies": false,
+  "swims": false,
+  "routine": [
+   "Claw",
+   "Claw",
+   "Claw",
+   "Bite"
+  ]
+ },
+ "Young Black Dragon": {
+  "hp": 127,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+8",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "7",
+  "cr_value": 7.0,
+  "xp": 2900,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Acid Breath"
+ },
+ "Young Blue Dragon": {
+  "hp": 152,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 9,
+    "damage": "2d10+10",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 9,
+    "damage": "2d6+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Lightning Breath"
+ },
+ "Young Brass Dragon": {
+  "hp": 110,
+  "ac": 17,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+4",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Young Bronze Dragon": {
+  "hp": 142,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 8,
+    "damage": "2d10+5",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 8,
+    "damage": "2d6+5",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Young Copper Dragon": {
+  "hp": 119,
+  "ac": 17,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+4",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "7",
+  "cr_value": 7.0,
+  "xp": 2900,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Young Gold Dragon": {
+  "hp": 178,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 10,
+    "damage": "2d10+6",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 10,
+    "damage": "2d6+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 2,
+  "cr": "10",
+  "cr_value": 10.0,
+  "xp": 5900,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Young Green Dragon": {
+  "hp": 136,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+11",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 1,
+  "cr": "8",
+  "cr_value": 8.0,
+  "xp": 3900,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Poison Breath"
+ },
+ "Young Red Dragon": {
+  "hp": 178,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 10,
+    "damage": "2d10+9",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 10,
+    "damage": "2d6+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "10",
+  "cr_value": 10.0,
+  "xp": 5900,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Fire Breath"
+ },
+ "Young Silver Dragon": {
+  "hp": 168,
+  "ac": 18,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 10,
+    "damage": "2d10+6",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 10,
+    "damage": "2d6+6",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "9",
+  "cr_value": 9.0,
+  "xp": 5000,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": false,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Breath Weapons"
+ },
+ "Young White Dragon": {
+  "hp": 133,
+  "ac": 17,
+  "speed": 80,
+  "attacks": [
+   {
+    "name": "Bite",
+    "to_hit": 7,
+    "damage": "2d10+8",
+    "range": 2
+   },
+   {
+    "name": "Claw",
+    "to_hit": 7,
+    "damage": "2d6+4",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 3,
+  "initiative": 0,
+  "cr": "6",
+  "cr_value": 6.0,
+  "xp": 2300,
+  "type": "dragon",
+  "size": "Large",
+  "flies": true,
+  "swims": true,
+  "routine": [
+   "Bite",
+   "Claw",
+   "Claw"
+  ],
+  "notes": "Sonderaktionen: Cold Breath"
+ },
+ "Zombie": {
+  "hp": 22,
+  "ac": 8,
+  "speed": 20,
+  "attacks": [
+   {
+    "name": "Slam",
+    "to_hit": 3,
+    "damage": "1d6+1",
+    "range": 1
+   }
+  ],
+  "actions_per_turn": 1,
+  "initiative": -2,
+  "cr": "1/4",
+  "cr_value": 0.25,
+  "xp": 50,
+  "type": "undead",
+  "size": "Medium",
+  "flies": false,
+  "swims": false
+ }
 }

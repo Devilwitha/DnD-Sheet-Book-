@@ -2,7 +2,7 @@ from pathlib import Path
 from kivy_deps import sdl2, glew
 root = Path(SPECPATH)
 datas = []
-for directory, suffixes in [('ui', {'.kv'}), ('utils/data/json_data', {'.json'}), ('logo', {'.png'}), ('osbackground', {'.png', '.jpg'}), ('licenses', {'.txt'}), ('assets/map_assets', {'.jpg', '.json'}), ('assets/fonts', {'.ttf'})]:
+for directory, suffixes in [('ui', {'.kv'}), ('utils/data/json_data', {'.json'}), ('logo', {'.png'}), ('osbackground', {'.png', '.jpg'}), ('licenses', {'.txt'}), ('assets/map_assets', {'.jpg', '.json'}), ('assets/fonts', {'.ttf'}), ('assets/ui', {'.png'})]:
     for p in (root / directory).rglob('*'):
         if p.is_file() and p.suffix.lower() in suffixes:
             datas.append((str(p), str(p.parent.relative_to(root))))

@@ -1,27 +1,44 @@
+#:import dp kivy.metrics.dp
+#:import theme ui.theme
+
 <MainMenu>:
-    BoxLayout:
-        orientation: 'vertical'
-        padding: 10
-        spacing: 10
+    ScrollView:
+        do_scroll_x: False
+        bar_width: dp(4)
+        AnchorLayout:
+            anchor_x: 'center'
+            anchor_y: 'center'
+            size_hint_y: None
+            height: max(root.height, menu_column.height + dp(32))
 
-        Image:
-            id: menu_logo_image
-            source: '' # Will be set in python
+            MenuColumn:
+                id: menu_column
+                width: min(root.width - dp(32), dp(560))
 
-        Button:
-            id: btn_charakter
-            text: "Charakter"
-            on_press: root.go_to_screen('character_menu')
-            font_size: '20sp'
+                Image:
+                    id: menu_logo_image
+                    source: '' # Will be set in python
+                    size_hint_y: None
+                    height: min(dp(170), root.height * 0.26)
 
-        Button:
-            id: btn_dmspiel
-            text: "DM Spiel"
-            on_press: root.go_to_screen('dm_spiel')
-            font_size: '20sp'
+                SubtitleLabel:
+                    text: 'Charaktere, Spielabende und Karten an einem Tisch'
 
-        Button:
-            id: btn_optionen
-            text: "Optionen"
-            on_press: root.go_to_screen('options')
-            font_size: '20sp'
+                Widget:
+                    size_hint_y: None
+                    height: dp(4)
+
+                MenuTile:
+                    id: btn_charakter
+                    text: theme.tile_text('Charakter', 'Erstellen, laden und den Charakterbogen öffnen', theme.palette.revision)
+                    on_press: root.go_to_screen('character_menu')
+
+                MenuTile:
+                    id: btn_dmspiel
+                    text: theme.tile_text('DM Spiel', 'Gemeinsam spielen: Sitzung leiten oder beitreten', theme.palette.revision)
+                    on_press: root.go_to_screen('dm_spiel')
+
+                MenuTile:
+                    id: btn_optionen
+                    text: theme.tile_text('Optionen', 'Design, Hintergründe, Datenübertragung und Info', theme.palette.revision)
+                    on_press: root.go_to_screen('options')

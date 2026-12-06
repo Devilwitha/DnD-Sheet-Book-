@@ -1,3 +1,5 @@
+#:import theme ui.theme
+#:import dp kivy.metrics.dp
 <CharacterSheet>:
     main_layout: main_layout
     BoxLayout:
@@ -31,31 +33,35 @@
                 halign: 'center'
                 valign: 'middle'
 
-        # Header (wraps; 3 columns on wide, 1 column on narrow)
-        GridLayout:
-            cols: 3 if root.width >= dp(600) else 1
+        # Ausweis: Sprite, Name, Volk, Klasse, Stufe, TP und RK (ui/avatar.py)
+        BoxLayout:
+            orientation: 'vertical'
             size_hint_y: None
             height: self.minimum_height
-            padding: dp(4), 0
+            padding: dp(8), dp(6), dp(8), 0
+            spacing: dp(2)
+            CharacterIdCard:
+                id: id_card
+                on_edit: root.edit_appearance()
+            # Name und Klasse stehen auf dem Ausweis; die Labels bleiben für vorhandenen Code erhalten.
             Label:
                 id: name_label
-                font_size: '20sp'
-                text_size: self.width, None
-                halign: 'center'
                 size_hint_y: None
-                height: max(dp(30), self.texture_size[1] + dp(6))
+                height: 0
+                opacity: 0
             Label:
                 id: class_label
-                text_size: self.width, None
-                halign: 'center'
                 size_hint_y: None
-                height: max(dp(30), self.texture_size[1] + dp(6))
+                height: 0
+                opacity: 0
             Label:
                 id: alignment_label
+                color: theme.color('MUTED', 1, theme.palette.revision)
+                font_size: '14sp'
                 text_size: self.width, None
-                halign: 'center'
+                halign: 'left'
                 size_hint_y: None
-                height: max(dp(30), self.texture_size[1] + dp(6))
+                height: max(dp(26), self.texture_size[1] + dp(6))
 
         # Content (everything scrolls, including the action buttons)
         Label:

@@ -17,15 +17,46 @@ def get_dest_db_path():
     return DEST_DB or str(Path(user_data_dir()) / 'dnd.db')
 
 
+def _source_signature():
+    """Prüfsumme der mitgelieferten Regeldaten (Datenbank oder, beim Entwickeln, JSON-Dateien)."""
+    import hashlib
+    digest = hashlib.sha256()
+    source = Path(SOURCE_DB)
+    if source.is_file():
+        digest.update(source.read_bytes())
+    else:
+        json_dir = Path(resource_path('utils/data/json_data'))
+        for path in sorted(json_dir.glob('*.json')):
+            digest.update(path.name.encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
 def setup_database():
+    """Kopiert die Regeldaten ins Nutzerverzeichnis und erneuert sie nach App-Updates."""
     destination = Path(get_dest_db_path())
+    marker = destination.with_name(destination.name + '.source')
+    try:
+        signature = _source_signature()
+    except OSError:
+        signature = ''
     if destination.is_file():
-        return
+        try:
+            current = marker.read_text(encoding='utf-8').strip()
+        except OSError:
+            current = None
+        if not signature or current == signature:
+            return
     source = Path(SOURCE_DB)
     if source.is_file():
         atomic_write_bytes(destination, source.read_bytes())
     else:
         create_database(destination)
+    if signature:
+        try:
+            atomic_write_bytes(marker, signature.encode('utf-8'))
+        except OSError:
+            pass
 
 
 def get_db_connection():
@@ -89,10 +120,18 @@ def get_data_from_db():
 
         ENEMY_DATA = {}
         for row in fetch_all_as_dict('enemies', 'name').values():
-            ENEMY_DATA[row['name']] = {
+            entry = {
                 'hp': row.get('hp'), 'ac': row.get('ac'), 'speed': row.get('speed'),
                 'attacks': json.loads(row.get('attacks') or '[]')
             }
+            for key in ('actions_per_turn', 'initiative', 'cr', 'cr_value', 'xp', 'type', 'size', 'notes'):
+                if row.get(key) is not None:
+                    entry[key] = row[key]
+            for key in ('flies', 'swims'):
+                entry[key] = bool(row.get(key))
+            if row.get('routine'):
+                entry['routine'] = json.loads(row['routine'])
+            ENEMY_DATA[row['name']] = entry
 
         return {
             "ALIGNMENT_DATA": ALIGNMENT_DATA, "BACKGROUND_DATA": BACKGROUND_DATA,

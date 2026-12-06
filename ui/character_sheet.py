@@ -73,7 +73,8 @@ class CharacterSheet(Screen):
 
         self.ids.name_label.text = f"{self.character.name}"
         self.ids.class_label.text = f"{self.character.race} {self.character.char_class} {self.character.level}"
-        self.ids.alignment_label.text = f"Gesinnung: {self.character.alignment}"
+        self.ids.alignment_label.text = f"Gesinnung: {self.character.alignment}" if self.character.alignment else ''
+        self.refresh_id_card()
 
         self.ids.stats_box.clear_widgets()
         for ability, score in self.character.abilities.items():
@@ -185,7 +186,27 @@ class CharacterSheet(Screen):
         self.character.hit_points = max(0, min(self.character.hit_points, self.character.max_hit_points))
         self.ids.hp_label.text = f"HP: {self.character.hit_points} / {self.character.max_hit_points}"
         self.update_death_box()
+        self.refresh_id_card()
         self.sync_character()
+
+    def refresh_id_card(self):
+        card = self.ids.get('id_card')
+        if card is not None and self.character is not None:
+            card.editable = not self.is_client()
+            card.refresh(self.character)
+
+    def edit_appearance(self):
+        """Aussehen-Editor; im Netzwerkspiel ändert nur der DM den Spielstand."""
+        if not self.character or not self.allow_dm_edit():
+            return
+        from ui.avatar import look_of
+        from ui.avatar_editor import open_avatar_editor
+
+        def done(look):
+            self.character.appearance = look
+            self.refresh_id_card()
+            self.sync_character()
+        open_avatar_editor(look_of(self.character), self.character.race, done)
 
     def sync_character(self):
         """Generic sync function that decides whether to sync to client or host."""

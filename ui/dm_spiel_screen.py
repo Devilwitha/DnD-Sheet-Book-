@@ -37,6 +37,21 @@ class DMSpielScreen(Screen):
             return
         self.manager.current = 'dm_lobby'
 
+    def quick_play(self):
+        """Startet sofort eine spielbare Runde: Probe-Karte, drei Helden, Goblins und Gegner-KI."""
+        app = App.get_running_app()
+        dm = app.sm.get_screen('dm_main')
+        try:
+            dm.start_new_dm_session()
+            from utils.quick_encounter import build_quick_encounter
+            intro = build_quick_encounter(dm.game_manager)
+        except Exception as exc:
+            create_styled_popup(title='Probe-Abenteuer', content=Label(text=str(exc)), size_hint=(.8, .5)).open()
+            return
+        dm.session_metadata = {'notes': intro['notes']}
+        dm.pending_intro = intro
+        self.manager.current = 'dm_main'
+
     def show_archive(self):
         from ui.session_archive_dialog import ArchiveBrowser
         try:

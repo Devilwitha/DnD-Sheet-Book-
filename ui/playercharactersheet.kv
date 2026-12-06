@@ -7,33 +7,31 @@
         id: main_layout
         orientation: 'vertical'
 
-        # Header
-        GridLayout:
-            cols: 3 if root.width >= dp(700) else 1
+        # Ausweis mit Sprite (ui/avatar.py); die Labels bleiben für vorhandenen Code erhalten.
+        BoxLayout:
+            orientation: 'vertical'
             size_hint_y: None
             height: self.minimum_height
-            padding: dp(4)
+            padding: dp(8), dp(6), dp(8), 0
+            CharacterIdCard:
+                id: id_card
             Label:
                 id: name_label
-                font_size: '20sp'
-                text_size: self.width, None
-                halign: 'center'
                 size_hint_y: None
-                height: max(dp(36), self.texture_size[1] + dp(8))
+                height: 0
+                opacity: 0
             Label:
                 id: class_label
-                font_size: '16sp'
-                text_size: self.width, None
-                halign: 'center'
                 size_hint_y: None
-                height: max(dp(32), self.texture_size[1] + dp(8))
+                height: 0
+                opacity: 0
             Label:
                 id: alignment_label
-                font_size: '16sp'
+                font_size: '14sp'
                 text_size: self.width, None
-                halign: 'center'
+                halign: 'left'
                 size_hint_y: None
-                height: max(dp(32), self.texture_size[1] + dp(8))
+                height: max(dp(26), self.texture_size[1] + dp(6))
 
         # Content
         ScrollView:

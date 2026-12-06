@@ -193,6 +193,13 @@ def validate_character(data):
     out['attacks'] = validate_attacks(g('attacks', []))
     out['attack_bonus'] = _int(g('attack_bonus', 0), -100, 100, 'attack_bonus')
     out['proficiency'] = _int(g('proficiency', 0), 0, 20, 'proficiency')
+    look = d.get('appearance')
+    if isinstance(look, dict) and look:
+        # Nachsichtig: Unbekannte Werte werden ersetzt statt den Charakter abzulehnen.
+        from core.appearance import normalize
+        out['appearance'] = normalize(look, race, out['character_id'])
+    else:
+        out['appearance'] = {}
     return out
 
 
@@ -419,6 +426,8 @@ def decode_session(data):
     if not found:
         out['current_turn_index'] = -1
     out['turn_action_state'] = _turn_state(d.get('turn_action_state'))
+    if d.get('round_number') is not None:
+        out['round_number'] = _int(d['round_number'], 0, 1000000, 'round_number')
     cnt = [0]
     logs = []
     for e in _list(d.get('logs') or [], 'logs', 10000):

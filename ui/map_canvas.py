@@ -546,18 +546,20 @@ class EditorCanvas(StencilView):
             _rc((.8, .2, .9, .35), px, py, u, u)
             Color(.9, .4, 1, .9)
             Line(rectangle=(px + u * .15, py + u * .15, u * .7, u * .7), width=1.2)
+        if u < 6:
+            return
+        from ui.map_props import draw_prop, draw_mimic_hint
+        for px, py, f, o in badges:
+            if isinstance(f, dict) and f.get('type'):
+                draw_prop(f['type'], px, py, u)
+                if f.get('is_mimic'):
+                    draw_mimic_hint(px, py, u)
         if u < 12:
             return
         fs = max(8, int(u * .32) // 2 * 2)
         for px, py, f, o in badges:
             mimic = False
-            if isinstance(f, dict):
-                txt = str(f.get('type') or '')[:2]
-                mimic = bool(f.get('is_mimic'))
-            elif f:
-                txt = str(f)[:2]
-            else:
-                txt = str(o or '')[:2]
+            txt = str(o or '')[:2]
             if not txt:
                 continue
             bs = u * .55

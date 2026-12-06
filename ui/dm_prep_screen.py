@@ -6,7 +6,7 @@ from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
 from kivy.uix.boxlayout import BoxLayout
-from core.enemy import Enemy
+from core.enemy import Enemy, enemy_from_data
 from utils.storage import read_json, atomic_write_json, safe_save_path
 from utils.helpers import apply_background, apply_styles_to_widget, get_user_saves_dir
 
@@ -42,6 +42,21 @@ class DMPrepScreen(Screen):
             enemy_list_widget.add_widget(Label(text=f'{enemy.name} (HP: {enemy.hp}, AC: {enemy.armor_class})', size_hint_y=None, height=dp(48)))
 
     def add_enemy_popup(self):
+        """Gegner aus der Monsterliste (SRD 5.1) wählen oder einen eigenen anlegen."""
+        from ui.enemy_picker import open_enemy_picker
+        from utils.data_manager import ENEMY_DATA
+        from utils.enemy_catalog import numbered_name
+
+        def chosen(name, data, count):
+            for _ in range(count):
+                unique = numbered_name(name, [enemy.name for enemy in self.enemy_list])
+                self.enemy_list.append(enemy_from_data(unique, data))
+            self.update_enemy_list_ui()
+            self.schedule_save()
+        open_enemy_picker(chosen, ENEMY_DATA, title='Gegner hinzufügen', with_count=True,
+                          extra=[('Eigenen Gegner anlegen …', self.add_custom_enemy_popup)])
+
+    def add_custom_enemy_popup(self):
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)
         name_input = TextInput(hint_text='Name')
         hp_input = TextInput(hint_text='HP', input_filter='int')

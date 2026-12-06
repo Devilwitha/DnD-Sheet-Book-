@@ -40,6 +40,10 @@ def validated_settings(defaults, loaded):
                 value = int(value)
         elif key == 'button_transparency':
             valid = type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1
+        elif key == 'ui_corner_radius':
+            valid = type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 24
+            if valid:
+                value = int(value)
         elif isinstance(default, str):
             valid = isinstance(value, str) and len(value) <= 4096 and '\x00' not in value
         if valid:
@@ -68,7 +72,12 @@ def load_settings():
         'button_font_color_enabled': False,
         'custom_button_font_color': [1, 1, 1, 1],
         'button_bg_color_enabled': False,
-        'custom_button_bg_color': [1, 1, 1, 1]
+        'custom_button_bg_color': [1, 1, 1, 1],
+        # Design: Farbschema (ui/theme.py), eigene Akzentfarbe, Eckenrundung in dp
+        'ui_theme': 'nachtblau',
+        'ui_accent_enabled': False,
+        'custom_ui_accent_color': [0.545, 0.486, 1, 1],
+        'ui_corner_radius': 12,
     }
     if not os.path.exists(SETTINGS_FILE):
         return defaults
@@ -83,6 +92,20 @@ def save_settings(settings):
     """Speichert die Einstellungen in der JSON-Datei."""
     from utils.storage import atomic_write_json
     atomic_write_json(SETTINGS_FILE, settings)
+
+def _custom_text_color(w, color):
+    """Eigene Schriftfarbe setzen oder die ursprüngliche (Design-)Farbe zurückholen."""
+    try:
+        if color is not None:
+            if not hasattr(w, '_color_before_custom'):
+                w._color_before_custom = tuple(w.color)
+            w.color = color
+        elif hasattr(w, '_color_before_custom'):
+            w.color = w._color_before_custom
+            del w._color_before_custom
+    except Exception:
+        pass
+
 
 def apply_styles_to_widget(widget):
     """Durchläuft ein Widget und seine Kinder und wendet Stile an."""
@@ -107,24 +130,25 @@ def apply_styles_to_widget(widget):
             is_button = all(hasattr(w, attr) for attr in ('background_normal', 'background_down', 'background_color'))
 
         if is_button:
-            if button_font_color_enabled:
-                try:
-                    w.color = custom_button_font_color
-                except Exception:
-                    pass
-            else:
-                try:
-                    w.color = [1, 1, 1, 1]
-                except Exception:
-                    pass
+            _custom_text_color(w, custom_button_font_color if button_font_color_enabled else None)
 
+            # Eine frühere Transparenz-Fläche entfernen; eigene canvas.before-Grafiken
+            # des Knopfs (aus kv-Regeln) bleiben dabei unangetastet.
             if hasattr(w, '_update_canvas_transparent'):
                 w.unbind(pos=w._update_canvas_transparent, size=w._update_canvas_transparent, state=w._update_canvas_transparent)
                 del w._update_canvas_transparent
+                group = getattr(w, '_transparent_group', None)
+                if group is not None:
+                    try:
+                        w.canvas.before.remove(group)
+                    except Exception:
+                        pass
+                    w._transparent_group = None
+                w.background_color = getattr(w, '_color_before_transparency', (1, 1, 1, 1))
 
             if use_transparency:
                 transparency = settings.get('button_transparency', 1.0)
-                base_color = custom_button_bg_color if button_bg_color_enabled else [1, 1, 1, 1]
+                base_color = list(custom_button_bg_color if button_bg_color_enabled else [1, 1, 1, 1])
 
                 if len(base_color) == 3:
                     base_color.append(1)
@@ -133,24 +157,33 @@ def apply_styles_to_widget(widget):
 
                 normal_color = (base_color[0], base_color[1], base_color[2], final_alpha)
                 down_color = (base_color[0] * 0.8, base_color[1] * 0.8, base_color[2] * 0.8, final_alpha)
-                w.background_normal = ''
-                w.background_down = ''
+                try:
+                    w._color_before_transparency = tuple(w.background_color)
+                except Exception:
+                    w._color_before_transparency = (1, 1, 1, 1)
+                # Das Design zeichnet bei Alpha 0 keine eigene Fläche.
                 w.background_color = (0, 0, 0, 0)
+                try:
+                    from kivy.graphics import InstructionGroup
+                    group = InstructionGroup()
+                    w.canvas.before.add(group)
+                except Exception:
+                    group = None
+                w._transparent_group = group
 
                 def update_canvas(instance, value):
-                    instance.canvas.before.clear()
-                    with instance.canvas.before:
-                        Color(rgba=(down_color if instance.state == 'down' else normal_color))
-                        RoundedRectangle(pos=instance.pos, size=instance.size, radius=[15])
+                    target = getattr(instance, '_transparent_group', None)
+                    if target is None:
+                        return
+                    target.clear()
+                    from ui.theme import corner
+                    target.add(Color(rgba=(down_color if instance.state == 'down' else normal_color)))
+                    target.add(RoundedRectangle(pos=instance.pos, size=instance.size,
+                                                radius=[corner(instance.width, instance.height)]))
 
                 w._update_canvas_transparent = update_canvas
                 w.bind(pos=w._update_canvas_transparent, size=w._update_canvas_transparent, state=w._update_canvas_transparent)
                 update_canvas(w, None)
-            else:
-                w.canvas.before.clear()
-                w.background_normal = 'atlas://data/images/defaulttheme/button'
-                w.background_down = 'atlas://data/images/defaulttheme/button_pressed'
-                w.background_color = (1, 1, 1, 1)
 
         else:
             # Label handling: also robust to MagicMock replacements
@@ -161,13 +194,7 @@ def apply_styles_to_widget(widget):
                 is_label = hasattr(w, 'text') and hasattr(w, 'texture_size')
 
             if is_label:
-                try:
-                    if font_color_enabled:
-                        w.color = custom_font_color
-                    else:
-                        w.color = [1, 1, 1, 1]
-                except Exception:
-                    pass
+                _custom_text_color(w, custom_font_color if font_color_enabled else None)
 
         # Styling preserves layout constraints and scroll extents.
 

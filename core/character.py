@@ -26,6 +26,7 @@ class Character:
         self.equipment = {}
         self.currency = {'KP': 0, 'SP': 0, 'EP': 0, 'GM': 0, 'PP': 0}
         self.equipped_weapon = 'Unbewaffneter Schlag'
+        self.appearance = {}  # Pixel-Sprite (core/appearance.py); leer = Standard aus der Charakter-ID
         self.background = ''
         self.alignment = ''
         self.personality_traits = ''
@@ -293,6 +294,7 @@ class Character:
             'attacks': getattr(self, 'attacks', []),
             'attack_bonus': getattr(self, 'attack_bonus', 0),
             'proficiency': getattr(self, 'proficiency', 0),
+            'appearance': dict(getattr(self, 'appearance', None) or {}),
         }
 
     @classmethod
@@ -311,7 +313,7 @@ class Character:
             'ideals', 'bonds', 'flaws', 'features', 'proficiencies', 'languages', 'spells',
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
-            'death_saves',
+            'death_saves', 'appearance',
         ]
         for key in fields:
             if key in data:

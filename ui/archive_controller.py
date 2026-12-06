@@ -102,7 +102,8 @@ class ArchiveController:
                 'offline_players': [p.to_dict() for p in gm.offline_players],
                 'enemies': [e.to_dict() for e in gm.enemies], 'map_data': gm.map_data,
                 'log': self.ids.log_output.text[-64000:], 'initiative_order': gm.initiative_order,
-                'current_turn_index': gm.current_turn_index, 'turn_action_state': gm.turn_action_state}
+                'current_turn_index': gm.current_turn_index, 'turn_action_state': gm.turn_action_state,
+                'round_number': getattr(gm, 'round_number', 0)}
 
     def checkpoint_archive(self, label=None, strict=False):
         if not getattr(self, 'archive_id', None):

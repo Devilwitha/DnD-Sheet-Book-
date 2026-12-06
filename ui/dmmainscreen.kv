@@ -1,13 +1,265 @@
 #:import MapGridWidget ui.custom_widgets.MapGridWidget
 #:import Window kivy.core.window.Window
 #:import dp kivy.metrics.dp
+#:import theme ui.theme
+#:import FigureCard ui.game_hud.FigureCard
 
 <DMMainScreen>:
     TabbedPanel:
+        id: dm_tabs
         do_default_tab: False
         tab_pos: 'top_mid'
         tab_height: dp(48)
         tab_width: max(dp(96), self.width / 3.0)
+
+        # ---------------- Spiel ----------------
+        TabbedPanelItem:
+            id: game_tab
+            text: 'Spiel'
+            font_size: '16sp'
+            BoxLayout:
+                orientation: 'vertical'
+                padding: dp(8)
+                spacing: dp(6)
+
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(60)
+                    spacing: dp(8)
+                    Label:
+                        id: round_label
+                        text: 'Vor dem Kampf'
+                        markup: True
+                        bold: True
+                        font_size: '16sp'
+                        halign: 'center'
+                        valign: 'middle'
+                        text_size: self.size
+                        size_hint_x: None
+                        width: dp(118)
+                        canvas.before:
+                            Color:
+                                rgba: theme.with_alpha(theme.GOLD, .22)
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(14)]
+                    ScrollView:
+                        do_scroll_y: False
+                        bar_width: dp(3)
+                        BoxLayout:
+                            id: initiative_bar
+                            size_hint_x: None
+                            width: max(self.minimum_width, dp(10))
+                            spacing: dp(6)
+                    Button:
+                        text: 'Initiative\nwürfeln'
+                        halign: 'center'
+                        font_size: '14sp'
+                        size_hint_x: None
+                        width: dp(112)
+                        on_release: root.roll_initiative_for_all()
+
+                BoxLayout:
+                    orientation: 'horizontal' if root.width > root.height * 1.15 else 'vertical'
+                    spacing: dp(8)
+
+                    FloatLayout:
+                        MapGridWidget:
+                            id: dm_map_grid
+                            pos_hint: {'x': 0, 'y': 0}
+                            size_hint: 1, 1
+                        BoxLayout:
+                            id: map_empty_box
+                            orientation: 'vertical'
+                            size_hint: None, None
+                            size: min(dp(360), self.parent.width * 0.9), dp(170)
+                            spacing: dp(10)
+                            pos_hint: {'center_x': 0.5, 'center_y': 0.5}
+                            opacity: 0
+                            disabled: True
+                            Label:
+                                text: '[b]Noch keine Karte[/b]\nErstelle ein Level im Karteneditor – mit Raumvorlagen und Gegenständen – oder lade eine gespeicherte Karte.'
+                                markup: True
+                                halign: 'center'
+                                valign: 'middle'
+                                text_size: self.width, None
+                            BoxLayout:
+                                size_hint_y: None
+                                height: dp(48)
+                                spacing: dp(8)
+                                Button:
+                                    text: 'Karte erstellen'
+                                    on_release: root.create_new_map()
+                                Button:
+                                    text: 'Karte laden'
+                                    on_release: root.load_map_popup()
+                        Button:
+                            text: 'Karte …'
+                            font_size: '14sp'
+                            size_hint: None, None
+                            size: dp(92), dp(40)
+                            pos_hint: {'x': 0.01, 'top': 0.99}
+                            on_release: root.open_map_menu()
+                        BoxLayout:
+                            orientation: 'vertical'
+                            size_hint: None, None
+                            size: dp(46), dp(148)
+                            spacing: dp(4)
+                            pos_hint: {'right': 0.99, 'y': 0.02}
+                            Button:
+                                text: '+'
+                                font_size: '22sp'
+                                on_release: root.zoom_map(1.3)
+                            Button:
+                                text: '−'
+                                font_size: '22sp'
+                                on_release: root.zoom_map(1 / 1.3)
+                            Button:
+                                text: '1:1'
+                                font_size: '13sp'
+                                on_release: root.zoom_map(None)
+
+                    ScrollView:
+                        do_scroll_x: False
+                        bar_width: dp(4)
+                        size_hint_x: (None if root.width > root.height * 1.15 else 1)
+                        width: min(dp(360), root.width * 0.42)
+                        size_hint_y: (1 if root.width > root.height * 1.15 else None)
+                        height: min(side_panel.height, root.height * 0.46)
+                        BoxLayout:
+                            id: side_panel
+                            orientation: 'vertical'
+                            size_hint_y: None
+                            height: self.minimum_height
+                            spacing: dp(6)
+                            padding: 0, 0, dp(4), 0
+
+                            FigureCard:
+                                id: figure_card
+                                size_hint_y: None
+                                height: dp(100)
+                            GridLayout:
+                                id: hp_buttons
+                                cols: 4
+                                spacing: dp(4)
+                                size_hint_y: None
+                                height: dp(40)
+                                Button:
+                                    text: '−5 TP'
+                                    font_size: '14sp'
+                                    on_release: root.adjust_hp(-5)
+                                Button:
+                                    text: '−1 TP'
+                                    font_size: '14sp'
+                                    on_release: root.adjust_hp(-1)
+                                Button:
+                                    text: '+1 TP'
+                                    font_size: '14sp'
+                                    on_release: root.adjust_hp(1)
+                                Button:
+                                    text: '+5 TP'
+                                    font_size: '14sp'
+                                    on_release: root.adjust_hp(5)
+                            Spinner:
+                                id: actor_selector
+                                text: 'Figur wählen'
+                                size_hint_y: None
+                                height: dp(44)
+                                on_text: root.select_map_actor(self.text)
+                            Label:
+                                id: dm_map_status
+                                text: 'Kampf starten: Initiative würfeln.'
+                                font_size: '13sp'
+                                color: theme.color('MUTED')
+                                text_size: self.width, None
+                                halign: 'center'
+                                size_hint_y: None
+                                height: max(dp(36), self.texture_size[1] + dp(6))
+                            GridLayout:
+                                cols: 3
+                                spacing: dp(5)
+                                size_hint_y: None
+                                height: dp(102)
+                                Button:
+                                    id: dm_move_button
+                                    text: 'Bewegen'
+                                    on_release: root.select_map_action('move')
+                                Button:
+                                    id: dm_attack_button
+                                    text: 'Angreifen'
+                                    on_release: root.select_map_action('attack')
+                                Button:
+                                    id: dm_interact_button
+                                    text: 'Benutzen'
+                                    on_release: root.select_map_action('interact')
+                                Button:
+                                    id: dm_place_button
+                                    text: 'Platzieren'
+                                    on_release: root.select_map_action('place')
+                                Button:
+                                    text: 'Ansehen'
+                                    on_release: root.select_map_action('inspect')
+                                Button:
+                                    id: dm_end_turn_button
+                                    text: 'Zug beenden'
+                                    bold: True
+                                    on_release: root.end_turn()
+                            Button:
+                                id: enemy_turn_button
+                                text: 'Gegnerzug ausführen'
+                                size_hint_y: None
+                                height: dp(46)
+                                on_release: root.run_enemy_turn()
+                            GridLayout:
+                                cols: 2
+                                spacing: dp(5)
+                                size_hint_y: None
+                                height: dp(44)
+                                ToggleButton:
+                                    id: auto_enemy_toggle
+                                    text: 'Gegner-KI automatisch'
+                                    font_size: '13sp'
+                                    state: 'down'
+                                    on_state: root.set_auto_enemies(self.state == 'down')
+                                ToggleButton:
+                                    id: rules_toggle
+                                    text: 'Regeln prüfen'
+                                    font_size: '13sp'
+                                    state: 'down'
+                                    on_state: root.set_rules_mode(self.state == 'down')
+                            Label:
+                                id: dm_map_hint
+                                text: 'Figur und Aktion wählen.'
+                                font_size: '14sp'
+                                text_size: self.width, None
+                                halign: 'center'
+                                size_hint_y: None
+                                height: max(dp(44), self.texture_size[1] + dp(8))
+                                canvas.before:
+                                    Color:
+                                        rgba: theme.color('SURFACE', .6, theme.palette.revision)
+                                    RoundedRectangle:
+                                        pos: self.pos
+                                        size: self.size
+                                        radius: [dp(10)]
+                            Label:
+                                text: 'Ereignisse'
+                                font_size: '14sp'
+                                bold: True
+                                color: theme.color('MUTED')
+                                size_hint_y: None
+                                height: dp(24)
+                            Label:
+                                id: game_feed
+                                text: ''
+                                markup: True
+                                font_size: '13sp'
+                                text_size: self.width, None
+                                halign: 'left'
+                                valign: 'top'
+                                size_hint_y: None
+                                height: max(dp(60), self.texture_size[1] + dp(6))
 
         # ---------------- Übersicht ----------------
         TabbedPanelItem:
@@ -89,70 +341,6 @@
                                 cols: 1
                                 size_hint_y: None
                                 height: self.minimum_height
-
-        # ---------------- Karte ----------------
-        TabbedPanelItem:
-            text: 'Karte'
-            font_size: '16sp'
-            BoxLayout:
-                orientation: 'vertical'
-                padding: dp(8)
-                spacing: dp(6)
-                Label:
-                    id: dm_map_status
-                    text: 'Kampf starten: Initiative würfeln.'
-                    text_size: self.width, None
-                    halign: 'center'
-                    size_hint_y: None
-                    height: dp(64)
-                BoxLayout:
-                    size_hint_y: None
-                    height: dp(48)
-                    spacing: dp(6)
-                    Spinner:
-                        id: actor_selector
-                        text: 'Figur wählen'
-                        on_text: root.select_map_actor(self.text)
-                    Button:
-                        text: 'Initiative würfeln'
-                        on_release: root.roll_initiative_for_all()
-                MapGridWidget:
-                    id: dm_map_grid
-                Label:
-                    id: dm_map_hint
-                    text: 'Figur und Aktion wählen.'
-                    text_size: self.width, None
-                    halign: 'center'
-                    size_hint_y: None
-                    height: dp(64)
-                GridLayout:
-                    cols: 3
-                    spacing: dp(6)
-                    size_hint_y: None
-                    height: dp(106)
-                    Button:
-                        id: dm_move_button
-                        text: 'Bewegen'
-                        on_release: root.select_map_action('move')
-                    Button:
-                        id: dm_attack_button
-                        text: 'Angreifen'
-                        on_release: root.select_map_action('attack')
-                    Button:
-                        id: dm_interact_button
-                        text: 'Interagieren'
-                        on_release: root.select_map_action('interact')
-                    Button:
-                        id: dm_place_button
-                        text: 'Platzieren'
-                        on_release: root.select_map_action('place')
-                    Button:
-                        text: 'Auswählen'
-                        on_release: root.select_map_action('inspect')
-                    Button:
-                        id: dm_end_turn_button
-                        text: 'Zug beenden'
-                        on_release: root.end_turn()
 
         # ---------------- Leitung ----------------
         TabbedPanelItem:

@@ -1,36 +1,35 @@
+#:import dp kivy.metrics.dp
+#:import theme ui.theme
+
 <SettingsScreen>:
-    BoxLayout:
-        id: settings_layout
-        orientation: 'vertical'
-        padding: 10
-        spacing: 10
-
-        Label:
-            text: "Einstellungen"
-            font_size: '30sp'
+    ScrollView:
+        do_scroll_x: False
+        bar_width: dp(4)
+        AnchorLayout:
+            id: settings_layout
+            anchor_x: 'center'
+            anchor_y: 'center'
             size_hint_y: None
-            height: 80
+            height: max(root.height, settings_column.height + dp(32))
 
-        Button:
-            text: "Hintergründe"
-            on_press: root.open_background_settings()
-            size_hint_y: None
-            height: 80
-            font_size: '20sp'
+            MenuColumn:
+                id: settings_column
+                width: min(root.width - dp(32), dp(560))
 
-        Button:
-            text: "Customization"
-            on_press: root.open_customization_settings()
-            size_hint_y: None
-            height: 80
-            font_size: '20sp'
+                ScreenTitle:
+                    text: 'Einstellungen'
 
-        BoxLayout:
-            size_hint_y: 1.0 # Spacer
+                MenuTile:
+                    text: theme.tile_text('Design und Farben', 'Farbschema, eigene Akzentfarbe, Eckenrundung', theme.palette.revision)
+                    on_press: root.open_customization_settings()
 
-        Button:
-            text: "Zurück"
-            on_press: root.go_back()
-            size_hint_y: None
-            height: 80
-            font_size: '20sp'
+                MenuTile:
+                    text: theme.tile_text('Hintergründe', 'Eigene Bilder für Menü, Charakterbogen und Lobby', theme.palette.revision)
+                    on_press: root.open_background_settings()
+
+                Button:
+                    text: 'Zurück'
+                    on_press: root.go_back()
+                    font_size: '17sp'
+                    size_hint_y: None
+                    height: dp(52)

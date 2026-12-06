@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from utils import map_document as md
 
-TOOLS = ('brush', 'land', 'line', 'rect', 'ellipse', 'eraser', 'label', 'symbol', 'select', 'pin', 'tile', 'hand', 'settings', 'asset', 'region')
+TOOLS = ('brush', 'land', 'line', 'rect', 'ellipse', 'eraser', 'label', 'symbol', 'select', 'pin', 'tile', 'hand', 'settings', 'asset', 'region', 'items', 'template')
 _NONE = ('', 'none', 'keine', 'keiner', 'kein', '-', '--', 'nichts', 'leer')
 _PAINT = ('floor', 'wall', 'door', 'boden', 'wand', 'tuer', 'tür')
 _KIND = {'brush': 'stroke', 'land': 'polygon', 'line': 'stroke', 'rect': 'rect', 'ellipse': 'ellipse', 'symbol': 'symbol'}
@@ -190,7 +190,7 @@ class DrawingTools:
             self.layer = 'objects'
         elif tool in ('brush', 'land', 'line', 'rect', 'ellipse'):
             self.layer = 'terrain'
-        self.status = {'asset': 'Asset: auf die Karte tippen. Auswahl verschiebt; Optionen ändern Größe und Drehung.', 'region': 'Regionen: freie Grenze über die Insel ziehen oder einzelne Grenzpunkte setzen. Tab 2 öffnet die Detailkarten.', 'settings': 'Karteneinstellungen: Name, Hintergrund und Bibliothek.', 'land': 'Landfläche: Umriss ziehen; beim Loslassen wird er geschlossen und gefüllt.', 'brush': 'Pinsel: ziehen, um Gelände zu malen.', 'line': 'Linie: Start und Ende ziehen.', 'rect': 'Rechteck: Fläche aufziehen.', 'ellipse': 'Ellipse: Fläche aufziehen.', 'eraser': 'Radierer: Linien kürzen; Formen und Symbole ganz löschen.', 'label': 'Text: Position antippen.', 'symbol': 'Symbol: Position antippen.', 'select': 'Auswahl: Element antippen und ziehen; gelbe Markierung öffnet Unterkarte.', 'pin': 'Unterkarte: Position antippen oder gelbe Markierung öffnen.', 'tile': 'Spielfelder: Feldtyp oder Figur wählen, dann Karte antippen.', 'hand': 'Hand: Ansicht verschieben. Mausrad oder +/− zum Zoomen.'}[tool]
+        self.status = {'asset': 'Asset: auf die Karte tippen. Auswahl verschiebt; Optionen ändern Größe und Drehung.', 'region': 'Regionen: freie Grenze über die Insel ziehen oder einzelne Grenzpunkte setzen. Tab 2 öffnet die Detailkarten.', 'settings': 'Karteneinstellungen: Name, Hintergrund und Bibliothek.', 'land': 'Landfläche: Umriss ziehen; beim Loslassen wird er geschlossen und gefüllt.', 'brush': 'Pinsel: ziehen, um Gelände zu malen.', 'line': 'Linie: Start und Ende ziehen.', 'rect': 'Rechteck: Fläche aufziehen.', 'ellipse': 'Ellipse: Fläche aufziehen.', 'eraser': 'Radierer: Linien kürzen; Formen und Symbole ganz löschen.', 'label': 'Text: Position antippen.', 'symbol': 'Symbol: Position antippen.', 'select': 'Auswahl: Element antippen und ziehen; gelbe Markierung öffnet Unterkarte.', 'pin': 'Unterkarte: Position antippen oder gelbe Markierung öffnen.', 'tile': 'Spielfelder: Feldtyp oder Figur wählen, dann Karte antippen.', 'items': 'Gegenstände: in der Palette wählen, dann Felder antippen oder darüber ziehen.', 'template': 'Vorlagen: Raum wählen, ggf. drehen und auf die Karte tippen.', 'hand': 'Hand: Ansicht verschieben. Mausrad oder +/− zum Zoomen.'}[tool]
         self._sync_ui()
         if hasattr(self.ids, 'map_canvas'):
             self.ids.map_canvas.refresh()
@@ -263,6 +263,10 @@ class DrawingTools:
             return self._region_down(x, y)
         if t == 'tile':
             return self._tile_down(x, y)
+        if t == 'items':
+            return self._items_down(x, y)
+        if t == 'template':
+            return self._template_down(x, y)
         if t in ('select', 'pin'):
             return self._sel_down(t, x, y)
         if t == 'label':
@@ -401,6 +405,8 @@ class DrawingTools:
             tc = _Touch(x, y)
             self.on_tile_touch_down(rc[0], rc[1], tc, tc)
             return True
+        if t == 'items':
+            return self._items_move(x, y)
         if t == 'eraser':
             d = math.hypot(x - lx, y - ly)
             n = max(1, min(400, int(math.ceil(d / (g['r'] / 2)))))

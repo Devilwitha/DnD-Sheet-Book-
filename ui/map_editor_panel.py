@@ -11,7 +11,7 @@ PALETTE = ('#5f8148', '#a4ae72', '#c6b78b', '#8d7050', '#819daa', '#495d71', '#e
 TOOLS = (('select', 'Auswahl'), ('asset', 'Assets'), ('hand', 'Hand'), ('brush', 'Pinsel'), ('land', 'Landfläche'),
          ('line', 'Linie'), ('rect', 'Rechteck'), ('ellipse', 'Ellipse'), ('eraser', 'Radierer'),
          ('label', 'Text'), ('symbol', 'Skizzen'), ('region', 'Regionen'), ('pin', 'Ortpunkt'), ('tile', 'Spielfelder'),
-         )
+         ('items', 'Gegenstände'), ('template', 'Vorlagen'))
 TOOL_TITLES = dict(TOOLS)
 from utils.map_document import LAYER_NAMES, LEVELS
 ROW_H = dp(44)
@@ -73,7 +73,7 @@ class EditorPanel:
 
         # Werkzeugleiste (gleich grosse Kinder; Groesse kommt aus dem KV)
         for key, title in TOOLS:
-            b = Factory.AtlasButton(text=title, font_size='12sp')
+            b = Factory.AtlasButton(text=title, font_size='12sp' if len(title) <= 10 else '11sp')
             b.bind(on_release=lambda _, key=key: self.open_asset_browser() if key == 'asset' else self.set_tool(key))
             self.ids.tool_row.add_widget(b)
             self._tool_buttons[key] = b
@@ -133,16 +133,21 @@ class EditorPanel:
         self._bind_if('selected_id', on_selected)
 
         # Spielfelder
-        hint = Factory.AtlasLabel(text='Wände: Typ "Wand" wählen, dann Felder antippen oder ziehen. '
-                                       'Wände blockieren Bewegung.', size_hint_y=None, height=dp(48),
-                                  font_size='13sp')
-        hint.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)))
+        # Normales Label (nicht AtlasLabel, dessen text_size an size hängt): die Höhe folgt dem Text.
+        hint = Label(text='Wände: Typ "Wand" wählen, dann Felder antippen oder ziehen. '
+                          'Wände blockieren Bewegung. Mehr Gegenstände und ganze Räume: '
+                          'Werkzeuge „Gegenstände“ und „Vorlagen“.', size_hint_y=None, height=dp(96),
+                     font_size='13sp', color=(.72, .8, .81, 1), halign='left', valign='middle')
+        hint.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
+                  texture_size=lambda w, s: setattr(w, 'height', max(dp(40), s[1] + dp(8))))
         tile_type = spin('Boden', ['Boden', 'Wand', 'Tür', 'Auslöser', 'Optionen'],
                          lambda _: self.choose_tile_type(), 'tile_type_spinner')
         tile_widgets = [hint, tile_type]
         for id_, title in (('player_spinner', 'Spieler (in einer Sitzung)'), ('enemy_spinner', 'Gegner platzieren'),
                            ('furniture_spinner', 'Möbel platzieren (blockieren)')):
             tile_widgets += [head(title), spin('None', ['None'], lambda v, k=id_: self.choose_placement(k, v), id_)]
+            if id_ == 'enemy_spinner':
+                tile_widgets.append(btn('Gegner suchen …', self.open_enemy_search))
         check = CheckBox(size_hint_x=None, width=ROW_H)
         self.ids.mimic_checkbox = check
         tile_widgets.append(row(check, Factory.AtlasLabel(text='Möbel ist ein Mimic (nur DM)')))
@@ -216,6 +221,8 @@ class EditorPanel:
             (('region',), [region_hint, region_shape, self._border_feedback, *self._border_draft_buttons, self._edit_region_button, self._reset_regions, btn('Karten im Atlas', self.show_hierarchy)]),
             (('settings',), settings_widgets),
         ]
+        if hasattr(self, '_placement_blocks'):
+            self._tool_blocks += self._placement_blocks(btn, head, row, spin)
         self._bind_if('selected_is_asset', self._refresh_inspector)
         self._text_widgets = [btn('Beschriftung bearbeiten …', self.edit_label),
                               row(btn('Text kleiner', lambda: self.resize_label(1/1.2)),

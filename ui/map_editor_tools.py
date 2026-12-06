@@ -18,6 +18,7 @@ from ui.map_editor_drawing import DrawingTools
 from ui.map_editor_panel import EditorPanel
 from ui.map_asset_tools import AssetAndRegionTools
 from ui.map_cartography import CartographyTools
+from ui.map_editor_placement import PlacementTools
 from utils.map_scale import KEY as SCALE_KEY, scale_title, suggested_scale, grid_for_scale
 from utils.map_document import Atlas, LEVELS, LEVEL_LABELS, LAYER_NAMES, color_tuple, new_map, read_atlas
 from utils.formats import decode_map, encode_map, validate_primitive
@@ -26,7 +27,7 @@ from utils.storage import atomic_write_json, read_json, safe_save_path
 from utils.data_manager import ENEMY_DATA
 
 
-class MapEditorTools(EditorPanel, AssetAndRegionTools, CartographyTools, DrawingTools):
+class MapEditorTools(EditorPanel, PlacementTools, AssetAndRegionTools, CartographyTools, DrawingTools):
     asset_id = StringProperty('BAU-003')
     asset_name = StringProperty('Weide')
     asset_size = NumericProperty(4)
@@ -640,6 +641,13 @@ class MapEditorTools(EditorPanel, AssetAndRegionTools, CartographyTools, Drawing
                     'Radierer kürzt Linien; Formen/Symbole werden ganz entfernt.\n\n'
                     'Hand verschiebt die Ansicht; Mausrad oder +/− vergrößern. '
                     '„Spielfelder“ setzt Wände, Türen und Figuren. Zeichnungen allein blockieren keine Bewegung.\n\n'
+                    '„Gegenstände“ zeigt eine Palette mit Möbeln, Behältern, Deko, Natur, Treppen und Fallen: wählen, '
+                    'dann Felder antippen oder darüber ziehen; „Entfernen“ räumt Felder wieder frei. Verborgene Fallen '
+                    'sehen nur Spielleitende; wer hineintritt, erleidet 2W6 Schaden. Truhen, Kisten, Fässer und Sarkophage '
+                    'lassen sich als Mimic tarnen.\n\n'
+                    '„Vorlagen“ setzt fertige Räume ein (Taverne, Bibliothek, Tempel, Kerker, Gruft, Goblin-Versteck, Höhle, '
+                    'Gänge und mehr): Vorlage wählen, mit „Drehen“ ausrichten und auf die Mitte des gewünschten Bereichs '
+                    'tippen. Figuren bleiben stehen; „Rückgängig“ nimmt die Vorlage wieder heraus.\n\n'
                     'Ebenen lassen sich ausblenden und sperren. Ausgeblendete Zeichnungen werden weder angezeigt noch an Spieler übertragen. '
                     'Speichern und Zurück sichern den gesamten Atlas. Am Handy das Werkzeug im Dropdown wählen; Optionen öffnet die Einstellungen. '
                     'Bibliothekskarten sind unabhängig von Kampagnen. In einer Vorbereitung oder Sitzung wird eine eigene Kopie verwendet. '

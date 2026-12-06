@@ -1,49 +1,41 @@
 #:import dp kivy.metrics.dp
+#:import theme ui.theme
 
 <CharacterMenuScreen>:
     ScrollView:
         do_scroll_x: False
-        bar_width: dp(6)
-        BoxLayout:
-            orientation: 'vertical'
-            padding: dp(16)
-            spacing: dp(12)
+        bar_width: dp(4)
+        AnchorLayout:
+            anchor_x: 'center'
+            anchor_y: 'center'
             size_hint_y: None
-            height: self.minimum_height
+            height: max(root.height, char_column.height + dp(32))
 
-            Label:
-                id: lbl_header
-                text: 'Charakter'
-                font_size: '28sp'
-                size_hint_y: None
-                height: dp(64)
+            MenuColumn:
+                id: char_column
+                width: min(root.width - dp(32), dp(560))
 
-            Button:
-                id: btn_neu
-                text: 'Neuen Charakter erstellen'
-                on_press: root.go_to_screen('creator')
-                font_size: '18sp'
-                size_hint_y: None
-                height: dp(60)
-                text_size: self.width - dp(16), None
-                halign: 'center'
-                valign: 'middle'
+                ScreenTitle:
+                    id: lbl_header
+                    text: 'Charakter'
 
-            Button:
-                id: btn_laden
-                text: 'Charakter laden'
-                on_press: root.show_load_popup()
-                font_size: '18sp'
-                size_hint_y: None
-                height: dp(60)
-                text_size: self.width - dp(16), None
-                halign: 'center'
-                valign: 'middle'
+                SubtitleLabel:
+                    text: 'Helden anlegen, Aussehen gestalten und weiterspielen'
 
-            Button:
-                id: btn_zurueck
-                text: 'Zurück'
-                on_press: root.go_back()
-                font_size: '18sp'
-                size_hint_y: None
-                height: dp(60)
+                MenuTile:
+                    id: btn_neu
+                    text: theme.tile_text('Neuen Charakter erstellen', 'Rasse, Klasse, Werte und Aussehen wählen', theme.palette.revision)
+                    on_press: root.go_to_screen('creator')
+
+                MenuTile:
+                    id: btn_laden
+                    text: theme.tile_text('Charakter laden', 'Gespeicherte Helden öffnen, bearbeiten oder löschen', theme.palette.revision)
+                    on_press: root.show_load_popup()
+
+                Button:
+                    id: btn_zurueck
+                    text: 'Zurück'
+                    on_press: root.go_back()
+                    font_size: '17sp'
+                    size_hint_y: None
+                    height: dp(52)

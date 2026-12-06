@@ -8,6 +8,7 @@ from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.screenmanager import Screen
 from kivy.uix.colorpicker import ColorPicker
+from ui import theme
 from utils.helpers import (
     load_settings, save_settings, apply_background, apply_styles_to_widget,
     create_styled_popup
@@ -20,6 +21,7 @@ class CustomizationSettingsScreen(Screen):
     def __init__(self, **kwargs):
         super(CustomizationSettingsScreen, self).__init__(**kwargs)
         self.app = App.get_running_app()
+        self._loading = False
 
     def on_pre_enter(self, *args):
         apply_background(self)
@@ -28,6 +30,14 @@ class CustomizationSettingsScreen(Screen):
 
     def load_and_apply_settings(self):
         settings = load_settings()
+        self._loading = True
+        try:
+            self.ids.accent_switch.active = bool(settings.get('ui_accent_enabled', False))
+            self.ids.corner_slider.value = settings.get('ui_corner_radius', theme.DEFAULT_CORNER)
+            self.ids.corner_label.text = f"Eckenrundung: {int(self.ids.corner_slider.value)}"
+        finally:
+            self._loading = False
+        self.build_preset_buttons(settings.get('ui_theme', theme.DEFAULT_PRESET))
         self.ids.transparency_slider.value = settings.get('button_transparency', 1.0)
         self.ids.transparency_label.text = f"Button Transparenz: {int(self.ids.transparency_slider.value * 100)}%"
         self.ids.transparency_switch.active = settings.get('transparency_enabled', True)
@@ -35,6 +45,52 @@ class CustomizationSettingsScreen(Screen):
         self.ids.popup_color_switch.active = settings.get('popup_color_enabled', False)
         self.ids.button_font_color_switch.active = settings.get('button_font_color_enabled', False)
         self.ids.button_bg_color_switch.active = settings.get('button_bg_color_enabled', False)
+
+    # ---------- Design: Farbschema, Akzentfarbe, Rundung ----------
+    def build_preset_buttons(self, active):
+        grid = self.ids.preset_grid
+        grid.clear_widgets()
+        for key, preset in theme.PRESETS.items():
+            accent = theme.preset_accent(key)
+            label = preset['label']
+            button = Button(text=f'[b][u]{label}[/u][/b]' if key == active else label, markup=True,
+                            size_hint_y=None, height=dp(56), font_size='16sp',
+                            background_color=theme.tame(accent[:3], 0.85, 0.66) + (1,))
+            button.bind(on_release=lambda _btn, k=key: self.select_preset(k))
+            grid.add_widget(button)
+
+    def _apply_design(self, settings):
+        save_settings(settings)
+        theme.apply_settings(settings)
+
+    def select_preset(self, key):
+        settings = load_settings()
+        settings['ui_theme'] = key
+        self._apply_design(settings)
+        self.build_preset_buttons(key)
+
+    def on_accent_toggle(self, value):
+        if self._loading:
+            return
+        settings = load_settings()
+        settings['ui_accent_enabled'] = bool(value)
+        self._apply_design(settings)
+
+    def on_corner_change(self, value):
+        self.ids.corner_label.text = f"Eckenrundung: {int(value)}"
+        if self._loading:
+            return
+        settings = load_settings()
+        if settings.get('ui_corner_radius') == int(value):
+            return
+        settings['ui_corner_radius'] = int(value)
+        self._apply_design(settings)
+
+    def reset_design(self):
+        settings = load_settings()
+        settings.update(ui_theme=theme.DEFAULT_PRESET, ui_accent_enabled=False, ui_corner_radius=theme.DEFAULT_CORNER)
+        self._apply_design(settings)
+        self.load_and_apply_settings()
 
     def on_transparency_change(self, value):
         settings = load_settings()
@@ -84,8 +140,15 @@ class CustomizationSettingsScreen(Screen):
         popup = create_styled_popup(title="Farbe auswählen", content=content, size_hint=(0.8, 0.8))
         def save_color(instance):
             new_color = color_picker.color
-            settings[key] = new_color
-            save_settings(settings)
+            settings[key] = list(new_color)
+            if setting_type == 'ui_accent':
+                settings['ui_accent_enabled'] = True
+                self._apply_design(settings)
+                self._loading = True
+                self.ids.accent_switch.active = True
+                self._loading = False
+            else:
+                save_settings(settings)
             if setting_type in ['font', 'button_font', 'button_bg']:
                 apply_styles_to_widget(self.manager)
             popup.dismiss()

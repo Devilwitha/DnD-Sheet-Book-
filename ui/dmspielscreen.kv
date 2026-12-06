@@ -1,81 +1,77 @@
+#:import dp kivy.metrics.dp
+#:import theme ui.theme
+
 <DMSpielScreen>:
-    BoxLayout:
-        orientation: 'vertical'
-        padding: 10
-        spacing: 10
-
-        Label:
-            text: "Gemeinsam spielen"
-            font_size: '30sp'
-            text_size: self.width, None
-            halign: 'center'
+    ScrollView:
+        do_scroll_x: False
+        bar_width: dp(4)
+        AnchorLayout:
+            anchor_x: 'center'
+            anchor_y: 'center'
             size_hint_y: None
-            height: max(dp(56), self.texture_size[1] + dp(8))
+            height: max(root.height, dm_column.height + dp(32))
 
-        ScrollView:
-            do_scroll_x: False
-            BoxLayout:
-                orientation: 'vertical'
-                size_hint_y: None
-                height: self.minimum_height
-                spacing: 10
+            MenuColumn:
+                id: dm_column
+                width: min(root.width - dp(32), dp(620))
 
-                Button:
+                ScreenTitle:
+                    text: 'Gemeinsam spielen'
+
+                SubtitleLabel:
+                    text: 'Eine Runde auf der 2D-Karte: Initiative, Bewegung, Angriffe und Würfe im Blick'
+
+                MenuTile:
+                    id: quick_play_btn
+                    text: theme.tile_text('Probe-Abenteuer spielen', 'Fertige Karte mit Helden und Goblins, sofort losspielen', theme.palette.revision)
+                    background_color: theme.color('ACCENT_FILL', 1, theme.palette.revision)
+                    on_release: root.quick_play()
+
+                MenuTile:
+                    id: host_dm_btn
+                    text: theme.tile_text('Schnellstart als DM', 'Sitzung eröffnen, Spieler per QR-Code einladen', theme.palette.revision)
+                    on_press: root.host_dm()
+
+                MenuTile:
+                    id: join_player_btn
+                    text: theme.tile_text('Spieler beitreten', 'Mit Code oder QR-Code einer Sitzung beitreten', theme.palette.revision)
+                    on_press: root.join_player()
+
+                MenuTile:
+                    id: prepare_dm_btn
+                    text: theme.tile_text('Kampagnen & Spielabende', 'Abenteuer vorbereiten und Spielabende planen', theme.palette.revision)
+                    on_press: root.prepare_dm()
+
+                MenuTile:
                     id: maps_btn
-                    text: 'Kartenwerkstatt\nKarten unabhängig vorbereiten und wiederverwenden'
-                    font_size: '18sp'
-                    halign: 'center'
-                    text_size: self.width - dp(24), None
-                    size_hint_y: None
-                    height: dp(80)
+                    text: theme.tile_text('Kartenwerkstatt', 'Karten unabhängig vorbereiten und wiederverwenden', theme.palette.revision)
                     on_release: root.open_map_workshop()
 
-                Button:
-                    id: host_dm_btn
-                    text: "Schnellstart als DM"
-                    on_press: root.host_dm()
+                GridLayout:
+                    cols: 2
+                    spacing: dp(12)
                     size_hint_y: None
-                    height: dp(64)
-                    font_size: '20sp'
+                    height: self.minimum_height
+
+                    Button:
+                        id: load_session_btn
+                        text: 'Sitzung laden'
+                        on_press: root.load_session()
+                        font_size: '17sp'
+                        size_hint_y: None
+                        height: dp(56)
+
+                    Button:
+                        id: archive_btn
+                        text: 'Sitzungsarchiv'
+                        on_release: root.show_archive()
+                        font_size: '17sp'
+                        size_hint_y: None
+                        height: dp(56)
 
                 Button:
-                    id: join_player_btn
-                    text: "Spieler beitreten"
-                    on_press: root.join_player()
+                    text: 'Zurück zum Hauptmenü'
+                    on_press: app.change_screen('main')
+                    font_size: '17sp'
                     size_hint_y: None
-                    height: dp(64)
-                    font_size: '20sp'
-
-                Button:
-                    id: prepare_dm_btn
-                    text: "Kampagnen & Spielabende"
-                    on_press: root.prepare_dm()
-                    size_hint_y: None
-                    height: dp(64)
-                    font_size: '20sp'
-
-                Button:
-                    id: load_session_btn
-                    text: "Sitzung laden"
-                    on_press: root.load_session()
-                    size_hint_y: None
-                    height: dp(64)
-                    font_size: '20sp'
-                Button:
-                    id: archive_btn
-                    text: 'Sitzungsarchiv'
-                    on_release: root.show_archive()
-                    size_hint_y: None
-                    height: dp(64)
-                    font_size: '20sp'
-
-        # Fixed footer: always reachable
-        Button:
-            text: "Zurück zum Hauptmenü"
-            on_press: app.change_screen('main')
-            size_hint_y: None
-            height: dp(64)
-            font_size: '20sp'
-            text_size: self.width - dp(16), None
-            halign: 'center'
-            valign: 'middle'
+                    height: dp(52)

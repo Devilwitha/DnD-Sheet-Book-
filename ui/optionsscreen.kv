@@ -1,43 +1,42 @@
+#:import dp kivy.metrics.dp
+#:import theme ui.theme
+
 <OptionsScreen>:
-    BoxLayout:
-        orientation: 'vertical'
-        padding: 10
-        spacing: 10
+    ScrollView:
+        do_scroll_x: False
+        bar_width: dp(4)
+        AnchorLayout:
+            anchor_x: 'center'
+            anchor_y: 'center'
+            size_hint_y: None
+            height: max(root.height, options_column.height + dp(32))
 
-        Label:
-            text: "Optionen"
-            font_size: '28sp'
-            size_hint_y: 0.12
+            MenuColumn:
+                id: options_column
+                width: min(root.width - dp(32), dp(560))
 
-        Button:
-            text: "Gui Einstellungen"
-            on_press: root.go_to_screen('settings')
-            size_hint_y: 0.10
-            font_size: '20sp'
+                ScreenTitle:
+                    text: 'Optionen'
 
-        Button:
-            text: "SaveData übertragen"
-            on_press: root.go_to_screen('transfer')
-            size_hint_y: 0.10
-            font_size: '20sp'
+                MenuTile:
+                    text: theme.tile_text('Design und Oberfläche', 'Farbschema, Akzentfarbe, Rundung und Hintergründe', theme.palette.revision)
+                    on_press: root.go_to_screen('settings')
 
-        Button:
-            text: "System Einstellungen"
-            on_press: root.go_to_screen('system')
-            size_hint_y: 0.10
-            font_size: '20sp'
+                MenuTile:
+                    text: theme.tile_text('SaveData übertragen', 'Charaktere und Karten zwischen Geräten senden', theme.palette.revision)
+                    on_press: root.go_to_screen('transfer')
 
-        Button:
-            text: "Info"
-            on_press: root.go_to_screen('info_menu')
-            size_hint_y: 0.10
-            font_size: '20sp'
+                MenuTile:
+                    text: theme.tile_text('System Einstellungen', 'Tastatur, Updates, Protokolle und Systeminfo', theme.palette.revision)
+                    on_press: root.go_to_screen('system')
 
-        BoxLayout:
-            size_hint_y: 1.0
+                MenuTile:
+                    text: theme.tile_text('Info', 'Version, Änderungen und Mitwirkende', theme.palette.revision)
+                    on_press: root.go_to_screen('info_menu')
 
-        Button:
-            text: "Zurück"
-            on_press: app.change_screen('main')
-            size_hint_y: 0.10
-            font_size: '20sp'
+                Button:
+                    text: 'Zurück'
+                    on_press: app.change_screen('main')
+                    font_size: '17sp'
+                    size_hint_y: None
+                    height: dp(52)

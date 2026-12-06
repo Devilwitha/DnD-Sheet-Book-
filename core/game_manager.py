@@ -5,7 +5,8 @@ from core.character import Character
 from core.enemy import Enemy
 from utils.non_ui_helpers import roll_dice
 from utils.data_manager import ENEMY_DATA
-from utils.map_actions import reachable_tiles
+from utils.map_actions import reachable_tiles, find_path, distance_field, chebyshev
+from utils.map_templates import item_key, tile_blocks
 
 class GameManager:
     """
@@ -22,6 +23,7 @@ class GameManager:
 
         self.current_turn_index = -1
         self.turn_action_state = {}
+        self.round_number = 0
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -55,10 +57,12 @@ class GameManager:
 
         if self.initiative_order:
             self.current_turn_index = 0
+            self.round_number = 1
             self.start_next_turn()
         else:
             self.current_turn_index = -1
             self.turn_action_state = {}
+            self.round_number = 0
 
         return self.initiative_order
 
@@ -66,7 +70,10 @@ class GameManager:
         """Ends the current turn and proceeds to the next in the initiative order."""
         if not self.initiative_order:
             return None
+        previous = self.current_turn_index
         self.current_turn_index = (self.current_turn_index + 1) % len(self.initiative_order)
+        if self.current_turn_index <= previous:
+            self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
         return self.start_next_turn()
 
     def start_next_turn(self):
@@ -82,16 +89,29 @@ class GameManager:
             if actor:
                 incapacitated = isinstance(actor, Character) and actor.hit_points <= 0
                 self.turn_action_state = {
-                    'movement_left': 0 if incapacitated else actor.speed,
+                    'movement_left': 0 if incapacitated else self.movement_tiles(actor),
                     'attacks_left': 0 if incapacitated else actor.actions_per_turn,
                 }
                 self.logger(f'Next turn: {name}')
                 return self.get_current_turn_info()
             self.logger(f'Character {name} not found, advancing turn.')
             self.current_turn_index = (self.current_turn_index + 1) % n
+            if self.current_turn_index == 0:
+                self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
         self.current_turn_index = -1
         self.turn_action_state = {}
         return None
+
+    @staticmethod
+    def movement_tiles(actor):
+        """Bewegung in Feldern. Gegnerwerte aus enemies.json stehen in Fuß (5 Fuß je Feld)."""
+        try:
+            speed = int(getattr(actor, 'speed', 6) or 0)
+        except (TypeError, ValueError):
+            speed = 6
+        if isinstance(actor, Enemy) and speed >= 15:
+            speed = min(14, speed // 5)  # ältere Spielstände speichern Fuß
+        return max(0, speed)
 
     def get_current_turn_info(self):
         """Returns a dictionary with the current turn's state."""
@@ -133,7 +153,7 @@ class GameManager:
             return False, 'Target is a wall.'
         if target.get('object'):
             return False, 'Target is occupied.'
-        if target.get('furniture'):
+        if tile_blocks(target):
             return False, 'Target is blocked by furniture.'
         from_pos = self.find_object_pos(obj_name)
         if not from_pos:
@@ -148,7 +168,34 @@ class GameManager:
         if not dm_override:
             self.turn_action_state['movement_left'] = budget - cost
         self.logger(f'{"DM: " if dm_override else ""}{obj_name} moved from {from_pos} to {to_pos}.')
+        if not dm_override:
+            self._spring_trap(obj_name, to_pos, target)
         return True, 'Move successful.'
+
+    def _spring_trap(self, name, pos, tile):
+        """Verborgene Falle unter dem Zielfeld: wird sichtbar und richtet Schaden an."""
+        furniture = tile.get('furniture')
+        if not isinstance(furniture, dict) or item_key(furniture.get('type')) != 'trap':
+            return None
+        furniture['type'] = 'trap_sprung'
+        furniture['is_mimic'] = False
+        figure = self.get_character_or_enemy_by_name(name)
+        damage = sum(random.randint(1, 6) for _ in range(2))
+        event = {'name': name, 'pos': pos, 'damage': damage, 'defeated': False}
+        if isinstance(figure, Character):
+            figure.hit_points = max(0, figure.hit_points - damage)
+            event['hp'] = figure.hit_points
+            if figure.hit_points <= 0 and self.get_current_turn_info()['name'] == name:
+                self.turn_action_state.update(movement_left=0, attacks_left=0)
+        elif isinstance(figure, Enemy):
+            figure.hp -= damage
+            event['hp'] = figure.hp
+            if figure.hp <= 0:
+                event['defeated'] = True
+                event['combat_result'] = self.handle_character_death(name)
+        self.logger(f'FALLE! {name} löst bei {pos} eine Falle aus und erleidet {damage} Schaden.')
+        self.trap_events = list(getattr(self, 'trap_events', []))[-7:] + [event]
+        return event
 
     def handle_attack(self, attacker_name, target_name, attack_roll=None, damage_roll=None, attack_name=None, *, dm_override=False, natural_roll=None):
         """Handles an attack. Explicit rolls (manual dice) must be bounded ints; otherwise server rolls."""
@@ -202,7 +249,7 @@ class GameManager:
             detail = f'W20: {die} | Angriffsbonus: {bonus:+d} | Gesamt: {final_roll}'
         self.logger(f'{attacker.name} greift {target.name} an: {detail}')
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
-                   'attack_total': final_roll, 'roll_detail': detail}
+                   'attack_total': final_roll, 'roll_detail': detail, 'attack_name': attack_info.get('name')}
         critical = die == 20
         outcome['critical'] = critical
         if critical or (die != 1 and final_roll >= target.armor_class):
@@ -287,6 +334,8 @@ class GameManager:
         if active_name == character_name:
             if self.initiative_order:
                 self.current_turn_index = defeated_index % len(self.initiative_order)
+                if self.current_turn_index < defeated_index:
+                    self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
                 self.start_next_turn()
             else:
                 self.current_turn_index = -1
@@ -355,6 +404,10 @@ class GameManager:
         self.initiative_order = order
         self.current_turn_index = idx
         self.turn_action_state = dict(state)
+        rnd = session.get('round_number')
+        if isinstance(rnd, bool) or not isinstance(rnd, int) or rnd < 0:
+            rnd = 1 if idx >= 0 else 0
+        self.round_number = rnd
     def capture_snapshot(self):
         return copy.deepcopy({
             'offline_players': self.offline_players,
@@ -365,6 +418,7 @@ class GameManager:
             'map_data': self.map_data,
             'current_turn_index': self.current_turn_index,
             'turn_action_state': self.turn_action_state,
+            'round_number': getattr(self, 'round_number', 0),
         })
     def restore_snapshot(self, snap):
         snap = copy.deepcopy(snap)
@@ -376,6 +430,7 @@ class GameManager:
         self.map_data = snap['map_data']
         self.current_turn_index = snap['current_turn_index']
         self.turn_action_state = snap['turn_action_state']
+        self.round_number = snap.get('round_number', 1 if self.current_turn_index >= 0 else 0)
     def find_object_pos(self, name):
         md = self.map_data
         if not md or not isinstance(md.get('tiles'), dict):
@@ -393,7 +448,7 @@ class GameManager:
             return False, 'Figur nicht in dieser Sitzung vorhanden.'
         tiles = (self.map_data or {}).get('tiles', {})
         tile = tiles.get(position)
-        if not tile or tile.get('type') == 'Wall' or tile.get('furniture') or tile.get('object'):
+        if not tile or tile_blocks(tile):
             return False, 'Bitte ein freies, begehbares Feld wählen.'
         previous = self.find_object_pos(name)
         if previous is not None:
@@ -423,3 +478,145 @@ class GameManager:
                 if a.get('name') == attack_name:
                     return a
         return cands[0] if cands else {'name': 'Angriff', 'damage': '1d4'}
+
+    # -- Spielzüge für die 2D-Sitzung ------------------------------------------
+    def all_characters(self):
+        return (list(self.online_players.values()) + list(self.disconnected_players.values())
+                + list(getattr(self, 'offline_players', [])))
+
+    @staticmethod
+    def _range_of(attack):
+        try:
+            return max(1, int((attack or {}).get('range', 1) or 1))
+        except (TypeError, ValueError):
+            return 1
+
+    @staticmethod
+    def _average_damage(attack):
+        from utils.non_ui_helpers import parse_dice
+        try:
+            count, sides, fixed = parse_dice((attack or {}).get('damage', '1d4'))
+        except (ValueError, TypeError):
+            return 0
+        return count * (sides + 1) / 2.0 + fixed
+
+    def attack_range(self, actor, attack_name=None):
+        """Reichweite in Feldern; bei Gegnern ohne Angabe die größte aller Angriffe."""
+        if isinstance(actor, Enemy) and attack_name is None:
+            attacks = [a for a in (actor.attacks or []) if isinstance(a, dict)]
+            if attacks:
+                return max(self._range_of(a) for a in attacks)
+        return self._range_of(self._select_attack(actor, attack_name))
+
+    def _choose_enemy_attack(self, actor, slot, distance):
+        """Angriff für den n-ten Schlag: Mehrfachangriff in Reihenfolge, sonst stärkster in Reichweite."""
+        attacks = [a for a in (actor.attacks or []) if isinstance(a, dict) and a.get('name')]
+        usable = [a for a in attacks if self._range_of(a) >= distance]
+        routine = getattr(actor, 'routine', None) or []
+        if routine:
+            wanted = routine[slot % len(routine)]
+            for attack in usable:
+                if attack['name'] == wanted:
+                    return attack
+        if usable:
+            return max(usable, key=self._average_damage)
+        return None if attacks else {'name': 'Angriff', 'damage': '1d4', 'range': 1}
+
+    def is_opponent(self, actor, other):
+        """Charaktere kämpfen gegen Gegner und umgekehrt."""
+        return isinstance(actor, Character) != isinstance(other, Character)
+
+    def attack_targets(self, name):
+        """Felder gegnerischer Figuren, die die Figur von ihrem Platz aus angreifen kann."""
+        actor = self.get_character_or_enemy_by_name(name)
+        pos = self.find_object_pos(name)
+        if actor is None or pos is None:
+            return []
+        rng = self.attack_range(actor)
+        out = []
+        for other in self.all_characters() + list(self.enemies):
+            if other is actor or not self.is_opponent(actor, other):
+                continue
+            if isinstance(other, Character) and other.hit_points <= 0:
+                continue
+            other_pos = self.find_object_pos(other.name)
+            if other_pos is not None and chebyshev(pos, other_pos) <= rng:
+                out.append(other_pos)
+        return out
+
+    def path_for_move(self, name, to_pos):
+        """Weg (Liste von Feldern) für die Bewegungsanimation; leer, wenn unbekannt."""
+        start = self.find_object_pos(name)
+        if start is None:
+            return []
+        return find_path(self.map_data, start, to_pos)
+
+    def auto_turn(self):
+        """Spielt den Zug des aktiven Gegners: zum nächsten Helden laufen und angreifen.
+
+        Gibt Ereignisse für die Anzeige zurück: move (name, path), attack (attacker, target,
+        pos, result) oder wait (name, reason). Den Zug beendet der Aufrufer.
+        """
+        info = self.get_current_turn_info()
+        name, start = info['name'], info['pos']
+        actor = self.get_character_or_enemy_by_name(name)
+        if not isinstance(actor, Enemy):
+            return []
+        if start is None:
+            return [{'type': 'wait', 'name': name, 'reason': f'{name} steht nicht auf der Karte.'}]
+        heroes = [(h, self.find_object_pos(h.name)) for h in self.all_characters() if h.hit_points > 0]
+        heroes = [(h, p) for h, p in heroes if p is not None]
+        if not heroes:
+            return [{'type': 'wait', 'name': name, 'reason': 'Kein Held auf der Karte.'}]
+        rng = self.attack_range(actor)
+        budget = self.turn_action_state.get('movement_left', 0)
+        reach = dict(reachable_tiles(self.map_data, start, budget))
+        reach[start] = 0
+        events = []
+
+        best = None  # (Kosten, TP, Name) eines Helden, der in diesem Zug erreichbar ist
+        for hero, hero_pos in heroes:
+            spots = [(cost, pos) for pos, cost in reach.items() if chebyshev(pos, hero_pos) <= rng]
+            if spots:
+                cost, spot = min(spots)
+                key = (cost, hero.hit_points, hero.name)
+                if best is None or key < best[0]:
+                    best = (key, spot)
+        if best is not None:
+            destination = best[1]
+        else:
+            # Niemand erreichbar: so nah wie möglich an den nächsten Helden heran.
+            destination, best_key = start, None
+            for hero, hero_pos in heroes:
+                field = distance_field(self.map_data, hero_pos)
+                for pos, cost in reach.items():
+                    if pos in field:
+                        key = (field[pos], cost)
+                        if best_key is None or key < best_key:
+                            best_key, destination = key, pos
+        if destination != start:
+            path = find_path(self.map_data, start, destination)
+            ok, _ = self.move_object(name, destination)
+            if ok:
+                events.append({'type': 'move', 'name': name, 'path': path or [start, destination]})
+        here = self.find_object_pos(name)
+        slot = 0
+        while self.turn_action_state.get('attacks_left', 0) > 0:
+            targets = [(h, p) for h, p in ((h, self.find_object_pos(h.name)) for h in self.all_characters()
+                                            if h.hit_points > 0) if p is not None and chebyshev(here, p) <= rng]
+            if not targets:
+                break
+            hero, hero_pos = min(targets, key=lambda t: (chebyshev(here, t[1]), t[0].hit_points, t[0].name))
+            attack = self._choose_enemy_attack(actor, slot, chebyshev(here, hero_pos))
+            slot += 1
+            if attack is None:
+                break
+            result = self.handle_attack(name, hero.name, attack_name=attack.get('name') if actor.attacks else None)
+            if not result.get('success'):
+                break
+            result['attack_name'] = attack.get('name')
+            events.append({'type': 'attack', 'attacker': name, 'target': hero.name, 'pos': hero_pos,
+                           'result': result})
+        if not events:
+            events.append({'type': 'wait', 'name': name, 'reason': f'{name} findet keinen Weg zu den Helden.'})
+        return events

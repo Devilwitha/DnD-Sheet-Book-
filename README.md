@@ -33,7 +33,20 @@ Quellcode. `DND_DATA_DIR` kann für ein separates Testprofil gesetzt werden.
   verhindern. Windows kann eine Netzwerkfreigabe für die App verlangen.
 - Die **Kartenwerkstatt** ist auch ohne geöffnete Kampagne verfügbar. Der Atlas
   verbindet Welt, Regionen, Orte und Innenräume; gespeicherte Karten lassen sich
-  in Kampagnen wiederverwenden.
+  in Kampagnen wiederverwenden. Das Werkzeug **Gegenstände** setzt Möbel, Truhen,
+  Deko, Natur, Treppen und verborgene Fallen; **Vorlagen** stempelt fertige Räume
+  wie Taverne, Tempel, Gruft oder Goblin-Versteck samt Einrichtung und Gegnern.
+- Neue Kampagnen legen auf Wunsch gleich ihre Weltkarte an; Spielabende laden
+  daraus eine eigene Kopie.
+- Die **DM-Sitzung** ist eine 2D-Spielrunde: Karte mit Figuren-Sprites,
+  Initiative und Runden, automatische Gegnerzüge, Kampfprotokoll und Siegmeldung.
+  Spieler sehen Karte und Figuren, aber keine Gegnerwerte oder Fallen.
+- Die **Gegnerliste** enthält alle Monster des SRD 5.1 mit eigenem Pixel-Sprite.
+  Die Auswahl sucht nach Namen, deutschen Begriffen („Skelett“, „Drache rot“),
+  Typ oder Herausforderungsgrad („HG 1/4“). Kreaturen außerhalb des SRD
+  (z. B. Beholder) sind nicht enthalten.
+- Farbschema, Akzentfarbe und Eckenradius lassen sich in den Einstellungen
+  anpassen; der Charaktereditor erzeugt je Rasse ein Pixel-Bild für den Bogen.
 - Das **Sitzungsarchiv** hält Ereignisse und DM-Notizen fest und erlaubt Exporte
   zur Vorbereitung des nächsten Spielabends.
 - Der **Charakterbogen** rechnet nach D&D 5e: Rettungswürfe und Fertigkeiten mit
@@ -184,6 +197,9 @@ Prüfsummen und Qualitätsstatus. Manche Bilder benötigen noch grafische Nachar
 Die Asset-Erstellungswerkstatt gehört nicht zum Laufzeitprojekt.
 
 Vorhandene Lizenztexte für gebündelte Komponenten und Schriften liegen unter
-`licenses`. Diese Texte sind keine pauschale Lizenz für den gesamten Projektcode,
+`licenses`. Die Monsterwerte stammen aus dem System Reference Document 5.1 von
+Wizards of the Coast LLC (CC-BY-4.0); Hinweis und Änderungen stehen in
+`licenses/SRD-5.1-CC-BY-4.0.txt`. Die Gegner-Sprites erzeugt
+`core/monster_sprites.py` zur Laufzeit selbst. Diese Texte sind keine pauschale Lizenz für den gesamten Projektcode,
 die übernommenen Regeldaten oder alle Bilder. Für eine öffentliche Weitergabe
 bleibt deren jeweilige Herkunft und Nutzungsfreigabe zu klären.

@@ -1,168 +1,545 @@
-from kivy.uix.widget import Widget
-from kivy.graphics import Color, Rectangle, Line, StencilPush, StencilUse, StencilUnUse, StencilPop
-from kivy.uix.label import Label
-from kivy.core.window import Window
-from kivy.core.text import Label as CoreLabel
-from kivy.metrics import dp
+"""2D-Spielkarte: Felder, Möbel, Figuren als Pixel-Sprites, Effekte, Zoom und Verschieben.
+
+Die Karte zeichnet in zwei Ebenen:
+* ``canvas``: statischer Teil (Boden, Wände, Türen, Möbel, Bewegungsbereich). Er wird in
+  Kartenkoordinaten gezeichnet und nur bei neuen Daten oder neuer Größe neu aufgebaut;
+  Zoom und Verschieben ändern lediglich Translate/Scale.
+* ``canvas.after``: Figuren, Lebensbalken, Markierungen und Effekte. Diese Ebene wird
+  bei Animationen bis zu 30-mal pro Sekunde neu gezeichnet.
+"""
 import math
+import time
+
+from kivy.clock import Clock
+from kivy.core.text import Label as CoreLabel
+from kivy.graphics import (Color, Ellipse, Line, PopMatrix, PushMatrix, Rectangle, RoundedRectangle, Rotate,
+                           Scale, StencilPop, StencilPush, StencilUnUse, StencilUse, Translate)
+from kivy.metrics import dp, sp
+from kivy.properties import NumericProperty
+from kivy.uix.widget import Widget
+
+from ui import theme
+
+FLOOR = (0.25, 0.25, 0.30)
+GROUT = (0.11, 0.11, 0.15)
+WALL = (0.17, 0.16, 0.22)
+WALL_TOP = (0.36, 0.34, 0.43)
+WALL_FRONT = (0.09, 0.09, 0.12)
+WOOD = (0.55, 0.36, 0.20)
+WOOD_DARK = (0.36, 0.22, 0.12)
+MIN_ZOOM, MAX_ZOOM = 1.0, 4.0
+FPS = 1 / 30.0
+
+
+def _clamp(value, low, high):
+    return max(low, min(high, value))
+
+
+def _shade(rgb, amount):
+    return tuple(_clamp(v + amount, 0, 1) for v in rgb[:3])
+
 
 class MapGridWidget(Widget):
-    """
-    A custom widget to display the game map efficiently using direct canvas drawing
-    instead of creating thousands of individual Button widgets.
-    """
+    """Spielkarte mit Ereignis ``on_tile_click(touch, row, col)``."""
+    zoom = NumericProperty(1.0)
+
     def __init__(self, **kwargs):
-        super().__init__(**kwargs)
         self.map_data = None
         self.highlighted_tiles = []
         self.current_turn_pos = None
         self.selected_pos = None
+        self.target_tiles = []
+        self.figures = {}
+        self.highlight_style = 'move'
+        self.pan = [0.0, 0.0]
+        self.tile_size = 32
+        self._base = 32.0
+        self._objects = []
+        self._textures = {}
         self._label_cache = {}
-        self.tile_size = 32  # Default tile size in pixels
+        self._anims = {}
+        self._effects = []
+        self._clock = None
+        self._touches = {}
+        self._pinch = None
+        self._translate = None
+        self._scale = None
+        super().__init__(**kwargs)
         self.register_event_type('on_tile_click')
+        self.bind(zoom=lambda *_: self._apply_view())
+        theme.palette.bind(revision=lambda *_: self.draw_map())
 
     def on_tile_click(self, touch, row, col):
-        """Custom event dispatched when a tile is clicked."""
-        pass
+        """Wird beim Antippen eines Feldes ausgelöst."""
 
-    def set_data(self, map_data, highlighted_tiles, current_turn_pos, selected_pos=None):
+    # ------------------------------------------------------------------ daten
+    def set_data(self, map_data, highlighted_tiles, current_turn_pos, selected_pos=None, *, figures=None,
+                 target_tiles=None, highlight_style='move'):
+        if map_data is not self.map_data:
+            self._textures = {}
         self.map_data = map_data
-        self.highlighted_tiles = highlighted_tiles
-        self.current_turn_pos = current_turn_pos
-        self.selected_pos = selected_pos
+        self.highlighted_tiles = list(highlighted_tiles or [])
+        self.current_turn_pos = tuple(current_turn_pos) if current_turn_pos is not None else None
+        self.selected_pos = tuple(selected_pos) if selected_pos is not None else None
+        self.target_tiles = [tuple(p) for p in (target_tiles or [])]
+        self.highlight_style = highlight_style
+        if figures is not None:
+            self.figures = figures
+            self._textures = {}
+        self._objects = [(pos, tile.get('object')) for pos, tile in ((map_data or {}).get('tiles') or {}).items()
+                         if isinstance(tile, dict) and tile.get('object')]
         self.draw_map()
 
+    def figure_info(self, name):
+        info = self.figures.get(name) if isinstance(self.figures, dict) else None
+        if isinstance(info, dict):
+            return info
+        return {'side': 'enemy' if '#' in str(name) else 'neutral'}
+
+    def _texture_for(self, name, info):
+        texture = self._textures.get(name)
+        if texture is None:
+            from ui import avatar
+            try:
+                if info.get('race') or info.get('side') == 'player':
+                    texture = avatar.character_texture(info.get('look') or {}, str(info.get('race') or ''))
+                else:
+                    texture = avatar.enemy_texture(info.get('enemy') or name)
+            except Exception:
+                texture = False
+            self._textures[name] = texture
+        return texture or None
+
+    # ------------------------------------------------------------ geometrie
+    def _dims(self):
+        md = self.map_data or {}
+        return int(md.get('rows') or 0), int(md.get('cols') or 0)
+
+    def _view(self):
+        """(Feldgröße, linke Kante, untere Kante) der Karte auf dem Bildschirm."""
+        rows, cols = self._dims()
+        ts = self._base * self.zoom
+        mw, mh = cols * ts, rows * ts
+        max_x, max_y = max(0.0, (mw - self.width) / 2.0), max(0.0, (mh - self.height) / 2.0)
+        self.pan[0] = _clamp(self.pan[0], -max_x, max_x)
+        self.pan[1] = _clamp(self.pan[1], -max_y, max_y)
+        return ts, self.x + (self.width - mw) / 2.0 + self.pan[0], self.y + (self.height - mh) / 2.0 + self.pan[1]
+
+    def tile_rect(self, row, col):
+        rows, _ = self._dims()
+        ts, ox, oy = self._view()
+        return ox + col * ts, oy + (rows - 1 - row) * ts, ts
+
+    def tile_center(self, pos):
+        x, y, ts = self.tile_rect(*pos)
+        return x + ts / 2.0, y + ts / 2.0
+
+    def tile_at(self, x, y):
+        rows, cols = self._dims()
+        if not self.map_data or rows <= 0 or cols <= 0 or not self.collide_point(x, y):
+            return None
+        ts, ox, oy = self._view()
+        if ts <= 0:
+            return None
+        col = math.floor((x - ox) / ts)
+        row = rows - 1 - math.floor((y - oy) / ts)
+        return (row, col) if 0 <= row < rows and 0 <= col < cols else None
+
+    # ------------------------------------------------------------- ansicht
+    def zoom_by(self, factor, center=None):
+        rows, cols = self._dims()
+        if not rows or not cols:
+            return
+        cx, cy = center or self.center
+        ts, ox, oy = self._view()
+        mx, my = (cx - ox) / ts, (cy - oy) / ts
+        new_zoom = _clamp(self.zoom * factor, MIN_ZOOM, MAX_ZOOM)
+        new_ts = self._base * new_zoom
+        self.pan[0] = cx - mx * new_ts - self.x - (self.width - cols * new_ts) / 2.0
+        self.pan[1] = cy - my * new_ts - self.y - (self.height - rows * new_ts) / 2.0
+        self.zoom = new_zoom
+        self._apply_view()
+
+    def reset_view(self):
+        self.pan = [0.0, 0.0]
+        self.zoom = 1.0
+        self._apply_view()
+
+    def focus_tile(self, pos):
+        """Schiebt die Karte (bei Zoom) so, dass das Feld in der Mitte liegt."""
+        if pos is None or self.zoom <= 1.01:
+            return
+        cx, cy = self.tile_center(pos)
+        self.pan[0] += self.center_x - cx
+        self.pan[1] += self.center_y - cy
+        self._apply_view()
+
+    def _apply_view(self):
+        ts, ox, oy = self._view()
+        self.tile_size = ts
+        if self._translate is not None:
+            self._translate.xy = (ox, oy)
+            self._scale.x = self._scale.y = self.zoom
+        self._draw_dynamic()
+
+    # ------------------------------------------------------------ eingabe
     def on_touch_down(self, touch):
-        if self.disabled or getattr(touch, 'is_mouse_scrolling', False):
+        if self.disabled or not self.collide_point(*touch.pos):
             return False
-        tile = self.tile_at(*touch.pos)
-        if tile is None:
-            return False
-        touch.ud[self] = (tile, touch.pos)
+        if getattr(touch, 'is_mouse_scrolling', False):
+            button = getattr(touch, 'button', '')
+            if button in ('scrolldown', 'scrollright'):
+                self.zoom_by(1.15, touch.pos)
+            elif button in ('scrollup', 'scrollleft'):
+                self.zoom_by(1 / 1.15, touch.pos)
+            return True
         touch.grab(self)
+        self._touches[touch.uid] = touch
+        if len(self._touches) == 2:
+            a, b = list(self._touches.values())
+            self._pinch = (math.dist(a.pos, b.pos) or 1.0, self.zoom)
+            for t in (a, b):
+                t.ud[self] = (None, t.pos, t.pos)
+        else:
+            touch.ud[self] = (self.tile_at(*touch.pos), touch.pos, touch.pos)
         return True
 
     def on_touch_move(self, touch):
-        if self in touch.ud:
-            tile, start = touch.ud[self]
-            if math.dist(start, touch.pos) > dp(14):
-                touch.ud[self] = (None, start)
+        if touch.grab_current is not self or self not in touch.ud:
+            return super().on_touch_move(touch)
+        tile, start, last = touch.ud[self]
+        if self._pinch and len(self._touches) == 2:
+            a, b = list(self._touches.values())
+            distance, start_zoom = self._pinch
+            target = _clamp(start_zoom * math.dist(a.pos, b.pos) / distance, MIN_ZOOM, MAX_ZOOM)
+            mid = ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
+            self.zoom_by(target / self.zoom, mid)
+            touch.ud[self] = (None, start, touch.pos)
             return True
-        return super().on_touch_move(touch)
+        if tile is not None and math.dist(start, touch.pos) > dp(12):
+            tile = None
+        if tile is None and self.zoom > 1.01:
+            self.pan[0] += touch.x - last[0]
+            self.pan[1] += touch.y - last[1]
+            self._apply_view()
+        touch.ud[self] = (tile, start, touch.pos)
+        return True
 
     def on_touch_up(self, touch):
-        if self not in touch.ud:
+        if touch.grab_current is not self:
             return super().on_touch_up(touch)
-        tile, _ = touch.ud.pop(self)
         touch.ungrab(self)
+        self._touches.pop(touch.uid, None)
+        if len(self._touches) < 2:
+            self._pinch = None
+        tile, _, _ = touch.ud.pop(self, (None, None, None))
         if not self.disabled and tile is not None and self.tile_at(*touch.pos) == tile:
             self.dispatch('on_tile_click', touch, *tile)
         return True
 
-    def tile_at(self, x, y):
-        if not self.map_data or self.tile_size <= 0 or not self.collide_point(x, y):
-            return None
-        col = math.floor((x - self.x) / self.tile_size)
-        row = math.floor((self.top - y) / self.tile_size)
-        return (row, col) if 0 <= row < self.map_data['rows'] and 0 <= col < self.map_data['cols'] else None
+    # ------------------------------------------------------------ effekte
+    def animate_move(self, name, path, step=0.13):
+        path = [tuple(p) for p in (path or []) if p is not None]
+        if len(path) >= 2:
+            self._anims[name] = (path, time.monotonic(), step * (len(path) - 1))
+            self._ensure_clock()
+        return step * max(0, len(path) - 1)
 
+    def float_text(self, pos, text, color=None, delay=0.0, big=False):
+        if pos is None:
+            return
+        self._effects.append({'kind': 'text', 'pos': tuple(pos), 'text': str(text), 'color': color or theme.TEXT,
+                              't0': time.monotonic() + delay, 'dur': 1.3, 'big': big})
+        self._ensure_clock()
+
+    def burst(self, pos, color=None, delay=0.0):
+        if pos is None:
+            return
+        self._effects.append({'kind': 'burst', 'pos': tuple(pos), 'color': color or theme.DANGER,
+                              't0': time.monotonic() + delay, 'dur': 0.45})
+        self._ensure_clock()
+
+    def _ensure_clock(self):
+        if self._clock is None:
+            self._clock = Clock.schedule_interval(self._tick, FPS)
+
+    def _tick(self, _dt):
+        now = time.monotonic()
+        self._anims = {k: v for k, v in self._anims.items() if now - v[1] <= v[2]}
+        self._effects = [e for e in self._effects if now - e['t0'] <= e['dur']]
+        if not self._anims and not self._effects and self.current_turn_pos is None and not self.target_tiles:
+            self._clock.cancel()
+            self._clock = None
+        if self.get_root_window() is not None:
+            self._draw_dynamic(now)
+
+    # ---------------------------------------------------------- zeichnen
     def draw_map(self):
         self.canvas.clear()
-        if not self.map_data:
+        rows, cols = self._dims()
+        if not self.map_data or rows <= 0 or cols <= 0 or self.width <= 0 or self.height <= 0:
+            self._translate = self._scale = None
+            self.canvas.after.clear()
             return
-
-        rows = self.map_data.get('rows', 10)
-        cols = self.map_data.get('cols', 10)
-
-        # Adjust tile_size to fit the widget's bounds
-        if cols > 0 and rows > 0:
-            self.tile_size = min(self.width / cols, self.height / rows)
-        else:
-            self.tile_size = 32
-
+        self._base = max(1.0, min(self.width / cols, self.height / rows))
+        bs = self._base
+        tiles = self.map_data.get('tiles') or {}
+        artwork = self.map_data.get('artwork')
+        ts, ox, oy = self._view()
+        self.tile_size = ts
         with self.canvas:
+            Color(*theme.color('SURFACE', 0.55))
+            RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(14)])
             StencilPush()
-            Rectangle(pos=(self.x, self.top - rows * self.tile_size),
-                      size=(cols * self.tile_size, rows * self.tile_size))
+            Rectangle(pos=self.pos, size=self.size)
             StencilUse()
-            artwork = self.map_data.get('artwork')
+            PushMatrix()
+            self._translate = Translate(ox, oy)
+            self._scale = Scale(self.zoom, self.zoom, 1)
             if artwork:
                 from ui.map_canvas import draw_artwork
-                draw_artwork(artwork, self.x, self.top, self.tile_size, rows, cols, self._label_cache,
+                draw_artwork(artwork, 0, rows * bs, bs, rows, cols, self._label_cache,
                              self.map_data.get('region_context'))
-            # Draw tiles
+            else:
+                Color(*GROUT)
+                Rectangle(pos=(0, 0), size=(cols * bs, rows * bs))
             for r in range(rows):
                 for c in range(cols):
-                    pos = (r, c)
-                    tile_data = self.map_data['tiles'].get(pos, {})
-
-                    # Determine tile color
-                    bg_color = [0.5, 0.5, 0.5, 1] # Default floor
-                    if pos == self.current_turn_pos:
-                        bg_color = [0.2, 0.6, 0.2, 1] # Green for current turn
-                    elif pos in self.highlighted_tiles:
-                        bg_color = [0.9, 0.9, 0.2, 1] # Yellow for movement range
-                    elif tile_data.get('type') == 'Wall': bg_color = [0.2, 0.2, 0.2, 1]
-                    elif tile_data.get('type') == 'Door': bg_color = [0.6, 0.3, 0.1, 1]
-                    elif tile_data.get('type') == 'Trigger': bg_color = [1, 1, 0, 0.5]
-
-                    Color(*bg_color)
-
-                    draw_x = self.x + c * self.tile_size
-                    draw_y = self.y + self.height - (r + 1) * self.tile_size
-                    if (not artwork or pos == self.current_turn_pos or pos in self.highlighted_tiles
-                            or tile_data.get('type') in ('Wall', 'Door', 'Trigger')):
-                        Rectangle(pos=(draw_x, draw_y), size=(self.tile_size, self.tile_size))
-
-                    # Draw object on tile
-                    obj = tile_data.get('object')
-                    if obj:
-                        obj_color = [0.5, 1, 0.5, 1] # Default player color
-                        if '#' in obj: # Crude check for enemy
-                            obj_color = [1, 0.5, 0.5, 1]
-
-                        Color(*obj_color)
-                        Rectangle(pos=(draw_x + self.tile_size * 0.2, draw_y + self.tile_size * 0.2),
-                                  size=(self.tile_size * 0.6, self.tile_size * 0.6))
-                        if self.tile_size >= 22:
-                            key = (obj, round(self.tile_size, 2))
-                            texture = self._label_cache.get(key)
-                            if texture is None:
-                                if len(self._label_cache) > 512:
-                                    self._label_cache.clear()
-                                label = CoreLabel(text=obj[:7], font_size=min(dp(14), self.tile_size / 4), color=(0, 0, 0, 1))
-                                label.refresh()
-                                texture = self._label_cache[key] = label.texture
-                            Color(1, 1, 1, 1)
-                            Rectangle(texture=texture, pos=(draw_x + (self.tile_size - texture.width) / 2,
-                                      draw_y + (self.tile_size - texture.height) / 2), size=texture.size)
-                    elif tile_data.get('furniture'):
-                        Color(0.65, 0.4, 0.15, 1)
-                        Rectangle(pos=(draw_x + self.tile_size * 0.2, draw_y + self.tile_size * 0.2),
-                                  size=(self.tile_size * 0.6, self.tile_size * 0.6))
-                    if pos == self.selected_pos:
-                        Color(.1, .65, 1, 1)
-                        Line(rectangle=(draw_x + 2, draw_y + 2, self.tile_size - 4, self.tile_size - 4), width=dp(2))
-
-            # Draw grid lines
-            Color(0.1, 0.1, 0.1, 1)
-            for r in range(rows + 1 if not artwork or artwork.get('grid') else 0):
-                y = self.y + self.height - r * self.tile_size
-                Line(points=[self.x, y, self.x + cols * self.tile_size, y], width=1)
-            for c in range(cols + 1 if not artwork or artwork.get('grid') else 0):
-                x = self.x + c * self.tile_size
-                Line(points=[x, self.top - rows * self.tile_size, x, self.top], width=1)
+                    tile = tiles.get((r, c))
+                    if isinstance(tile, dict):
+                        self._draw_tile(tiles, tile, r, c, (c * bs, (rows - 1 - r) * bs), bs, bool(artwork))
+            if artwork and artwork.get('grid'):
+                Color(0, 0, 0, 0.22)
+                for r in range(rows + 1):
+                    Line(points=[0, r * bs, cols * bs, r * bs], width=1)
+                for c in range(cols + 1):
+                    Line(points=[c * bs, 0, c * bs, rows * bs], width=1)
+            self._draw_highlights(rows, bs)
+            PopMatrix()
             StencilUnUse()
-            Rectangle(pos=(self.x, self.top - rows * self.tile_size),
-                      size=(cols * self.tile_size, rows * self.tile_size))
+            Rectangle(pos=self.pos, size=self.size)
+            StencilPop()
+        self._draw_dynamic()
+        if self.current_turn_pos is not None or self.target_tiles:
+            self._ensure_clock()
+
+    def _draw_tile(self, tiles, tile, r, c, origin, bs, artwork):
+        x, y = origin
+        kind = tile.get('type')
+        gap = max(1.0, bs * 0.045)
+        if kind == 'Wall':
+            Color(*(WALL + ((0.82,) if artwork else (1,))))
+            Rectangle(pos=(x, y), size=(bs, bs))
+            above = tiles.get((r - 1, c))
+            if not (isinstance(above, dict) and above.get('type') == 'Wall'):
+                Color(*WALL_TOP)
+                Rectangle(pos=(x, y + bs * 0.86), size=(bs, bs * 0.14))
+            below = tiles.get((r + 1, c))
+            if not (isinstance(below, dict) and below.get('type') == 'Wall'):
+                Color(*WALL_FRONT)
+                Rectangle(pos=(x, y), size=(bs, bs * 0.22))
+            return
+        if not artwork:
+            variation = ((r * 73856093) ^ (c * 19349663)) % 7
+            Color(*_shade(FLOOR, (variation - 3) * 0.012))
+            Rectangle(pos=(x + gap / 2, y + gap / 2), size=(bs - gap, bs - gap))
+        if kind == 'Door':
+            Color(*WOOD)
+            RoundedRectangle(pos=(x + bs * 0.12, y + bs * 0.06), size=(bs * 0.76, bs * 0.88), radius=[bs * 0.1])
+            Color(*WOOD_DARK)
+            for f in (0.37, 0.63):
+                Rectangle(pos=(x + bs * f - gap / 2, y + bs * 0.1), size=(gap, bs * 0.8))
+            Color(*theme.GOLD)
+            Ellipse(pos=(x + bs * 0.68, y + bs * 0.45), size=(bs * 0.1, bs * 0.1))
+        elif kind == 'Trigger':
+            Color(*theme.with_alpha(theme.GOLD, 0.65))
+            cx, cy, s = x + bs / 2, y + bs / 2, bs * 0.22
+            Line(points=[cx, cy + s, cx + s, cy, cx, cy - s, cx - s, cy], close=True, width=max(1, bs * 0.03))
+        furniture = tile.get('furniture')
+        if isinstance(furniture, dict):
+            self._draw_furniture(str(furniture.get('type') or ''), x, y, bs)
+
+    def _draw_furniture(self, kind, x, y, bs):
+        from ui.map_props import draw_prop
+        draw_prop(kind, x, y, bs)
+
+    def _draw_highlights(self, rows, bs):
+        soft = self.highlight_style == 'soft'
+        accent = theme.color('ACCENT')
+        for pos in self.highlighted_tiles:
+            try:
+                r, c = pos
+            except (TypeError, ValueError):
+                continue
+            x, y = c * bs, (rows - 1 - r) * bs
+            Color(*accent[:3], 0.12 if soft else 0.26)
+            RoundedRectangle(pos=(x + bs * 0.07, y + bs * 0.07), size=(bs * 0.86, bs * 0.86), radius=[bs * 0.16])
+            if not soft:
+                Color(*accent[:3], 0.6)
+                Line(rounded_rectangle=(x + bs * 0.08, y + bs * 0.08, bs * 0.84, bs * 0.84, bs * 0.15),
+                     width=max(1.0, bs * 0.025))
+        if self.current_turn_pos is not None:
+            r, c = self.current_turn_pos
+            x, y = c * bs, (rows - 1 - r) * bs
+            Color(*theme.with_alpha(theme.GOLD, 0.22))
+            RoundedRectangle(pos=(x + bs * 0.04, y + bs * 0.04), size=(bs * 0.92, bs * 0.92), radius=[bs * 0.18])
+
+    def _label(self, text, size, color=(1, 1, 1, 1), bold=True, outline=True):
+        key = (text, round(size), tuple(round(v, 2) for v in color), bold)
+        texture = self._label_cache.get(key)
+        if texture is None:
+            if len(self._label_cache) > 512:
+                self._label_cache.clear()
+            kwargs = {'text': text, 'font_size': size, 'color': color, 'bold': bold}
+            if outline:
+                kwargs.update(outline_width=max(1, int(size / 9)), outline_color=(0.05, 0.05, 0.08))
+            label = CoreLabel(**kwargs)
+            label.refresh()
+            texture = self._label_cache[key] = label.texture
+        return texture
+
+    def _draw_dynamic(self, now=None):
+        after = self.canvas.after
+        after.clear()
+        rows, cols = self._dims()
+        if not self.map_data or rows <= 0 or cols <= 0:
+            return
+        now = now or time.monotonic()
+        ts, _, _ = self._view()
+        pulse = 0.5 + 0.5 * math.sin(now * 4.2)
+        with after:
+            StencilPush()
+            Rectangle(pos=self.pos, size=self.size)
+            StencilUse()
+            selected_drawn = False
+            for pos, name in self._objects:
+                cx, cy = self._figure_center(name, pos, now)
+                info = self.figure_info(name)
+                active = pos == self.current_turn_pos
+                selected = pos == self.selected_pos
+                selected_drawn = selected_drawn or selected
+                self._draw_token(name, info, cx, cy, ts, active, selected, pos in self.target_tiles, pulse)
+            if self.selected_pos is not None and not selected_drawn:
+                x, y, _ = self.tile_rect(*self.selected_pos)
+                Color(*theme.color('ACCENT'))
+                Line(rounded_rectangle=(x + 2, y + 2, ts - 4, ts - 4, ts * 0.15), width=dp(2))
+            for pos, name in self._objects:
+                if pos in (self.current_turn_pos, self.selected_pos) and ts >= dp(26):
+                    cx, cy = self._figure_center(name, pos, now)
+                    self._draw_name(name, cx, cy + ts * 0.56, ts)
+            for effect in self._effects:
+                self._draw_effect(effect, now, ts)
+            StencilUnUse()
+            Rectangle(pos=self.pos, size=self.size)
             StencilPop()
 
+    def _figure_center(self, name, pos, now):
+        anim = self._anims.get(name)
+        if anim:
+            path, t0, duration = anim
+            progress = _clamp((now - t0) / duration, 0, 1) if duration > 0 else 1
+            exact = progress * (len(path) - 1)
+            i = min(int(exact), len(path) - 2)
+            frac = exact - i
+            ax, ay = self.tile_center(path[i])
+            bx, by = self.tile_center(path[i + 1])
+            hop = math.sin(frac * math.pi) * self.tile_size * 0.08
+            return ax + (bx - ax) * frac, ay + (by - ay) * frac + hop
+        return self.tile_center(pos)
+
+    def _draw_token(self, name, info, cx, cy, ts, active, selected, targeted, pulse):
+        side = info.get('side')
+        ring = theme.PLAYER if side == 'player' else theme.ENEMY if side == 'enemy' else theme.NEUTRAL
+        down = bool(info.get('down'))
+        d = ts * 0.8
+        base_y = cy - ts * 0.06
+        Color(0, 0, 0, 0.35)
+        Ellipse(pos=(cx - d * 0.46, cy - ts * 0.47), size=(d * 0.92, d * 0.3))
+        if active:
+            grow = ts * (0.46 + 0.05 * pulse)
+            Color(*theme.with_alpha(theme.GOLD, 0.35 + 0.4 * pulse))
+            Line(circle=(cx, base_y, grow), width=max(1.2, ts * 0.04))
+        Color(*ring[:3], 0.95)
+        Ellipse(pos=(cx - d / 2, base_y - d / 2), size=(d, d))
+        inner = d - max(2.0, ts * 0.09)
+        Color(*theme.color('SURFACE_HIGH'))
+        Ellipse(pos=(cx - inner / 2, base_y - inner / 2), size=(inner, inner))
+        texture = self._texture_for(name, info)
+        if texture is not None:
+            s = ts * 0.9
+            if down:
+                Color(0.6, 0.6, 0.66, 0.85)
+                PushMatrix()
+                Rotate(angle=90, origin=(cx, base_y))
+                Rectangle(texture=texture, pos=(cx - s / 2, base_y - s / 2), size=(s, s))
+                PopMatrix()
+            else:
+                Color(1, 1, 1, 1)
+                Rectangle(texture=texture, pos=(cx - s / 2, base_y - d / 2 + ts * 0.02), size=(s, s))
+        if selected:
+            Color(*theme.color('ACCENT'))
+            Line(circle=(cx, base_y, d / 2 + max(1.5, ts * 0.04)), width=max(1.4, ts * 0.035))
+        if targeted:
+            Color(*theme.with_alpha(theme.ENEMY, 0.45 + 0.5 * pulse))
+            radius = d / 2 + ts * (0.06 + 0.03 * pulse)
+            Line(circle=(cx, base_y, radius), width=max(1.4, ts * 0.04))
+            for angle in (0, 90, 180, 270):
+                a = math.radians(angle)
+                Line(points=[cx + math.cos(a) * radius * 0.8, base_y + math.sin(a) * radius * 0.8,
+                             cx + math.cos(a) * radius * 1.18, base_y + math.sin(a) * radius * 1.18],
+                     width=max(1.2, ts * 0.03))
+        ratio = info.get('ratio')
+        if ratio is None and info.get('max_hp'):
+            try:
+                ratio = float(info.get('hp', 0)) / float(info['max_hp'])
+            except (TypeError, ValueError, ZeroDivisionError):
+                ratio = None
+        if ratio is not None and ts >= 16:
+            ratio = _clamp(ratio, 0, 1)
+            width, height = ts * 0.72, max(3.0, ts * 0.075)
+            x, y = cx - width / 2, cy - ts * 0.5 + max(1.0, ts * 0.02)
+            Color(0.05, 0.05, 0.08, 0.85)
+            RoundedRectangle(pos=(x - 1, y - 1), size=(width + 2, height + 2), radius=[height / 2])
+            Color(*(theme.SUCCESS if ratio > 0.5 else theme.GOLD if ratio > 0.25 else theme.DANGER))
+            if ratio > 0:
+                RoundedRectangle(pos=(x, y), size=(max(height, width * ratio), height), radius=[height / 2])
+        if down and ts >= 22:
+            texture = self._label('K.O.', max(sp(9), ts * 0.2), theme.DANGER)
+            Color(1, 1, 1, 1)
+            Rectangle(texture=texture, pos=(cx - texture.width / 2, base_y + d * 0.1), size=texture.size)
+
+    def _draw_name(self, name, cx, y, ts):
+        texture = self._label(str(name)[:24], _clamp(ts * 0.22, sp(10), sp(15)), (1, 1, 1, 1), bold=True,
+                              outline=False)
+        w, h = texture.width + dp(12), texture.height + dp(4)
+        Color(0.06, 0.07, 0.11, 0.82)
+        RoundedRectangle(pos=(cx - w / 2, y), size=(w, h), radius=[h / 2])
+        Color(1, 1, 1, 1)
+        Rectangle(texture=texture, pos=(cx - texture.width / 2, y + dp(2)), size=texture.size)
+
+    def _draw_effect(self, effect, now, ts):
+        progress = (now - effect['t0']) / effect['dur']
+        if progress < 0:
+            return
+        cx, cy = self.tile_center(effect['pos'])
+        color = effect['color']
+        if effect['kind'] == 'burst':
+            Color(*color[:3], max(0.0, 0.8 * (1 - progress)))
+            Line(circle=(cx, cy, ts * (0.3 + 0.5 * progress)), width=max(1.5, ts * 0.06 * (1 - progress) + 1))
+            Color(*color[:3], max(0.0, 0.35 * (1 - progress)))
+            r = ts * (0.25 + 0.2 * progress)
+            Ellipse(pos=(cx - r, cy - r), size=(2 * r, 2 * r))
+            return
+        size = _clamp(ts * (0.42 if effect.get('big') else 0.32), sp(13), sp(30))
+        texture = self._label(effect['text'], size, color[:3] + (1,))
+        rise = ts * (0.25 + 0.75 * progress)
+        alpha = 1.0 if progress < 0.6 else max(0.0, 1 - (progress - 0.6) / 0.4)
+        Color(1, 1, 1, alpha)
+        Rectangle(texture=texture, pos=(cx - texture.width / 2, cy + rise), size=texture.size)
+
     def on_size(self, *args):
-        # Redraw map when widget size changes
         self.draw_map()
 
     def on_pos(self, *args):
-        # Layout/tab/screen transitions change position without changing size.
-        # Keep drawn tiles and their touch coordinates aligned.
-        if hasattr(self, 'map_data'):
-            self.draw_map()
+        # Tab- und Bildschirmwechsel verschieben das Widget ohne Größenänderung.
+        self.draw_map()

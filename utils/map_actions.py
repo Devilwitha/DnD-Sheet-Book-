@@ -1,6 +1,8 @@
 """Shared map geometry and user-facing action results."""
 from collections import deque
 
+from utils.map_templates import item_label, tile_blocks
+
 
 def reachable_tiles(map_data, start, budget):
     tiles = (map_data or {}).get('tiles', {})
@@ -17,11 +19,73 @@ def reachable_tiles(map_data, start, budget):
             tile = tiles.get(pos)
             if pos in seen or not isinstance(tile, dict):
                 continue
-            if tile.get('type') == 'Wall' or tile.get('object') or tile.get('furniture'):
+            if tile_blocks(tile):
                 continue
             seen[pos] = cost
             queue.append(pos)
     seen.pop(start, None)
+    return seen
+
+
+FURNITURE_LABELS = {'table': 'Tisch', 'chair': 'Stuhl', 'chest': 'Truhe', 'bed': 'Bett', 'barrel': 'Fass',
+                    'bookcase': 'Bücherregal'}
+
+
+def furniture_label(kind):
+    """Deutscher Name eines Gegenstands aus dem Karteneditor (Table, Chest, brazier, …)."""
+    return item_label(kind)
+
+
+def chebyshev(a, b):
+    """Abstand in Feldern, diagonale Nachbarn zählen als 1 (Reichweite von Angriffen)."""
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
+
+def _walkable(tile):
+    return isinstance(tile, dict) and not tile_blocks(tile)
+
+
+def _neighbours(row, col):
+    return ((row + 1, col), (row - 1, col), (row, col + 1), (row, col - 1))
+
+
+def find_path(map_data, start, goal):
+    """Kürzester Weg (4er-Nachbarschaft) von start nach goal inklusive beider Felder, sonst []."""
+    tiles = (map_data or {}).get('tiles', {})
+    if start not in tiles or goal not in tiles:
+        return []
+    if start == goal:
+        return [start]
+    parent = {start: None}
+    queue = deque([start])
+    while queue:
+        current = queue.popleft()
+        for pos in _neighbours(*current):
+            if pos in parent or not _walkable(tiles.get(pos)):
+                continue
+            parent[pos] = current
+            if pos == goal:
+                path = [pos]
+                while parent[path[-1]] is not None:
+                    path.append(parent[path[-1]])
+                return path[::-1]
+            queue.append(pos)
+    return []
+
+
+def distance_field(map_data, origin, limit=4096):
+    """Schrittzahl von origin zu jedem erreichbaren Feld; Figuren und Möbel blockieren."""
+    tiles = (map_data or {}).get('tiles', {})
+    if origin not in tiles:
+        return {}
+    seen = {origin: 0}
+    queue = deque([origin])
+    while queue and len(seen) < limit:
+        current = queue.popleft()
+        for pos in _neighbours(*current):
+            if pos not in seen and _walkable(tiles.get(pos)):
+                seen[pos] = seen[current] + 1
+                queue.append(pos)
     return seen
 
 

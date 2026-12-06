@@ -65,6 +65,20 @@ class CharacterEditor(Screen):
             self.inputs[field_name] = widget
             layout.add_widget(widget)
 
+        # Aussehen (Pixel-Sprite) mit Vorschau
+        from ui import theme
+        from ui.avatar import AvatarView
+        look_label = Label(text="Aussehen:", size_hint=(1, None), height=default_height,
+                           halign='left', valign='middle', font_size='16sp', padding=(dp(4), 0))
+        look_label.bind(size=look_label.setter('text_size'))
+        layout.add_widget(look_label)
+        look_row = BoxLayout(size_hint=(1, None), height=dp(112), spacing=dp(12))
+        self.avatar_preview = AvatarView(size_hint_x=None, width=dp(112), ring_color=theme.accent())
+        look_row.add_widget(self.avatar_preview)
+        look_row.add_widget(Button(text="Aussehen gestalten", font_size='16sp',
+                                   on_release=lambda *_: self.edit_appearance()))
+        layout.add_widget(look_row)
+
         abilities = ["Stärke", "Geschicklichkeit", "Konstitution", "Intelligenz", "Weisheit", "Charisma"]
         for ability in abilities:
             label = Label(text=ability, size_hint=(1, None), height=default_height,
@@ -120,6 +134,21 @@ class CharacterEditor(Screen):
 
         for ability, label in self.ability_scores_labels.items():
             label.text = str(self.character.base_abilities.get(ability, 10))
+        from ui.avatar import look_of
+        self.pending_appearance = look_of(self.character)
+        if getattr(self, 'avatar_preview', None) is not None:
+            self.avatar_preview.race = self.character.race or ''
+            self.avatar_preview.look = dict(self.pending_appearance)
+
+    def edit_appearance(self):
+        if not self.character:
+            return
+        from ui.avatar_editor import open_avatar_editor
+
+        def done(look):
+            self.pending_appearance = look
+            self.avatar_preview.look = dict(look)
+        open_avatar_editor(self.pending_appearance, self.character.race, done)
 
     def adjust_ability(self, ability, amount, instance):
         current_score = int(self.ability_scores_labels[ability].text)
@@ -155,6 +184,8 @@ class CharacterEditor(Screen):
         candidate.ideals = self.inputs['Ideale'].text
         candidate.bonds = self.inputs['Bindungen'].text
         candidate.flaws = self.inputs['Makel'].text
+        if getattr(self, 'pending_appearance', None):
+            candidate.appearance = dict(self.pending_appearance)
         for ability, label in self.ability_scores_labels.items():
             candidate.base_abilities[ability] = int(label.text)
 

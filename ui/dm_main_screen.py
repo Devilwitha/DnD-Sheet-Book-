@@ -15,13 +15,14 @@ from queue import Empty
 
 from core.character import Character
 import copy
-from core.enemy import Enemy
+from core.enemy import Enemy, enemy_from_data
 from utils.formats import decode_map, encode_map, decode_session, encode_session
 from utils.storage import read_json, atomic_write_json, safe_save_path
 from core.game_manager import GameManager
 from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup, get_user_saves_dir
 from utils.non_ui_helpers import roll_dice
-from utils.map_actions import reachable_tiles, action_reason, attack_result_text
+from utils.map_actions import reachable_tiles, action_reason, attack_result_text, furniture_label
+from utils.map_templates import item_hidden, item_key, tile_blocks
 from functools import partial
 from utils.data_manager import ENEMY_DATA
 from kivy.uix.scrollview import ScrollView
@@ -129,6 +130,13 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         self.action_mode = 'inspect'
         self._map_feedback = ''
         self._selector_updating = False
+        self.rules_mode = True        # Züge der aktiven Figur nach Regeln (Bewegung, Reichweite, Angriffe)
+        self.auto_enemies = True      # Gegner-KI spielt Gegnerzüge selbst
+        self.highlight_style = 'move'
+        self.target_tiles = []
+        self.pending_intro = None
+        self._auto_event = None
+        self._feed_lines = []
         self.init_archive()
 
     def on_pre_enter(self, *args):
@@ -182,6 +190,14 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         self.broadcast_map_data()
         self.broadcast_game_state()
         self.update_event = Clock.schedule_interval(self.check_for_updates, 0.2)
+        self.show_game_tab()
+        intro = self.pending_intro if hasattr(self, 'pending_intro') else None
+        if intro:
+            self.pending_intro = None
+            self._feed_lines = []
+            self.log_message(f"{intro['title']} gestartet. {intro.get('notes', '')}")
+            self.feed(f"[b]{intro['title']}[/b] – die Helden betreten die Höhle.")
+            self.roll_initiative_for_all()
         self.checkpoint_archive()
 
     def on_leave(self, *args):
@@ -227,7 +243,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             for n in md['enemies']:
                 st = ENEMY_DATA.get(str(n).split('#')[0].strip())
                 if st:
-                    self.game_manager.enemies.append(Enemy(name=str(n), hp=st['hp'], armor_class=st.get('ac', 10), attacks=st['attacks']))
+                    self.game_manager.enemies.append(enemy_from_data(str(n), st))
 
         log = session.get('log')
         if not isinstance(log, str) or not log:
@@ -286,11 +302,12 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         furniture = tile.get('furniture')
         if not furniture:
             return False, 'Auf diesem Feld liegt kein Gegenstand.'
-        furn_type = furniture['type']
+        furn_type = furniture_label(furniture['type'])
         if furniture.get('is_mimic'):
             self.log_message(f'MIMIC! Die {furn_type} bei {pos} entpuppt sich als Mimic, als {player_name} interagiert!')
             tile['furniture'] = None
-            mimic_data = ENEMY_DATA.get('Mimic', {'hp': 30, 'ac': 12, 'attacks': [{'name': 'Biss', 'damage': '1d8+3'}]})
+            mimic_data = ENEMY_DATA.get('Mimic', {'hp': 58, 'ac': 12, 'speed': 15,
+                                                  'attacks': [{'name': 'Biss', 'to_hit': 5, 'damage': '1d8+3'}]})
             count = 1
             for enemy in self.game_manager.enemies:
                 if enemy.name.startswith('Mimic'):
@@ -300,14 +317,23 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                             count = num + 1
                     except (ValueError, IndexError):
                         continue
-            new_enemy = Enemy(name=f'Mimic #{count}', hp=mimic_data['hp'], armor_class=mimic_data['ac'], attacks=mimic_data['attacks'])
+            new_enemy = enemy_from_data(f'Mimic #{count}', mimic_data)
             self.game_manager.enemies.append(new_enemy)
             self.game_manager.add_to_running_initiative(new_enemy)
             tile['object'] = new_enemy.name
+            widget = self._map_widget()
+            if widget is not None:
+                from ui import theme
+                widget.burst(pos, theme.DANGER)
+                widget.float_text(pos, 'Mimic!', theme.DANGER, big=True)
+            if hasattr(self, '_feed_lines'):
+                self.feed(f'[color=ef5b6b][b]{furn_type} ist ein Mimic![/b][/color] {new_enemy.name} greift in den Kampf ein.')
             self.update_ui()
             self.broadcast_map_data()
         else:
             self.log_message(f'{player_name} interagiert mit {furn_type} bei {pos}.')
+            if hasattr(self, '_feed_lines'):
+                self.feed(f'{player_name} untersucht: {furn_type}.')
         return True, f'{player_name} interagiert mit {furn_type}.'
 
     def update_ui(self):
@@ -332,8 +358,298 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                 map_data=self.game_manager.map_data,
                 highlighted_tiles=self.highlighted_tiles,
                 current_turn_pos=current_turn_info['pos'],
-                selected_pos=self.game_manager.find_object_pos(self.dm_selected_attacker)
+                selected_pos=self.game_manager.find_object_pos(self.dm_selected_attacker),
+                figures=self.figure_infos(),
+                target_tiles=getattr(self, 'target_tiles', []),
+                highlight_style=getattr(self, 'highlight_style', 'move'),
             )
+
+    # ---------- 2D-Spielansicht ----------
+    def _map_widget(self):
+        ids = getattr(self, 'ids', None)
+        try:
+            return ids['dm_map_grid'] if ids is not None and 'dm_map_grid' in ids else None
+        except Exception:
+            return None
+
+    def show_game_tab(self):
+        ids = getattr(self, 'ids', None)
+        if ids is not None and 'dm_tabs' in ids and 'game_tab' in ids:
+            ids['dm_tabs'].switch_to(ids['game_tab'])
+
+    def figure_infos(self, public=False):
+        """Anzeigedaten aller Figuren: Seite, Lebenspunkte, Aussehen. public=True für Spielergeräte."""
+        from core import appearance
+        gm = self.game_manager
+        out = {}
+        for char in gm.all_characters():
+            race = appearance.race_profile(char.race)['label'] if char.race else ''
+            out[char.name] = {
+                'side': 'player', 'hp': char.hit_points, 'max_hp': char.max_hit_points,
+                'down': char.hit_points <= 0, 'race': char.race or '',
+                'look': appearance.normalize(getattr(char, 'appearance', None) or {}, char.race,
+                                             char.character_id or char.name),
+                'ac': char.armor_class, 'speed': GameManager.movement_tiles(char),
+                'kind': ' · '.join(p for p in (race, char.char_class, f'Stufe {char.level}') if p)}
+        for enemy in gm.enemies:
+            max_hp = max(1, getattr(enemy, 'max_hp', enemy.hp) or 1)
+            info = {'side': 'enemy', 'enemy': enemy.name, 'kind': 'Gegner'}
+            if public:
+                info['ratio'] = round(max(0, enemy.hp) / max_hp * 4) / 4.0
+            else:
+                attacks = ', '.join(str(a.get('name', 'Angriff')) for a in enemy.attacks[:2] if isinstance(a, dict))
+                info.update(hp=enemy.hp, max_hp=max_hp, ac=enemy.armor_class, speed=GameManager.movement_tiles(enemy),
+                            kind='Gegner' + (f' · {attacks}' if attacks else ''))
+            out[enemy.name] = info
+        return out
+
+    def _rules_actor(self, name):
+        """True, wenn die Figur am Zug ist und ihr Zug nach Regeln geprüft wird."""
+        gm = self.game_manager
+        return bool(getattr(self, 'rules_mode', False) and name and name == gm.get_current_turn_info()['name']
+                    and gm.get_character_or_enemy_by_name(name) is not None)
+
+    def feed(self, text):
+        """Kurze Ereigniszeile in der Spielansicht (das vollständige Journal steht unter Leitung)."""
+        lines = getattr(self, '_feed_lines', [])
+        lines.append(str(text))
+        self._feed_lines = lines[-8:]
+        ids = getattr(self, 'ids', None)
+        if ids is not None and 'game_feed' in ids:
+            ids['game_feed'].text = '\n'.join(reversed(self._feed_lines))
+
+    def zoom_map(self, factor):
+        widget = self._map_widget()
+        if widget is None:
+            return
+        if factor is None:
+            widget.reset_view()
+        else:
+            widget.zoom_by(factor)
+
+    def set_rules_mode(self, value):
+        self.rules_mode = bool(value)
+        self._map_feedback = ''
+        self.update_map_view()
+
+    def set_auto_enemies(self, value):
+        self.auto_enemies = bool(value)
+        if self.auto_enemies:
+            self.maybe_auto_turn()
+        elif getattr(self, '_auto_event', None):
+            self._auto_event.cancel()
+            self._auto_event = None
+
+    def _living_heroes(self):
+        gm = self.game_manager
+        return [c for c in gm.all_characters() if c.hit_points > 0 and gm.find_object_pos(c.name) is not None]
+
+    def _after_turn_change(self):
+        """Nach Initiative oder Zugwechsel: Auswahl, Hinweis und ggf. Gegner-KI."""
+        gm = self.game_manager
+        info = gm.get_current_turn_info()
+        name = info['name']
+        if not name:
+            return
+        actor = gm.get_character_or_enemy_by_name(name)
+        self.dm_selected_attacker = name
+        offline_hero = isinstance(actor, Character) and name not in gm.online_players
+        self.action_mode = ('move' if getattr(self, 'rules_mode', False) and offline_hero and actor.hit_points > 0
+                            else 'inspect')
+        self.feed(f"[b]Runde {gm.round_number}[/b] · {name} ist am Zug.")
+        widget = self._map_widget()
+        if widget is not None:
+            widget.focus_tile(info['pos'])
+        self.update_map_view()
+        self.maybe_auto_turn()
+
+    def maybe_auto_turn(self):
+        if not getattr(self, 'auto_enemies', False):
+            return
+        gm = self.game_manager
+        name = gm.get_current_turn_info()['name']
+        if not isinstance(gm.get_character_or_enemy_by_name(name), Enemy):
+            return
+        if not self._living_heroes():
+            self.map_feedback('Alle Helden sind kampfunfähig. Die Gegner-KI pausiert.')
+            return
+        if getattr(self, '_auto_event', None):
+            self._auto_event.cancel()
+        self._auto_event = Clock.schedule_once(lambda dt: self.run_enemy_turn(expected=name), 0.9)
+
+    def run_enemy_turn(self, expected=None):
+        """Gegner am Zug bewegt sich zum nächsten Helden, greift an und beendet den Zug."""
+        self._auto_event = None
+        gm = self.game_manager
+        name = gm.get_current_turn_info()['name']
+        if expected is not None and name != expected:
+            return
+        if not isinstance(gm.get_character_or_enemy_by_name(name), Enemy):
+            self.map_feedback('Gerade ist keine Gegnerfigur am Zug.')
+            return
+        self.dm_selected_attacker = name
+        events = gm.auto_turn()
+        delay = self._play_events(events)
+        self.show_trap_events(delay)
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
+        if any(e.get('result', {}).get('combat_result') == 'VICTORY' for e in events):
+            self.announce_victory()
+            return
+        if not self._living_heroes():
+            Clock.schedule_once(lambda dt: self.announce_defeat(), delay + 0.4)
+            return
+        Clock.schedule_once(lambda dt: self._finish_enemy_turn(name), delay + 0.8)
+
+    def _finish_enemy_turn(self, name):
+        if self.game_manager.get_current_turn_info()['name'] == name:
+            self.end_turn()
+
+    def _play_events(self, events):
+        widget = self._map_widget()
+        t = 0.0
+        for event in events:
+            kind = event.get('type')
+            if kind == 'move':
+                steps = max(0, len(event['path']) - 1)
+                if widget is not None:
+                    t += widget.animate_move(event['name'], event['path'])
+                self.feed(f"{event['name']} bewegt sich {steps} Feld{'er' if steps != 1 else ''}.")
+            elif kind == 'attack':
+                self._attack_effect(event['pos'], event['result'], delay=t)
+                self.feed(self._attack_line(event['attacker'], event['target'], event['result']))
+                t += 0.5
+            else:
+                self.feed(event.get('reason', ''))
+        return t
+
+    @staticmethod
+    def _attack_line(attacker, target, result):
+        if not result.get('success'):
+            return action_reason(result.get('reason'))
+        from utils.enemy_catalog import attack_label
+        weapon = attack_label(result.get('attack_name'))
+        with_weapon = f' mit {weapon}' if weapon else ''
+        if not result.get('hit'):
+            return f"{attacker} verfehlt {target}{with_weapon} (Wurf {result.get('attack_total', '?')})."
+        tail = (' – besiegt!' if result.get('defeated') else ' – K.O.!' if result.get('incapacitated') else '')
+        crit = '[color=f5b942]Kritisch![/color] ' if result.get('critical') else ''
+        return f"{crit}{attacker} trifft {target}{with_weapon}: [b]{result.get('damage', 0)}[/b] Schaden{tail}"
+
+    def _attack_effect(self, pos, result, delay=0.0):
+        widget = self._map_widget()
+        if widget is None or pos is None or not result.get('success'):
+            return
+        from ui import theme
+        if result.get('hit'):
+            widget.burst(pos, theme.GOLD if result.get('critical') else theme.DANGER, delay=delay)
+            text = f"KRIT −{result.get('damage', 0)}" if result.get('critical') else f"−{result.get('damage', 0)}"
+            widget.float_text(pos, text, theme.GOLD if result.get('critical') else theme.DANGER, delay=delay,
+                              big=bool(result.get('critical')))
+            if result.get('defeated') or result.get('incapacitated'):
+                widget.float_text(pos, 'Besiegt!' if result.get('defeated') else 'K.O.!', theme.TEXT,
+                                  delay=delay + 0.45)
+        else:
+            widget.float_text(pos, 'Verfehlt', theme.color('MUTED'), delay=delay)
+
+    def announce_victory(self):
+        self.feed('[b][color=3cc98a]Sieg! Alle Gegner sind besiegt.[/color][/b]')
+        self.network_manager.broadcast_message('VICTORY', 'Alle Gegner wurden besiegt. Die Sitzung läuft weiter.')
+        create_styled_popup(title='Sieg!', content=Label(text='Alle Gegner sind besiegt.\nDie Sitzung läuft weiter.',
+                                                          halign='center'), size_hint=(0.6, 0.4)).open()
+
+    def announce_defeat(self):
+        self.feed('[b][color=ef5b6b]Alle Helden sind kampfunfähig.[/color][/b]')
+        create_styled_popup(title='Niederlage', content=Label(
+            text='Alle Helden sind kampfunfähig.\nDer DM entscheidet, wie es weitergeht.', halign='center'),
+            size_hint=(0.6, 0.4)).open()
+
+    def pick_figure(self, name):
+        self._selector_updating = False
+        self.select_map_actor(name)
+        widget = self._map_widget()
+        if widget is not None:
+            widget.focus_tile(self.game_manager.find_object_pos(name))
+
+    def adjust_hp(self, delta):
+        gm = self.game_manager
+        name = self.dm_selected_attacker
+        figure = gm.get_character_or_enemy_by_name(name) if name else None
+        if figure is None:
+            self.map_feedback('Zuerst eine Figur mit Kampfwerten wählen.')
+            return
+        pos = gm.find_object_pos(name)
+        result = None
+        if isinstance(figure, Character):
+            before = figure.hit_points
+            figure.hit_points = max(0, min(figure.max_hit_points, before + delta))
+            if before <= 0 < figure.hit_points:
+                figure.death_saves = {'successes': 0, 'failures': 0}
+            change, now = figure.hit_points - before, figure.hit_points
+        else:
+            before = figure.hp
+            ceiling = max(getattr(figure, 'max_hp', before), before)
+            figure.hp = min(ceiling, before + delta) if delta > 0 else before + delta
+            change, now = figure.hp - before, figure.hp
+            if figure.hp <= 0:
+                result = gm.handle_character_death(name)
+        if not change and result is None:
+            self.map_feedback(f'{name}: Lebenspunkte bereits am Limit.')
+            return
+        widget = self._map_widget()
+        if widget is not None and pos is not None and change:
+            from ui import theme
+            widget.float_text(pos, f'{change:+d}', theme.SUCCESS if change > 0 else theme.DANGER)
+        self.log_message(f'DM: {name} {change:+d} TP (jetzt {max(now, 0)}).')
+        self.feed(f'{name}: {change:+d} TP' + (' – besiegt!' if result else ''))
+        self._map_feedback = ''
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
+        if result == 'VICTORY':
+            self.announce_victory()
+
+    def refresh_hud(self):
+        ids = getattr(self, 'ids', None)
+        if ids is None or 'figure_card' not in ids:
+            return
+        gm = self.game_manager
+        infos = self.figure_infos()
+        current = gm.get_current_turn_info()['name']
+        name = self.dm_selected_attacker
+        ids['figure_card'].show(name, infos.get(name) if name else None, gm.turn_action_state,
+                                active=bool(name) and name == current)
+        if 'map_empty_box' in ids:
+            empty = not (gm.map_data or {}).get('tiles')
+            ids['map_empty_box'].opacity = 1 if empty else 0
+            ids['map_empty_box'].disabled = not empty
+        if 'enemy_turn_button' in ids:
+            ids['enemy_turn_button'].disabled = not isinstance(gm.get_character_or_enemy_by_name(current), Enemy)
+        if 'hp_buttons' in ids:
+            ids['hp_buttons'].disabled = gm.get_character_or_enemy_by_name(name) is None if name else True
+        if 'round_label' in ids:
+            ids['round_label'].text = (f'Runde\n[size=24sp]{gm.round_number}[/size]' if current else 'Vor dem\nKampf')
+        if 'initiative_bar' in ids:
+            from ui.game_hud import InitiativeChip
+            bar = ids['initiative_bar']
+            bar.clear_widgets()
+            active_chip = None
+            for roll, figure in gm.initiative_order:
+                chip = InitiativeChip(figure, roll, infos.get(figure), active=figure == current,
+                                      selected=figure == name)
+                chip.bind(on_release=lambda c: self.pick_figure(c.figure_name))
+                bar.add_widget(chip)
+                if figure == current:
+                    active_chip = chip
+            if not gm.initiative_order:
+                from ui import theme
+                hint = Label(text='Noch keine Initiative. „Initiative würfeln“ startet den Kampf.',
+                             color=theme.color('MUTED'), size_hint_x=None, width=dp(420), font_size='14sp')
+                bar.add_widget(hint)
+            scroll = bar.parent
+            if active_chip is not None and hasattr(scroll, 'scroll_to'):
+                Clock.schedule_once(lambda dt: scroll.scroll_to(active_chip, padding=dp(60), animate=False), 0)
 
     def log_message(self, message, actor=None):
         self.journal_message(message, actor)
@@ -350,10 +666,17 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                    + list(self.game_manager.offline_players))
         order = self.game_manager.roll_initiative_for_all(players=players)
         self.log_message('Initiativereihenfolge:\n' + '\n'.join(f'{roll}: {name}' for roll, name in order))
+        if hasattr(self, '_feed_lines') and order:
+            self.feed('Initiative: ' + ', '.join(f'{name} ({roll})' for roll, name in order))
         self.update_ui()
         self.broadcast_game_state()
+        if hasattr(self, '_feed_lines'):
+            self._after_turn_change()
 
     def end_turn(self):
+        if getattr(self, '_auto_event', None):
+            self._auto_event.cancel()
+            self._auto_event = None
         self.game_manager.end_turn()
         self.selected_object = None
         self.dm_selected_attacker = None
@@ -361,6 +684,8 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         self._map_feedback = ''
         self.update_ui()
         self.broadcast_game_state()
+        if hasattr(self, '_feed_lines'):
+            self._after_turn_change()
 
     def start_next_turn(self):
         # This is now handled internally by game_manager on roll_initiative and end_turn
@@ -373,7 +698,9 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             'initiative': self.game_manager.initiative_order,
             'current_turn': current_turn_info['name'],
             'current_turn_pos': current_turn_info['pos'],
-            'turn_action_state': dict(current_turn_info['state'])
+            'turn_action_state': dict(current_turn_info['state']),
+            'round': getattr(self.game_manager, 'round_number', 0),
+            'figures': self.figure_infos(public=True),
         }
         self.network_manager.broadcast_message("GAME_STATE_UPDATE", state)
         with self.network_manager.lock:
@@ -400,19 +727,14 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         self.ids.current_turn_label.text = f"Am Zug: {current_turn_name or 'Niemand'}"
 
     def create_enemy_instance(self, name, data, instance):
-        count = 1
-        for enemy in self.game_manager.enemies:
-            if enemy.name.startswith(name):
-                try:
-                    num = int(enemy.name.split('#')[-1])
-                    if num >= count: count = num + 1
-                except (ValueError, IndexError): continue
-        unique_name = f"{name} #{count}"
+        from utils.enemy_catalog import numbered_name
+        taken = [enemy.name for enemy in self.game_manager.enemies]
+        unique_name = numbered_name(name, taken)
         while self.game_manager.get_character_or_enemy_by_name(unique_name):
-            count += 1
-            unique_name = f"{name} #{count}"
+            taken.append(unique_name)
+            unique_name = numbered_name(name, taken)
 
-        new_enemy = Enemy(name=unique_name, hp=data['hp'], armor_class=data['ac'], attacks=data['attacks'])
+        new_enemy = enemy_from_data(unique_name, data)
         self.game_manager.enemies.append(new_enemy)
         self.game_manager.add_to_running_initiative(new_enemy)
         self.update_enemies_list_ui()
@@ -443,7 +765,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                         continue
                     st = ENEMY_DATA.get(str(n).split('#')[0].strip())
                     if st:
-                        enemies.append(Enemy(name=str(n), hp=st['hp'], armor_class=st.get('ac', 10), attacks=st['attacks']))
+                        enemies.append(enemy_from_data(str(n), st))
             offline = None
             if 'offline_players' in loaded:
                 offline = [Character.from_dict(p) for p in loaded['offline_players'] if isinstance(p, dict)]
@@ -483,6 +805,8 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             furn = tile.get('furniture')
             if isinstance(furn, dict):
                 furn.pop('is_mimic', None)
+                if item_hidden(furn.get('type')):
+                    tile['furniture'] = None
             if tile.get('type') == 'Trigger':
                 tile['type'] = 'Floor'
                 tile.pop('trigger_message', None)
@@ -507,7 +831,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                 continue
             data = definitions.get(name) or ENEMY_DATA.get(name.split('#')[0].strip())
             if data:
-                enemy = Enemy.from_dict(dict(data, name=name))
+                enemy = Enemy.from_dict(dict(data, name=name)) if name in definitions else enemy_from_data(name, data)
                 gm.enemies.append(enemy)
                 gm.add_to_running_initiative(enemy)
 
@@ -535,23 +859,60 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         self.ids.dm_interact_button.disabled = not active
         self.ids.dm_place_button.disabled = not name or not gm.map_data
         self.ids.dm_end_turn_button.disabled = not current
-        self.ids.dm_map_status.text = f"Ausgewählt: {name or 'keine Figur'} (blau)\n" + (
-            f"Spielerzug: {current} · DM darf jederzeit handeln" if current else 'Freies Spiel · DM darf jederzeit handeln')
-        hint = {'inspect': 'Figur antippen, dann bewegen. Blau: Auswahl. Grün: Spielerzug.',
-                'move': 'DM-Bewegung: freies gelbes Zielfeld antippen. Andere Figur = neue Auswahl.',
+        rules = self._rules_actor(name)
+        state = gm.turn_action_state or {}
+        if current:
+            mode_text = 'Regeln aktiv' if getattr(self, 'rules_mode', False) else 'freie DM-Steuerung'
+            self.ids.dm_map_status.text = (f"Runde {getattr(gm, 'round_number', 0) or 1} · Am Zug: {current}"
+                                           f" · {mode_text}")
+        else:
+            self.ids.dm_map_status.text = ('Freies Spiel – Initiative würfeln startet den Kampf. '
+                                           'Der DM darf jederzeit handeln.')
+        hint = {'inspect': 'Figur antippen, um sie auszuwählen. Gold: am Zug. Akzentfarbe: Auswahl.',
+                'move': 'DM-Bewegung: freies markiertes Feld antippen. Andere Figur = neue Auswahl.',
                 'attack': 'DM-Angriff: Zielfigur antippen. Spieleraktionen werden nicht verbraucht.',
                 'place': 'Ein freies Feld antippen. Die ausgewählte Figur wird dort platziert.',
                 'interact': 'DM-Interaktion: Gegenstand antippen; Entfernung spielt keine Rolle.'}[self.action_mode]
+        if rules and self.action_mode == 'move':
+            hint = (f"{name}: markiertes Feld antippen ({state.get('movement_left', 0)} Felder übrig)."
+                    + (' Rot markierte Gegner antippen = Angriff.' if state.get('attacks_left', 0) > 0 else ''))
+        elif rules and self.action_mode == 'attack':
+            hint = (f'{name}: rot markiertes Ziel in Reichweite antippen.' if state.get('attacks_left', 0) > 0
+                    else f'{name} hat in diesem Zug keinen Angriff mehr.')
+        elif rules and self.action_mode == 'interact':
+            hint = f'{name}: benachbarten Gegenstand antippen (Truhe, Tür, Fass …).'
         if name and position is None and self.action_mode != 'place':
             hint = f'{name} fehlt auf der Karte. Mit Platzieren ein freies Feld wählen.'
         elif name and gm.get_character_or_enemy_by_name(name) is None:
             hint = f'{name}: Nur Kartenfigur, keine Kampfwerte. Bewegen und Interagieren sind möglich.'
         self.ids.dm_map_hint.text = self._map_feedback or hint
+        try:
+            from ui import theme
+            active_color = tuple(theme.ACCENT_FILL)
+        except Exception:
+            active_color = (0.25, 0.65, 1, 1)
         for ident, mode in (('dm_move_button', 'move'), ('dm_attack_button', 'attack'), ('dm_place_button', 'place'), ('dm_interact_button', 'interact')):
-            self.ids[ident].background_color = (0.25, 0.65, 1, 1) if mode == self.action_mode else (1, 1, 1, 1)
-        self.highlighted_tiles = [pos for pos, tile in (gm.map_data or {}).get('tiles', {}).items()
-                                  if tile.get('type') != 'Wall' and not tile.get('object') and not tile.get('furniture')
-                                  ] if self.action_mode in ('move', 'place') and name else []
+            self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
+        spent = bool(current) and state.get('movement_left', 0) <= 0 and state.get('attacks_left', 0) <= 0
+        self.ids.dm_end_turn_button.background_color = active_color if spent else (1, 1, 1, 1)
+        free_tiles = [pos for pos, tile in (gm.map_data or {}).get('tiles', {}).items()
+                      if not tile_blocks(tile)]
+        self.highlight_style = 'move'
+        if rules and self.action_mode == 'move' and position is not None:
+            self.highlighted_tiles = list(reachable_tiles(gm.map_data, position, state.get('movement_left', 0)))
+        elif self.action_mode in ('move', 'place') and name:
+            self.highlighted_tiles = free_tiles
+            self.highlight_style = 'soft'
+        else:
+            self.highlighted_tiles = []
+        if rules and self.action_mode in ('move', 'attack'):
+            self.target_tiles = gm.attack_targets(name) if state.get('attacks_left', 0) > 0 else []
+        elif self.action_mode == 'attack' and position is not None:
+            self.target_tiles = [pos for pos, tile in (gm.map_data or {}).get('tiles', {}).items()
+                                 if tile.get('object') and pos != position]
+        else:
+            self.target_tiles = []
+        self.refresh_hud()
 
     def select_map_actor(self, name):
         if getattr(self, '_selector_updating', True):
@@ -559,7 +920,12 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         if not self.game_manager.get_character_or_enemy_by_name(name) and self.game_manager.find_object_pos(name) is None:
             return
         self.dm_selected_attacker = name
-        self.action_mode = 'move' if self.game_manager.find_object_pos(name) is not None else 'place'
+        on_map = self.game_manager.find_object_pos(name) is not None
+        if getattr(self, 'rules_mode', False) and on_map:
+            # Im Regelmodus bewegt Antippen nur die Figur am Zug; andere werden angesehen.
+            self.action_mode = 'move' if self._rules_actor(name) else 'inspect'
+        else:
+            self.action_mode = 'move' if on_map else 'place'
         self._map_feedback = ''
         self.update_map_view()
 
@@ -586,7 +952,12 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         if not tile:
             return
         name = self.dm_selected_attacker
-        if tile.get('object') and self.action_mode in ('inspect', 'move', 'place'):
+        target = tile.get('object')
+        if (target and target != name and self.action_mode in ('move', 'attack') and self._rules_actor(name)
+                and (row, col) in self.game_manager.attack_targets(name)
+                and self.game_manager.turn_action_state.get('attacks_left', 0) > 0):
+            self.dm_attack(name, target)
+        elif tile.get('object') and self.action_mode in ('inspect', 'move', 'place'):
             self.select_map_actor(tile['object'])
         elif self.action_mode == 'place' and name:
             success, message = self.game_manager.place_object(name, (row, col))
@@ -601,7 +972,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         elif self.action_mode == 'attack' and name:
             self.handle_right_click(row, col)
         elif self.action_mode == 'interact' and name:
-            success, message = self.handle_interaction(name, (row, col), dm_override=True)
+            success, message = self.handle_interaction(name, (row, col), dm_override=not self._rules_actor(name))
             self.map_feedback(message)
             self.broadcast_game_state()
         elif tile.get('object'):
@@ -640,22 +1011,39 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             self.map_feedback('Angreifer nicht vorhanden.')
 
     def _execute_dm_attack(self, attacker, target_name, attack):
-        result = self.game_manager.handle_attack(attacker.name, target_name, attack_name=(attack or {}).get('name'), dm_override=True)
-        self.log_message(f'DM-Angriff: {attacker.name} greift {target_name} an.')
+        rules = self._rules_actor(attacker.name)
+        target_pos = self.game_manager.find_object_pos(target_name)
+        result = self.game_manager.handle_attack(attacker.name, target_name, attack_name=(attack or {}).get('name'),
+                                                 dm_override=not rules)
+        self.log_message(f"{'Angriff' if rules else 'DM-Angriff'}: {attacker.name} greift {target_name} an.")
         self.map_feedback(attack_result_text(attacker.name, target_name, result))
         if result.get('success'):
+            self._attack_effect(target_pos, result)
+            if hasattr(self, '_feed_lines'):
+                self.feed(self._attack_line(attacker.name, target_name, result))
             self.update_ui()
             self.broadcast_map_data()
             self.broadcast_game_state()
+            if result.get('combat_result') == 'VICTORY' and hasattr(self, '_feed_lines'):
+                self.announce_victory()
 
     def highlight_movement_range(self, obj_name, r_start, c_start):
         self.highlighted_tiles = list(reachable_tiles(self.game_manager.map_data, (r_start, c_start),
                                                        self.game_manager.turn_action_state.get('movement_left', 0)))
 
     def move_object(self, obj_name, to_pos):
-        success, reason = self.game_manager.move_object(obj_name, to_pos, dm_override=True)
+        rules = self._rules_actor(obj_name)
+        start = self.game_manager.find_object_pos(obj_name)
+        path = self.game_manager.path_for_move(obj_name, to_pos)
+        success, reason = self.game_manager.move_object(obj_name, to_pos, dm_override=not rules)
         self.map_feedback(f'{obj_name} wurde bewegt.' if success else reason)
         if success:
+            widget = self._map_widget()
+            if widget is not None:
+                widget.animate_move(obj_name, path if len(path) >= 2 else [start, tuple(to_pos)])
+            if hasattr(self, '_feed_lines') and len(path) >= 2:
+                steps = len(path) - 1
+                self.feed(f"{obj_name} bewegt sich {steps} Feld{'er' if steps != 1 else ''}.")
             self.broadcast_map_data()
             self.check_for_trigger(obj_name, to_pos)
             self.broadcast_game_state()
@@ -741,18 +1129,13 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         self.add_offline_player_popup()
 
     def add_enemy(self):
-        content = BoxLayout(orientation='vertical', spacing=10)
-        scroll_content = GridLayout(cols=1, spacing=10, size_hint_y=None)
-        scroll_content.bind(minimum_height=scroll_content.setter('height'))
-        for name, data in sorted(ENEMY_DATA.items()):
-            btn = Button(text=name, size_hint_y=None, height=dp(48))
-            btn.bind(on_press=partial(self.create_enemy_instance, name, data))
-            scroll_content.add_widget(btn)
-        scroll_view = ScrollView()
-        scroll_view.add_widget(scroll_content)
-        content.add_widget(scroll_view)
-        self.enemy_popup = create_styled_popup(title="Gegner hinzufügen", content=content, size_hint=(0.8, 0.8))
-        self.enemy_popup.open()
+        """Monsterliste mit Suche, Typfilter und Sprites; mehrere gleiche Gegner auf einmal."""
+        from ui.enemy_picker import open_enemy_picker
+
+        def chosen(name, data, count):
+            for _ in range(count):
+                self.create_enemy_instance(name, data, None)
+        self.enemy_popup = open_enemy_picker(chosen, ENEMY_DATA, title='Gegner hinzufügen', with_count=True)
 
     def save_session(self):
         content = BoxLayout(orientation='vertical', spacing=10, padding=10)
@@ -831,9 +1214,9 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         for pos, tile_data in self.game_manager.map_data['tiles'].items():
             if tile_data.get('furniture'):
                 furn = tile_data['furniture']
-                furn_type = furn['type']
+                furn_type = furniture_label(furn['type'])
                 is_mimic = furn.get('is_mimic', False)
-                text = f"{furn_type} at {pos}"
+                text = f"{furn_type} bei Feld {pos[0] + 1}/{pos[1] + 1}"
                 if is_mimic:
                     text += " (Mimic!)"
                 label = Label(text=text, size_hint_y=None, height=dp(48))
@@ -841,7 +1224,32 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                     label.color = (1, 0.5, 1, 1)
                 objects_list_widget.add_widget(label)
 
+    def show_trap_events(self, delay=0.0):
+        """Effekte für Fallen, die seit dem letzten Aufruf ausgelöst wurden."""
+        gm = self.game_manager
+        events = list(getattr(gm, 'trap_events', []) or [])
+        if not events:
+            return False
+        gm.trap_events = []
+        widget = self._map_widget()
+        from ui import theme
+        victory = False
+        for event in events:
+            if widget is not None:
+                widget.burst(event['pos'], theme.DANGER, delay=delay)
+                widget.float_text(event['pos'], f"Falle! −{event['damage']}", theme.DANGER, delay=delay, big=True)
+            tail = ' – besiegt!' if event.get('defeated') else ' – K.O.!' if event.get('hp', 1) <= 0 else ''
+            if hasattr(self, '_feed_lines'):
+                self.feed(f"[color=ef5b6b][b]Falle![/b][/color] {event['name']} erleidet [b]{event['damage']}[/b] Schaden{tail}")
+            victory = victory or event.get('combat_result') == 'VICTORY'
+        self.update_ui()
+        self.broadcast_map_data()
+        if victory:
+            self.announce_victory()
+        return True
+
     def check_for_trigger(self, obj_name, pos):
+        self.show_trap_events()
         if not self.game_manager.map_data: return
         tile = self.game_manager.map_data['tiles'].get(pos)
         if not tile or tile.get('type') != 'Trigger':
@@ -870,6 +1278,23 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
 
     def create_new_map(self):
         self._editor_callback(None, map_data=None)
+
+    def open_map_menu(self):
+        """Karte der Sitzung: neu im Editor, aktuelle bearbeiten, gespeicherte laden oder bearbeiten."""
+        box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(8))
+        popup = create_styled_popup(title='Karte der Sitzung', content=box, size_hint=(0.9, None), height=dp(330))
+        has_map = bool((self.game_manager.map_data or {}).get('tiles'))
+        entries = [('Neue Karte im Editor erstellen', self.create_new_map, True),
+                   ('Aktuelle Karte bearbeiten (Vorlagen, Gegenstände)',
+                    lambda: self._editor_callback(None, map_data=self.game_manager.map_data), has_map),
+                   ('Gespeicherte Karte laden', self.load_map_popup, True),
+                   ('Gespeicherte Karte bearbeiten', self.edit_existing_map, True)]
+        for title, action, enabled in entries:
+            button = Button(text=title, size_hint_y=None, height=dp(52), disabled=not enabled)
+            button.bind(on_release=lambda _b, fn=action: (popup.dismiss(), fn()))
+            box.add_widget(button)
+        popup.open()
+        return popup
 
     def edit_existing_map(self):
         self.select_map_to_edit_popup(self._editor_callback)

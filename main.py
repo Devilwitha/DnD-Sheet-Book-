@@ -398,6 +398,10 @@ class DnDApp(App):
         migrate_legacy_saves()
         initialize_data()
 
+        # Farbschema vor den kv-Dateien setzen: Die Regeln lesen es beim Aufbau.
+        from ui import theme
+        theme.apply_settings(load_settings())
+
         for name in KV_FILES:
             Builder.load_file(resource_path('ui/%s.kv' % name))
 
@@ -407,9 +411,10 @@ class DnDApp(App):
         else:
             Window.fullscreen = 'auto'
 
-        Window.clearcolor = (0.1, 0.1, 0.1, 1)
+        Window.clearcolor = theme.BG_BOTTOM
 
         root = FloatLayout()
+        self._install_theme_background(root)
         sm = ScreenManager()
         self.sm = sm
         sm.add_widget(SplashScreen(name='splash'))
@@ -448,6 +453,24 @@ class DnDApp(App):
 
         root.add_widget(sm)
         return root
+
+    def _install_theme_background(self, root):
+        """Farbverlauf des Schemas hinter allen Bildschirmen; folgt einem Schemawechsel."""
+        from kivy.graphics import Color, Rectangle
+        from ui import theme
+        with root.canvas.before:
+            Color(1, 1, 1, 1)
+            rect = Rectangle(texture=theme.gradient_texture(), pos=root.pos, size=root.size)
+
+        def follow(*_):
+            rect.pos, rect.size = root.pos, root.size
+
+        def recolor(*_):
+            rect.texture = theme.gradient_texture()
+            Window.clearcolor = theme.BG_BOTTOM
+
+        root.bind(pos=follow, size=follow)
+        theme.palette.bind(revision=recolor)
 
     def on_pause(self):
         try:
