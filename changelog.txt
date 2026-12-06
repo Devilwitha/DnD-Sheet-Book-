@@ -1,3 +1,8 @@
+0.11.1-local.1 (06.12.2026)
+- Changelog wieder lesbar: Der Text erscheint in kleinen Abschnitten statt als eine riesige Grafik, die Handys und manche Grafikkarten nur schwarz darstellen.
+- DM-Karte: Figuren lassen sich auch in der Kartenmitte antippen und bewegen, und die gezoomte Karte lässt sich überall verschieben. Der unsichtbare Hinweis "Noch keine Karte" fing dort alle Berührungen ab.
+- Spieler: Zu Beginn des eigenen Zugs ist "Bewegen" gleich aktiv; ein Feld antippen genügt.
+
 0.11.0-local.1 (06.12.2026)
 - Neue Oberfläche: abgerundete, farbige Flächen statt grauer Kästen; Farbschema, Akzentfarbe und Eckenradius in den Einstellungen anpassbar.
 - Charaktereditor mit 2D-Pixel-Sprites je Rasse; das Bild erscheint im Charakterbogen wie auf einem Ausweis.

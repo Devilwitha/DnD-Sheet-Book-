@@ -418,6 +418,26 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         if ids is not None and 'game_feed' in ids:
             ids['game_feed'].text = '\n'.join(reversed(self._feed_lines))
 
+    def _show_empty_map_hint(self, box, show):
+        """Hinweis „Noch keine Karte“ nur im Widget-Baum halten, solange er zu sehen ist.
+
+        Unsichtbar und deaktiviert würde er sonst alle Berührungen in der Kartenmitte schlucken
+        (Kivy beantwortet Berührungen auf deaktivierten Widgets selbst): Figuren ließen sich dort
+        weder antippen noch bewegen, und die Karte ließe sich nicht verschieben.
+        """
+        if getattr(self, '_empty_hint', None) is None:
+            parent = box.parent
+            # ids enthält nur einen schwachen Verweis: das echte Widget festhalten, sonst verschwindet es.
+            real = next((child for child in getattr(parent, 'children', ()) if child.proxy_ref is box), box)
+            self._empty_hint = (real, parent)
+        box, parent = self._empty_hint
+        box.opacity = 1 if show else 0
+        box.disabled = not show
+        if show and box.parent is None and parent is not None:
+            parent.add_widget(box)
+        elif not show and box.parent is not None:
+            box.parent.remove_widget(box)
+
     def zoom_map(self, factor):
         widget = self._map_widget()
         if widget is None:
@@ -621,9 +641,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         ids['figure_card'].show(name, infos.get(name) if name else None, gm.turn_action_state,
                                 active=bool(name) and name == current)
         if 'map_empty_box' in ids:
-            empty = not (gm.map_data or {}).get('tiles')
-            ids['map_empty_box'].opacity = 1 if empty else 0
-            ids['map_empty_box'].disabled = not empty
+            self._show_empty_map_hint(ids['map_empty_box'], not (gm.map_data or {}).get('tiles'))
         if 'enemy_turn_button' in ids:
             ids['enemy_turn_button'].disabled = not isinstance(gm.get_character_or_enemy_by_name(current), Enemy)
         if 'hp_buttons' in ids:

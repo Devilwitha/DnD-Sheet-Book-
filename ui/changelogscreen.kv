@@ -11,12 +11,15 @@
             height: 80
 
         ScrollView:
-            Label:
-                text: root.changelog_text
+            do_scroll_x: False
+            # Viele kleine Labels statt eines riesigen: siehe changelog_screen.CHUNK_LINES
+            BoxLayout:
+                id: changelog_box
+                orientation: 'vertical'
                 size_hint_y: None
-                height: self.texture_size[1]
-                text_size: self.width, None
-                padding: 10, 10
+                height: self.minimum_height
+                padding: dp(10), dp(10)
+                spacing: 0
 
         Button:
             text: "Zurück"

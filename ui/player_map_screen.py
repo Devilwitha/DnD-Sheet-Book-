@@ -146,10 +146,14 @@ class PlayerMapScreen(Screen):
         self.turn_action_state = game_state.get('turn_action_state') or {}
         pos = game_state.get('current_turn_pos')
         self.current_turn_pos = tuple(pos) if pos is not None else None
+        was_my_turn = getattr(self, 'is_my_turn', False)
         self.is_my_turn = bool(self.current_turn_name and self.app.character and
                                self.current_turn_name == self.app.character.name)
         if not self.is_my_turn:
             self.action_mode = 'inspect'
+        elif not was_my_turn and self.action_mode == 'inspect':
+            # Zu Beginn des eigenen Zugs gleich „Bewegen“: Antippen eines Feldes läuft dorthin.
+            self.action_mode = 'move'
         self.update_ui()
 
     def show_turn_popup(self):

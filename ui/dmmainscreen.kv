@@ -73,7 +73,7 @@
                             id: map_empty_box
                             orientation: 'vertical'
                             size_hint: None, None
-                            size: min(dp(360), self.parent.width * 0.9), dp(170)
+                            size: min(dp(360), (self.parent.width if self.parent else dp(400)) * 0.9), dp(170)
                             spacing: dp(10)
                             pos_hint: {'center_x': 0.5, 'center_y': 0.5}
                             opacity: 0

@@ -256,3 +256,67 @@ def test_every_monster_has_its_own_full_sprite():
         seen[key] = name
     assert enemy_sprite('Goblin #3') == enemy_sprite('Goblin')
     assert enemy_sprite('Kraken #2') == enemy_sprite('kraken')
+
+
+# -- Bedienung: Changelog, Kartenhinweis, Spielerzug -------------------------------
+def test_changelog_is_split_into_small_labels():
+    from ui.changelog_screen import CHUNK_LINES, changelog_sections
+    text = (ROOT / 'changelog.txt').read_text(encoding='utf-8')
+    sections = changelog_sections(text)
+    assert sections[0][0].startswith((ROOT / 'version.txt').read_text(encoding='utf-8').strip())
+    assert all(chunk.count('\n') < CHUNK_LINES for _title, chunks in sections for chunk in chunks)
+    shown = '\n'.join(c for _t, chunks in sections for c in chunks)
+    assert 'Gegnerauswahl mit Suche' in shown and '=====' not in shown
+    assert changelog_sections('') == []
+
+
+class _FakeParent:
+    def __init__(self):
+        self.children = []
+
+    def add_widget(self, widget):
+        self.children.insert(0, widget)
+        widget.parent = self
+
+    def remove_widget(self, widget):
+        self.children.remove(widget)
+        widget.parent = None
+
+
+class _FakeBox:
+    def __init__(self):
+        self.parent, self.opacity, self.disabled = None, 0, True
+        self.proxy_ref = self
+
+
+def test_hidden_map_hint_leaves_widget_tree_so_map_gets_touches():
+    """Unsichtbar, aber deaktiviert, würde der Hinweis Berührungen in der Kartenmitte schlucken."""
+    from ui.dm_main_screen import DMMainScreen
+    screen = object.__new__(DMMainScreen)
+    parent, box = _FakeParent(), _FakeBox()
+    parent.add_widget(box)
+    screen._show_empty_map_hint(box, False)
+    assert box not in parent.children and box.parent is None
+    screen._show_empty_map_hint(box, False)
+    screen._show_empty_map_hint(box, True)
+    assert parent.children == [box] and box.opacity == 1 and not box.disabled
+
+
+def test_player_turn_starts_in_move_mode():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from ui.player_map_screen import PlayerMapScreen
+    screen = object.__new__(PlayerMapScreen)
+    screen.app = SimpleNamespace(character=SimpleNamespace(name='Nara'))
+    screen.figures, screen.initiative, screen.round_number = {}, [], 1
+    screen.is_my_turn, screen.action_mode = False, 'inspect'
+    screen.update_ui = MagicMock()
+    screen.update_game_state({'current_turn': 'Goblin #1', 'turn_action_state': {}})
+    assert screen.action_mode == 'inspect'
+    screen.update_game_state({'current_turn': 'Nara', 'turn_action_state': {'movement_left': 6}})
+    assert screen.action_mode == 'move'
+    screen.action_mode = 'attack'
+    screen.update_game_state({'current_turn': 'Nara', 'turn_action_state': {'movement_left': 6}})
+    assert screen.action_mode == 'attack', 'eine bewusst gewählte Aktion bleibt im laufenden Zug'
+    screen.update_game_state({'current_turn': 'Goblin #1', 'turn_action_state': {}})
+    assert screen.action_mode == 'inspect'
