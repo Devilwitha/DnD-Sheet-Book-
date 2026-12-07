@@ -321,7 +321,20 @@ def receive_payloads(sock, code, stop=None, storage=None):
     return out
 
 
-def _reserve(st, folder, suffix):
+def _reserve(st, folder, suffix, stem=None):
+    """Neue Datei exklusiv anlegen: lesbarer Name (lokal erzeugt, nie vom Sender), sonst UUID."""
+    if stem:
+        for n in range(1, 51):
+            name = stem + (f' ({n})' if n > 1 else '') + suffix
+            try:
+                dest = Path(st.safe_save_path(folder, name))
+                with open(dest, 'xb'):
+                    pass
+                return dest
+            except FileExistsError:
+                continue
+            except (ValueError, OSError):
+                break
     for _ in range(8):
         dest = Path(st.unique_import_path(folder, suffix))
         try:
@@ -333,15 +346,18 @@ def _reserve(st, folder, suffix):
     raise TransferError('no free name')
 
 
-def publish_batch(items, folder_for, storage=None):
-    """Exclusively create new local-UUID files; on any error remove only files created here."""
+def publish_batch(items, folder_for, storage=None, name_for=None):
+    """Exclusively create new local files; on any error remove only files created here.
+
+    name_for(payload) may return a readable file stem derived locally from the validated content.
+    """
     st = storage or _storage()
     created = []
     try:
         for p in items:
             folder = Path(folder_for(p.kind))
             folder.mkdir(parents=True, exist_ok=True)
-            dest = _reserve(st, folder, KINDS[p.kind])
+            dest = _reserve(st, folder, KINDS[p.kind], name_for(p) if name_for else None)
             created.append(dest)
             st.atomic_write_bytes(dest, p.data)
     except BaseException:

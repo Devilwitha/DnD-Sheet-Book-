@@ -15,7 +15,7 @@
             text: root.status_message
             font_size: '18sp'
             size_hint_y: None
-            height: 40
+            height: max(40, self.texture_size[1] + 6)
             text_size: self.width, None
 
         ScreenManager:
@@ -40,6 +40,12 @@
                     Button:
                         text: 'Kampagnen & Karten senden'
                         on_press: root.go_to_send_view_with_type('bundle')
+                        size_hint_y: None
+                        height: 80
+                        font_size: '20sp'
+                    Button:
+                        text: 'Kampagnen & Karten empfangen'
+                        on_press: root.go_to_receive_view(bundle=True)
                         size_hint_y: None
                         height: 80
                         font_size: '20sp'

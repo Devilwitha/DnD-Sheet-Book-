@@ -121,6 +121,49 @@ def export_campaign(store, cid, folder=None):
 
 
 # ---- Empfangen ----------------------------------------------------------
+_BAD_NAME = re.compile(r'[\x00-\x1f\x7f/\\:<>"|?*]+')
+
+
+def _clean_stem(text, limit=70):
+    text = ' '.join(_BAD_NAME.sub(' ', str(text)).split())[:limit].rstrip('. ')
+    while '..' in text:
+        text = text.replace('..', '.')
+    return text.rstrip('. ')
+
+
+def _names(entries, limit=3):
+    names = [e['name'] for e in entries if isinstance(e, dict) and isinstance(e.get('name'), str) and e['name'].strip()]
+    if not names:
+        return ''
+    return ', '.join(names[:limit]) + (' …' if len(names) > limit else '')
+
+
+def readable_stem(payload, now=None):
+    """Lesbarer Dateiname für empfangene Karten, Gegnerlisten und Sitzungen (aus dem geprüften Inhalt).
+
+    Charaktere behalten ihren zufälligen Namen: Die Liste zeigt dort ohnehin den Charakternamen.
+    """
+    from datetime import datetime
+    stamp = (now or datetime.now()).strftime('%Y-%m-%d %H-%M')
+    try:
+        data = json.loads(payload.data)
+        if payload.kind == 'maps':
+            title = data.get('editor_title') if isinstance(data, dict) else None
+            stem = f'{title} (empfangen)' if isinstance(title, str) and title.strip() else f'Empfangene Karte {stamp}'
+        elif payload.kind == 'enemies':
+            names = _names(data)
+            stem = f'Gegnerliste {names}' if names else f'Empfangene Gegnerliste {stamp}'
+        elif payload.kind == 'sessions':
+            heroes = _names([*data.get('online_players', []), *data.get('offline_players', [])])
+            stem = f'Empfangene Sitzung {stamp}' + (f' ({heroes})' if heroes else '')
+        else:
+            return None
+    except (ValueError, TypeError, AttributeError):
+        return None
+    stem = _clean_stem(stem)
+    return stem or None
+
+
 def _write_atlas(obj, folder, st):
     """Unabhängige Kopie mit neuen IDs exklusiv anlegen; gibt den Pfad zurück."""
     from utils.map_document import Atlas
@@ -148,7 +191,7 @@ def import_payloads(payloads, folder_for, storage=None, store=None, library=None
         from utils import storage
     library = Path(library or library_folder())
     files = [p for p in payloads if p.kind not in BUNDLE_KINDS]
-    created = ft.publish_batch(files, folder_for, storage) if files else []
+    created = ft.publish_batch(files, folder_for, storage, name_for=readable_stem) if files else []
     results = [(p.kind, path) for p, path in zip(files, created)]
     try:
         campaigns = []
@@ -198,4 +241,12 @@ def summary(results):
         if kind == 'atlases':
             text += ' in der Kartenbibliothek'
         parts.append(text)
-    return ('Empfangen und gespeichert: ' + ', '.join(parts) + '.') if parts else 'Nichts empfangen.'
+    if not parts:
+        return 'Nichts empfangen.'
+    text = 'Empfangen und gespeichert: ' + ', '.join(parts) + '.'
+    kinds = {kind for kind, _ref in results}
+    if 'campaigns' in kinds:
+        text += ' Kampagnen findest du unter „DM Spiel“ bei „Kampagnen & Spielabende“.'
+    if kinds & {'campaigns', 'atlases'}:
+        text += ' Die Karten öffnest du in der „Kartenwerkstatt“ über „Bibliothek“.'
+    return text

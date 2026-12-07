@@ -1,4 +1,4 @@
-"""SaveData-Übertragung: QR-Code verbinden, Kampagnen und Kartenbibliothek auf einmal senden."""
+"""Datenübertragung: QR-Code verbinden, Kampagnen und Kartenbibliothek auf einmal senden."""
 import json
 import socket
 import threading
@@ -36,7 +36,7 @@ def test_transfer_qr_rejects_bad_input_and_mixups():
     join = make_join_payload('192.168.1.20', 5000, CODE, addresses=['192.168.1.20'])
     with pytest.raises(ValueError, match='Spielsitzung'):
         parse_transfer_payload(join)
-    with pytest.raises(ValueError, match='SaveData'):
+    with pytest.raises(ValueError, match='Datenübertragung'):
         parse_join_candidates(make_transfer_payload(['192.168.1.20'], 65432, CODE))
 
 
@@ -108,8 +108,9 @@ def test_campaign_and_library_transfer_end_to_end(data_dir):
     data_dir('receiver')
     from utils.campaign_store import CampaignStore
     results = _send(payloads)
-    assert transfer_bundle.summary(results) == (
+    assert transfer_bundle.summary(results).startswith(
         'Empfangen und gespeichert: 1 Kampagne („Schattenwald“), 1 Atlas in der Kartenbibliothek.')
+    assert '„Kampagnen & Spielabende“' in transfer_bundle.summary(results)
     received = CampaignStore()
     [row] = received.campaign_list()
     assert row['name'] == 'Schattenwald' and row['description'] == 'Düstere Kampagne'
@@ -185,7 +186,6 @@ def test_transfer_screen_bundle_sends_world_only_once(data_dir):
 def test_limits_cover_full_library():
     assert ft.MAX_FILES >= 64 and ft.MAX_FILE >= 16 * 1024 * 1024
     assert set(transfer_bundle.BUNDLE_KINDS) <= set(ft.KINDS)
-    assert 'SaveData' not in ft.friendly_message(ft.ConnectFailed('x'))
     assert 'erreichbar' in ft.friendly_message(ft.ConnectFailed('x'))
 
 
@@ -230,3 +230,32 @@ def test_android_scanner_accepts_transfer_qr():
             / 'scan' / 'QrScanActivity.java').read_text(encoding='utf-8')
     assert '\\"dnd-local\\"' in java and '\\"dnd-transfer\\"' in java
     assert '"→"' not in java
+
+
+def test_received_files_get_readable_local_names(tmp_path):
+    """Empfangene Karten, Gegnerlisten und Sitzungen erscheinen in den Ladelisten mit lesbarem Namen."""
+    from datetime import datetime
+    when = datetime(2026, 12, 7, 14, 3)
+    def stem(kind, obj):
+        return transfer_bundle.readable_stem(ft.Payload(kind, json.dumps(obj).encode('utf-8')), now=when)
+    assert stem('sessions', {'online_players': [{'name': 'Kira'}],
+                             'offline_players': [{'name': 'Lyra'}, {'name': 'Bo'}, {'name': 'Ed'}]}) == \
+        'Empfangene Sitzung 2026-12-07 14-03 (Kira, Lyra, Bo …)'
+    assert stem('sessions', {}) == 'Empfangene Sitzung 2026-12-07 14-03'
+    assert stem('enemies', [{'name': 'Goblin'}, {'name': 'Ork'}]) == 'Gegnerliste Goblin, Ork'
+    assert stem('enemies', []) == 'Empfangene Gegnerliste 2026-12-07 14-03'
+    assert stem('maps', {'editor_title': 'Die Mühle'}) == 'Die Mühle (empfangen)'
+    assert stem('maps', {}) == 'Empfangene Karte 2026-12-07 14-03'
+    assert stem('characters', {'name': 'Kira'}) is None  # Liste zeigt ohnehin den Charakternamen
+    # Gefährliche Zeichen aus dem Inhalt werden nie Teil eines Pfads.
+    backslash = chr(92)
+    evil = stem('maps', {'editor_title': '..' + backslash + '..//con:<x>|?*' + chr(1) + '...'})
+    assert '/' not in evil and backslash not in evil and '..' not in evil and ':' not in evil
+    storage.safe_save_path(tmp_path, evil + '.json')
+    # Gleicher Name zweimal: zweite Datei bekommt „(2)“, nichts wird überschrieben.
+    payload = ft.Payload('enemies', b'[{"name":"Goblin"}]')
+    first = ft.publish_batch([payload, payload], lambda kind: tmp_path, storage, name_for=transfer_bundle.readable_stem)
+    assert [p.name for p in first] == ['Gegnerliste Goblin.enemies', 'Gegnerliste Goblin (2).enemies']
+    # Ohne verwertbaren Namen bleibt es beim zufälligen Namen.
+    [plain] = ft.publish_batch([payload], lambda kind: tmp_path, storage)
+    assert len(plain.stem) == 32

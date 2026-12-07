@@ -1,3 +1,9 @@
+0.14.1-local.1 (07.12.2026)
+- "SaveData übertragen" heißt jetzt "Daten übertragen".
+- Neuer Knopf "Kampagnen & Karten empfangen": Er öffnet das Empfangen mit einer kurzen Anleitung ("QR-Code scannen" oder Code eingeben). Nach dem Empfang sagt die App, wo die Kampagnen ("DM Spiel", dann "Kampagnen & Spielabende") und die Karten ("Kartenwerkstatt", dann "Bibliothek") zu finden sind.
+- Empfangene Karten, Gegnerlisten und Sitzungen bekommen lesbare Namen statt Zufallszeichen, z. B. "Die Mühle (empfangen)", "Gegnerliste Goblin, Ork" oder "Empfangene Sitzung 2026-12-07 18-57 (Kira)". So findet man sie in "Karte laden", "Gegnerliste laden" und "Sitzung laden" wieder.
+- Lange Meldungen auf dem Übertragungsbildschirm überdecken die Knöpfe nicht mehr.
+
 0.14.0-local.1 (07.12.2026)
 - SaveData übertragen: Der Sender zeigt einen QR-Code. Auf dem anderen Gerät "Empfangen" und dann "QR-Code scannen" wählen, schon verbindet sich die App. Sie probiert dabei alle WLAN-/LAN-Adressen des Senders durch. Code und Adresse von Hand eingeben geht weiterhin.
 - Neuer Knopf "Kampagnen & Karten senden": Kampagnen und Karten der Kartenbibliothek lassen sich einzeln, mehrere oder mit "Alle auswählen" alle auf einmal übertragen. Eine Kampagne bringt ihre Beschreibung, die vorbereiteten Spielabende und ihre Weltkarte samt Unterkarten mit; das Protokoll gespielter Abende bleibt auf dem Gerät.

@@ -132,7 +132,8 @@ class TransferScreen(Screen):
             btn = Button(text=info['name'], size_hint_y=None, height=dp(80), font_size='20sp')
             btn.bind(on_press=lambda x, info=info: self.connect_to_sender(info))
             widget.add_widget(btn)
-        self.status_message = f'{len(self.discovered_services)} Sender gefunden.'
+        self.status_message = (f'{len(self.discovered_services)} Sender gefunden. Code eingeben und Sender antippen '
+                               'oder „QR-Code scannen“.' if self.discovered_services else 'Suche nach Sendern...')
 
     def _add_service(self, info):
         others = [s for s in self.discovered_services if s['name'] != info['name']]
@@ -464,10 +465,15 @@ class TransferScreen(Screen):
             widget.add_widget(FileCheckBox(text=f, on_active=self.toggle_file_selection))
         self.ids.transfer_sm.current = 'send'
 
-    def go_to_receive_view(self):
-        self.status_message = 'Suche nach Sendern...'
+    def go_to_receive_view(self, bundle=False):
+        """Empfangen nimmt jede Art an; bundle=True erklärt nur den Weg für Kampagnen und Karten."""
         self.ids.transfer_sm.current = 'receive'
         self.start_service_browser()
+        if bundle:
+            self.status_message = ('Auf dem anderen Gerät „Kampagnen & Karten senden“ wählen und senden, '
+                                   'dann hier „QR-Code scannen“ tippen oder den Code eingeben.')
+        elif self.browser is not None:
+            self.status_message = 'Suche nach Sendern...'
 
     def back_to_main_transfer(self):
         self._stop_transfer()
