@@ -10,7 +10,8 @@ from ui.map_editor_panel import TOOLS
 from ui.map_editor_placement import ERASE
 
 SIMPLE_TOOLS = (('rooms', 'Räume'), ('walls', 'Wände & Türen'), ('items', 'Gegenstände'),
-                ('enemies', 'Gegner'), ('start', 'Startfelder'), ('erase', 'Entfernen'), ('move', 'Verschieben'))
+                ('enemies', 'Gegner'), ('heroes', 'Helden'), ('start', 'Startfelder'), ('erase', 'Entfernen'),
+                ('move', 'Verschieben'))
 SIMPLE_TITLES = dict(SIMPLE_TOOLS)
 MORE = 'Mehr Werkzeuge …'
 LESS = 'Einfache Ansicht'
@@ -23,6 +24,8 @@ SIMPLE_HINTS = {
              '„Boden“ entfernt Wände wieder.',
     'items': 'Gegenstand wählen, dann Felder antippen oder darüber ziehen.',
     'enemies': 'Monster suchen, dann Felder antippen – jedes Antippen setzt einen weiteren Gegner.',
+    'heroes': 'Held wählen (Mitspieler oder eigene Charaktere), dann ein Feld antippen. Danach ist gleich der '
+              'nächste Held dran; steht ein Held schon, zieht er um.',
     'start': 'Felder antippen, auf denen die Helden beginnen. Die Spielleitung stellt die Helden '
              'vor Spielbeginn darauf auf.',
     'erase': 'Felder antippen oder darüber ziehen: entfernt Gegenstände, Startfelder und Gegner. '
@@ -125,6 +128,22 @@ class SimpleEditorMode:
         text = str(getattr(spinner, 'text', '')).strip()
         return text if text.lower() not in ('', 'none') else ''
 
+    def _hero_picked(self):
+        spinner = self.ids.get('player_spinner') if hasattr(self.ids, 'get') else None
+        text = str(getattr(spinner, 'text', '')).strip()
+        return text if text.lower() not in ('', 'none') else ''
+
+    def hero_choices(self):
+        """Helden, die auf diese Karte dürfen (Auswahlliste): Mitspieler und eigene Charaktere."""
+        spinner = self.ids.get('player_spinner') if hasattr(self.ids, 'get') else None
+        if spinner is None or getattr(self, 'purpose', '') == 'library':  # freie Bibliothek: keine Gruppe
+            return []
+        return [v for v in getattr(spinner, 'values', []) if str(v).strip().lower() not in ('', 'none')]
+
+    def _unplaced_hero(self):
+        placed = {t.get('object') for t in (self.map_data.get('tiles') or {}).values() if isinstance(t, dict)}
+        return next((name for name in self.hero_choices() if name not in placed), '')
+
     def simple_key(self):
         tool = getattr(self, 'tool', '')
         if tool == 'template':
@@ -132,7 +151,7 @@ class SimpleEditorMode:
         if tool == 'items':
             return {'start': 'start', ERASE: 'erase'}.get(self.item_kind_key, 'items')
         if tool == 'tile':
-            return 'enemies' if self._enemy_picked() else 'walls'
+            return 'heroes' if self._hero_picked() else 'enemies' if self._enemy_picked() else 'walls'
         if tool == 'hand':
             return 'move'
         return None
@@ -150,6 +169,19 @@ class SimpleEditorMode:
             self.choose_item(self._last_item)
         elif key == 'enemies':
             self.open_enemy_search()
+        elif key == 'heroes':
+            choices = self.hero_choices()
+            if not choices:
+                self.status = ('Hier gibt es keine Helden zum Platzieren. Startfelder setzen: Die Spielleitung stellt '
+                               'die Helden beim Spielstart auf.')
+                return
+            spinner = self.ids.get('player_spinner')
+            picked = self._hero_picked()
+            target = picked if picked in choices else (self._unplaced_hero() or choices[0])
+            if spinner.text != target:
+                spinner.text = target  # wählt den Helden (choose_placement)
+            else:
+                self.choose_placement('player_spinner', target)
         elif key == 'start':
             self.choose_item('start')
         elif key == 'erase':
@@ -205,7 +237,7 @@ class SimpleEditorMode:
         hint = self._simple_hint_label()
         hint.text = SIMPLE_HINTS[key]
         parts = getattr(self, '_tile_parts', {})
-        if key in ('walls', 'enemies'):
+        if key in ('walls', 'enemies', 'heroes'):
             return [self._tool_heading, hint, *parts.get(key, [])]
         return [self._tool_heading, hint]
 
@@ -223,9 +255,22 @@ class SimpleEditorMode:
 
     # ---- Karte --------------------------------------------------------------
     def _tile_down(self, x, y):
-        """Im Einfach-Modus bleibt der gewählte Gegner aktiv: jedes Antippen setzt einen weiteren."""
-        name = self._enemy_picked() if self.simple_on() else ''
+        """Im Einfach-Modus bleibt der gewählte Gegner aktiv: jedes Antippen setzt einen weiteren.
+        Nach einem Helden ist gleich der nächste ohne Platz dran."""
+        hero = self._hero_picked() if self.simple_on() else ''
+        name = '' if hero else (self._enemy_picked() if self.simple_on() else '')
         result = super()._tile_down(x, y)
+        heroes = self.ids.get('player_spinner') if hero and hasattr(self.ids, 'get') else None
+        if heroes is not None and not self._hero_picked():
+            placed = any(isinstance(t, dict) and t.get('object') == hero
+                         for t in (self.map_data.get('tiles') or {}).values())
+            following = self._unplaced_hero() if placed else ''
+            heroes.text = following or hero
+            if placed:
+                self.status = (f'{hero} steht. Jetzt {following} platzieren.' if following else
+                               f'{hero} steht. Alle Helden sind platziert; Held wählen und Feld antippen zum Umstellen.')
+            self._on_tool_changed()
+            return result
         spinner = self.ids.get('enemy_spinner') if name and hasattr(self.ids, 'get') else None
         if spinner is not None and not self._enemy_picked():
             spinner.text = name  # wählt den Gegner erneut (choose_placement)

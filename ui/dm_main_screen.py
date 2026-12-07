@@ -767,6 +767,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             from ui.game_hud import InitiativeChip
             bar = ids['initiative_bar']
             bar.clear_widgets()
+            self.unplaced_chips(bar)  # Helden ohne Platz, z. B. später beigetretene Mitspieler
             active_chip = None
             for roll, figure in gm.initiative_order:
                 chip = InitiativeChip(figure, roll, infos.get(figure), active=figure == current,
@@ -1723,6 +1724,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.game_manager.add_to_running_initiative(char)
             self.network_manager.send_message(addr, 'CHAR_DATA', char.to_dict())
             self.network_manager.send_message(addr, 'GAME_START', 'Du trittst der laufenden Sitzung bei.')
+            self.offer_placement(char.name)  # Mitspieler gleich zum Platzieren anbieten
             self.update_ui()
             self.broadcast_map_data()
             self.broadcast_game_state()

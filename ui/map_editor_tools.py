@@ -86,8 +86,11 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
     def _atlas_folder(self):
         return 'map_library' if self.purpose == 'library' else 'atlases'
 
-    def begin_edit(self, purpose, map_data=None):
-        """Explicit entry context: never inherit a previously edited campaign."""
+    def begin_edit(self, purpose, map_data=None, party=None):
+        """Explicit entry context: never inherit a previously edited campaign.
+
+        party: Gruppe eines vorbereiteten Spielabends ({'offline_players': [...], 'online_players': [...]}),
+        damit die Spielleitung auch die Mitspieler und nicht nur ihre eigenen Charaktere platzieren kann."""
         if purpose not in ('library', 'preparation', 'session'):
             raise ValueError('Unbekannter Editor-Einstieg.')
         if self._editing and self.atlas and not self._persist():
@@ -102,8 +105,13 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         self.purpose = purpose
         self.atlas = candidate
         self.preloaded_map_data = copy.deepcopy(map_data)
-        self._preparation_party = {key: copy.deepcopy((map_data or {}).get(key, []))
-                                   for key in ('offline_players', 'online_players')} if purpose == 'preparation' else {}
+        self._preparation_party = {}
+        if purpose == 'preparation':
+            for key in ('offline_players', 'online_players'):
+                heroes = [h for h in (map_data or {}).get(key, []) or [] if isinstance(h, dict)]
+                known = {h.get('name') for h in heroes}
+                heroes += [h for h in ((party or {}).get(key) or []) if isinstance(h, dict) and h.get('name') not in known]
+                self._preparation_party[key] = copy.deepcopy(heroes)
         self.app.edited_map_data = None
         self._undo.clear()
         self._redo.clear()
@@ -116,8 +124,7 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
     def populate_spinners(self):
         super().populate_spinners()
         if self.purpose != 'session':
-            names = [p['name'] for p in self._preparation_party.get('offline_players', [])
-                     if isinstance(p, dict) and isinstance(p.get('name'), str)]
+            names = self.party_names()  # eigene Charaktere und Mitspieler des Spielabends
             self.ids.player_spinner.values = ['None'] + sorted(set(names)) if self.purpose == 'preparation' else ['None']
         self.ids.player_spinner.text = 'None'
         self.ids.player_spinner.disabled = self.purpose == 'library'

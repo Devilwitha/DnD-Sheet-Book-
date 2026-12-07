@@ -148,9 +148,11 @@ class EditorPanel:
         shape = spin(SHAPES[SINGLE], list(SHAPES.values()), self.choose_tile_shape, 'tile_shape_spinner')
         tile_widgets = [hint, tile_type, shape, material]
         self._tile_parts = {'walls': [tile_type, shape], 'enemies': []}
-        for id_, title in (('player_spinner', 'Spieler (in einer Sitzung)'), ('enemy_spinner', 'Gegner platzieren'),
+        for id_, title in (('player_spinner', 'Held platzieren (Mitspieler und eigene)'), ('enemy_spinner', 'Gegner platzieren'),
                            ('furniture_spinner', 'Möbel platzieren (blockieren)')):
             tile_widgets += [head(title), spin('None', ['None'], lambda v, k=id_: self.choose_placement(k, v), id_)]
+            if id_ == 'player_spinner':
+                self._tile_parts['heroes'] = tile_widgets[-2:]
             if id_ == 'enemy_spinner':
                 tile_widgets.append(btn('Gegner suchen …', self.open_enemy_search))
                 self._tile_parts['enemies'] = tile_widgets[-2:]

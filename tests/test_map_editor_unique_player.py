@@ -29,7 +29,7 @@ def make_map_editor_with_players():
     screen.ids = Ids()
     return screen
 
-def test_player_can_only_be_placed_once():
+def test_player_stands_only_once_and_moves_when_placed_again():
     screen = make_map_editor_with_players()
     player_name = 'TestPlayer'
     # Mock instance and touch
@@ -56,14 +56,11 @@ def test_player_can_only_be_placed_once():
         screen.ids.player_spinner.text = player_name
         screen.on_tile_touch_down(0, 0, instance, touch)
         assert screen.map_data['tiles'][(0,0)]['object'] == player_name
-        # Try to place again at (1,1)
+        # Place again at (1,1): the hero moves there instead of standing twice
         screen.ids.player_spinner.text = player_name
-        # Should not overwrite or place again
         screen.on_tile_touch_down(1, 1, instance, touch)
-        # Player should still only be at (0,0)
         placed = [(r, c) for (r, c), v in screen.map_data['tiles'].items() if v['object'] == player_name]
-        assert placed == [(0,0)]
-        # Popup should have been called
-        assert called.get('popup') and called.get('opened')
+        assert placed == [(1, 1)]
+        assert not called  # no error popup any more
     finally:
         map_editor_mod.create_styled_popup = orig_popup

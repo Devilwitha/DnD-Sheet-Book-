@@ -146,6 +146,41 @@ class MapSetupMixin:
             bar.add_widget(Label(text='Noch keine Helden in der Sitzung.', color=theme.color('MUTED'),
                                  size_hint_x=None, width=dp(300), font_size='14sp'))
 
+    def unplaced_chips(self, bar):
+        """Im laufenden Spiel: Helden ohne Platz (z. B. später beigetretene Mitspieler) vorn in der Leiste."""
+        from kivy.metrics import dp
+        from kivy.uix.button import Button
+        from ui import theme
+        if not (self.game_manager.map_data or {}).get('tiles'):
+            return
+        for name in self.unplaced_heroes():
+            chip = Button(text=f'{name}\naufstellen', halign='center', font_size='13sp', size_hint_x=None,
+                          width=dp(128))
+            chip.background_color = (tuple(theme.ACCENT_FILL or (.25, .65, 1, 1)) if name == self.dm_selected_attacker
+                                     else theme.GOLD)
+            chip.bind(on_release=lambda _, name=name: self.pick_setup_hero(name))
+            bar.add_widget(chip)
+
+    def offer_placement(self, name):
+        """Mitspieler ist beigetreten: in der Aufstellung auf ein freies Startfeld, sonst gleich zum Platzieren wählen."""
+        gm = self.game_manager
+        if not (gm.map_data or {}).get('tiles') or gm.find_object_pos(name) is not None:
+            return False
+        if self.in_map_setup() and gm.place_party_on_starts() and gm.find_object_pos(name) is not None:
+            self._map_feedback = f'{name} ist beigetreten und steht auf einem Startfeld.'
+            return True
+        mode = getattr(self, 'action_mode', 'inspect')
+        if self.in_map_setup() and mode == 'place' and getattr(self, 'dm_selected_attacker', None) in self.unplaced_heroes():
+            self.log_message(f'{name} ist beigetreten und wartet auf einen Platz.')
+            return True  # die Spielleitung stellt gerade jemand anderen auf
+        if self.in_map_setup() or mode == 'inspect':
+            self.dm_selected_attacker = name
+            self.action_mode = 'place'
+            self._map_feedback = f'{name} ist beigetreten: Feld antippen, um {name} aufzustellen.'
+        if hasattr(self, '_feed_lines'):
+            self.feed(f'{name} ist beigetreten und steht noch nicht auf der Karte – oben „{name} aufstellen“.')
+        return True
+
     def pick_setup_hero(self, name):
         self.pick_figure(name)  # wählt aus (im Aufstellen: „Platzieren“) und zeigt die Figur
         self._map_feedback = f'Feld antippen, um {name} aufzustellen.'

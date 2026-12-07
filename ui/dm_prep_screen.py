@@ -116,7 +116,8 @@ class DMPrepScreen(Screen):
 
     def open_map_editor(self):
         map_editor_screen = self.manager.get_screen('map_editor')
-        if map_editor_screen.begin_edit('preparation', self.map_data):
+        party = {k: (getattr(self, 'plan_base', None) or {}).get(k, []) for k in ('offline_players', 'online_players')}
+        if map_editor_screen.begin_edit('preparation', self.map_data, party=party):
             self.app.change_screen('map_editor')
 
     def load_plan(self, pid):

@@ -1,3 +1,8 @@
+0.15.1-local.1 (07.12.2026)
+- Die Spielleitung kann jetzt auch die Mitspieler platzieren, nicht nur ihre eigenen Charaktere: Beim Vorbereiten eines Spielabends bietet der Karteneditor die Spieler des Abends mit an.
+- Neues Werkzeug "Helden" im einfachen Karteneditor: Held wählen, Feld antippen, danach ist gleich der nächste Held ohne Platz dran. Steht ein Held schon auf der Karte, zieht er beim erneuten Platzieren um, statt die Meldung "ist bereits auf der Karte" zu zeigen.
+- Tritt ein Mitspieler später bei (z. B. ins Probe-Abenteuer), erscheint oben ein Knopf "<Name> aufstellen" und ein Hinweis in den Ereignissen. Antippen, dann ein Feld wählen. Ist die Spielleitung gerade nicht beschäftigt, ist der neue Held gleich ausgewählt. Während der Aufstellung kommt er auf ein freies Startfeld.
+
 0.15.0-local.1 (07.12.2026)
 - Karteneditor einfacher: Auf Kampfkarten stehen nur noch die nötigen Werkzeuge: Räume, Wände & Türen, Gegenstände, Gegner, Startfelder, Entfernen und Verschieben. Pinsel, Ebenen, Atlas-Stufen und Maßstab liegen unter "Mehr Werkzeuge …"; "Einfache Ansicht" blendet sie wieder aus. Die Wahl bleibt gespeichert. Welt-, Regions- und Ortskarten zeigen weiter alle Werkzeuge.
 - Gegner setzen: Monster einmal suchen, dann setzt jedes Antippen einen weiteren Gegner.

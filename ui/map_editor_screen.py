@@ -163,19 +163,16 @@ class LegacyMapEditorScreen(Screen):
                                     if obj == base_name and highest_num == 0: highest_num = 1
                     tile_data['object'], tile_data['furniture'] = f"{base_name} #{highest_num + 1}", None
                 else: # Player
-                    # Prüfe, ob der Spieler schon irgendwo platziert ist
-                    already_placed = False
-                    for r in range(self.map_data['rows']):
-                        for c in range(self.map_data['cols']):
-                            if self.map_data['tiles'].get((r,c),{}).get('object') == object_to_place:
-                                already_placed = True
-                                break
-                        if already_placed:
-                            break
-                    if already_placed:
-                        create_styled_popup(title="Fehler", content=Label(text=f"{object_to_place} ist bereits auf der Karte!"), size_hint=(0.5, 0.3)).open()
+                    if tile_data.get('type') == 'Wall' or (tile_data.get('object') and tile_data['object'] != object_to_place):
+                        self.status = 'Helden brauchen ein freies Feld ohne Wand und ohne andere Figur.'
                         return
-                    tile_data['object'], tile_data['furniture'] = object_to_place, None
+                    # Steht der Held schon auf der Karte, zieht er auf das neue Feld um.
+                    for other in self.map_data['tiles'].values():
+                        if isinstance(other, dict) and other.get('object') == object_to_place:
+                            other['object'] = None
+                    tile_data['object'] = object_to_place
+                    if tile_data.get('furniture') and tile_data['furniture'].get('type') != 'start':
+                        tile_data['furniture'] = None
             elif furniture_to_place != "None":
                 from utils.map_templates import item_key
                 tile_data['object'], tile_data['furniture'] = None, {'type': item_key(furniture_to_place), 'is_mimic': self.ids.mimic_checkbox.active}
