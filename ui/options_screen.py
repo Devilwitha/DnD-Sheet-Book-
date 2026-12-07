@@ -38,17 +38,31 @@ class OptionsScreen(SystemActionsMixin, Screen):
         apply_background(self)
         apply_styles_to_widget(self)
         self.app_version = read_app_version() or '?'
-        self.hide_unavailable(device_features())
+        hidden = self.hide_unavailable(device_features())
         tile = self.ids.get('keyboard_tile')
-        if tile is not None and tile.parent is not None:
+        if tile is not None and 'keyboard_tile' not in hidden:
             self.load_keyboard_switch(tile.ids.switch)
 
     def hide_unavailable(self, features):
-        """Kacheln ohne Funktion auf diesem Gerät ganz entfernen (keine leeren Lücken)."""
+        """Kacheln ohne Funktion auf diesem Gerät ganz entfernen (keine leeren Lücken).
+
+        Kivys ids hält nur schwache Verweise. Eine entfernte Kachel hätte sonst niemanden mehr, der sie hält:
+        Die Speicherbereinigung räumt sie weg, und beim nächsten Öffnen wirft ids.<kachel> ReferenceError.
+        Darum bleiben entfernte Kacheln (das echte Widget, nicht der Verweis) in _hidden_tiles.
+        """
+        hidden = getattr(self, '_hidden_tiles', None)
+        if hidden is None:
+            hidden = self._hidden_tiles = {}
         for tile_id, feature in DEVICE_TILES.items():
+            if tile_id in hidden or features.get(feature):
+                continue
             tile = self.ids.get(tile_id)
-            if tile is not None and tile.parent is not None and not features.get(feature):
-                tile.parent.remove_widget(tile)
+            if tile is None or tile.parent is None:
+                continue
+            tile = getattr(tile, '__self__', tile)  # wie Widget.add_widget: echtes Widget statt Verweis
+            hidden[tile_id] = tile
+            tile.parent.remove_widget(tile)
+        return hidden
 
     def open_device_info(self):
         """Ausführliche Systeminfo (Desktop), sonst die einfache Geräteseite."""

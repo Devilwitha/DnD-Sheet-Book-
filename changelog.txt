@@ -1,3 +1,6 @@
+0.16.1-local.1 (07.12.2026)
+- Absturz behoben: Wer die Optionen verließ (z. B. zu "Änderungen") und wieder zurückging, konnte die App zum Absturz bringen ("weakly-referenced object no longer exists"). Betroffen waren Geräte, auf denen die Optionen Kacheln ausblenden, etwa Windows und Android.
+
 0.16.0-local.1 (07.12.2026)
 - Optionen auf einer Seite: Statt Untermenüs ("Design und Oberfläche", "System Einstellungen", "Info") stehen alle Einstellungen nach Themen geordnet direkt da: Aussehen und Bedienung, Daten, App und Gerät, Info und Hilfe. Die Bildschirmtastatur lässt sich direkt dort umschalten.
 - Was ein Gerät nicht kann, erscheint nicht mehr: Bildschirmtastatur nur ohne eigene Handy-Tastatur, Neustart der App nicht auf Android, WLAN und Gerät neu starten/ausschalten nur auf Linux-Geräten wie dem Raspberry Pi.

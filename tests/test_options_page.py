@@ -49,6 +49,35 @@ def test_options_hide_tiles_the_device_cannot_use():
     assert len(column.children) == 2
 
 
+class Tile:
+    """Kachel wie ein Kivy-Widget: __self__ liefert das echte Objekt hinter einem Verweis."""
+    parent = None
+
+    @property
+    def __self__(self):
+        return self
+
+
+def test_hidden_tiles_survive_garbage_collection_on_next_visit():
+    """Kivys ids hält nur schwache Verweise: Früher war eine entfernte Kachel beim zweiten Öffnen weg
+    (ReferenceError: weakly-referenced object no longer exists)."""
+    import gc
+    import weakref
+    screen = object.__new__(OptionsScreen)
+    column = Column()
+    tiles = {tile_id: column.add(Tile()) for tile_id in DEVICE_TILES}
+    screen.ids = Ids({tile_id: weakref.proxy(tile) for tile_id, tile in tiles.items()})
+    del tiles  # nur noch die Spalte hält die Kacheln, wie in der App
+    features = {'keyboard': True, 'update': True, 'restart_app': True,
+                'wifi': False, 'restart': False, 'shutdown': False}
+    hidden = screen.hide_unavailable(features)
+    gc.collect()
+    assert screen.hide_unavailable(features) is hidden  # zweites Öffnen: kein ReferenceError
+    assert sorted(hidden) == ['restart_tile', 'shutdown_tile', 'wifi_tile']
+    assert screen.ids.wifi_tile.parent is None
+    assert len(column.children) == 3
+
+
 def test_loading_the_keyboard_switch_does_not_save_or_show_a_hint():
     screen, _ = options_screen()
     screen.show_popup = MagicMock()
