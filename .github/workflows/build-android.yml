@@ -136,7 +136,14 @@ jobs:
           buildozer -v android clean 2>&1 | tee -a buildozer.log
 
           # 3. Den eigentlichen Build-Prozess starten (debug oder signiertes release).
-          buildozer -v android ${{ steps.signing.outputs.mode }} 2>&1 | tee -a buildozer.log
+          # Ein zweiter Versuch fängt kurze Aussetzer ab (Download "Network is unreachable", Gradle);
+          # python-for-android setzt dabei auf dem bereits Gebauten auf.
+          if ! buildozer -v android ${{ steps.signing.outputs.mode }} 2>&1 | tee -a buildozer.log; then
+            echo "::warning title=Android-Build::Erster Versuch fehlgeschlagen, zweiter Versuch in 30 Sekunden."
+            echo "===== ZWEITER VERSUCH =====" >> buildozer.log
+            sleep 30
+            buildozer -v android ${{ steps.signing.outputs.mode }} 2>&1 | tee -a buildozer.log
+          fi
 
       # Bei einem Fehler die letzten Fehlerzeilen als Annotationen ausgeben. Sie
       # stehen auf der Übersichtsseite des Laufs und sind auch ohne Admin-Rechte
@@ -156,6 +163,14 @@ jobs:
           pattern = re.compile(r'error|failed|traceback|exception|no such file|not found', re.I)
           for line in [l for l in lines if pattern.search(l)][-8:]:
               print('::error title=Buildozer-Fehler::' + esc(line.strip()[:1000]))
+          # Woher zuletzt geladen wurde (bei Netzwerkfehlern) und Gradles Begründung ("What went wrong").
+          downloads = [l.strip() for l in lines if re.search(r'downloading|download failed|urlopen', l, re.I)][-5:]
+          if downloads:
+              print('::error title=Letzte Downloads::' + esc('\n'.join(d[:300] for d in downloads)))
+          for i, line in enumerate(lines):
+              if 'What went wrong' in line:
+                  block = '\n'.join(l[:300] for l in lines[i:i + 15])
+                  print('::error title=Gradle-Fehler::' + esc(block))
           tail = '\n'.join(l[:300] for l in lines[-60:])
           print('::error title=Buildozer-Logende::' + esc(tail[-15000:]))
           PY
