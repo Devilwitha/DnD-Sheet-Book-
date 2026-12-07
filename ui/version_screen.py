@@ -3,8 +3,36 @@ from kivy.app import App
 from pathlib import Path
 from utils.helpers import apply_background, apply_styles_to_widget, resource_path
 
+
+def export_logs():
+    """Diagnose-ZIP erstellen; auf Android speichern lassen, sonst den Pfad kopieren."""
+    from utils.diagnostics import export_diagnostics, record_error
+    from kivy.utils import platform
+    try:
+        path = export_diagnostics()
+        if platform == 'android':
+            from utils.android_export import save_document
+            save_document(path, _export_done)
+        else:
+            from kivy.core.clipboard import Clipboard
+            Clipboard.copy(path)
+            _export_done('Diagnose-ZIP erstellt. Der Dateipfad wurde kopiert:\n' + path)
+    except Exception as error:
+        record_error('export_logs', error)
+        _export_done('Diagnose konnte nicht exportiert werden.')
+
+
+def _export_done(message):
+    from kivy.metrics import dp
+    from kivy.uix.label import Label
+    from utils.helpers import create_styled_popup
+    label = Label(text=message, halign='center', valign='middle', font_size='16sp')
+    label.bind(size=lambda w, s: setattr(w, 'text_size', (s[0] - dp(12), None)))
+    create_styled_popup('Diagnose', label, size_hint=(0.9, None), height=dp(260)).open()
+
+
 class VersionScreen(Screen):
-    """Screen to display version information."""
+    """Über die App: Version, Mitwirkende und Lizenzen."""
     def __init__(self, **kwargs):
         super(VersionScreen, self).__init__(**kwargs)
         self.app = App.get_running_app()
@@ -12,7 +40,12 @@ class VersionScreen(Screen):
     def on_pre_enter(self, *args):
         apply_background(self)
         apply_styles_to_widget(self)
-        self.ids.version_label.text = self.get_version_info()
+        info = self.get_version_info()
+        version, _, credits = info.partition('\n\n')
+        self.ids.version_label.text = version.strip()
+        credits_label = getattr(self.ids, 'credits_label', None)
+        if credits_label is not None:
+            credits_label.text = credits.strip()
 
     def get_version_info(self):
         """Read the release version and bundled project attribution."""
@@ -32,24 +65,4 @@ class VersionScreen(Screen):
         self.app.go_back_screen()
 
     def export_logs(self):
-        from utils.diagnostics import export_diagnostics, record_error
-        from utils.helpers import create_styled_popup
-        from kivy.uix.label import Label
-        from kivy.utils import platform
-        try:
-            path = export_diagnostics()
-            if platform == 'android':
-                from utils.android_export import save_document
-                save_document(path, self._export_done)
-            else:
-                from kivy.core.clipboard import Clipboard
-                Clipboard.copy(path)
-                self._export_done('Diagnose-ZIP erstellt. Der Dateipfad wurde kopiert:\n' + path)
-        except Exception as error:
-            record_error('export_logs', error)
-            self._export_done('Diagnose konnte nicht exportiert werden.')
-
-    def _export_done(self, message):
-        from utils.helpers import create_styled_popup
-        from kivy.uix.label import Label
-        create_styled_popup('Diagnose', Label(text=message), size_hint=(0.9, 0.65)).open()
+        export_logs()

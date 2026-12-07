@@ -232,7 +232,8 @@
     markup: True
     font_size: '19sp'
     size_hint_y: None
-    height: dp(78)
+    # Mindestens 78dp, bei langen (umbrechenden) Unterzeilen so hoch wie der Text.
+    height: max(dp(78), self.texture_size[1] + dp(28))
     halign: 'left'
     valign: 'middle'
     text_size: self.width - dp(52), None
@@ -250,6 +251,47 @@
     size_hint: None, None
     spacing: dp(12)
     height: self.minimum_height
+
+# Überschrift einer Gruppe von Kacheln (z. B. „Aussehen“ in den Optionen).
+<GroupHeading@Label>:
+    font_size: '15sp'
+    bold: True
+    color: theme.accent(1, theme.palette.revision)
+    size_hint_y: None
+    height: dp(34)
+    text_size: self.width - dp(8), self.height
+    halign: 'left'
+    valign: 'bottom'
+
+# Kachel mit Schalter rechts (Einstellung direkt umschalten, ohne Untermenü).
+<SwitchTile@ThemedCard>:
+    title: ''
+    subtitle: ''
+    active: switch.active
+    size_hint_y: None
+    height: max(dp(78), tile_label.texture_size[1] + dp(28))
+    padding: dp(24), dp(10), dp(12), dp(10)
+    Label:
+        id: tile_label
+        markup: True
+        font_size: '19sp'
+        text: theme.tile_text(root.title, root.subtitle, theme.palette.revision)
+        text_size: self.width, None
+        halign: 'left'
+        valign: 'middle'
+    Switch:
+        id: switch
+        size_hint_x: None
+        width: dp(84)
+
+# Textzeile für Infoseiten: links ausgerichtet, so hoch wie der Text.
+<InfoText@Label>:
+    font_size: '16sp'
+    size_hint_y: None
+    height: self.texture_size[1] + dp(8)
+    text_size: self.width, None
+    halign: 'left'
+    valign: 'top'
 
 # Ausweiskarte eines Charakters (ui/avatar.py): Sprite, Name, Volk, Klasse, Lebenspunkte.
 <CharacterIdCard>:

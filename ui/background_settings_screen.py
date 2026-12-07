@@ -12,24 +12,22 @@ from utils.helpers import (
     create_styled_popup
 )
 
-class BackgroundSettingsScreen(Screen):
-    """
-    Screen for managing background settings.
-    """
-    def __init__(self, **kwargs):
-        super(BackgroundSettingsScreen, self).__init__(**kwargs)
-        self.app = App.get_running_app()
+class BackgroundChoiceMixin:
+    """Hintergrundbilder an/aus und je Bereich wählen (Design-Seite und ältere Hintergrundseite)."""
 
-    def on_pre_enter(self, *args):
-        apply_background(self)
-        apply_styles_to_widget(self)
-        self.load_and_apply_settings()
-
-    def load_and_apply_settings(self):
-        settings = load_settings()
-        self.ids.background_switch.active = settings.get('background_enabled', True)
+    def load_background_switch(self):
+        switch = self.ids.get('background_switch')
+        if switch is None:
+            return
+        self._loading_background = True
+        try:
+            switch.active = bool(load_settings().get('background_enabled', True))
+        finally:
+            self._loading_background = False
 
     def on_background_toggle(self, value):
+        if getattr(self, '_loading_background', False) is True:
+            return
         settings = load_settings()
         settings['background_enabled'] = value
         save_settings(settings)
@@ -73,6 +71,21 @@ class BackgroundSettingsScreen(Screen):
     def show_popup(self, title, message):
         popup = create_styled_popup(title=title, content=Label(text=message), size_hint=(0.7, 0.5))
         popup.open()
+
+
+class BackgroundSettingsScreen(BackgroundChoiceMixin, Screen):
+    """Ältere Hintergrundseite; dieselben Einstellungen stehen jetzt auf der Design-Seite."""
+    def __init__(self, **kwargs):
+        super(BackgroundSettingsScreen, self).__init__(**kwargs)
+        self.app = App.get_running_app()
+
+    def on_pre_enter(self, *args):
+        apply_background(self)
+        apply_styles_to_widget(self)
+        self.load_and_apply_settings()
+
+    def load_and_apply_settings(self):
+        self.load_background_switch()
 
     def go_back(self):
         self.app.go_back_screen()

@@ -1,6 +1,8 @@
 #:import dp kivy.metrics.dp
 #:import theme ui.theme
 
+# Alle Einstellungen auf einer Seite, nach Themen gruppiert. Was nur auf manchen Geräten geht
+# (Bildschirmtastatur, Updates, WLAN, Neustart …), entfernt OptionsScreen.on_pre_enter.
 <OptionsScreen>:
     ScrollView:
         do_scroll_x: False
@@ -18,21 +20,72 @@
                 ScreenTitle:
                     text: 'Optionen'
 
+                GroupHeading:
+                    text: 'Aussehen und Bedienung'
+
                 MenuTile:
-                    text: theme.tile_text('Design und Oberfläche', 'Farbschema, Akzentfarbe, Rundung und Hintergründe', theme.palette.revision)
-                    on_press: root.go_to_screen('settings')
+                    text: theme.tile_text('Design und Hintergründe', 'Farbschema, Akzentfarbe, Rundung, Schrift und Hintergrundbilder', theme.palette.revision)
+                    on_press: root.go_to_screen('customization_settings')
+
+                SwitchTile:
+                    id: keyboard_tile
+                    title: 'Bildschirmtastatur'
+                    subtitle: 'Eingeblendete Tastatur für Touchscreens ohne echte Tastatur'
+                    on_active: root.toggle_keyboard(self.active)
+
+                GroupHeading:
+                    text: 'Daten'
 
                 MenuTile:
                     text: theme.tile_text('Daten übertragen', 'Charaktere, Kampagnen und Karten senden und empfangen – auch per QR-Code', theme.palette.revision)
                     on_press: root.go_to_screen('transfer')
 
-                MenuTile:
-                    text: theme.tile_text('System Einstellungen', 'Tastatur, Updates, Protokolle und Systeminfo', theme.palette.revision)
-                    on_press: root.go_to_screen('system')
+                GroupHeading:
+                    text: 'App und Gerät'
 
                 MenuTile:
-                    text: theme.tile_text('Info', 'Version, Änderungen und Mitwirkende', theme.palette.revision)
-                    on_press: root.go_to_screen('info_menu')
+                    id: update_tile
+                    text: theme.tile_text('Nach Updates suchen', 'Neueste Version laden und installieren', theme.palette.revision)
+                    on_press: root.update_app()
+
+                MenuTile:
+                    text: theme.tile_text('Änderungen', 'Was in den letzten Versionen neu ist', theme.palette.revision)
+                    on_press: root.go_to_screen('changelog')
+
+                MenuTile:
+                    id: restart_app_tile
+                    text: theme.tile_text('App neu starten', 'Beendet die App und öffnet sie wieder', theme.palette.revision)
+                    on_press: root.restart_app_popup()
+
+                MenuTile:
+                    id: wifi_tile
+                    text: theme.tile_text('WLAN', 'Verbindung prüfen und Netzwerk wählen', theme.palette.revision)
+                    on_press: root.open_wifi_settings()
+
+                MenuTile:
+                    id: restart_tile
+                    text: theme.tile_text('Gerät neu starten', 'Startet das ganze System neu', theme.palette.revision)
+                    on_press: root.restart_system()
+
+                MenuTile:
+                    id: shutdown_tile
+                    text: theme.tile_text('Gerät ausschalten', 'Fährt das System herunter', theme.palette.revision)
+                    on_press: root.shutdown_system()
+
+                GroupHeading:
+                    text: 'Info und Hilfe'
+
+                MenuTile:
+                    text: theme.tile_text('Über die App', 'Version ' + root.app_version + ' · Mitwirkende und Lizenzen', theme.palette.revision)
+                    on_press: root.go_to_screen('version')
+
+                MenuTile:
+                    text: theme.tile_text('Gerät und System', 'Modell, Betriebssystem, Auflösung und Speicher', theme.palette.revision)
+                    on_press: root.open_device_info()
+
+                MenuTile:
+                    text: theme.tile_text('Technische Logs exportieren', 'Diagnose-Datei für Fehlerberichte erstellen', theme.palette.revision)
+                    on_press: root.export_logs()
 
                 Button:
                     text: 'Zurück'

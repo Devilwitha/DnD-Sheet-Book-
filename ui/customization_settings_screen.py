@@ -9,12 +9,13 @@ from kivy.uix.popup import Popup
 from kivy.uix.screenmanager import Screen
 from kivy.uix.colorpicker import ColorPicker
 from ui import theme
+from ui.background_settings_screen import BackgroundChoiceMixin
 from utils.helpers import (
     load_settings, save_settings, apply_background, apply_styles_to_widget,
     create_styled_popup
 )
 
-class CustomizationSettingsScreen(Screen):
+class CustomizationSettingsScreen(BackgroundChoiceMixin, Screen):
     """
     Screen for managing UI customization settings.
     """
@@ -45,6 +46,7 @@ class CustomizationSettingsScreen(Screen):
         self.ids.popup_color_switch.active = settings.get('popup_color_enabled', False)
         self.ids.button_font_color_switch.active = settings.get('button_font_color_enabled', False)
         self.ids.button_bg_color_switch.active = settings.get('button_bg_color_enabled', False)
+        self.load_background_switch()
 
     # ---------- Design: Farbschema, Akzentfarbe, Rundung ----------
     def build_preset_buttons(self, active):

@@ -126,10 +126,10 @@ PARENT_MAP = {
     'dm_spiel': 'main',
     'character_menu': 'main', 'creator': 'character_menu', 'editor': 'character_menu',
     'sheet': 'character_menu', 'options': 'main', 'settings': 'options',
-    'background_settings': 'settings', 'customization_settings': 'settings',
-    'system': 'options', 'changelog': 'system', 'system_info': 'system',
-    'info_menu': 'main', 'model': 'info_menu', 'version': 'info_menu',
-    'level_up': 'sheet', 'transfer': 'main', 'player_lobby': 'dm_spiel',
+    'background_settings': 'options', 'customization_settings': 'options',
+    'system': 'options', 'changelog': 'options', 'system_info': 'options',
+    'info_menu': 'options', 'model': 'options', 'version': 'options',
+    'level_up': 'sheet', 'transfer': 'options', 'player_lobby': 'dm_spiel',
     'dm_lobby': 'dm_spiel', 'dm_prep': 'dm_spiel', 'dm_main': 'dm_spiel',
     'player_waiting': 'dm_spiel', 'map_editor': 'dm_spiel', 'player_map': 'player_sheet',
 }
@@ -398,6 +398,9 @@ class DnDApp(App):
             return True
         if self.sm.current == 'map_editor':
             self.sm.get_screen('map_editor').go_back()
+            return True
+        if self.sm.current == 'transfer':
+            self.sm.get_screen('transfer').go_back()
             return True
         self.go_back_screen()  # at main: consumed, app has explicit exit button
         return True

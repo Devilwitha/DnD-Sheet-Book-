@@ -188,6 +188,21 @@ def test_go_back_from_unmapped_non_root_screen_goes_to_main(app, main_module):
     assert app.sm.current == 'main'
 
 
+def test_settings_pages_lead_back_to_the_options(main_module):
+    for name in ('customization_settings', 'background_settings', 'changelog', 'version', 'model',
+                 'system_info', 'transfer'):
+        assert main_module.PARENT_MAP[name] == 'options'
+
+
+def test_back_key_in_transfer_first_leaves_the_inner_view(app):
+    app.sm._current = 'transfer'
+    transfer = MagicMock()
+    app.sm._screens['transfer'] = transfer
+    assert app._on_keyboard(None, 27) is True
+    transfer.go_back.assert_called_once()
+    assert app.sm.current == 'transfer'  # die Übertragung entscheidet selbst, ob sie verlassen wird
+
+
 def test_change_screen_ignores_unknown_or_current_screen(app):
     app.change_screen('does_not_exist')
     assert app.sm.current == 'main'

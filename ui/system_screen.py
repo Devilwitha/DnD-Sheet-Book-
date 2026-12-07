@@ -19,37 +19,23 @@ from utils.helpers import (
 from utils import wifi
 
 
-class SystemScreen(Screen):
-    """Screen for system-level actions like restart, shutdown, and updates."""
-    def __init__(self, **kwargs):
-        super(SystemScreen, self).__init__(**kwargs)
-        self.app = App.get_running_app()
+def device_features():
+    """Was auf diesem Gerät angeboten wird (sys.platform ist auch auf Android 'linux')."""
+    from kivy.utils import platform
+    from utils.app_update import update_kind
+    linux_desktop = platform == 'linux'
+    return {
+        'keyboard': platform not in ('android', 'ios'),
+        'update': update_kind() is not None,
+        'restart_app': platform != 'android',
+        'wifi': linux_desktop,
+        'restart': linux_desktop,
+        'shutdown': linux_desktop,
+    }
 
-    def on_pre_enter(self, *args):
-        apply_background(self)
-        apply_styles_to_widget(self)
-        settings = load_settings()
-        self.ids.keyboard_switch.active = settings.get('keyboard_enabled', sys.platform.startswith('linux'))
 
-        # sys.platform ist auch auf Android 'linux'; kivy.utils.platform unterscheidet.
-        from kivy.utils import platform
-        from utils.app_update import update_kind
-        is_linux_desktop = platform == 'linux'
-        visibility = {
-            'shutdown_button': is_linux_desktop,
-            'restart_button': is_linux_desktop,
-            'wifi_button': is_linux_desktop,
-            'update_button': update_kind() is not None,
-            'restart_app_button': platform != 'android',
-        }
-
-        for btn_id, visible in visibility.items():
-            button = self.ids.get(btn_id)
-            if button:
-                button.size_hint_y = None
-                button.height = 80 if visible else 0
-                button.opacity = 1 if visible else 0
-                button.disabled = not visible
+class SystemActionsMixin:
+    """Aktionen für Tastatur, Updates, Neustart, Herunterfahren und WLAN (Optionen und Systemseite)."""
 
     def go_to_screen(self, screen_name):
         self.app.change_screen(screen_name)
@@ -57,10 +43,20 @@ class SystemScreen(Screen):
     def go_back(self):
         self.app.go_back_screen()
 
+    def load_keyboard_switch(self, switch):
+        """Schalter auf den gespeicherten Wert setzen, ohne die Änderung erneut zu melden."""
+        self._loading_keyboard = True
+        try:
+            switch.active = bool(load_settings().get('keyboard_enabled', sys.platform.startswith('linux')))
+        finally:
+            self._loading_keyboard = False
+
     def open_wifi_settings(self):
         self.show_wifi_popup()
 
     def toggle_keyboard(self, value):
+        if getattr(self, '_loading_keyboard', False) is True:
+            return
         settings = load_settings()
         settings['keyboard_enabled'] = value
         save_settings(settings)
@@ -81,18 +77,32 @@ class SystemScreen(Screen):
 
         self.show_popup("Hinweis", "Die Änderung an der Bildschirmtastatur wurde angewendet (falls unterstützt).")
 
-    def shutdown_system(self):
-        content = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        content.add_widget(Label(text='Möchten Sie das System wirklich herunterfahren?'))
-        btn_layout = BoxLayout(spacing=10)
-        yes_btn = Button(text="Ja", on_press=self.do_shutdown, height=dp(80), font_size='20sp')
-        no_btn = Button(text="Nein", on_press=lambda x: self.confirmation_popup.dismiss(), height=dp(80), font_size='20sp')
-        btn_layout.add_widget(yes_btn)
+    @staticmethod
+    def _wrapped_label(text):
+        label = Label(text=text, halign='center', valign='middle', font_size='17sp')
+        label.bind(size=lambda w, s: setattr(w, 'text_size', (s[0] - dp(12), None)))
+        return label
+
+    def _confirm(self, title, question, on_yes, yes_text='Ja'):
+        """Rückfrage mit zwei gleich großen Knöpfen; Text bricht auf schmalen Bildschirmen um."""
+        content = BoxLayout(orientation='vertical', padding=dp(8), spacing=dp(12))
+        content.add_widget(self._wrapped_label(question))
+        btn_layout = BoxLayout(spacing=dp(10), size_hint_y=None, height=dp(52))
+        no_btn = Button(text="Abbrechen", font_size='17sp',
+                        on_press=lambda x: self.confirmation_popup.dismiss())
+        yes_btn = Button(text=yes_text, font_size='17sp', on_press=on_yes)
         btn_layout.add_widget(no_btn)
+        btn_layout.add_widget(yes_btn)
         content.add_widget(btn_layout)
         apply_styles_to_widget(content)
-        self.confirmation_popup = create_styled_popup(title="Herunterfahren bestätigen", content=content, size_hint=(0.6, 0.5))
+        self.confirmation_popup = create_styled_popup(title=title, content=content, size_hint=(0.9, None),
+                                                      height=dp(240))
         self.confirmation_popup.open()
+        return self.confirmation_popup
+
+    def shutdown_system(self):
+        return self._confirm("Gerät ausschalten", 'Das System wirklich herunterfahren?', self.do_shutdown,
+                             'Ausschalten')
 
     def do_shutdown(self, instance):
         self.confirmation_popup.dismiss()
@@ -107,7 +117,8 @@ class SystemScreen(Screen):
             self.show_popup("Fehler", f"Fehler beim Herunterfahren:\n{e}")
 
     def show_popup(self, title, message):
-        popup = create_styled_popup(title=title, content=Label(text=message), size_hint=(0.7, 0.5))
+        popup = create_styled_popup(title=title, content=self._wrapped_label(message), size_hint=(0.9, None),
+                                    height=dp(220))
         popup.open()
 
     def update_app(self):
@@ -118,34 +129,15 @@ class SystemScreen(Screen):
                                       "Bitte die neue Version von GitHub herunterladen.")
 
     def restart_app_popup(self):
-        content = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        content.add_widget(Label(text='Möchten Sie die Anwendung wirklich neustarten?'))
-        btn_layout = BoxLayout(spacing=10)
-        yes_btn = Button(text="Ja", on_press=self.do_restart, height=dp(80), font_size='20sp')
-        no_btn = Button(text="Nein", on_press=lambda x: self.confirmation_popup.dismiss(), height=dp(80), font_size='20sp')
-        btn_layout.add_widget(yes_btn)
-        btn_layout.add_widget(no_btn)
-        content.add_widget(btn_layout)
-        apply_styles_to_widget(content)
-        self.confirmation_popup = create_styled_popup(title="Neustart bestätigen", content=content, size_hint=(0.6, 0.5))
-        self.confirmation_popup.open()
+        return self._confirm("App neu starten", 'Die App wirklich neu starten?', self.do_restart, 'Neu starten')
 
     def do_restart(self, instance):
         self.confirmation_popup.dismiss()
         os.execv(sys.executable, ['python'] + sys.argv)
 
     def restart_system(self):
-        content = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        content.add_widget(Label(text='Möchten Sie das System wirklich neustarten?'))
-        btn_layout = BoxLayout(spacing=10)
-        yes_btn = Button(text="Ja", on_press=self.do_restart_system, height=dp(80), font_size='20sp')
-        no_btn = Button(text="Nein", on_press=lambda x: self.confirmation_popup.dismiss(), height=dp(80), font_size='20sp')
-        btn_layout.add_widget(yes_btn)
-        btn_layout.add_widget(no_btn)
-        content.add_widget(btn_layout)
-        apply_styles_to_widget(content)
-        self.confirmation_popup = create_styled_popup(title="Neustart bestätigen", content=content, size_hint=(0.6, 0.5))
-        self.confirmation_popup.open()
+        return self._confirm("Gerät neu starten", 'Das ganze System wirklich neu starten?', self.do_restart_system,
+                             'Neu starten')
 
     def do_restart_system(self, instance):
         self.confirmation_popup.dismiss()
@@ -271,3 +263,30 @@ class SystemScreen(Screen):
             return
         self.show_popup("Success", f"Successfully connected to {ssid}")
         self.refresh_wifi_status(None)
+
+
+class SystemScreen(SystemActionsMixin, Screen):
+    """Ältere Systemseite; die Optionen bieten dieselben Aktionen direkt an."""
+    def __init__(self, **kwargs):
+        super(SystemScreen, self).__init__(**kwargs)
+        self.app = App.get_running_app()
+
+    def on_pre_enter(self, *args):
+        apply_background(self)
+        apply_styles_to_widget(self)
+        self.load_keyboard_switch(self.ids.keyboard_switch)
+        features = device_features()
+        visibility = {
+            'shutdown_button': features['shutdown'],
+            'restart_button': features['restart'],
+            'wifi_button': features['wifi'],
+            'update_button': features['update'],
+            'restart_app_button': features['restart_app'],
+        }
+        for btn_id, visible in visibility.items():
+            button = self.ids.get(btn_id)
+            if button:
+                button.size_hint_y = None
+                button.height = dp(56) if visible else 0
+                button.opacity = 1 if visible else 0
+                button.disabled = not visible

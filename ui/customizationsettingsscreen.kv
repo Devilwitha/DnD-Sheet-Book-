@@ -6,11 +6,11 @@
     height: dp(48)
     spacing: dp(10)
 
+# Bricht auf schmalen Bildschirmen in zwei Zeilen um, statt den Text abzuschneiden.
 <SettingLabel@Label>:
-    text_size: self.size
+    text_size: self.width, None
     halign: 'left'
     valign: 'middle'
-    shorten: True
 
 <SectionLabel@Label>:
     font_size: '18sp'
@@ -28,7 +28,7 @@
         spacing: dp(12)
 
         ScreenTitle:
-            text: 'Design und Farben'
+            text: 'Design und Hintergründe'
 
         ScrollView:
             do_scroll_x: False
@@ -38,6 +38,8 @@
                 spacing: dp(14)
                 size_hint_y: None
                 height: self.minimum_height
+                # Auf breiten Bildschirmen eine mittige Spalte statt Zeilen über die ganze Breite.
+                padding: (self.width - min(self.width, dp(760))) / 2, 0
 
                 ThemedCard:
                     orientation: 'vertical'
@@ -76,7 +78,7 @@
                             id: accent_button
                             text: 'Farbe wählen'
                             size_hint_x: None
-                            width: dp(150)
+                            width: dp(128)
                             on_press: root.show_color_picker('ui_accent')
 
                     SettingRow:
@@ -95,6 +97,54 @@
                         size_hint_y: None
                         height: dp(44)
                         on_press: root.reset_design()
+
+                ThemedCard:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+
+                    SectionLabel:
+                        text: 'Hintergrundbilder'
+
+                    SettingRow:
+                        SettingLabel:
+                            text: 'Hintergrundbilder anzeigen'
+                        Switch:
+                            id: background_switch
+                            size_hint_x: None
+                            width: dp(72)
+                            on_active: root.on_background_toggle(self.active)
+
+                    Label:
+                        text: 'Eigenes Bild wählen für:'
+                        color: theme.color('MUTED', 1, theme.palette.revision)
+                        font_size: '14sp'
+                        size_hint_y: None
+                        height: dp(22)
+                        text_size: self.size
+                        halign: 'left'
+                        valign: 'middle'
+
+                    GridLayout:
+                        cols: 3 if root.width > dp(700) else 1
+                        spacing: dp(10)
+                        size_hint_y: None
+                        height: self.minimum_height
+                        Button:
+                            text: 'Menüs (allgemein)'
+                            size_hint_y: None
+                            height: dp(48)
+                            on_press: root.show_background_chooser('background_path')
+                        Button:
+                            text: 'Charaktererstellung'
+                            size_hint_y: None
+                            height: dp(48)
+                            on_press: root.show_background_chooser('cs_creator_background_path')
+                        Button:
+                            text: 'Charakterbogen'
+                            size_hint_y: None
+                            height: dp(48)
+                            on_press: root.show_background_chooser('cs_sheet_background_path')
 
                 ThemedCard:
                     orientation: 'vertical'
@@ -133,7 +183,7 @@
                         Button:
                             text: 'Farbe wählen'
                             size_hint_x: None
-                            width: dp(150)
+                            width: dp(128)
                             on_press: root.show_color_picker('font')
 
                     SettingRow:
@@ -147,7 +197,7 @@
                         Button:
                             text: 'Farbe wählen'
                             size_hint_x: None
-                            width: dp(150)
+                            width: dp(128)
                             on_press: root.show_color_picker('popup')
 
                     SettingRow:
@@ -161,7 +211,7 @@
                         Button:
                             text: 'Farbe wählen'
                             size_hint_x: None
-                            width: dp(150)
+                            width: dp(128)
                             on_press: root.show_color_picker('button_font')
 
                     SettingRow:
@@ -175,7 +225,7 @@
                         Button:
                             text: 'Farbe wählen'
                             size_hint_x: None
-                            width: dp(150)
+                            width: dp(128)
                             on_press: root.show_color_picker('button_bg')
 
         Button:

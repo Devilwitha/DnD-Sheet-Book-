@@ -22,6 +22,9 @@ class UnsendableEntry(Exception):
     """Ein ausgewählter Eintrag lässt sich nicht prüfen; args[0] ist seine Beschriftung."""
 
 
+IDLE_HINT = 'Beide Geräte müssen im selben WLAN sein.'
+
+
 class FileCheckBox(BoxLayout):
     text = StringProperty('')
     active = BooleanProperty(False)
@@ -37,7 +40,7 @@ class FileCheckBox(BoxLayout):
 
 class TransferScreen(Screen):
     """Screen for sending and receiving validated game files over the LAN."""
-    status_message = StringProperty('Wähle eine Aktion')
+    status_message = StringProperty(IDLE_HINT)
     files_for_transfer = ListProperty([])
     discovered_services = ListProperty([])
 
@@ -133,7 +136,7 @@ class TransferScreen(Screen):
         widget = self.ids.service_list
         widget.clear_widgets()
         for info in self.discovered_services:
-            btn = Button(text=info['name'], size_hint_y=None, height=dp(80), font_size='20sp')
+            btn = Button(text=info['name'], size_hint_y=None, height=dp(56), font_size='17sp')
             btn.bind(on_press=lambda x, info=info: self.connect_to_sender(info))
             widget.add_widget(btn)
         self.status_message = (f'{len(self.discovered_services)} Sender gefunden. Code eingeben und Sender antippen '
@@ -517,21 +520,28 @@ class TransferScreen(Screen):
             widget.add_widget(FileCheckBox(text=f, on_active=self.toggle_file_selection))
         self.ids.transfer_sm.current = 'send'
 
-    def go_to_receive_view(self, bundle=False):
-        """Empfangen nimmt jede Art an; bundle=True erklärt nur den Weg für Kampagnen und Karten."""
+    def go_to_receive_view(self):
+        """Ein Empfangen für alles: Jede Datei trägt ihre Art und landet im passenden Ordner."""
         self.ids.transfer_sm.current = 'receive'
         self.start_service_browser()
-        if bundle:
-            self.status_message = ('Auf dem anderen Gerät „Kampagnen & Karten senden“ wählen und senden, '
-                                   'dann hier „QR-Code scannen“ tippen oder den Code eingeben.')
-        elif self.browser is not None:
+        if self.browser is not None:
             self.status_message = 'Suche nach Sendern...'
+
+    def go_back(self):
+        """Zurück-Knopf und Zurück-Taste: aus einer Ansicht erst zur Auswahl, dort aus der Übertragung hinaus."""
+        sm = self.ids.get('transfer_sm')
+        if sm is not None and sm.current != 'main':
+            self.back_to_main_transfer()
+            return True
+        from kivy.app import App
+        app = App.get_running_app()
+        return bool(app and app.go_back_screen())
 
     def back_to_main_transfer(self):
         self._stop_transfer()
         self.stop_service_browser()
         self.ids.transfer_sm.current = 'main'
-        self.status_message = 'Wähle eine Aktion'
+        self.status_message = IDLE_HINT
 
 
 class ServiceListener:

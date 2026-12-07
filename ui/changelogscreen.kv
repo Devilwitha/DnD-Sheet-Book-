@@ -1,29 +1,38 @@
+#:import dp kivy.metrics.dp
+
 <ChangelogScreen>:
     BoxLayout:
         orientation: 'vertical'
-        padding: 10
-        spacing: 10
+        padding: dp(16)
+        spacing: dp(12)
 
-        Label:
-            text: "Changelog"
-            font_size: '30sp'
-            size_hint_y: None
-            height: 80
+        ScreenTitle:
+            text: 'Änderungen'
 
         ScrollView:
             do_scroll_x: False
-            # Viele kleine Labels statt eines riesigen: siehe changelog_screen.CHUNK_LINES
-            BoxLayout:
-                id: changelog_box
-                orientation: 'vertical'
+            bar_width: dp(4)
+            AnchorLayout:
+                anchor_x: 'center'
+                anchor_y: 'top'
                 size_hint_y: None
-                height: self.minimum_height
-                padding: dp(10), dp(10)
-                spacing: 0
+                height: changelog_card.height
+                ThemedCard:
+                    id: changelog_card
+                    size_hint: None, None
+                    width: min(root.width - dp(32), dp(760))
+                    height: changelog_box.height + self.padding[1] + self.padding[3]
+                    # Viele kleine Labels statt eines riesigen: siehe changelog_screen.CHUNK_LINES
+                    BoxLayout:
+                        id: changelog_box
+                        orientation: 'vertical'
+                        size_hint_y: None
+                        height: self.minimum_height
+                        spacing: 0
 
         Button:
-            text: "Zurück"
+            text: 'Zurück'
             on_press: root.go_back()
+            font_size: '17sp'
             size_hint_y: None
-            height: 80
-            font_size: '20sp'
+            height: dp(52)

@@ -1,210 +1,216 @@
+#:import dp kivy.metrics.dp
+#:import theme ui.theme
+
+# Ansichten: main (Auswahl), select_data_type, send, receive. Der Knopf „Zurück“ unten führt aus einer
+# Ansicht erst zur Auswahl und dort aus der Übertragung hinaus (TransferScreen.go_back).
 <TransferScreen>:
     BoxLayout:
         orientation: 'vertical'
-        padding: 10
-        spacing: 10
+        padding: dp(16)
+        spacing: dp(10)
 
-        Label:
-            text: 'Datenübertragung'
-            font_size: '30sp'
-            size_hint_y: None
-            height: 80
+        ScreenTitle:
+            text: 'Daten übertragen'
 
         Label:
             id: status_label
             text: root.status_message
-            font_size: '18sp'
+            font_size: '15sp'
+            color: theme.color('MUTED', 1, theme.palette.revision)
             size_hint_y: None
-            height: max(40, self.texture_size[1] + 6)
-            text_size: self.width, None
+            height: max(dp(24), self.texture_size[1] + dp(6))
+            text_size: min(self.width, dp(560)), None
+            halign: 'center'
 
         ScreenManager:
             id: transfer_sm
+
             Screen:
                 name: 'main'
-                BoxLayout:
-                    orientation: 'vertical'
-                    spacing: 10
-                    Button:
-                        text: 'Senden'
-                        on_press: transfer_sm.current = 'select_data_type'
+                ScrollView:
+                    do_scroll_x: False
+                    bar_width: dp(4)
+                    AnchorLayout:
+                        anchor_x: 'center'
+                        anchor_y: 'top'
                         size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
-                    Button:
-                        text: 'Empfangen'
-                        on_press: root.go_to_receive_view()
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
-                    Button:
-                        text: 'Kampagnen & Karten senden'
-                        on_press: root.go_to_send_view_with_type('bundle')
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
-                    Button:
-                        text: 'Kampagnen & Karten empfangen'
-                        on_press: root.go_to_receive_view(bundle=True)
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
-                    Label:
-                        text: 'Mehrere oder alle Kampagnen und Karten der Kartenbibliothek auf einmal. Verbinden per QR-Code oder Code.'
-                        font_size: '15sp'
-                        size_hint_y: None
-                        height: 50
-                        text_size: self.width, None
-                        halign: 'center'
-                    BoxLayout:
-                        size_hint_y: 1
-                    Button:
-                        text: 'Zurück zu den Optionen'
-                        on_press: app.change_screen('options')
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
+                        height: main_column.height + dp(4)
+                        MenuColumn:
+                            id: main_column
+                            width: min(root.width - dp(32), dp(560))
+
+                            GroupHeading:
+                                text: 'Senden'
+                            MenuTile:
+                                text: theme.tile_text('Charaktere, Karten, Gegner oder Sitzungen', 'Einzelne Dateien auswählen', theme.palette.revision)
+                                on_press: transfer_sm.current = 'select_data_type'
+                            MenuTile:
+                                text: theme.tile_text('Kampagnen & Kartenbibliothek', 'Mehrere oder alle auf einmal', theme.palette.revision)
+                                on_press: root.go_to_send_view_with_type('bundle')
+
+                            GroupHeading:
+                                text: 'Empfangen'
+                            MenuTile:
+                                text: theme.tile_text('Empfangen', 'Nimmt alles an und legt es am richtigen Ort ab', theme.palette.revision)
+                                on_press: root.go_to_receive_view()
 
             Screen:
                 name: 'select_data_type'
-                BoxLayout:
-                    orientation: 'vertical'
-                    spacing: 10
-                    padding: 10
-                    Label:
-                        text: 'Wähle den Datentyp zum Senden'
-                        font_size: '24sp'
+                ScrollView:
+                    do_scroll_x: False
+                    bar_width: dp(4)
+                    AnchorLayout:
+                        anchor_x: 'center'
+                        anchor_y: 'top'
                         size_hint_y: None
-                        height: 60
-                    GridLayout:
-                        cols: 1
-                        spacing: 10
-                        Button:
-                            text: 'Charaktere (.char)'
-                            on_press: root.go_to_send_view_with_type('characters')
-                        Button:
-                            text: 'Karten (.json)'
-                            on_press: root.go_to_send_view_with_type('maps')
-                        Button:
-                            text: 'Gegnerlisten (.enemies)'
-                            on_press: root.go_to_send_view_with_type('enemies')
-                        Button:
-                            text: 'Sitzungen (.json)'
-                            on_press: root.go_to_send_view_with_type('sessions')
-                        Button:
-                            text: 'Kampagnen & Kartenbibliothek'
-                            on_press: root.go_to_send_view_with_type('bundle')
-                    BoxLayout:
-                        size_hint_y: 0.1
-                    Button:
-                        text: 'Zurück'
-                        on_press: root.back_to_main_transfer()
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
+                        height: type_column.height + dp(4)
+                        MenuColumn:
+                            id: type_column
+                            width: min(root.width - dp(32), dp(560))
+
+                            GroupHeading:
+                                text: 'Was möchtest du senden?'
+                            MenuTile:
+                                text: theme.tile_text('Charaktere', 'Charakterbögen (.char)', theme.palette.revision)
+                                on_press: root.go_to_send_view_with_type('characters')
+                            MenuTile:
+                                text: theme.tile_text('Karten', 'Einzelne Karten (.json)', theme.palette.revision)
+                                on_press: root.go_to_send_view_with_type('maps')
+                            MenuTile:
+                                text: theme.tile_text('Gegnerlisten', 'Vorbereitete Gegner (.enemies)', theme.palette.revision)
+                                on_press: root.go_to_send_view_with_type('enemies')
+                            MenuTile:
+                                text: theme.tile_text('Sitzungen', 'Gespeicherte Spielstände (.json)', theme.palette.revision)
+                                on_press: root.go_to_send_view_with_type('sessions')
 
             Screen:
                 name: 'send'
-                BoxLayout:
-                    orientation: 'vertical'
-                    spacing: 10
-                    Label:
-                        id: code_label
-                        text: ''
-                        font_size: '30sp'
-                        size_hint_y: None
-                        height: 50
-                    Image:
-                        id: qr_image
-                        fit_mode: 'contain'
-                        size_hint_y: None
-                        height: 0
-                        opacity: 0
-                    ScrollView:
-                        GridLayout:
-                            id: file_list
-                            cols: 1
+                AnchorLayout:
+                    anchor_x: 'center'
+                    BoxLayout:
+                        orientation: 'vertical'
+                        size_hint_x: None
+                        width: min(root.width - dp(32), dp(640))
+                        spacing: dp(8)
+                        Label:
+                            id: code_label
+                            text: ''
+                            font_size: '24sp'
+                            bold: True
+                            color: theme.accent(1, theme.palette.revision)
                             size_hint_y: None
-                            height: self.minimum_height
-                            spacing: 5
-                            padding: 5
-                    Button:
-                        text: 'Alle auswählen'
-                        on_press: root.select_all()
-                        size_hint_y: None
-                        height: 60
-                        font_size: '18sp'
-                    Button:
-                        text: 'Ausgewählte Dateien Senden'
-                        on_press: root.send_files()
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
-                    Button:
-                        text: 'Zurück'
-                        on_press: root.back_to_main_transfer()
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
+                            height: self.texture_size[1] + dp(4) if self.text else 0
+                        Image:
+                            id: qr_image
+                            fit_mode: 'contain'
+                            size_hint_y: None
+                            height: 0
+                            opacity: 0
+                        ThemedCard:
+                            padding: dp(6)
+                            ScrollView:
+                                do_scroll_x: False
+                                bar_width: dp(4)
+                                GridLayout:
+                                    id: file_list
+                                    cols: 1
+                                    size_hint_y: None
+                                    height: self.minimum_height
+                                    spacing: dp(2)
+                        BoxLayout:
+                            size_hint_y: None
+                            height: dp(52)
+                            spacing: dp(10)
+                            Button:
+                                text: 'Alle auswählen'
+                                font_size: '17sp'
+                                on_press: root.select_all()
+                            AccentButton:
+                                text: 'Senden'
+                                font_size: '17sp'
+                                on_press: root.send_files()
 
             Screen:
                 name: 'receive'
-                BoxLayout:
-                    orientation: 'vertical'
-                    spacing: 10
-                    Button:
-                        text: 'QR-Code scannen'
-                        on_press: root.scan_qr()
+                ScrollView:
+                    do_scroll_x: False
+                    bar_width: dp(4)
+                    AnchorLayout:
+                        anchor_x: 'center'
+                        anchor_y: 'top'
                         size_hint_y: None
-                        height: 70
-                        font_size: '20sp'
-                    TextInput:
-                        id: code_input
-                        hint_text: '16-stelliger Code vom Sender'
-                        write_tab: False
-                        multiline: False
-                        write_tab: False
-                        on_text: self.text = self.text[:19]
-                        size_hint_y: None
-                        height: 60
-                        font_size: '22sp'
-                    TextInput:
-                        id: host_input
-                        hint_text: 'Manuell: host:port (optional)'
-                        multiline: False
-                        write_tab: False
-                        size_hint_y: None
-                        height: 60
-                        font_size: '20sp'
-                    Button:
-                        text: 'Verbinden'
-                        on_press: root.connect_manual()
-                        size_hint_y: None
-                        height: 70
-                        font_size: '20sp'
-                    ScrollView:
-                        GridLayout:
-                            id: service_list
-                            cols: 1
-                            size_hint_y: None
-                            height: self.minimum_height
-                            spacing: 5
-                            padding: 5
-                    Button:
-                        text: 'Zurück'
-                        on_press: root.back_to_main_transfer()
-                        size_hint_y: None
-                        height: 80
-                        font_size: '20sp'
+                        height: receive_column.height + dp(4)
+                        MenuColumn:
+                            id: receive_column
+                            width: min(root.width - dp(32), dp(560))
+                            spacing: dp(10)
+
+                            SubtitleLabel:
+                                text: 'Nimmt alles an – Charaktere, Karten, Gegnerlisten, Sitzungen, Kampagnen und die Kartenbibliothek – und legt es am richtigen Ort ab.'
+                            AccentButton:
+                                text: 'QR-Code scannen'
+                                on_press: root.scan_qr()
+                                font_size: '18sp'
+                                size_hint_y: None
+                                height: dp(56)
+                            SubtitleLabel:
+                                text: 'oder den Code vom Sender eintippen:'
+                            TextInput:
+                                id: code_input
+                                hint_text: '16-stelliger Code'
+                                multiline: False
+                                write_tab: False
+                                on_text: self.text = self.text[:19]
+                                font_size: '20sp'
+                                padding: dp(12), dp(10)
+                                size_hint_y: None
+                                height: max(dp(52), self.minimum_height)
+                            TextInput:
+                                id: host_input
+                                hint_text: 'Adresse host:port (nur falls nötig)'
+                                multiline: False
+                                write_tab: False
+                                font_size: '17sp'
+                                padding: dp(12), dp(10)
+                                size_hint_y: None
+                                height: max(dp(48), self.minimum_height)
+                            Button:
+                                text: 'Verbinden'
+                                on_press: root.connect_manual()
+                                font_size: '17sp'
+                                size_hint_y: None
+                                height: dp(52)
+                            GroupHeading:
+                                text: 'Gefundene Sender'
+                            GridLayout:
+                                id: service_list
+                                cols: 1
+                                size_hint_y: None
+                                height: self.minimum_height
+                                spacing: dp(8)
+
+        Button:
+            text: 'Zurück'
+            on_press: root.go_back()
+            font_size: '17sp'
+            size_hint_y: None
+            height: dp(52)
 
 <FileCheckBox>:
     active: checkbox.active
     size_hint_y: None
-    height: 48
+    height: dp(48)
+    spacing: dp(6)
     CheckBox:
         id: checkbox
         size_hint_x: None
-        width: 48
+        width: dp(48)
         on_active: root.on_checkbox_active(self, self.active)
     Label:
         text: root.text
+        font_size: '16sp'
+        text_size: self.size
+        halign: 'left'
+        valign: 'middle'
+        shorten: True
+        shorten_from: 'center'
