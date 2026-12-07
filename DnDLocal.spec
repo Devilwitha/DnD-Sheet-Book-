@@ -8,7 +8,7 @@ for directory, suffixes in [('ui', {'.kv'}), ('utils/data/json_data', {'.json'})
             datas.append((str(p), str(p.parent.relative_to(root))))
 datas += [(str(root / name), str(Path(name).parent)) for name in ['version.txt', 'CREDITS.txt', 'changelog.txt', 'utils/data/dnd.db']]
 a = Analysis([str(root / 'main.py')], pathex=[str(root)], binaries=[], datas=datas,
-             hiddenimports=['ui.custom_widgets', 'kivy.uix.tabbedpanel', 'kivy.uix.spinner', 'kivy.uix.filechooser', 'kivy.uix.modalview'],
+             hiddenimports=['ui.custom_widgets', 'kivy.uix.tabbedpanel', 'kivy.uix.spinner', 'kivy.uix.filechooser', 'kivy.uix.modalview', 'win32timezone'],
              excludes=['pytest','tkinter','matplotlib','IPython'], noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='DnDLocal', debug=False,

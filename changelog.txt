@@ -1,3 +1,6 @@
+0.13.1-local.1 (07.12.2026)
+- Windows: "Hintergrund" in der DM-Lobby und in den Einstellungen stürzt nicht mehr ab. Der Windows-Version fehlte ein Baustein der Dateiauswahl (win32timezone).
+
 0.13.0-local.1 (07.12.2026)
 - Sichtlinien: Wände und geschlossene Türen verdecken die Sicht. Spieler sehen nur, was ihre Helden gemeinsam sehen: Unerkundetes bleibt schwarz, schon Gesehenes außerhalb der Sicht wird abgedunkelt. Im Probe-Abenteuer ist zu Beginn nur Raum 1 zu sehen.
 - Türen öffnen sich, wenn eine Figur hindurchgeht, oder mit "Benutzen" (dort lassen sie sich auch wieder schließen). Offene Türen sind auf der Karte zu erkennen.

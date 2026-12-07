@@ -13,6 +13,14 @@ if __name__ == '__main__' and sys.argv[1:] == ['--configure-lan']:
 if sys.platform == 'win32' and getattr(sys, 'frozen', False):
     os.environ['KIVY_NO_CONSOLELOG'] = '1'
 
+# Kivy's FileChooser asks pywin32 whether a file is hidden; pywin32 then loads win32timezone lazily, which
+# PyInstaller cannot see. The explicit import makes the Windows build bundle it (otherwise: crash on browse).
+if sys.platform == 'win32':
+    try:
+        import win32timezone  # noqa: F401
+    except ImportError:
+        pass
+
 from utils.paths import resource_path, user_data_dir
 
 # Kivy home must be set before ANY kivy import.
