@@ -1,3 +1,11 @@
+0.15.0-local.1 (07.12.2026)
+- Karteneditor einfacher: Auf Kampfkarten stehen nur noch die nötigen Werkzeuge: Räume, Wände & Türen, Gegenstände, Gegner, Startfelder, Entfernen und Verschieben. Pinsel, Ebenen, Atlas-Stufen und Maßstab liegen unter "Mehr Werkzeuge …"; "Einfache Ansicht" blendet sie wieder aus. Die Wahl bleibt gespeichert. Welt-, Regions- und Ortskarten zeigen weiter alle Werkzeuge.
+- Gegner setzen: Monster einmal suchen, dann setzt jedes Antippen einen weiteren Gegner.
+- "Entfernen" nimmt neben Gegenständen und Startfeldern auch Gegner von der Karte. Helden bleiben stehen.
+- Die Werkzeugliste lässt sich scrollen und überdeckt die Stufenleiste nicht mehr.
+- Aufstellung vor dem Spiel: Nach dem Laden einer Karte (gespeicherte Karte, neue Karte aus dem Editor oder vorbereiteter Spielabend) stellt die Spielleitung zuerst die mitspielenden Helden auf. Helden mit Startfeld stehen schon dort, die übrigen wählt die App der Reihe nach aus: Feld antippen genügt. Oben zeigen Knöpfe, wer schon steht.
+- Die Spieler sehen die Karte erst nach "Karte freigeben". Bis dahin steht bei ihnen "Die Spielleitung stellt gerade die Helden auf"; Aktionen sind gesperrt. Was die Helden beim Umstellen "gesehen" hätten, zählt nicht. Fehlt noch ein Held, fragt die App vor dem Freigeben nach. "Initiative würfeln" gibt die Karte ebenfalls frei.
+
 0.14.2-local.1 (07.12.2026)
 - Charaktere mit Zaubern ließen sich nicht übertragen ("Ungültige oder beschädigte Daten"). Behoben, ebenso für Sitzungen und Kampagnen mit Zauberwirkern. Geprüft mit allen 108 Klassen-Volk-Kombinationen samt Zaubern, Gegenständen und Aussehen.
 - Charaktere im alten Format werden beim Senden automatisch umgewandelt; die Originaldatei bleibt unverändert.

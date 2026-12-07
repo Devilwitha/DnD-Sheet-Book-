@@ -21,6 +21,7 @@ from ui.map_cartography import CartographyTools
 from ui.map_editor_gamecheck import GameCheckTools
 from ui.map_editor_placement import PlacementTools
 from ui.map_editor_materials import MaterialTools
+from ui.map_editor_simple import SimpleEditorMode
 from utils.map_scale import KEY as SCALE_KEY, scale_title, suggested_scale, grid_for_level
 from utils.map_document import Atlas, LEVELS, LEVEL_LABELS, LAYER_NAMES, color_tuple, new_map, read_atlas
 from utils.formats import decode_map, encode_map, validate_primitive
@@ -29,7 +30,7 @@ from utils.storage import atomic_write_json, read_json, safe_save_path
 from utils.data_manager import ENEMY_DATA
 
 
-class MapEditorTools(EditorPanel, GameCheckTools, PlacementTools, MaterialTools, AssetAndRegionTools,
+class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementTools, MaterialTools, AssetAndRegionTools,
                      CartographyTools, DrawingTools):
     asset_id = StringProperty('BAU-003')
     asset_name = StringProperty('Weide')
@@ -131,6 +132,8 @@ class MapEditorTools(EditorPanel, GameCheckTools, PlacementTools, MaterialTools,
 
     def choose_tool_title(self, title):
         from ui.map_editor_panel import TOOLS
+        if self.choose_simple_title(title):
+            return
         key = next((key for key, label in TOOLS if label == title), None)
         if key and key != self.tool:
             if key == 'asset':
@@ -145,6 +148,7 @@ class MapEditorTools(EditorPanel, GameCheckTools, PlacementTools, MaterialTools,
     def on_pre_enter(self, *args):
         self._editing = True
         self._build_controls()
+        self.load_simple_preference()
         if self.preloaded_map_data:
             try:
                 self.load_existing_map(self.preloaded_map_data)
@@ -242,6 +246,7 @@ class MapEditorTools(EditorPanel, GameCheckTools, PlacementTools, MaterialTools,
             self.sync_look_button()
         if hasattr(self, 'sync_region_controls'):
             self.sync_region_controls()
+        self.sync_simple_mode()
 
     def _activate(self, reset_view=True):
         from utils.map_region_context import refresh_region

@@ -32,6 +32,7 @@ class PlayerMapScreen(Screen):
         self.figures = {}
         self.initiative = []
         self.round_number = 0
+        self.map_setup = False  # Spielleitung stellt die Helden auf; Karte noch verborgen
 
     def on_pre_enter(self, *args):
         apply_background(self)
@@ -54,6 +55,7 @@ class PlayerMapScreen(Screen):
         self.figures = {}
         self.initiative = []
         self.round_number = 0
+        self.map_setup = False
         self.update_ui()
 
     def my_position(self):
@@ -185,7 +187,11 @@ class PlayerMapScreen(Screen):
         pos = game_state.get('current_turn_pos')
         self.current_turn_pos = tuple(pos) if pos is not None else None
         was_my_turn = getattr(self, 'is_my_turn', False)
-        self.is_my_turn = bool(self.current_turn_name and self.app.character and
+        was_setup = getattr(self, 'map_setup', False)
+        self.map_setup = game_state.get('map_setup') is True
+        if was_setup and not self.map_setup and not self._pending:
+            self._feedback = ''  # Hinweis „stellt gerade auf“ gilt nicht mehr
+        self.is_my_turn = bool(self.current_turn_name and self.app.character and not self.map_setup and
                                self.current_turn_name == self.app.character.name)
         if not self.is_my_turn:
             self.action_mode = 'inspect'
@@ -215,7 +221,8 @@ class PlayerMapScreen(Screen):
         ids['my_figure_card'].show(name, self.figures.get(name) or ({'side': 'player'} if name else None),
                                    self.turn_action_state, active=self.is_my_turn)
         if 'round_label' in ids:
-            ids['round_label'].text = (f'Runde\n[size=24sp]{self.round_number or 1}[/size]' if self.current_turn_name
+            ids['round_label'].text = ('Auf-\nstellung' if getattr(self, 'map_setup', False) else
+                                       f'Runde\n[size=24sp]{self.round_number or 1}[/size]' if self.current_turn_name
                                        else 'Vor dem\nKampf')
         if 'initiative_bar' in ids:
             from ui.game_hud import InitiativeChip
@@ -238,7 +245,9 @@ class PlayerMapScreen(Screen):
         if 'turn_status_label' not in self.ids:
             return
         pos = self.my_position()
-        if not self.map_data:
+        if getattr(self, 'map_setup', False):
+            status = 'Die Spielleitung stellt gerade die Helden auf. Die Karte erscheint, sobald sie freigegeben wird.'
+        elif not self.map_data:
             status = 'Die Spielleitung muss zuerst eine Karte laden.'
         elif not self.current_turn_name:
             status = 'Kampf noch nicht gestartet: Die Spielleitung würfelt Initiative.'

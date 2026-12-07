@@ -78,6 +78,8 @@ def load_settings():
         'ui_accent_enabled': False,
         'custom_ui_accent_color': [0.545, 0.486, 1, 1],
         'ui_corner_radius': 12,
+        # Karteneditor: auf Kampfkarten nur die wichtigsten Werkzeuge zeigen
+        'editor_simple': True,
     }
     if not os.path.exists(SETTINGS_FILE):
         return defaults

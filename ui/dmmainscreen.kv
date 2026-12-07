@@ -53,12 +53,14 @@
                             width: max(self.minimum_width, dp(10))
                             spacing: dp(6)
                     Button:
-                        text: 'Initiative\nwürfeln'
+                        id: setup_release_button
+                        text: 'Karte\nfreigeben' if root.map_setup else 'Initiative\nwürfeln'
                         halign: 'center'
                         font_size: '14sp'
                         size_hint_x: None
                         width: dp(112)
-                        on_release: root.roll_initiative_for_all()
+                        background_color: (theme.SUCCESS if root.map_setup else (1, 1, 1, 1))
+                        on_release: root.release_map() if root.map_setup else root.roll_initiative_for_all()
 
                 BoxLayout:
                     orientation: 'horizontal' if root.width > root.height * 1.15 else 'vertical'

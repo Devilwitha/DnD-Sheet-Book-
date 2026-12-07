@@ -147,15 +147,18 @@ class EditorPanel:
         from utils.map_shapes import SHAPES, SINGLE
         shape = spin(SHAPES[SINGLE], list(SHAPES.values()), self.choose_tile_shape, 'tile_shape_spinner')
         tile_widgets = [hint, tile_type, shape, material]
+        self._tile_parts = {'walls': [tile_type, shape], 'enemies': []}
         for id_, title in (('player_spinner', 'Spieler (in einer Sitzung)'), ('enemy_spinner', 'Gegner platzieren'),
                            ('furniture_spinner', 'Möbel platzieren (blockieren)')):
             tile_widgets += [head(title), spin('None', ['None'], lambda v, k=id_: self.choose_placement(k, v), id_)]
             if id_ == 'enemy_spinner':
                 tile_widgets.append(btn('Gegner suchen …', self.open_enemy_search))
+                self._tile_parts['enemies'] = tile_widgets[-2:]
         check = CheckBox(size_hint_x=None, width=ROW_H)
         self.ids.mimic_checkbox = check
         tile_widgets.append(row(check, Factory.AtlasLabel(text='Möbel ist ein Mimic (nur DM)')))
         tile_widgets.append(btn('Gegnerliste laden', self.load_enemy_list_popup))
+        self._tile_parts['enemies'].append(tile_widgets[-1])
 
         asset_picker = btn('Bild wählen: ' + self.asset_name, self.open_asset_browser)
         self._bind_if('asset_name', lambda _, v: setattr(asset_picker, 'text', 'Bild wählen: ' + v))
@@ -237,10 +240,13 @@ class EditorPanel:
         self._bind_if('tool', self._on_tool_changed)
         self._on_tool_changed()
 
+    def current_tool_title(self):
+        return TOOL_TITLES.get(self.tool, 'Karteneinstellungen')
+
     def _on_tool_changed(self, *_):
         for key, b in self._tool_buttons.items():
             b.fill_color = (.08, .48, .43, 1) if self.tool == key else (.19, .25, .29, 1)
-        self.tool_title = TOOL_TITLES.get(self.tool, 'Karteneinstellungen')
+        self.tool_title = self.current_tool_title()
         self._tool_heading.text = self.tool_title
         self._refresh_inspector()
 
@@ -264,6 +270,8 @@ class EditorPanel:
                 if not self.region_feedback:
                     hidden = [*hidden, self._border_feedback]
             wanted = [w for w in wanted if w not in hidden]
+        if hasattr(self, 'filter_inspector'):
+            wanted = self.filter_inspector(wanted)
         if wanted == self._shown and len(panel.children) == len(wanted):
             return
         panel.clear_widgets()

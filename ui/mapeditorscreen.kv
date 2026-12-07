@@ -94,21 +94,28 @@
             AtlasButton:
                 text: 'Atlas'
                 size_hint_x: None
-                width: dp(60)
+                width: 0 if root.simple_active else dp(60)
+                text_size: max(1, self.width - dp(12)), self.height
+                opacity: 0 if root.simple_active else 1
+                disabled: root.simple_active
                 on_release: root.show_hierarchy()
             AtlasButton:
                 text: 'Karte …'
                 size_hint_x: None
                 width: dp(72)
                 on_release: root.show_settings()
-        BoxLayout:
+        EditorResponsiveBox:
             id: level_bar
             size_hint_y: None
-            height: dp(44)
+            height: 0 if root.simple_active else dp(44)
+            opacity: 0 if root.simple_active else 1
+            disabled: root.simple_active
             spacing: dp(4)
         AtlasButton:
             text: root.scale_title + ' · Maßstab ändern'
-            height: dp(28)
+            height: 0 if root.simple_active else dp(28)
+            opacity: 0 if root.simple_active else 1
+            disabled: root.simple_active
             font_size: '12sp'
             on_release: root.edit_scale()
         EditorResponsiveBox:
@@ -120,7 +127,7 @@
             AtlasSpinner:
                 id: mobile_tool
                 text: root.tool_title
-                values: ['Auswahl', 'Assets', 'Hand', 'Pinsel', 'Landfläche', 'Linie', 'Rechteck', 'Ellipse', 'Radierer', 'Text', 'Skizzen', 'Regionen', 'Ortpunkt', 'Spielfelder', 'Gegenstände', 'Vorlagen']
+                values: root.tool_labels
                 on_text: root.choose_tool_title(self.text)
             AtlasButton:
                 text: 'Optionen schließen' if root.inspector_open else 'Optionen'
@@ -136,19 +143,29 @@
                 spacing: dp(8)
                 AtlasLabel:
                     text: 'WERKZEUGE'
-                GridLayout:
-                    id: tool_row
-                    cols: 2
-                    size_hint_y: None
-                    height: self.minimum_height
-                    row_default_height: dp(44)
-                    row_force_default: True
-                    spacing: dp(6)
+                ScrollView:
+                    do_scroll_x: False
+                    bar_width: dp(3)
+                    GridLayout:
+                        id: tool_row
+                        cols: 2
+                        size_hint_y: None
+                        height: self.minimum_height
+                        row_default_height: dp(44)
+                        row_force_default: True
+                        spacing: dp(6)
+                AtlasButton:
+                    id: mode_toggle
+                    text: 'Mehr Werkzeuge …' if root.simple_active else 'Einfache Ansicht'
+                    height: dp(44) if root.simple_available else 0
+                    opacity: 1 if root.simple_available else 0
+                    disabled: not root.simple_available
+                    fill_color: .13, .3, .42, 1
+                    on_release: root.set_simple_mode(not root.simple_active)
                 AtlasLabel:
                     text: 'Mausrad vor: näher\nMittlere Taste: verschieben'
-                    height: dp(60)
+                    height: dp(44)
                     font_size: '12sp'
-                Widget:
             BoxLayout:
                 orientation: 'horizontal' if root.width >= dp(760) else 'vertical'
                 spacing: dp(8)

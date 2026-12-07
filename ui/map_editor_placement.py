@@ -82,6 +82,8 @@ class PlacementTools:
 
     def choose_item(self, kind):
         self.item_kind_key = kind
+        if hasattr(self, 'remember_item'):
+            self.remember_item(kind)
         for key, button in getattr(self, '_prop_buttons', {}).items():
             button.set_selected(key == kind)
         self._sync_mimic_button()
@@ -90,7 +92,7 @@ class PlacementTools:
             if self.tool != 'items':  # nur auf Kampfkarten (Innenräume) erlaubt; Hinweis steht in der Statuszeile
                 return
         if kind == ERASE:
-            self.status = 'Entfernen: Felder antippen oder überziehen, um Gegenstände zu entfernen.'
+            self.status = 'Entfernen: Felder antippen oder überziehen, um Gegenstände und Gegner zu entfernen.'
         else:
             self.status = f'{item_label(kind)}: Felder antippen oder darüber ziehen.'
 
@@ -155,10 +157,15 @@ class PlacementTools:
             return False
         kind = self.item_kind_key
         if kind == ERASE:
-            if not tile.get('furniture'):
-                return False
-            tile['furniture'] = None
-            return True
+            if tile.get('furniture'):
+                tile['furniture'] = None
+                return True
+            figure = tile.get('object')
+            party = self.party_names() if hasattr(self, 'party_names') else []
+            if figure and figure not in party:  # Gegner entfernen, Helden bleiben stehen
+                tile['object'] = None
+                return True
+            return False
         if tile.get('type') == 'Wall':
             self.status = 'Auf einer Wand kann nichts stehen.'
             return False

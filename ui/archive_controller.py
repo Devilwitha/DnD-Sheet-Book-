@@ -172,3 +172,4 @@ class ArchiveController:
         self.ids.log_output.text = ''
         self.dm_selected_attacker = None
         self.action_mode = 'inspect'
+        self.map_setup = False

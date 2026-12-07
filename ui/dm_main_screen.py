@@ -29,9 +29,10 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.gridlayout import GridLayout
 from ui.archive_controller import ArchiveController
 from ui.character_authority import CharacterAuthority
+from ui.dm_map_setup import MapSetupMixin, SETUP_ACTIONS, SETUP_WAIT
 from ui.character_approval import ask_dm, character_summary
 
-class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
+class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen):
     def add_offline_player_popup(self):
         # Popup für neuen Offline-Spieler mit AC, Angriffsbonus, Übungsbonus, Schaden
         content = BoxLayout(orientation='vertical', spacing=10, padding=10)
@@ -177,9 +178,12 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                 self.register_map_figures()
                 self.drop_removed_enemies(before)
                 self.place_party_on_starts()
+                if getattr(self, '_setup_after_edit', False):
+                    self.begin_map_setup()  # neue oder andere Karte: erst aufstellen, dann freigeben
             except Exception as e:
                 self.log_message(f'Karte konnte nicht geladen werden: {e}')
             self.app.edited_map_data = None
+            self._setup_after_edit = False
             self.log_message('Zuletzt bearbeitete Karte geladen.')
             self.update_map_widget()
             self.broadcast_map_data()
@@ -260,6 +264,9 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         if session.get('type') == 'prepared':
             log += f"Notizen: {session.get('notes', '')}\n"
         self.ids.log_output.text = log
+        if session.get('type') == 'prepared':
+            self.place_party_on_starts()
+            self.begin_map_setup()
 
     def check_for_updates(self, dt):
         for _ in range(64):
@@ -455,8 +462,10 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
     def party_known(self):
         """(sichtbare Felder, Namen der Figuren, die die Spieler gerade sehen): Helden immer, andere nur in Sicht."""
         gm = self.game_manager
-        visible = gm.party_visible()
         names = {c.name for c in gm.all_characters()}
+        if self.in_map_setup():
+            return set(), names  # Aufstellung: Die Spieler sehen noch nichts von der Karte
+        visible = gm.party_visible()
         for pos, tile in ((gm.map_data or {}).get('tiles') or {}).items():
             if pos in visible and isinstance(tile, dict) and tile.get('object'):
                 names.add(tile['object'])
@@ -749,8 +758,12 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         if 'hp_buttons' in ids:
             ids['hp_buttons'].disabled = gm.get_character_or_enemy_by_name(name) is None if name else True
         if 'round_label' in ids:
-            ids['round_label'].text = (f'Runde\n[size=24sp]{gm.round_number}[/size]' if current else 'Vor dem\nKampf')
-        if 'initiative_bar' in ids:
+            ids['round_label'].text = ('Auf-\nstellung' if self.in_map_setup() else
+                                       f'Runde\n[size=24sp]{gm.round_number}[/size]' if current else 'Vor dem\nKampf')
+        if 'initiative_bar' in ids and self.in_map_setup():
+            ids['initiative_bar'].clear_widgets()
+            self.setup_initiative_chips(ids['initiative_bar'])
+        elif 'initiative_bar' in ids:
             from ui.game_hud import InitiativeChip
             bar = ids['initiative_bar']
             bar.clear_widgets()
@@ -781,6 +794,8 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             print(f"LOG: {message}")
 
     def roll_initiative_for_all(self):
+        if self.in_map_setup():
+            return self.release_map(after=self.roll_initiative_for_all)
         self.sync_online_players()
         if self.place_party_on_starts():
             self.broadcast_map_data()
@@ -826,6 +841,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             'turn_action_state': dict(current_turn_info['state']),
             'round': getattr(self.game_manager, 'round_number', 0),
             'figures': {n: i for n, i in self.figure_infos(public=True).items() if n in known},
+            'map_setup': bool(self.in_map_setup()),
         }
         self.network_manager.broadcast_message("GAME_STATE_UPDATE", state)
         with self.network_manager.lock:
@@ -902,6 +918,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             self.game_manager.enemies = enemies
         self.register_map_figures()
         self.place_party_on_starts()
+        self.begin_map_setup()
         self.log_message(f"Map '{filename}' geladen.")
         self.update_ui()
         self.broadcast_map_data()
@@ -912,6 +929,9 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
     def broadcast_map_data(self):
         md = self.game_manager.map_data
         if not md:
+            return
+        if self.in_map_setup():
+            self.network_manager.broadcast_message('MAP_DATA', encode_map(self.setup_player_map()))
             return
         visible, known = self.party_known()
         explored = self.game_manager.explored() | visible
@@ -1005,7 +1025,10 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         self.ids.dm_end_turn_button.disabled = not current
         rules = self._rules_actor(name)
         state = gm.turn_action_state or {}
-        if current:
+        if self.in_map_setup():
+            self.ids.dm_map_status.text = ('Aufstellung: Helden auf die Karte setzen. Die Spieler sehen die Karte '
+                                           'erst nach „Karte freigeben“.')
+        elif current:
             mode_text = 'Regeln aktiv' if getattr(self, 'rules_mode', False) else 'freie DM-Steuerung'
             self.ids.dm_map_status.text = (f"Runde {getattr(gm, 'round_number', 0) or 1} · Am Zug: {current}"
                                            f" · {mode_text}")
@@ -1069,7 +1092,9 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             return
         self.dm_selected_attacker = name
         on_map = self.game_manager.find_object_pos(name) is not None
-        if getattr(self, 'rules_mode', False) and on_map:
+        if self.in_map_setup():
+            self.action_mode = 'place'  # Aufstellung: umstellen ohne Weg, Türen oder Fallen
+        elif getattr(self, 'rules_mode', False) and on_map:
             # Im Regelmodus bewegt Antippen nur die Figur am Zug; andere werden angesehen.
             self.action_mode = 'move' if self._rules_actor(name) else 'inspect'
         else:
@@ -1112,6 +1137,8 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             self.map_feedback(message)
             if success:
                 self.action_mode = 'inspect'
+                if self.in_map_setup():
+                    self.setup_placed(name)
                 self.broadcast_map_data()
                 self.broadcast_game_state()
                 self.update_ui()
@@ -1474,6 +1501,8 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                 self.network_manager.send_message(player_addr, "TRIGGER_MESSAGE", {'message': message})
 
     def _editor_callback(self, instance, map_data=None):
+        # Neue oder andere Karte: nach dem Editor erst aufstellen. „Aktuelle Karte bearbeiten“ nicht.
+        self._setup_after_edit = map_data is not None and map_data is not self.game_manager.map_data
         gm = getattr(self.app, 'game_manager', None)
         if gm is not None:
             gm.offline_players = list(getattr(self.game_manager, 'offline_players', []))
@@ -1753,6 +1782,9 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                             cache.popitem(last=False)
                     return raw_send(address, kind, result)
 
+        if self.in_map_setup() and msg_type in SETUP_ACTIONS:
+            send(source, 'ERROR', SETUP_WAIT)
+            return
         if msg_type == 'MOVE_OBJECT':
             name = payload.get('name')
             if name is not None and name != actor:
