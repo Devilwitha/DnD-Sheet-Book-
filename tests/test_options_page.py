@@ -117,7 +117,10 @@ def test_transfer_back_returns_to_choice_before_leaving():
 
     screen = transfer_screen('main')
     app = SimpleNamespace(go_back_screen=MagicMock(return_value=True))
-    with patch('kivy.app.App.get_running_app', return_value=app):
+    # Dieselbe App-Klasse wie in go_back holen: patch('kivy.app.App…') löst den Pfad unter Python 3.10
+    # über das Attribut des (gemockten) Pakets kivy auf und träfe ein anderes Objekt.
+    from kivy.app import App
+    with patch.object(App, 'get_running_app', return_value=app):
         assert screen.go_back() is True
     app.go_back_screen.assert_called_once()
     screen.back_to_main_transfer.assert_not_called()
