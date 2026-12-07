@@ -78,6 +78,42 @@ class CampaignStore(SessionArchive):
                 raise ValueError('Kampagne nicht gefunden.')
             db.execute('INSERT OR REPLACE INTO campaign_worlds VALUES(?,?)', (cid, atlas_id))
 
+    def import_campaigns(self, items):
+        """Empfangene Kampagnen [(daten, atlas_id)] in einer Transaktion anlegen.
+
+        Belegte Namen bekommen „(2)“, „(3)“ … angehängt; vorhandene Kampagnen bleiben unverändert.
+        """
+        import re
+        result = []
+        with self.connect() as db:
+            taken = {row[0] for row in db.execute('SELECT name FROM campaigns')}
+            for data, atlas_id in items:
+                base = text(data['name'].strip(), 200)
+                if not base:
+                    raise ValueError('Bitte einen Kampagnennamen eingeben.')
+                name, number = base, 2
+                while name in taken:
+                    suffix = f' ({number})'
+                    name = base[:200 - len(suffix)] + suffix
+                    number += 1
+                taken.add(name)
+                cid = str(uuid.uuid4())
+                db.execute('INSERT INTO campaigns VALUES(?,?,?,?)',
+                           (cid, name, text(data.get('description') or ''), now()))
+                for plan in data['plans']:
+                    title = text(plan['title'].strip(), 200)
+                    if not title:
+                        raise ValueError('Bitte einen Namen für den Spielabend eingeben.')
+                    db.execute('INSERT INTO preparations VALUES(?,?,?,?,?,?,?,NULL)',
+                               (str(uuid.uuid4()), cid, title, text(plan['scheduled'], 80),
+                                self._payload(decode_session(plan['data'])), now(), None))
+                if atlas_id is not None:
+                    if not re.fullmatch('[a-f0-9]{32}', str(atlas_id)):
+                        raise ValueError('Ungültige Atlas-ID.')
+                    db.execute('INSERT INTO campaign_worlds VALUES(?,?)', (cid, atlas_id))
+                result.append((cid, name))
+        return result
+
     def campaign_list(self):
         with self.connect() as db:
             return [dict(r) for r in db.execute('SELECT * FROM campaigns ORDER BY name COLLATE NOCASE')]

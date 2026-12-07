@@ -174,8 +174,8 @@ class T(unittest.TestCase):
 
         def s2(a):
             m = self.manifest(1)
-            m['files'] = m['files'] * 17
-            m['count'] = 17
+            m['files'] = m['files'] * (ft.MAX_FILES + 1)
+            m['count'] = ft.MAX_FILES + 1
             ft.send_frame(a, m)
         self.assertIsInstance(self.raw(s2), ft.ProtocolError)
 

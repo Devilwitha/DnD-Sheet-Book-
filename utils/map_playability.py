@@ -98,7 +98,7 @@ def check_map(map_data, level='interior', known_enemy=None, party=()):
     origins = starts + list(heroes.values())
     if not origins:
         issues.append(_issue(HINT, 'Keine Startfelder: Die Helden müssen in der Sitzung von Hand platziert werden. '
-                                   'Startfelder gibt es unter „Gegenstände“ → „Wege & Gefahren“.'))
+                                   'Startfelder gibt es unter „Gegenstände“ im Bereich „Wege & Gefahren“.'))
     else:
         if party and len(starts) + len(heroes) < len(party):
             issues.append(_issue(WARNING, f'{len(starts)} Startfelder für {len(party)} Helden: '

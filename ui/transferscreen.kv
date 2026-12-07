@@ -37,6 +37,19 @@
                         size_hint_y: None
                         height: 80
                         font_size: '20sp'
+                    Button:
+                        text: 'Kampagnen & Karten senden'
+                        on_press: root.go_to_send_view_with_type('bundle')
+                        size_hint_y: None
+                        height: 80
+                        font_size: '20sp'
+                    Label:
+                        text: 'Mehrere oder alle Kampagnen und Karten der Kartenbibliothek auf einmal. Verbinden per QR-Code oder Code.'
+                        font_size: '15sp'
+                        size_hint_y: None
+                        height: 50
+                        text_size: self.width, None
+                        halign: 'center'
                     BoxLayout:
                         size_hint_y: 1
                     Button:
@@ -72,6 +85,9 @@
                         Button:
                             text: 'Sitzungen (.json)'
                             on_press: root.go_to_send_view_with_type('sessions')
+                        Button:
+                            text: 'Kampagnen & Kartenbibliothek'
+                            on_press: root.go_to_send_view_with_type('bundle')
                     BoxLayout:
                         size_hint_y: 0.1
                     Button:
@@ -92,6 +108,12 @@
                         font_size: '30sp'
                         size_hint_y: None
                         height: 50
+                    Image:
+                        id: qr_image
+                        fit_mode: 'contain'
+                        size_hint_y: None
+                        height: 0
+                        opacity: 0
                     ScrollView:
                         GridLayout:
                             id: file_list
@@ -100,6 +122,12 @@
                             height: self.minimum_height
                             spacing: 5
                             padding: 5
+                    Button:
+                        text: 'Alle auswählen'
+                        on_press: root.select_all()
+                        size_hint_y: None
+                        height: 60
+                        font_size: '18sp'
                     Button:
                         text: 'Ausgewählte Dateien Senden'
                         on_press: root.send_files()
@@ -118,6 +146,12 @@
                 BoxLayout:
                     orientation: 'vertical'
                     spacing: 10
+                    Button:
+                        text: 'QR-Code scannen'
+                        on_press: root.scan_qr()
+                        size_hint_y: None
+                        height: 70
+                        font_size: '20sp'
                     TextInput:
                         id: code_input
                         hint_text: '16-stelliger Code vom Sender'

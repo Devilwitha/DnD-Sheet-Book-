@@ -12,16 +12,18 @@ from pathlib import Path
 from utils import pairing
 
 MAX_FRAME = 256 * 1024
-MAX_FILE = 8 * 1024 * 1024
-MAX_FILES = 16
-MAX_TOTAL = 32 * 1024 * 1024
+# Ein Atlas der Kartenbibliothek darf lokal bis 16 MiB groß sein; „Alles auf einmal“ braucht mehr Dateien.
+MAX_FILE = 16 * 1024 * 1024
+MAX_FILES = 64
+MAX_TOTAL = 64 * 1024 * 1024
 CHUNK = 48 * 1024
 IDLE_TIMEOUT = 30.0
 MAX_ATTEMPTS = 5
 DEFAULT_PORT = 65432
 MAX_DIM = 8192
 MAX_PIXELS = 16 * 1024 * 1024
-KINDS = {'characters': '.char', 'maps': '.json', 'enemies': '.enemies', 'sessions': '.json'}
+KINDS = {'characters': '.char', 'maps': '.json', 'enemies': '.enemies', 'sessions': '.json',
+         'atlases': '.json', 'campaigns': '.json'}
 _SOF = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
 _PNG = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
@@ -54,6 +56,10 @@ class TransferCancelled(TransferError):
     pass
 
 
+class ConnectFailed(TransferClosed):
+    """Keine der Adressen war erreichbar; es wurde nichts übertragen."""
+
+
 class Payload:
     def __init__(self, kind, data):
         self.kind = kind
@@ -65,6 +71,9 @@ def friendly_message(exc):
         return 'Falscher Code oder nicht authentifizierte Gegenstelle. Bitte den 16-stelligen Code prüfen.'
     if isinstance(exc, TransferTimeout):
         return 'Zeitüberschreitung: Die Gegenstelle antwortet nicht mehr.'
+    if isinstance(exc, ConnectFailed):
+        return ('Sender nicht erreichbar. Beide Geräte im selben WLAN? Läuft „Senden“ noch '
+                'auf dem anderen Gerät? Nichts wurde gespeichert.')
     if isinstance(exc, TransferClosed):
         return 'Verbindung wurde unterbrochen. Nichts wurde gespeichert.'
     if isinstance(exc, TransferCancelled):
@@ -72,7 +81,8 @@ def friendly_message(exc):
     if isinstance(exc, PayloadError):
         return 'Ungültige oder beschädigte Daten. Nichts wurde gespeichert.'
     if isinstance(exc, ProtocolError):
-        return 'Ungültige Antwort der Gegenstelle. Nichts wurde gespeichert.'
+        return ('Ungültige Antwort der Gegenstelle. Nichts wurde gespeichert. '
+                'Beide Geräte sollten dieselbe App-Version nutzen.')
     if isinstance(exc, OSError):
         return 'Netzwerk- oder Dateifehler.'
     return 'Übertragung fehlgeschlagen.'
@@ -344,10 +354,13 @@ def publish_batch(items, folder_for, storage=None):
     return created
 
 
-def receive_and_store(sock, code, folder_for, stop=None, storage=None):
+def receive_and_store(sock, code, folder_for, stop=None, storage=None, publish=None):
+    """publish(payloads) speichert die fertig geprüften Daten; Standard: neue Dateien je Art."""
     st = storage or _storage()
     try:
-        paths = publish_batch(receive_payloads(sock, code, stop, st), folder_for, st)
+        payloads = receive_payloads(sock, code, stop, st)
+        _check(stop)
+        paths = publish(payloads) if publish else publish_batch(payloads, folder_for, st)
     except TransferCancelled:
         raise
     except (TransferError, OSError) as e:
@@ -396,14 +409,34 @@ def serve_once(payloads, code, stop=None, port=DEFAULT_PORT, on_ready=None, acce
         srv.close()
 
 
-def connect_and_receive(host, port, code, folder_for, stop=None, storage=None):
+def connect_and_receive(host, port, code, folder_for, stop=None, storage=None, publish=None, timeout=10):
     try:
-        sock = socket.create_connection((host, port), timeout=10)
+        sock = socket.create_connection((host, port), timeout=timeout)
     except OSError as e:
-        raise TransferClosed('connect failed') from e
+        raise ConnectFailed('connect failed') from e
     pairing.enable_keepalive(sock)
     with sock:
-        return receive_and_store(sock, code, folder_for, stop, storage)
+        return receive_and_store(sock, code, folder_for, stop, storage, publish)
+
+
+def connect_any(hosts, port, code, folder_for, stop=None, storage=None, publish=None, on_try=None):
+    """Probiert die Adressen aus dem QR-Code der Reihe nach, bis eine Verbindung zustande kommt."""
+    hosts = list(hosts)
+    if not hosts:
+        raise ConnectFailed('no host')
+    timeout = 10 if len(hosts) == 1 else 4
+    for host in hosts:
+        _check(stop)
+        if on_try:
+            on_try(host)
+        try:
+            sock = socket.create_connection((host, port), timeout=timeout)
+        except OSError:
+            continue
+        pairing.enable_keepalive(sock)
+        with sock:
+            return receive_and_store(sock, code, folder_for, stop, storage, publish)
+    raise ConnectFailed('connect failed')
 
 
 def _jpeg_size(data):

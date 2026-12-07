@@ -1,3 +1,9 @@
+0.14.0-local.1 (07.12.2026)
+- SaveData übertragen: Der Sender zeigt einen QR-Code. Auf dem anderen Gerät "Empfangen" und dann "QR-Code scannen" wählen, schon verbindet sich die App. Sie probiert dabei alle WLAN-/LAN-Adressen des Senders durch. Code und Adresse von Hand eingeben geht weiterhin.
+- Neuer Knopf "Kampagnen & Karten senden": Kampagnen und Karten der Kartenbibliothek lassen sich einzeln, mehrere oder mit "Alle auswählen" alle auf einmal übertragen. Eine Kampagne bringt ihre Beschreibung, die vorbereiteten Spielabende und ihre Weltkarte samt Unterkarten mit; das Protokoll gespielter Abende bleibt auf dem Gerät.
+- Empfangenes überschreibt nichts: Karten kommen als eigene Kopie in die Kartenbibliothek, und eine Kampagne mit schon vorhandenem Namen heißt z. B. "Schattenwald (2)".
+- Bis zu 64 Einträge pro Übertragung. Beide Geräte brauchen dafür diese App-Version.
+
 0.13.1-local.1 (07.12.2026)
 - Windows: "Hintergrund" in der DM-Lobby und in den Einstellungen stürzt nicht mehr ab. Der Windows-Version fehlte ein Baustein der Dateiauswahl (win32timezone).
 

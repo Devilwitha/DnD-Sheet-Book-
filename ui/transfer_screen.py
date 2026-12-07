@@ -11,7 +11,7 @@ from kivy.uix.button import Button
 from kivy.uix.screenmanager import Screen
 
 from core import file_transfer as ft
-from utils import storage
+from utils import storage, transfer_bundle
 from utils.helpers import apply_background, apply_styles_to_widget, get_local_ip
 from utils.paths import get_user_saves_dir
 
@@ -42,12 +42,15 @@ class TransferScreen(Screen):
         'maps': {'folder': 'maps', 'ext': '.json', 'name': 'Karten'},
         'enemies': {'folder': 'enemies', 'ext': '.enemies', 'name': 'Gegnerlisten'},
         'sessions': {'folder': 'sessions', 'ext': '.json', 'name': 'Sitzungen'},
+        # Kampagnen (Datenbank) und Atlanten der Kartenbibliothek, beliebig gemischt
+        'bundle': {'folder': None, 'ext': None, 'name': 'Kampagnen und Karten'},
     }
 
     def __init__(self, **kwargs):
         super(TransferScreen, self).__init__(**kwargs)
         self.selected_files = []
         self.current_transfer_type = None
+        self._entries = {}
         self.browser = None
         self._listener = None
         self._zc = None
@@ -98,6 +101,15 @@ class TransferScreen(Screen):
         label = self.ids.get('code_label')
         if label is not None:
             label.text = ''
+        self._show_qr(None)
+
+    def _show_qr(self, texture):
+        image = self.ids.get('qr_image')
+        if image is None:
+            return
+        image.texture = texture
+        image.height = dp(230) if texture is not None else 0
+        image.opacity = 1 if texture is not None else 0
 
     # ---- lifecycle -----------------------------------------------
     def on_pre_enter(self, *args):
@@ -157,13 +169,42 @@ class TransferScreen(Screen):
             self.browser = None
 
     # ---- sending -------------------------------------------------
+    def _bundle_entries(self):
+        """Beschriftung -> (Art, Bezug) für Kampagnen und Atlanten der Kartenbibliothek."""
+        from utils.campaign_store import CampaignStore
+        entries = {}
+        def add(label, value):
+            unique, number = label, 2
+            while unique in entries:
+                unique = f'{label} ({number})'
+                number += 1
+            entries[unique] = value
+        for campaign in CampaignStore().campaign_list():
+            add(f"Kampagne: {campaign['name']}", ('campaigns', campaign['id']))
+        for atlas in transfer_bundle.library_atlases():
+            add(f"Karte: {atlas['title']} · {atlas['detail']}", ('atlases', atlas))
+        return entries
+
     def list_files_for_transfer(self, data_type):
         self.current_transfer_type = data_type
         self.selected_files = []
+        self._entries = {}
         info = self.DATA_TYPE_INFO.get(data_type)
         if not info:
             self.status_message = f'Unbekannter Datentyp: {data_type}'
             self.files_for_transfer = []
+            return
+        if data_type == 'bundle':
+            try:
+                self._entries = self._bundle_entries()
+            except Exception:
+                self.files_for_transfer = []
+                self.status_message = 'Kampagnen oder Kartenbibliothek konnten nicht gelesen werden.'
+                return
+            self.files_for_transfer = list(self._entries)
+            self.status_message = ('Kampagnen und Karten wählen (auch alle auf einmal). '
+                                   'Eine Kampagne bringt ihre Weltkarte mit.'
+                                   if self._entries else 'Keine Kampagnen oder Karten in der Kartenbibliothek gefunden.')
             return
         try:
             folder = self._dir(data_type)
@@ -174,6 +215,7 @@ class TransferScreen(Screen):
             self.status_message = 'Ordner konnte nicht gelesen werden.'
             return
         self.files_for_transfer = names
+        self._entries = {name: (data_type, name) for name in names}
         if names:
             self.status_message = f"Wähle {info['name']} zum Senden."
         else:
@@ -186,24 +228,51 @@ class TransferScreen(Screen):
         elif file_path in self.selected_files:
             self.selected_files.remove(file_path)
 
+    def _read_bundle(self, labels):
+        """Kampagnen und Atlanten lesen; eine Weltkarte, die eine Kampagne mitbringt, nur einmal."""
+        from utils.campaign_store import CampaignStore
+        store = CampaignStore()
+        chosen = [self._entries[label] for label in labels if label in self._entries]
+        worlds = {transfer_bundle.campaign_world_id(store, ref)
+                  for kind, ref in chosen if kind == 'campaigns'} - {None}
+        items = []
+        for kind, ref in chosen:
+            if kind == 'campaigns':
+                items.append((kind, transfer_bundle.export_campaign(store, ref)))
+            elif ref['id'] not in worlds:
+                items.append((kind, transfer_bundle.export_atlas(ref['path'])))
+        return items
+
     def _snapshot(self, kind, names):
         """Read and validate selected originals on the UI thread before any worker starts."""
-        folder = self._dir(kind)
-        items = []
         if not 1 <= len(names) <= ft.MAX_FILES:
             raise ft.PayloadError('count')
+        if kind == 'bundle':
+            items = self._read_bundle(names)
+        else:
+            folder = self._dir(kind)
+            items = []
+            for name in names:
+                path = storage.safe_save_path(folder, name)
+                if os.path.getsize(path) > ft.MAX_FILE:
+                    raise ft.PayloadError('too large')
+                with open(path, 'rb') as f:
+                    items.append((kind, f.read(ft.MAX_FILE + 1)))
         total = 0
-        for name in names:
-            path = storage.safe_save_path(folder, name)
-            if os.path.getsize(path) > ft.MAX_FILE:
-                raise ft.PayloadError('too large')
-            with open(path, 'rb') as f:
-                data = f.read(ft.MAX_FILE + 1)
+        for _kind, data in items:
             total += len(data)
             if len(data) > ft.MAX_FILE or total > ft.MAX_TOTAL:
                 raise ft.PayloadError('total')
-            items.append((kind, data))
         return ft.prepare_payloads(items, storage)
+
+    def select_all(self):
+        """Alle Einträge der Liste an- oder (wenn schon alle gewählt sind) abwählen."""
+        boxes = [w for w in self.ids.file_list.children if isinstance(w, FileCheckBox)]
+        target = not all(box.ids.checkbox.active for box in boxes)
+        for box in reversed(boxes):
+            box.ids.checkbox.active = target
+        if boxes:
+            self.status_message = (f'{len(boxes)} Einträge ausgewählt.' if target else 'Auswahl aufgehoben.')
 
     def send_files(self):
         kind = self.current_transfer_type
@@ -212,6 +281,11 @@ class TransferScreen(Screen):
             return
         try:
             payloads = self._snapshot(kind, list(self.selected_files))
+        except ft.PayloadError as e:
+            reason = str(e.args[0]) if e.args else ''
+            self.status_message = (f'Zu viel auf einmal: höchstens {ft.MAX_FILES} Einträge, je 16 MB und zusammen 64 MB.'
+                                   if reason in ('count', 'total', 'too large') else ft.friendly_message(e))
+            return
         except ft.TransferError as e:
             self.status_message = ft.friendly_message(e)
             return
@@ -237,7 +311,27 @@ class TransferScreen(Screen):
         label = self.ids.get('code_label')
         if label is not None:
             label.text = f'Code: {code}'
-        self.status_message = f'Bereit auf {ip}:{port}. Code {code} dem Empfänger mitteilen.'
+        try:
+            self._show_qr(self._qr_texture(ip, port, code))
+        except Exception:
+            # Ohne lokale WLAN-/LAN-Adresse gibt es keinen QR-Code; Code und Port bleiben sichtbar.
+            self._show_qr(None)
+            self.status_message = (f'Bereit auf Port {port}, aber keine lokale Netzwerkadresse gefunden. '
+                                   f'WLAN prüfen; Code {code} dem Empfänger mitteilen.')
+            return
+        self.status_message = (f'Bereit auf {ip}:{port}. Auf dem anderen Gerät „Empfangen“ und dann '
+                               f'„QR-Code scannen“ wählen oder Code {code} eingeben.')
+
+    @staticmethod
+    def _qr_texture(ip, port, code):
+        from ui.join_dialog import qr_texture
+        from utils.join_qr import make_transfer_payload
+        from utils.wire import get_local_ipv4s
+        try:
+            addresses = get_local_ipv4s()
+        except Exception:
+            addresses = []
+        return qr_texture(make_transfer_payload([ip, *addresses], port, code))
 
     def _advertise(self, port, kind, stop):
         """Worker thread: best-effort mDNS announcement. The code is never advertised."""
@@ -272,7 +366,7 @@ class TransferScreen(Screen):
             self._post(self._on_listening, stop, code, port)
         try:
             ft.serve_once(payloads, code, stop, on_ready=ready)
-            msg = f'{len(payloads)} Datei(en) erfolgreich gesendet.'
+            msg = f'{len(payloads)} Element(e) erfolgreich gesendet.'
         except Exception as e:
             msg = ft.friendly_message(e)
         self._unadvertise(advertised)
@@ -286,7 +380,7 @@ class TransferScreen(Screen):
             self.status_message = msg
 
     # ---- receiving -----------------------------------------------
-    def _begin_receive(self, host, port):
+    def _begin_receive(self, host, port, hosts=None):
         code = ft.pairing.normalize_code(self.ids.code_input.text)
         if not ft.valid_code(code):
             self.status_message = 'Bitte den 16-stelligen Code des Senders eingeben.'
@@ -295,10 +389,37 @@ class TransferScreen(Screen):
         stop = threading.Event()
         self._stop = stop
         self.stop_service_browser()
-        self.status_message = f'Verbinde mit {host}...'
-        t = threading.Thread(target=self._start_client, args=(host, port, code, stop), daemon=True)
+        hosts = list(hosts or [host])
+        self.status_message = f'Verbinde mit {hosts[0]}...'
+        t = threading.Thread(target=self._start_client, args=(hosts, port, code, stop), daemon=True)
         self._worker = t
         t.start()
+
+    def scan_qr(self):
+        """Kamerascan (Android) des QR-Codes, den der Sender anzeigt."""
+        if self._worker is not None:
+            return
+        from utils.android_qr import start_scan
+        def scanned(text, error=None):
+            if self.manager is None or self.manager.current != self.name or self.ids.transfer_sm.current != 'receive':
+                return
+            if error:
+                self.status_message = error
+            elif text:
+                self.accept_qr(text)
+        start_scan(scanned)
+
+    def accept_qr(self, text):
+        from utils.join_qr import parse_transfer_payload
+        try:
+            hosts, port, code = parse_transfer_payload(text)
+        except ValueError as error:
+            self.status_message = str(error)
+            return False
+        self.ids.code_input.text = code
+        self.ids.host_input.text = f'{hosts[0]}:{port}'
+        self._begin_receive(hosts[0], port, hosts)
+        return True
 
     def connect_to_sender(self, service_info):
         try:
@@ -319,11 +440,17 @@ class TransferScreen(Screen):
     def _folder_for(self, kind):
         return self._dir(kind)
 
-    def _start_client(self, host, port, code, stop):
+    def _publish(self, payloads):
+        return transfer_bundle.import_payloads(payloads, self._folder_for, storage)
+
+    def _start_client(self, hosts, port, code, stop):
         """Worker: receiver-supplied names are never used; files get local UUID names."""
+        def trying(host):
+            self._post(lambda: self._stop is stop and self._set_status(f'Verbinde mit {host}...'))
         try:
-            paths = ft.connect_and_receive(host, port, code, self._folder_for, stop, storage)
-            msg = f'{len(paths)} Datei(en) empfangen und gespeichert.'
+            results = ft.connect_any(hosts, port, code, self._folder_for, stop, storage,
+                                     publish=self._publish, on_try=trying)
+            msg = transfer_bundle.summary(results)
         except Exception as e:
             msg = ft.friendly_message(e)
         self._post(self._on_worker_done, stop, msg)

@@ -47,7 +47,7 @@ public final class QrScanActivity extends Activity implements SurfaceHolder.Call
         layout.setPadding(16, 24, 16, 24);
         layout.setBackgroundColor(Color.rgb(20, 24, 30));
         status = new TextView(this);
-        status.setText("QR-Code der Spielleitung in die Kamera halten.\nEs werden keine Bilder gespeichert oder übertragen.");
+        status.setText("QR-Code der Spielleitung oder des sendenden Geräts in die Kamera halten.\nEs werden keine Bilder gespeichert oder übertragen.");
         status.setTextColor(Color.WHITE);
         status.setTextSize(18);
         status.setGravity(Gravity.CENTER);
@@ -139,8 +139,10 @@ public final class QrScanActivity extends Activity implements SurfaceHolder.Call
             PlanarYUVLuminanceSource luminance = new PlanarYUVLuminanceSource(data, width, height, 0, 0, width, height, false);
             Result result = reader.decode(new BinaryBitmap(new HybridBinarizer(luminance)));
             String text = result.getText();
-            if (text == null || text.length() > 1024 || !text.contains("\"dnd-local\"")) {
-                status.setText("Kein DnD-Lokal-Beitrittscode. Bitte den QR-Code der Spielleitung scannen.");
+            // Beitritt zur Sitzung ("dnd-local") oder SaveData-Übertragung ("dnd-transfer"); Python prüft den Inhalt.
+            if (text == null || text.length() > 1024
+                    || !(text.contains("\"dnd-local\"") || text.contains("\"dnd-transfer\""))) {
+                status.setText("Kein DnD-Lokal-QR-Code. Bitte den QR-Code der Spielleitung oder des sendenden Geräts scannen.");
                 return;
             }
             done = true;

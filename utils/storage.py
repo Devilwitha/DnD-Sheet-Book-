@@ -264,12 +264,21 @@ def _obj(x):
 def validate_transfer(kind: str, data: bytes) -> bytes:
     """Validate untrusted transfer data; return canonical JSON bytes."""
     kind = {"characters": "character", "maps": "map", "sessions": "session"}.get(kind, kind)
-    if kind not in ("character", "map", "session", "enemies"):
+    if kind not in ("character", "map", "session", "enemies", "atlases", "campaigns"):
         raise ValueError(f"Transfer kind not allowed: {kind!r}")
     if not isinstance(data, (bytes, bytearray)):
         raise TypeError("data must be bytes")
     if _legacy(bytes(data)):
         raise ValueError("Legacy pickle data is rejected")
+    if kind in ("atlases", "campaigns"):
+        # Atlanten haben bis zu 32 Karten und dürfen deshalb mehr JSON-Knoten enthalten.
+        from utils.map_document import MAX_ATLAS_NODES
+        from utils import transfer_bundle
+        obj = parse_json_bytes(bytes(data), max_nodes=MAX_ATLAS_NODES)
+        check = transfer_bundle.validate_atlas if kind == "atlases" else transfer_bundle.validate_campaign
+        out = check(obj)
+        _check_generic(out, max_nodes=MAX_ATLAS_NODES)
+        return _dumps(out, sort_keys=True)
     obj = parse_json_bytes(bytes(data))
     if kind == "character":
         out = {"format": "dnd-character", "version": 1, "character": _unwrap_character(obj)}
