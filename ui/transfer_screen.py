@@ -18,6 +18,10 @@ from utils.paths import get_user_saves_dir
 SERVICE_TYPE = '_dndchar._tcp.local.'
 
 
+class UnsendableEntry(Exception):
+    """Ein ausgewählter Eintrag lässt sich nicht prüfen; args[0] ist seine Beschriftung."""
+
+
 class FileCheckBox(BoxLayout):
     text = StringProperty('')
     active = BooleanProperty(False)
@@ -215,12 +219,49 @@ class TransferScreen(Screen):
             self.files_for_transfer = []
             self.status_message = 'Ordner konnte nicht gelesen werden.'
             return
-        self.files_for_transfer = names
-        self._entries = {name: (data_type, name) for name in names}
+        self._entries = {}
+        for name in names:
+            label = self._file_label(data_type, folder, name)
+            unique, number = label, 2
+            while unique in self._entries:
+                unique = f'{label} ({number})'
+                number += 1
+            self._entries[unique] = (data_type, name)
+        self.files_for_transfer = list(self._entries)
         if names:
             self.status_message = f"Wähle {info['name']} zum Senden."
         else:
             self.status_message = f"Keine {info['name']} gefunden."
+
+    @staticmethod
+    def _file_label(kind, folder, name):
+        """Lesbarer Eintrag: Charaktername bzw. Kartentitel statt Zufalls-Dateiname."""
+        if kind not in ('characters', 'maps'):
+            return name
+        try:
+            path = storage.safe_save_path(folder, name)
+            if os.path.getsize(path) > ft.MAX_FILE:
+                return name
+            with open(path, 'rb') as f:
+                raw = f.read(ft.MAX_FILE + 1)
+            if kind == 'maps':
+                title = storage.parse_json_bytes(raw).get('editor_title')
+                return title if isinstance(title, str) and 0 < len(title.strip()) <= 80 else name
+            if storage._legacy(raw):
+                from utils.legacy_character import decode_legacy_character
+                return f"{decode_legacy_character(raw)['name']} (altes Format, wird beim Senden umgewandelt)"
+            return storage.CharacterRepository(folder).load(name).name
+        except Exception:
+            return f'{name} (nicht lesbar)'
+
+    @staticmethod
+    def _sendable(kind, raw):
+        """Eigene Charaktere im alten Format werden auf diesem Gerät sicher in das neue Format übernommen."""
+        if kind == 'characters' and storage._legacy(raw):
+            from utils.legacy_character import decode_legacy_character
+            data = decode_legacy_character(raw)
+            return storage._dumps({'format': 'dnd-character', 'version': 1, 'character': data})
+        return raw
 
     def toggle_file_selection(self, file_path, is_active):
         if is_active:
@@ -253,12 +294,19 @@ class TransferScreen(Screen):
         else:
             folder = self._dir(kind)
             items = []
-            for name in names:
+            for label in names:
+                _kind, name = self._entries.get(label, (kind, label))
                 path = storage.safe_save_path(folder, name)
                 if os.path.getsize(path) > ft.MAX_FILE:
                     raise ft.PayloadError('too large')
                 with open(path, 'rb') as f:
-                    items.append((kind, f.read(ft.MAX_FILE + 1)))
+                    raw = f.read(ft.MAX_FILE + 1)
+                try:
+                    data = self._sendable(kind, raw)
+                    storage.validate_transfer(kind, data)
+                except Exception as exc:
+                    raise UnsendableEntry(label) from exc
+                items.append((kind, data))
         total = 0
         for _kind, data in items:
             total += len(data)
@@ -289,6 +337,10 @@ class TransferScreen(Screen):
             return
         except ft.TransferError as e:
             self.status_message = ft.friendly_message(e)
+            return
+        except UnsendableEntry as e:
+            self.status_message = (f'„{e.args[0]}“ ist beschädigt oder hat ein unbekanntes Format und kann nicht '
+                                   'gesendet werden. Bitte abwählen; alles andere lässt sich senden.')
             return
         except Exception:
             self.status_message = 'Dateien konnten nicht gelesen oder geprüft werden.'

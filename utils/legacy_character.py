@@ -1,6 +1,8 @@
 """Explicit conversion of old Character pickles into inert, validated JSON data.
 
 Normal loading and LAN imports never invoke this module. No original file is changed.
+Sending (ui/transfer_screen.py) converts the user's own old files on the sending device only;
+the receiver always gets validated JSON.
 """
 import io
 import pickle

@@ -1,3 +1,8 @@
+0.14.2-local.1 (07.12.2026)
+- Charaktere mit Zaubern ließen sich nicht übertragen ("Ungültige oder beschädigte Daten"). Behoben, ebenso für Sitzungen und Kampagnen mit Zauberwirkern. Geprüft mit allen 108 Klassen-Volk-Kombinationen samt Zaubern, Gegenständen und Aussehen.
+- Charaktere im alten Format werden beim Senden automatisch umgewandelt; die Originaldatei bleibt unverändert.
+- Die Senden-Liste zeigt Charakternamen und Kartentitel statt Dateinamen. Ist ein Eintrag beschädigt, nennt die App ihn beim Namen; alles andere lässt sich trotzdem senden.
+
 0.14.1-local.1 (07.12.2026)
 - "SaveData übertragen" heißt jetzt "Daten übertragen".
 - Neuer Knopf "Kampagnen & Karten empfangen": Er öffnet das Empfangen mit einer kurzen Anleitung ("QR-Code scannen" oder Code eingeben). Nach dem Empfang sagt die App, wo die Kampagnen ("DM Spiel", dann "Kampagnen & Spielabende") und die Karten ("Kartenwerkstatt", dann "Bibliothek") zu finden sind.

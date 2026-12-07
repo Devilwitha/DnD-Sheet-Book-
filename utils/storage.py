@@ -276,9 +276,7 @@ def validate_transfer(kind: str, data: bytes) -> bytes:
         from utils import transfer_bundle
         obj = parse_json_bytes(bytes(data), max_nodes=MAX_ATLAS_NODES)
         check = transfer_bundle.validate_atlas if kind == "atlases" else transfer_bundle.validate_campaign
-        out = check(obj)
-        _check_generic(out, max_nodes=MAX_ATLAS_NODES)
-        return _dumps(out, sort_keys=True)
+        return _canonical(check(obj), max_nodes=MAX_ATLAS_NODES)
     obj = parse_json_bytes(bytes(data))
     if kind == "character":
         out = {"format": "dnd-character", "version": 1, "character": _unwrap_character(obj)}
@@ -292,5 +290,11 @@ def validate_transfer(kind: str, data: bytes) -> bytes:
         for e in obj:
             _enemy(e)
         out = obj
-    _check_generic(out)
-    return _dumps(out, sort_keys=True)
+    return _canonical(out)
+
+
+def _canonical(out, max_nodes=MAX_NODES) -> bytes:
+    """Genau die JSON-Form wie auf dem Datenträger (Zahlen-Schlüssel wie Zauberstufen werden Text),
+    danach die allgemeine Prüfung und sortierte Ausgabe."""
+    plain = parse_json_bytes(_dumps(out), max_nodes=max_nodes)
+    return _dumps(plain, sort_keys=True)

@@ -259,3 +259,65 @@ def test_received_files_get_readable_local_names(tmp_path):
     # Ohne verwertbaren Namen bleibt es beim zufälligen Namen.
     [plain] = ft.publish_batch([payload], lambda kind: tmp_path, storage)
     assert len(plain.stem) == 32
+
+
+def _caster():
+    from utils.data_manager import initialize_data
+    initialize_data()
+    from core.character import Character
+    hero = Character('Lyra', 'Elf', 'Barde')
+    hero.initialize_character()
+    hero.spells = {0: ['Taschenspielerei'], 1: ['Heilendes Wort', 'Donnerwoge']}
+    return hero
+
+
+def test_spellcasters_transfer_in_characters_sessions_and_campaigns(data_dir):
+    """Zauberstufen sind Zahlen-Schlüssel: Früher scheiterte die Prüfung vor dem Senden an jedem Zauberwirker."""
+    data_dir('sender')
+    from utils.campaign_store import CampaignStore
+    from utils.formats import encode_session
+    hero = _caster()
+    path = storage.CharacterRepository().save(hero)
+    raw = Path(path).read_bytes()
+    canonical = storage.validate_transfer('characters', raw)
+    session = json.dumps(encode_session({'online_players': [], 'offline_players': [hero.to_dict()]})).encode()
+    storage.validate_transfer('sessions', session)
+    store = CampaignStore()
+    cid = store.create_campaign('Bardenweg')
+    store.create_plan(cid, 'Abend 1', data={'offline_players': [hero.to_dict()]})
+    storage.validate_transfer('campaigns', transfer_bundle.export_campaign(store, cid))
+
+    data_dir('receiver')
+    [created] = ft.publish_batch(ft.prepare_payloads([('characters', raw)], storage),
+                                 storage.get_user_saves_dir, storage)
+    loaded = storage.CharacterRepository().load(created.name)
+    assert loaded.name == 'Lyra' and loaded.spells[1] == ['Heilendes Wort', 'Donnerwoge']
+    assert loaded.to_dict() == hero.to_dict()
+    assert b'"1":' in canonical  # gleiche JSON-Form wie auf dem Datenträger
+
+
+def test_transfer_screen_names_characters_and_converts_old_format(data_dir):
+    import shutil
+    data_dir('sender')
+    folder = Path(storage.get_user_saves_dir('characters'))
+    shutil.copy(Path(__file__).resolve().parents[1] / 'utils' / 'data' / 'saves' / 'test.char', folder / 'test.char')
+    storage.CharacterRepository().save(_caster())
+    (folder / 'kaputt.char').write_text('{"format": "dnd-character"', encoding='utf-8')
+    from ui.transfer_screen import TransferScreen, UnsendableEntry
+    screen = TransferScreen(name='transfer_chars')
+    screen.list_files_for_transfer('characters')
+    labels = screen.files_for_transfer
+    assert 'Lyra' in labels
+    assert 'test (altes Format, wird beim Senden umgewandelt)' in labels
+    assert 'kaputt.char (nicht lesbar)' in labels
+    good = [label for label in labels if 'nicht lesbar' not in label]
+    payloads = screen._snapshot('characters', good)
+    with pytest.raises(UnsendableEntry, match='kaputt'):
+        screen._snapshot('characters', labels)
+    data_dir('receiver')
+    created = ft.publish_batch(payloads, storage.get_user_saves_dir, storage)
+    names = sorted(storage.CharacterRepository().load(p.name).name for p in created)
+    assert names == ['Lyra', 'test']
+    # Die Originaldatei im alten Format auf dem Sender bleibt unverändert.
+    data_dir('sender')
+    assert storage._legacy((folder / 'test.char').read_bytes())
