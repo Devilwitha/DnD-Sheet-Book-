@@ -2,15 +2,17 @@ import copy
 import random
 from collections import deque
 from core.character import Character
-from core.enemy import Enemy
+from core.enemy import ALLY, Enemy
 from utils.non_ui_helpers import roll_dice
 from utils.data_manager import ENEMY_DATA
 from utils.map_actions import reachable_tiles, find_path, distance_field, chebyshev
 from utils.map_templates import item_key, tile_blocks
 from core import combat, items
 from core.game_abilities import AbilityRules
+from core.game_vision import VisionRules
+from utils.visibility import line_of_sight
 
-class GameManager(AbilityRules):
+class GameManager(AbilityRules, VisionRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -167,8 +169,10 @@ class GameManager(AbilityRules):
             cost = self._path_cost(from_pos, to_pos, budget)
             if cost is None:
                 return False, 'Target not reachable with remaining movement.'
+        path = find_path(md, from_pos, to_pos) or [to_pos]
         tiles[from_pos]['object'] = None
         target['object'] = obj_name
+        self.open_doors(path[1:] if len(path) > 1 else path)
         if not dm_override:
             self.turn_action_state['movement_left'] = budget - cost
         self.logger(f'{"DM: " if dm_override else ""}{obj_name} moved from {from_pos} to {to_pos}.')
@@ -238,6 +242,10 @@ class GameManager(AbilityRules):
                 rng = 1
             if not dm_override and max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1])) > max(rng, 1):
                 return {'success': False, 'reason': 'Target out of range.'}
+            if not dm_override and not line_of_sight(self.map_data, pa, pb):
+                return {'success': False, 'reason': 'No line of sight.'}
+        if isinstance(target, Enemy):
+            self.alert(target)  # wer angegriffen wird, hat die Helden bemerkt
 
         die = None
         if attack_roll is not None:
@@ -641,7 +649,7 @@ class GameManager(AbilityRules):
             if isinstance(other, Character) and other.hit_points <= 0:
                 continue
             other_pos = self.find_object_pos(other.name)
-            if other_pos is not None and chebyshev(pos, other_pos) <= rng:
+            if other_pos is not None and chebyshev(pos, other_pos) <= rng and line_of_sight(self.map_data, pos, other_pos):
                 out.append(other_pos)
         return out
 
@@ -680,7 +688,14 @@ class GameManager(AbilityRules):
             return [{'type': 'wait', 'name': name, 'reason': f'{name} steht nicht auf der Karte.'}]
         if self.side_of(actor) is None:
             return [{'type': 'wait', 'name': name, 'reason': f'{name} ist neutral und hält sich heraus.'}]
+        if not self.is_aware(actor):
+            return [{'type': 'wait', 'name': name, 'unaware': True,
+                     'reason': f'{name} hat die Helden noch nicht bemerkt.'}]
         heroes = self._opponents_on_map(actor)
+        if getattr(actor, 'faction', None) == ALLY:
+            # Verbündete kennen nur die Gegner, die die Gruppe sieht.
+            seen = self.party_visible()
+            heroes = [(f, p) for f, p in heroes if p in seen]
         if not heroes:
             return [{'type': 'wait', 'name': name, 'reason': 'Kein Gegner auf der Karte.'}]
         events = []
@@ -697,7 +712,8 @@ class GameManager(AbilityRules):
 
         best = None  # (Kosten, TP, Name) eines Gegners, der in diesem Zug erreichbar ist
         for hero, hero_pos in heroes:
-            spots = [(cost, pos) for pos, cost in reach.items() if chebyshev(pos, hero_pos) <= rng]
+            spots = [(cost, pos) for pos, cost in reach.items()
+                     if chebyshev(pos, hero_pos) <= rng and line_of_sight(self.map_data, pos, hero_pos)]
             if spots:
                 cost, spot = min(spots)
                 key = (cost, self._hp(hero), hero.name)
@@ -729,7 +745,8 @@ class GameManager(AbilityRules):
                     return events + [event]
         slot = 0
         while self.turn_action_state.get('attacks_left', 0) > 0 and actor in self.enemies:
-            targets = [(h, p) for h, p in self._opponents_on_map(actor) if chebyshev(here, p) <= rng]
+            targets = [(h, p) for h, p in self._opponents_on_map(actor)
+                       if chebyshev(here, p) <= rng and line_of_sight(self.map_data, here, p)]
             if not targets:
                 break
             hero, hero_pos = min(targets, key=lambda t: (chebyshev(here, t[1]), self._hp(t[0]), t[0].name))

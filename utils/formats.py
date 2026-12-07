@@ -266,6 +266,8 @@ def _tile(t):
             fur['contents'] = normalize_contents(_dict(f['contents'], 'furniture.contents'))
     out = {'type': ty, 'object': _opt_str(d.get('object'), 'object', 120), 'furniture': fur,
            'trigger_message': _opt_str(d.get('trigger_message'), 'trigger_message')}
+    if ty == 'Door' and d.get('open') is True:
+        out['open'] = True  # offene Tür: man sieht hindurch
     style = d.get('style')
     if style is not None:
         # Unbekannte oder nicht zum Feldtyp passende Materialien fallen weg (Darstellung ohne Textur).
@@ -331,6 +333,24 @@ def _chars(v, name):
     return res
 
 
+def _fog(v, rows, cols):
+    """Sicht der Helden: erkundete und gerade sichtbare Felder, Gegner, die die Helden bemerkt haben."""
+    d = _dict(v, 'fog')
+    out = {}
+    for key in ('explored', 'visible'):
+        if key in d:
+            cells = []
+            for e in _list(d[key], 'fog.' + key, rows * cols):
+                e = _list(e, 'fog cell', 2)
+                if len(e) != 2:
+                    raise ValidationError('fog cells are [row, col]')
+                cells.append([_int(e[0], 0, rows - 1, 'row', True), _int(e[1], 0, cols - 1, 'col', True)])
+            out[key] = cells
+    if 'aware' in d:
+        out['aware'] = _slist(d['aware'], 'fog.aware', 1000, 120)
+    return out
+
+
 def decode_map(data):
     if data is None or data == {}:
         return None
@@ -375,12 +395,14 @@ def decode_map(data):
         out['cartography_scale'] = validate_scale(d['cartography_scale'])
     if d.get('look') in ('spiel', 'zeichnung'):
         out['look'] = d['look']
+    if d.get('fog') is not None:
+        out['fog'] = _fog(d['fog'], rows, cols)
     if 'region_context' in d:
         from utils.map_region_context import validate_context
         out['region_context'] = validate_context(d['region_context'], rows, cols)
     cnt = [0]
     for k, v in d.items():
-        if k not in out and k not in ('format', 'version', 'look'):
+        if k not in out and k not in ('format', 'version', 'look', 'fog'):
             out[_str(k, 'key', 1, 120)] = _prim(v, 0, cnt)
     return out
 

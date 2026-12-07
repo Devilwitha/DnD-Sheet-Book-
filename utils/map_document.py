@@ -593,7 +593,8 @@ class Atlas:
         maps = []
         for rec in self.maps.values():
             src = rec['map']
-            m = {k: copy.deepcopy(v) for k, v in src.items() if k not in ('tiles', 'artwork')}
+            # Der erkundete Bereich gehört zur laufenden Sitzung, nicht zur Karte in der Bibliothek.
+            m = {k: copy.deepcopy(v) for k, v in src.items() if k not in ('tiles', 'artwork', 'fog')}
             default = _tile()
             m['tiles'] = {k: copy.deepcopy(t) for k, t in src['tiles'].items()
                           if {**default, **t} != default}

@@ -304,6 +304,15 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             return False, 'Der Gegenstand ist zu weit entfernt.'
         tile = md['tiles'][pos]
         furniture = tile.get('furniture')
+        if tile.get('type') == 'Door' and not furniture:
+            success, message = self.game_manager.toggle_door(player_name, pos, dm_override=dm_override)
+            if success:
+                if hasattr(self, '_feed_lines'):
+                    self.feed(message)
+                self.log_message(message)
+                self.update_ui()
+                self.broadcast_map_data()
+            return success, message
         if not furniture:
             return False, 'Auf diesem Feld liegt kein Gegenstand.'
         furn_type = furniture_label(furniture['type'])
@@ -382,6 +391,7 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                 figures=self.figure_infos(),
                 target_tiles=getattr(self, 'target_tiles', []),
                 highlight_style=getattr(self, 'highlight_style', 'move'),
+                fog={'mode': 'dm', 'visible': self.game_manager.party_visible()},
             )
 
     # ---------- 2D-Spielansicht ----------
@@ -411,6 +421,12 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                                              char.character_id or char.name),
                 'ac': char.armor_class, 'speed': GameManager.movement_tiles(char),
                 'kind': ' · '.join(p for p in (race, char.char_class, f'Stufe {char.level}') if p)}
+            if public:
+                # Lebenspunkte sieht nur die Spielleitung; die eigenen erfährt jeder Spieler über seinen Charakter.
+                hits = self._count_hits(char.name, char.hit_points)
+                for key in ('hp', 'max_hp', 'ac', 'speed'):
+                    out[char.name].pop(key)
+                out[char.name]['hits'] = hits
         from core.enemy import ALLY, FACTION_LABELS, NEUTRAL
         for enemy in gm.enemies:
             max_hp = max(1, getattr(enemy, 'max_hp', enemy.hp) or 1)
@@ -419,13 +435,32 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             label = FACTION_LABELS.get(faction, 'Gegner') if side != 'enemy' else 'Gegner'
             info = {'side': side, 'enemy': enemy.name, 'kind': label}
             if public:
-                info['ratio'] = round(max(0, enemy.hp) / max_hp * 4) / 4.0
+                info['hits'] = self._count_hits(enemy.name, enemy.hp)
             else:
                 attacks = ', '.join(str(a.get('name', 'Angriff')) for a in enemy.attacks[:2] if isinstance(a, dict))
                 info.update(hp=enemy.hp, max_hp=max_hp, ac=enemy.armor_class, speed=GameManager.movement_tiles(enemy),
                             kind=label + (f' · {attacks}' if attacks else ''))
             out[enemy.name] = info
         return out
+
+    def _count_hits(self, name, hp):
+        """Zählt Treffer je Figur (für die Trefferanzeige der Spieler, ohne Lebenspunkte zu verraten)."""
+        last = self.__dict__.setdefault('_public_hp', {})
+        hits = self.__dict__.setdefault('_public_hits', {})
+        if name in last and hp < last[name]:
+            hits[name] = hits.get(name, 0) + 1
+        last[name] = hp
+        return hits.get(name, 0)
+
+    def party_known(self):
+        """(sichtbare Felder, Namen der Figuren, die die Spieler gerade sehen): Helden immer, andere nur in Sicht."""
+        gm = self.game_manager
+        visible = gm.party_visible()
+        names = {c.name for c in gm.all_characters()}
+        for pos, tile in ((gm.map_data or {}).get('tiles') or {}).items():
+            if pos in visible and isinstance(tile, dict) and tile.get('object'):
+                names.add(tile['object'])
+        return visible, names
 
     def _rules_actor(self, name):
         """True, wenn die Figur am Zug ist und ihr Zug nach Regeln geprüft wird."""
@@ -500,7 +535,10 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         offline_hero = isinstance(actor, Character) and name not in gm.online_players
         self.action_mode = ('move' if getattr(self, 'rules_mode', False) and offline_hero and actor.hit_points > 0
                             else 'inspect')
-        self.feed(f"[b]Runde {gm.round_number}[/b] · {name} ist am Zug.")
+        if actor is not None and not gm.is_aware(actor):
+            self.feed(f"[b]Runde {gm.round_number}[/b] · {name} hat die Helden noch nicht bemerkt und wartet.")
+        else:
+            self.feed(f"[b]Runde {gm.round_number}[/b] · {name} ist am Zug.")
         widget = self._map_widget()
         if widget is not None:
             widget.focus_tile(info['pos'])
@@ -519,7 +557,16 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
             return
         if getattr(self, '_auto_event', None):
             self._auto_event.cancel()
+        if not gm.is_aware(gm.get_character_or_enemy_by_name(name)):
+            self._auto_event = Clock.schedule_once(lambda dt: self._pass_unaware(name), 0.2)
+            return
         self._auto_event = Clock.schedule_once(lambda dt: self.run_enemy_turn(expected=name), 0.9)
+
+    def _pass_unaware(self, name):
+        """Gegner, der die Helden nicht bemerkt hat, beendet seinen Zug sofort."""
+        self._auto_event = None
+        if self.game_manager.get_current_turn_info()['name'] == name:
+            self.end_turn()
 
     def run_enemy_turn(self, expected=None):
         """Gegner am Zug bewegt sich zum nächsten Helden, greift an und beendet den Zug."""
@@ -768,14 +815,17 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
 
     def broadcast_game_state(self):
         current_turn_info = self.game_manager.get_current_turn_info()
+        _visible, known = self.party_known()
+        current = current_turn_info['name']
+        hidden_turn = bool(current) and current not in known
         state = {
             'players': list(self.game_manager.online_players.keys()),
-            'initiative': self.game_manager.initiative_order,
-            'current_turn': current_turn_info['name'],
-            'current_turn_pos': current_turn_info['pos'],
+            'initiative': [entry for entry in self.game_manager.initiative_order if entry[1] in known],
+            'current_turn': 'Unbekannt' if hidden_turn else current,
+            'current_turn_pos': None if hidden_turn else current_turn_info['pos'],
             'turn_action_state': dict(current_turn_info['state']),
             'round': getattr(self.game_manager, 'round_number', 0),
-            'figures': self.figure_infos(public=True),
+            'figures': {n: i for n, i in self.figure_infos(public=True).items() if n in known},
         }
         self.network_manager.broadcast_message("GAME_STATE_UPDATE", state)
         with self.network_manager.lock:
@@ -863,12 +913,27 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
         md = self.game_manager.map_data
         if not md:
             return
+        visible, known = self.party_known()
+        explored = self.game_manager.explored() | visible
+        tiles = {}
+        for pos, tile in (md.get('tiles') or {}).items():
+            if pos not in explored:
+                continue  # Unerkundete Felder bleiben auf Spielergeräten unbekannt.
+            tile = copy.deepcopy(tile)
+            if tile.get('object') and tile['object'] not in known:
+                tile['object'] = None
+            tiles[pos] = tile
         player_map = {
             'rows': md.get('rows'),
             'cols': md.get('cols'),
-            'enemies': md.get('enemies', []),
-            'tiles': copy.deepcopy(md.get('tiles', {})),
+            'enemies': [],
+            'tiles': tiles,
+            'fog': {'explored': [list(p) for p in sorted(explored)], 'visible': [list(p) for p in sorted(visible)]},
         }
+        if hasattr(self, '_feed_lines'):
+            found = self.game_manager.pop_sightings()
+            if found:
+                self.feed(f"[color=f5b942]Die Helden entdecken {', '.join(found)}![/color]")
         if md.get('artwork'):
             from utils.map_document import public_artwork
             player_map['artwork'] = public_artwork(md['artwork'])
@@ -1741,7 +1806,8 @@ class DMMainScreen(CharacterAuthority, ArchiveController, Screen):
                 self.update_ui()
                 self.broadcast_map_data()
                 self.broadcast_game_state()
-                send(source, 'ACTION_RESULT', {'message': attack_result_text(actor, target_name, result)})
+                send(source, 'ACTION_RESULT', {'message': attack_result_text(actor, target_name, result,
+                                                                             show_hp=False)})
                 if result.get('combat_result') == 'VICTORY':
                     self.announce_victory()
             else:

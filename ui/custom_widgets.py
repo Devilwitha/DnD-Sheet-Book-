@@ -40,6 +40,7 @@ class MapGridWidget(Widget):
         self.target_tiles = []
         self.figures = {}
         self.highlight_style = 'move'
+        self.fog = None
         self.pan = [0.0, 0.0]
         self.tile_size = 32
         self._base = 32.0
@@ -63,7 +64,10 @@ class MapGridWidget(Widget):
 
     # ------------------------------------------------------------------ daten
     def set_data(self, map_data, highlighted_tiles, current_turn_pos, selected_pos=None, *, figures=None,
-                 target_tiles=None, highlight_style='move'):
+                 target_tiles=None, highlight_style='move', fog=None):
+        """fog: {'mode': 'player'|'dm', 'visible': Felder, 'explored': Felder}. Spieler: Unerkundetes bleibt
+        schwarz, Erkundetes außer Sicht wird abgedunkelt, fremde Figuren außer Sicht fehlen. Spielleitung: Felder
+        außerhalb der Heldensicht sind nur leicht abgedunkelt."""
         if map_data is not self.map_data:
             self._textures = {}
         self.map_data = map_data
@@ -75,8 +79,13 @@ class MapGridWidget(Widget):
         if figures is not None:
             self.figures = figures
             self._textures = {}
+        self.fog = fog if isinstance(fog, dict) and isinstance(fog.get('visible'), (set, frozenset)) else None
         self._objects = [(pos, tile.get('object')) for pos, tile in ((map_data or {}).get('tiles') or {}).items()
                          if isinstance(tile, dict) and tile.get('object')]
+        if self.fog is not None and self.fog.get('mode') == 'player':
+            seen = self.fog['visible']
+            self._objects = [(pos, name) for pos, name in self._objects
+                             if pos in seen or self.figure_info(name).get('side') == 'player']
         self.draw_map()
 
     def figure_info(self, name):
@@ -307,6 +316,7 @@ class MapGridWidget(Widget):
                     Line(points=[0, r * bs, cols * bs, r * bs], width=1)
                 for c in range(cols + 1):
                     Line(points=[c * bs, 0, c * bs, rows * bs], width=1)
+            self._draw_fog(rows, cols, bs)
             self._draw_highlights(rows, bs)
             PopMatrix()
             StencilUnUse()
@@ -315,6 +325,31 @@ class MapGridWidget(Widget):
         self._draw_dynamic()
         if self.current_turn_pos is not None or self.target_tiles:
             self._ensure_clock()
+
+    def _draw_fog(self, rows, cols, bs):
+        """Dunkelheit über Feldern außerhalb der Heldensicht, zeilenweise zu Streifen zusammengefasst."""
+        fog = self.fog
+        if not fog:
+            return
+        visible = fog['visible']
+        player = fog.get('mode') == 'player'
+        explored = fog.get('explored') or set()
+        dim = 0.55 if player else 0.28
+        for r in range(rows):
+            y = (rows - 1 - r) * bs
+            start, alpha = 0, None
+            for c in range(cols + 1):
+                if c == cols or (r, c) in visible:
+                    a = None
+                elif player and (r, c) not in explored:
+                    a = 1.0
+                else:
+                    a = dim
+                if a != alpha:
+                    if alpha is not None:
+                        Color(0.02, 0.02, 0.04, alpha)
+                        Rectangle(pos=(start * bs, y), size=((c - start) * bs, bs))
+                    start, alpha = c, a
 
     def _draw_highlights(self, rows, bs):
         soft = self.highlight_style == 'soft'

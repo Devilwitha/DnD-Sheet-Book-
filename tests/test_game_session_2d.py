@@ -149,7 +149,7 @@ def test_auto_turn_without_living_hero_waits_and_ignores_characters():
     before = copy.deepcopy(gm.map_data)
     events = gm.auto_turn()
     assert [e['type'] for e in events] == ['wait']
-    assert gm.map_data == before
+    assert gm.map_data['tiles'] == before['tiles']
     gm.current_turn_index = 1
     gm.start_next_turn()
     assert gm.auto_turn() == []  # Heldenzüge spielt die KI nie
@@ -225,8 +225,13 @@ def test_figure_infos_hide_enemy_values_from_players():
     public = s.figure_infos(public=True)
     assert dm_view['Goblin #1']['hp'] == 10 and dm_view['Goblin #1']['max_hp'] == 30
     assert 'hp' not in public['Goblin #1'] and 'ac' not in public['Goblin #1']
-    assert public['Goblin #1']['ratio'] == 0.25
+    assert 'ratio' not in public['Goblin #1'], 'Lebenspunkte sieht nur die Spielleitung'
     assert public[player.name]['side'] == 'player' and public[player.name]['look']
+    assert not {'hp', 'max_hp'} & set(public[player.name]), 'auch die der Helden'
+    assert public['Goblin #1']['hits'] == 0
+    gm.enemies[0].hp = 4
+    assert s.figure_infos(public=True)['Goblin #1']['hits'] == 1, 'Spieler sehen nur, dass getroffen wurde'
+    public = s.figure_infos(public=True)
     s.broadcast_game_state()
     kind, state = s.network_manager.broadcast_message.call_args[0]
     assert kind == 'GAME_STATE_UPDATE' and state['figures'] == public and state['round'] == gm.round_number

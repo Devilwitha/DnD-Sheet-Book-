@@ -9,6 +9,7 @@ from core.character import Character
 from core.enemy import ALLY, FOE, NEUTRAL, Enemy
 from utils.map_actions import chebyshev
 from utils.map_templates import item_key
+from utils.visibility import line_of_sight
 
 PARTY, FOES = 'party', 'foes'
 # Möbel, die beim ersten Öffnen ohne festgelegten Inhalt passende Zufallsbeute enthalten
@@ -48,6 +49,19 @@ class AbilityRules:
                 out.append((figure, pos))
         return out
 
+    def _area_in_sight(self, origin, target_pos, area):
+        """Felder einer Fläche, die die Wirkung erreicht: Wände und geschlossene Türen schirmen ab."""
+        md = self.map_data or {}
+        tiles = combat.area_tiles(origin, target_pos, area, md.get('rows', 0), md.get('cols', 0))
+        shape = (area or {}).get('shape', 'ziel')
+        center = tuple(target_pos) if shape in ('kugel', 'wuerfel', 'ziel') else tuple(origin)
+        return {pos for pos in tiles if line_of_sight(md, center, pos)}
+
+    @staticmethod
+    def _needs_sight(area):
+        """Kegel, Linie und Aura gehen vom eigenen Körper aus; alles andere braucht Sicht aufs Zielfeld."""
+        return (area or {}).get('shape', 'ziel') not in ('kegel', 'linie', 'aura')
+
     # -- Gemeinsame Auflösung -----------------------------------------------------------
     def _resolve_ability(self, actor_name, ability, target_pos, source_name, rng=random):
         """Fläche bestimmen, Ziele ermitteln, Würfe auswerten, Besiegte entfernen."""
@@ -61,7 +75,9 @@ class AbilityRules:
         if not combat.in_range(origin, target_pos, ability):
             return {'success': False, 'reason': 'Ziel außer Reichweite.'}
         area = ability.get('area') or {'shape': 'ziel', 'size': 1}
-        tiles = combat.area_tiles(origin, target_pos, area, md.get('rows', 0), md.get('cols', 0))
+        if self._needs_sight(area) and not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        tiles = self._area_in_sight(origin, target_pos, area)
         targets = [(f, p) for f, p in self.figures_at(tiles) if f.name != actor_name or area.get('shape') == 'ziel']
         kind = ability.get('kind')
         if area.get('shape', 'ziel') == 'ziel':
@@ -181,7 +197,9 @@ class AbilityRules:
             for _f, pos in opponents:
                 if chebyshev(origin, pos) > reach:
                     continue
-                tiles = combat.area_tiles(origin, pos, area, md.get('rows', 0), md.get('cols', 0))
+                if self._needs_sight(area) and not line_of_sight(md, origin, pos):
+                    continue
+                tiles = self._area_in_sight(origin, pos, area)
                 hit = [f for f, p in self.figures_at(tiles) if f.name != enemy.name]
                 foes = sum(1 for f in hit if self.is_opponent(enemy, f))
                 friends = len(hit) - foes

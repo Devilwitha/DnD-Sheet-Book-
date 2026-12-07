@@ -1,3 +1,11 @@
+0.13.0-local.1 (07.12.2026)
+- Sichtlinien: Wände und geschlossene Türen verdecken die Sicht. Spieler sehen nur, was ihre Helden gemeinsam sehen: Unerkundetes bleibt schwarz, schon Gesehenes außerhalb der Sicht wird abgedunkelt. Im Probe-Abenteuer ist zu Beginn nur Raum 1 zu sehen.
+- Türen öffnen sich, wenn eine Figur hindurchgeht, oder mit "Benutzen" (dort lassen sie sich auch wieder schließen). Offene Türen sind auf der Karte zu erkennen.
+- Angriffe, Gegenstände und Spezialangriffe brauchen eine Sichtlinie: Gegner greifen nicht mehr durch Wände an, und Wände schirmen Flächenwirkungen wie Feuerball oder Odem ab.
+- Gegner, die die Helden noch nicht bemerkt haben, warten. Sobald die Helden sie sehen, greifen sie ein. Verbündete greifen nur Gegner an, die die Gruppe sieht.
+- Nur die Spielleitung sieht alle Figuren und alle Lebenspunkte und darf alle Helden steuern. Spieler steuern nur ihren eigenen Helden, sehen nur ihre eigenen Lebenspunkte und bei anderen Figuren nur, dass sie getroffen wurden.
+- Auf der Karte der Spielleitung sind Felder außerhalb der Heldensicht leicht abgedunkelt; neu entdeckte Gegner stehen in den Ereignissen.
+
 0.12.1-local.1 (06.12.2026)
 - Spielleitung sieht Angriffe und Bewegungen der Spieler: Sie erscheinen als Animation auf der DM-Karte und in den Ereignissen (z. B. "Kira verfehlt Goblin #1 mit Langschwert (Wurf 13)"). Gewinnt ein Spieler den Kampf, kommt die Siegmeldung auch beim DM.
 - Spieler bei 0 TP: Bewegen, Angreifen und Benutzen sind gesperrt, aus "Gegenstand" wird "Todesrettungswurf" (würfelt der DM-Host). Im Kampf geht der Wurf nur im eigenen Zug und einmal pro Zug; das Ergebnis steht auch in den Ereignissen der Spielleitung.

@@ -105,6 +105,7 @@ _REASONS = {
     'Cannot attack self.': 'Wähle eine andere Figur als Ziel.',
     'Attacker or target not on map.': 'Angreifer und Ziel müssen auf der Karte stehen.',
     'Target out of range.': 'Das Ziel liegt außerhalb der Waffenreichweite.',
+    'No line of sight.': 'Keine Sichtlinie: Eine Wand oder geschlossene Tür ist im Weg.',
     'Invalid attack roll.': 'Ungültiger Angriffswurf.',
     'Invalid damage roll.': 'Ungültiger Schadenswurf.',
 }
@@ -114,14 +115,16 @@ def action_reason(reason):
     return _REASONS.get(reason, reason or 'Aktion nicht möglich.')
 
 
-def attack_result_text(attacker, target, result):
+def attack_result_text(attacker, target, result, show_hp=True):
+    """Ergebnistext eines Angriffs. show_hp=False für Spielergeräte: Lebenspunkte sieht nur die Spielleitung."""
     if not result.get('success'):
         return action_reason(result.get('reason'))
     detail = (result.get('roll_detail', '') + '\n') if result.get('roll_detail') else ''
     if not result.get('hit'):
         return detail + f'{attacker} verfehlt {target}.'
+    remaining = f" {result['target_hp']} LP verbleiben." if show_hp else ''
     suffix = (' 0 TP – Figur bleibt auf der Karte; Zustand beim DM klären.' if result.get('incapacitated')
-              else ' Ziel besiegt.' if result.get('defeated') else f" {result['target_hp']} LP verbleiben.")
+              else ' Ziel besiegt.' if result.get('defeated') else remaining)
     if result.get('critical'):
         detail += 'Kritischer Treffer.\n'
     dtype = result.get('damage_type')

@@ -8,6 +8,7 @@ from kivy.uix.textinput import TextInput
 from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup
 from utils.formats import decode_map
 from utils.map_actions import reachable_tiles, action_reason, find_path, chebyshev
+from utils.visibility import line_of_sight
 
 MAX_FIGURES = 400
 
@@ -42,6 +43,7 @@ class PlayerMapScreen(Screen):
 
     def reset_session(self):
         self.map_data = None
+        self._fog = None
         self.current_turn_name = None
         self.current_turn_pos = None
         self.turn_action_state = {}
@@ -71,9 +73,18 @@ class PlayerMapScreen(Screen):
         except Exception:
             return None
 
+    def fog_view(self):
+        """Sicht der Helden laut Spielleitung: sichtbare und erkundete Felder (None = Karte ohne Nebel)."""
+        fog = (self.map_data or {}).get('fog')
+        if not isinstance(fog, dict) or 'visible' not in fog:
+            return None
+        return {'mode': 'player', 'visible': {tuple(p) for p in fog['visible']},
+                'explored': {tuple(p) for p in fog.get('explored', [])}}
+
     def set_map_data(self, map_data):
         old_map = self.map_data
         self.map_data = decode_map(map_data)
+        self._fog = self.fog_view()
         widget = self._map_widget()
         if widget is not None and old_map:
             before, after = self._positions(old_map), self._positions(self.map_data)
@@ -95,7 +106,7 @@ class PlayerMapScreen(Screen):
                 continue
             item = {'side': info.get('side') if info.get('side') in ('player', 'enemy', 'ally', 'neutral')
                     else 'neutral'}
-            for key in ('hp', 'max_hp', 'ac', 'speed'):
+            for key in ('hp', 'max_hp', 'ac', 'speed', 'hits'):
                 value = info.get(key)
                 if isinstance(value, int) and not isinstance(value, bool) and -100000 < value < 100000:
                     item[key] = value
@@ -130,10 +141,36 @@ class PlayerMapScreen(Screen):
             elif 'ratio' in info and 'ratio' in before and info['ratio'] < before['ratio']:
                 widget.float_text(pos, 'Treffer!', theme.DANGER)
                 widget.burst(pos, theme.DANGER)
+            elif info.get('hits', 0) > before.get('hits', 0):
+                # Lebenspunkte anderer Figuren sieht nur die Spielleitung; Spieler sehen nur den Treffer.
+                widget.float_text(pos, 'Treffer!', theme.DANGER)
+                widget.burst(pos, theme.DANGER)
+
+    def _merge_me(self, figures):
+        """Eigene Lebenspunkte und Rüstungsklasse aus dem eigenen Charakter (die Spielleitung sendet sie nicht)."""
+        char = getattr(self.app, 'character', None)
+        name = getattr(char, 'name', None)
+        if name and isinstance(figures.get(name), dict):
+            info = dict(figures[name])
+            for key, attr in (('hp', 'hit_points'), ('max_hp', 'max_hit_points'), ('ac', 'armor_class')):
+                value = getattr(char, attr, None)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    info[key] = value
+            figures[name] = info
+        return figures
+
+    def on_character_sync(self):
+        """Neuer Charakterstand vom DM: eigene Lebenspunkte auf Karte und Figurenkarte aktualisieren."""
+        old = self.figures
+        new = self._merge_me(dict(old))
+        self._show_changes(old, new)
+        self.figures = new
+        if getattr(self, 'ids', None) is not None and 'turn_status_label' in self.ids:
+            self.update_ui()
 
     def update_game_state(self, game_state):
         if 'figures' in game_state:
-            figures = self._clean_figures(game_state.get('figures'))
+            figures = self._merge_me(self._clean_figures(game_state.get('figures')))
             self._show_changes(self.figures, figures)
             self.figures = figures
         initiative = game_state.get('initiative')
@@ -240,7 +277,7 @@ class PlayerMapScreen(Screen):
         instructions = {'inspect': 'Aktion wählen oder eine Figur antippen.',
                         'move': 'Bewegen: Ein markiertes Feld antippen.',
                         'attack': 'Angreifen: Eine rot markierte Zielfigur antippen.',
-                        'interact': 'Interagieren: Einen benachbarten Gegenstand antippen (Truhe, Regal, Beute …).',
+                        'interact': 'Benutzen: Benachbarte Tür oder Gegenstand antippen (Truhe, Regal, Beute …).',
                         'item': f"{choice.get('name', 'Gegenstand')}: Zielfeld antippen."}
         self.ids.action_hint.text = self._feedback or instructions.get(self.action_mode, '')
 
@@ -257,7 +294,8 @@ class PlayerMapScreen(Screen):
         out = []
         for name, other in self._positions(self.map_data).items():
             info = self.figures.get(name) or {}
-            if info.get('side', 'enemy' if '#' in name else 'neutral') == 'enemy' and chebyshev(pos, other) <= reach:
+            if (info.get('side', 'enemy' if '#' in name else 'neutral') == 'enemy' and chebyshev(pos, other) <= reach
+                    and line_of_sight(self.map_data, pos, other)):
                 out.append(other)
         return out
 
@@ -267,7 +305,8 @@ class PlayerMapScreen(Screen):
             self.turn_action_state.get('movement_left', 0))) if self.action_mode == 'move' and self.is_my_turn else []
         targets = self.attack_targets(pos) if self.action_mode in ('move', 'attack') else []
         self.ids.player_map_grid.set_data(self.map_data, self.highlighted_tiles, self.current_turn_pos, selected_pos=pos,
-                                          figures=self.figures, target_tiles=targets)
+                                          figures=self.figures, target_tiles=targets,
+                                          fog=getattr(self, '_fog', None))
 
     def select_action(self, mode):
         if self._pending:

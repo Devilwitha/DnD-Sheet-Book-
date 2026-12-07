@@ -73,8 +73,24 @@ def draw_wall(tiles, tile, r, c, x, y, bs, over_art=False):
         Rectangle(pos=(x, y), size=(bs, bs * 0.22))
 
 
-def draw_door(x, y, bs):
+def draw_door(x, y, bs, opened=False, vertical_wall=True):
+    """Holztür. Offen: Durchgang frei, das Türblatt liegt an der Seite (vertical_wall = Wand verläuft senkrecht)."""
     gap = max(1.0, bs * 0.045)
+    if opened:
+        Color(*WOOD_DARK)
+        if vertical_wall:
+            # Pfosten oben und unten, das aufgeschwenkte Türblatt liegt quer am oberen Pfosten.
+            Rectangle(pos=(x + bs * 0.1, y), size=(bs * 0.8, bs * 0.1))
+            Rectangle(pos=(x + bs * 0.1, y + bs * 0.9), size=(bs * 0.8, bs * 0.1))
+            Color(*WOOD)
+            RoundedRectangle(pos=(x + bs * 0.12, y + bs * 0.74), size=(bs * 0.76, bs * 0.14), radius=[bs * 0.04])
+        else:
+            # Pfosten links und rechts, das Türblatt liegt längs am linken Pfosten.
+            Rectangle(pos=(x, y + bs * 0.1), size=(bs * 0.1, bs * 0.8))
+            Rectangle(pos=(x + bs * 0.9, y + bs * 0.1), size=(bs * 0.1, bs * 0.8))
+            Color(*WOOD)
+            RoundedRectangle(pos=(x + bs * 0.12, y + bs * 0.12), size=(bs * 0.14, bs * 0.76), radius=[bs * 0.04])
+        return
     Color(*WOOD)
     RoundedRectangle(pos=(x + bs * 0.12, y + bs * 0.06), size=(bs * 0.76, bs * 0.88), radius=[bs * 0.1])
     Color(*WOOD_DARK)
@@ -97,7 +113,9 @@ def draw_structure(tiles, tile, r, c, x, y, bs, over_art=False, mimic_hint=False
         draw_wall(tiles, tile, r, c, x, y, bs, over_art)
         return
     if kind == 'Door':
-        draw_door(x, y, bs)
+        above, below = tiles.get((r - 1, c)), tiles.get((r + 1, c))
+        vertical = any(isinstance(n, dict) and n.get('type') == 'Wall' for n in (above, below))
+        draw_door(x, y, bs, bool(tile.get('open')), vertical)
     elif kind == 'Trigger':
         draw_trigger(x, y, bs)
     furniture = tile.get('furniture')

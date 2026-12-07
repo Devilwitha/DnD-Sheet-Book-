@@ -261,6 +261,8 @@ class DnDApp(App):
                 ps = sm.get_screen('player_sheet')
                 ps.character = self.character
                 ps.update_sheet()
+            if sm.has_screen('player_map') and self.network_manager.mode == 'client':
+                sm.get_screen('player_map').on_character_sync()
             if sm.has_screen('sheet') and self.network_manager.mode == 'client':
                 sheet = sm.get_screen('sheet')
                 sheet.character = self.character
