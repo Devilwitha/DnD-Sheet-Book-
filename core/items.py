@@ -34,6 +34,7 @@ RARITY_COLORS = {'gewöhnlich': 'c9c9d1', 'ungewöhnlich': '3cc98a', 'selten': '
 CARRY_KG_PER_STR = 7.5          # Traglast: Stärke × 15 Pfund
 COINS_PER_KG = 100              # 50 Münzen wiegen 1 Pfund
 RACE_RESIST = {'Zwerg': ('Gift',), 'Tiefling': ('Feuer',)}
+SUBRACE_RESIST = {'Halbling (Robuster Halbling)': ('Gift',)}  # Unterart statt ganzes Volk
 HEAVY_ARMOR_RACES = ('Zwerg',)  # Zwerge werden durch schwere Rüstung nicht langsamer
 PROF_WEAPONS = {
     'Keulen': 'Keule', 'Dolche': 'Dolch', 'Wurfpfeile': 'Wurfpfeil', 'Javelins': 'Wurfspeer', 'Wurfspeere': 'Wurfspeer',
@@ -257,6 +258,7 @@ def _race_key(character):
 
 def resistances(character):
     found = set(RACE_RESIST.get(_race_key(character), ()))
+    found.update(SUBRACE_RESIST.get(str(getattr(character, 'race', '') or ''), ()))
     for effects in active_effects(character):
         found.update(t for t in effects.get('resist', []) if t in DAMAGE_TYPES)
     return found

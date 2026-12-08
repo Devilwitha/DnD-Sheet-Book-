@@ -9,7 +9,12 @@
             "Drakonisch",
             "Gemeinsprache"
         ],
-        "proficiencies": []
+        "proficiencies": [],
+        "traits": [
+            "Drachenabstammung bestimmt Odemwaffe und Schadensresistenz",
+            "Odemwaffe: einmal pro kurzer oder langer Rast",
+            "Resistenz gegen den Schaden der Abstammung"
+        ]
     },
     "Zwerg (Hügelzwerg)": {
         "ability_score_increase": {
@@ -26,6 +31,39 @@
             "Kampfäxte",
             "Kriegshämmer",
             "Leichte Hämmer"
+        ],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Zwergische Unverwüstlichkeit: Vorteil bei Rettungswürfen gegen Gift, Resistenz gegen Giftschaden",
+            "Steingespür: Gespür für Steinmetzarbeiten",
+            "Schwere Rüstung verringert die Bewegung nicht",
+            "Zwergische Zähigkeit: +1 TP pro Stufe"
+        ]
+    },
+    "Zwerg (Bergzwerg)": {
+        "ability_score_increase": {
+            "Konstitution": 2,
+            "Stärke": 2
+        },
+        "speed": 7.5,
+        "languages": [
+            "Gemeinsprache",
+            "Zwergisch"
+        ],
+        "proficiencies": [
+            "Handäxte",
+            "Kampfäxte",
+            "Kriegshämmer",
+            "Leichte Hämmer",
+            "Leichte Rüstung",
+            "Mittelschwere Rüstung"
+        ],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Zwergische Unverwüstlichkeit: Vorteil bei Rettungswürfen gegen Gift, Resistenz gegen Giftschaden",
+            "Steingespür: Gespür für Steinmetzarbeiten",
+            "Schwere Rüstung verringert die Bewegung nicht",
+            "Übung mit leichter und mittelschwerer Rüstung"
         ]
     },
     "Elf (Hochelf)": {
@@ -44,6 +82,62 @@
             "Langbögen",
             "Langschwerter",
             "Wahrnehmung"
+        ],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Feenblut: Vorteil gegen Bezauberung, magischer Schlaf wirkt nicht",
+            "Trance: 4 Stunden Meditation statt Schlaf",
+            "Ein Zaubertrick von der Magierliste",
+            "Eine zusätzliche Sprache"
+        ]
+    },
+    "Elf (Waldelf)": {
+        "ability_score_increase": {
+            "Geschicklichkeit": 2,
+            "Weisheit": 1
+        },
+        "speed": 10.5,
+        "languages": [
+            "Elfisch",
+            "Gemeinsprache"
+        ],
+        "proficiencies": [
+            "Kurzbögen",
+            "Kurzschwerter",
+            "Langbögen",
+            "Langschwerter",
+            "Wahrnehmung"
+        ],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Feenblut: Vorteil gegen Bezauberung, magischer Schlaf wirkt nicht",
+            "Trance: 4 Stunden Meditation statt Schlaf",
+            "Schneller Schritt: Bewegung 10,5 m",
+            "Maske der Wildnis: Kann sich schon bei leichter natürlicher Deckung verstecken"
+        ]
+    },
+    "Elf (Dunkelelf)": {
+        "ability_score_increase": {
+            "Geschicklichkeit": 2,
+            "Charisma": 1
+        },
+        "speed": 9.0,
+        "languages": [
+            "Elfisch",
+            "Gemeinsprache"
+        ],
+        "proficiencies": [
+            "Handarmbrüste",
+            "Kurzschwerter",
+            "Rapiere",
+            "Wahrnehmung"
+        ],
+        "traits": [
+            "Überlegene Dunkelsicht 36 m",
+            "Feenblut: Vorteil gegen Bezauberung, magischer Schlaf wirkt nicht",
+            "Trance: 4 Stunden Meditation statt Schlaf",
+            "Lichtempfindlichkeit: Nachteil bei Angriffen und Wahrnehmung (Sicht) im direkten Sonnenlicht",
+            "Drow-Magie: Zaubertrick Tanzende Lichter, ab Stufe 3 Feenfeuer, ab Stufe 5 Dunkelheit"
         ]
     },
     "Gnom (Felsengnom)": {
@@ -58,6 +152,30 @@
         ],
         "proficiencies": [
             "Tüftlerwerkzeug"
+        ],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Gnomische Gerissenheit: Vorteil bei Rettungswürfen auf Intelligenz, Weisheit und Charisma gegen Magie",
+            "Kunde des Handwerkers: doppelter Übungsbonus auf Geschichte bei Gegenständen",
+            "Tüftler: Kann kleine Uhrwerkgeräte bauen"
+        ]
+    },
+    "Gnom (Waldgnom)": {
+        "ability_score_increase": {
+            "Intelligenz": 2,
+            "Geschicklichkeit": 1
+        },
+        "speed": 7.5,
+        "languages": [
+            "Gemeinsprache",
+            "Gnomisch"
+        ],
+        "proficiencies": [],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Gnomische Gerissenheit: Vorteil bei Rettungswürfen auf Intelligenz, Weisheit und Charisma gegen Magie",
+            "Naturillusionist: Zaubertrick Kleine Illusion",
+            "Mit kleinen Tieren sprechen: einfache Verständigung mit kleinen Tieren"
         ]
     },
     "Halbelf": {
@@ -69,7 +187,13 @@
             "Elfisch",
             "Gemeinsprache"
         ],
-        "proficiencies": []
+        "proficiencies": [],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Feenblut: Vorteil gegen Bezauberung, magischer Schlaf wirkt nicht",
+            "Zwei weitere Attribute nach Wahl +1",
+            "Übung in zwei Fertigkeiten nach Wahl"
+        ]
     },
     "Halbork": {
         "ability_score_increase": {
@@ -83,6 +207,12 @@
         ],
         "proficiencies": [
             "Einschüchtern"
+        ],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Bedrohlich: Übung in Einschüchtern",
+            "Unerbittliche Ausdauer: Einmal pro langer Rast bei 0 TP stattdessen 1 TP",
+            "Wilde Angriffe: Kritische Nahkampftreffer würfeln einen Schadenswürfel mehr"
         ]
     },
     "Halbling (Leichtfuß-Halbling)": {
@@ -95,7 +225,31 @@
             "Gemeinsprache",
             "Halbling"
         ],
-        "proficiencies": []
+        "proficiencies": [],
+        "traits": [
+            "Glückspilz: Eine gewürfelte 1 bei Angriff, Attributs- oder Rettungswurf darf neu gewürfelt werden",
+            "Tapfer: Vorteil bei Rettungswürfen gegen Verängstigung",
+            "Halblingsgewandtheit: Darf sich durch den Platz größerer Kreaturen bewegen",
+            "Natürlich verstohlen: Kann sich hinter größeren Kreaturen verstecken"
+        ]
+    },
+    "Halbling (Robuster Halbling)": {
+        "ability_score_increase": {
+            "Geschicklichkeit": 2,
+            "Konstitution": 1
+        },
+        "speed": 7.5,
+        "languages": [
+            "Gemeinsprache",
+            "Halbling"
+        ],
+        "proficiencies": [],
+        "traits": [
+            "Glückspilz: Eine gewürfelte 1 bei Angriff, Attributs- oder Rettungswurf darf neu gewürfelt werden",
+            "Tapfer: Vorteil bei Rettungswürfen gegen Verängstigung",
+            "Halblingsgewandtheit: Darf sich durch den Platz größerer Kreaturen bewegen",
+            "Widerstandskraft der Robusten: Vorteil bei Rettungswürfen gegen Gift, Resistenz gegen Giftschaden"
+        ]
     },
     "Mensch": {
         "ability_score_increase": {
@@ -110,7 +264,11 @@
         "languages": [
             "Gemeinsprache"
         ],
-        "proficiencies": []
+        "proficiencies": [],
+        "traits": [
+            "Alle Attribute +1",
+            "Eine zusätzliche Sprache"
+        ]
     },
     "Tiefling": {
         "ability_score_increase": {
@@ -122,6 +280,11 @@
             "Gemeinsprache",
             "Infernalisch"
         ],
-        "proficiencies": []
+        "proficiencies": [],
+        "traits": [
+            "Dunkelsicht 18 m",
+            "Höllische Resistenz: Resistenz gegen Feuerschaden",
+            "Höllisches Vermächtnis: Zaubertrick Thaumaturgie, ab Stufe 3 Höllischer Tadel, ab Stufe 5 Dunkelheit"
+        ]
     }
 }

@@ -103,7 +103,8 @@ def get_data_from_db():
                 'speed': row.get('speed'),
                 'ability_score_increase': json.loads(row.get('ability_score_increase') or '{}'),
                 'languages': json.loads(row.get('languages') or '[]'),
-                'proficiencies': json.loads(row.get('proficiencies') or '[]')
+                'proficiencies': json.loads(row.get('proficiencies') or '[]'),
+                'traits': json.loads(row.get('traits') or '[]'),
             }
 
         CLASS_DATA = {}

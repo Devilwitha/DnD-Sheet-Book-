@@ -1,3 +1,13 @@
+0.20.0-local.1 (08.12.2026)
+- Charaktererschaffung, Attribute: Oben wählt man, wie die Werte entstehen.
+  - Standardwerte 15, 14, 13, 12, 10 und 8 sind schon passend zur Klasse verteilt, z. B. beim Magier 15 auf Intelligenz. Mit + und − tauscht ein Attribut seinen Wert mit einem anderen, so bleibt jeder Wert genau einmal vergeben.
+  - Punktekauf: Alle Werte starten bei 8. Es gibt 27 Punkte für Werte bis 15, die App zeigt die verbleibenden Punkte.
+  - Würfeln oder frei: wie bisher 4W6 (der niedrigste Würfel zählt nicht) oder eigene Werte von 3 bis 20.
+  - Neben jedem Wert stehen der Bonus des Volks, der Endwert und der Modifikator.
+- Startausrüstung: Am Ende der Erschaffung wählt man das Ausrüstungspaket der Klasse (Rüstung, Schild und Waffe sind gleich angelegt, dazu das Gold des Hintergrunds), würfelt Startgold nach Klasse aus oder startet ohne Ausrüstung. Neue Charaktere haben damit nicht mehr 0 Münzen.
+- Neue Unterarten: Bergzwerg, Waldelf, Dunkelelf, Waldgnom und Robuster Halbling. Die App rechnet ihre Attributsboni, Bewegung (Waldelf 10,5 m), Übungen (Bergzwerg: leichte und mittelschwere Rüstung) und die Giftresistenz des Robusten Halblings.
+- Bei der Wahl des Volks stehen jetzt Attributsboni, Bewegung, Sprachen, Übungen und die Merkmale des Volks direkt unter der Auswahl.
+
 0.19.0-local.1 (08.12.2026)
 - Zustände nach den Regeln (SRD 5.1): Blind, Bezaubert, Taub, Verängstigt, Gepackt, Kampfunfähig, Unsichtbar, Gelähmt, Versteinert, Vergiftet, Liegend, Festgesetzt, Betäubt, Bewusstlos und Erschöpfung (Stufe 1 bis 6).
   - Die Spielleitung wählt eine Figur und tippt unter den TP-Knöpfen auf "Zustände". Jeder Zustand steht mit einer kurzen Regel da. Auf Wunsch endet ein Zustand nach 1, 2 oder 3 Runden oder nach einer Minute von selbst.

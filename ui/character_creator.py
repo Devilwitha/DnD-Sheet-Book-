@@ -26,6 +26,9 @@ class CharacterCreator(Screen):
         super(CharacterCreator, self).__init__(**kwargs)
         self.inputs = {}
         self.ability_scores_labels = {}
+        self.ability_method = 'standard'
+        self.ability_scores = {}
+        self._standard_auto = True  # Vorschlag folgt der Klasse, bis man selbst tauscht
 
     def build_ui(self):
         if getattr(self, '_creator_panels', None):
@@ -43,7 +46,7 @@ class CharacterCreator(Screen):
             panel.add_widget(label)
 
         help_text(self._creator_panels[0], 'Beginne mit Name, Volk und Klasse. Die Klasse bestimmt deine Fähigkeiten. Der Hintergrund beschreibt dein Leben vor dem Abenteuer.')
-        help_text(self._creator_panels[1], 'Attribute beeinflussen deine Würfelboni. Du kannst würfeln oder die mit dem DM vereinbarten Werte eintragen. Volksboni ergänzt die App anschließend.')
+        help_text(self._creator_panels[1], 'Attribute bestimmen deine Würfelboni. Wähle, wie du sie festlegst: Standardwerte, Punktekauf (27 Punkte) oder Würfeln bzw. freie Werte. Die Boni deines Volks stehen neben dem Wert.')
         help_text(self._creator_panels[2], 'Diese Angaben sind optional und helfen beim Rollenspiel. Danach führt dich die App durch die nötigen Fähigkeiten und Zauber deiner Klasse.')
         fields = [
             ('Name', [], 0), ('Rasse', sorted(RACE_DATA), 0),
@@ -60,21 +63,112 @@ class CharacterCreator(Screen):
                                    size_hint_y=None, height=dp(100 if step == 2 else 50))
             self.inputs[name] = widget
             panel.add_widget(widget)
+            if name == 'Rasse':
+                self.race_info = Label(text='', size_hint_y=None, height=dp(60), halign='left', valign='top',
+                                       font_size='13sp')
+                self.race_info.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(8), None)),
+                                    texture_size=lambda w, s: setattr(w, 'height', max(dp(40), s[1] + dp(8))))
+                panel.add_widget(self.race_info)
+                widget.bind(text=lambda *_: self.refresh_race_info())
+            if name == 'Klasse':
+                widget.bind(text=lambda *_: self.class_changed())
         self._build_appearance_block(self._creator_panels[0])
         panel = self._creator_panels[1]
+        from kivy.uix.togglebutton import ToggleButton
+        from core import creation
+        methods = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(6))
+        self.method_buttons = {}
+        for key, label in creation.METHODS.items():
+            button = ToggleButton(text=label, group=f'ability-method-{id(self)}', allow_no_selection=False,
+                                  state='down' if key == self.ability_method else 'normal', halign='center')
+            button.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(8), None)))
+            button.bind(on_release=lambda _b, k=key: self.set_ability_method(k))
+            self.method_buttons[key] = button
+            methods.add_widget(button)
+        panel.add_widget(methods)
+        self.method_hint = Label(text='', size_hint_y=None, height=dp(44), halign='left', valign='middle', font_size='14sp')
+        self.method_hint.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(8), None)),
+                              texture_size=lambda w, s: setattr(w, 'height', max(dp(44), s[1] + dp(8))))
+        panel.add_widget(self.method_hint)
         explanations = {'Stärke': 'Körperkraft', 'Geschicklichkeit': 'Beweglichkeit', 'Konstitution': 'Widerstandskraft',
                         'Intelligenz': 'Wissen', 'Weisheit': 'Wahrnehmung', 'Charisma': 'Auftreten'}
+        self.ability_scores = creation.standard_assignment(self.inputs['Klasse'].text)
         for ability, meaning in explanations.items():
-            panel.add_widget(Label(text=f'{ability} – {meaning}', size_hint_y=None, height=dp(36)))
+            panel.add_widget(Label(text=f'{ability} – {meaning}', size_hint_y=None, height=dp(30)))
             row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
-            value = Label(text='10')
+            value = Label(text='10', markup=True, halign='center', valign='middle')
+            value.bind(size=lambda w, s: setattr(w, 'text_size', s))
             self.ability_scores_labels[ability] = value
-            row.add_widget(Button(text='−', on_release=partial(self.adjust_ability, ability, -1)))
+            row.add_widget(Button(text='−', size_hint_x=0.25, on_release=partial(self.adjust_ability, ability, -1)))
             row.add_widget(value)
-            row.add_widget(Button(text='+', on_release=partial(self.adjust_ability, ability, 1)))
+            row.add_widget(Button(text='+', size_hint_x=0.25, on_release=partial(self.adjust_ability, ability, 1)))
             panel.add_widget(row)
-        panel.add_widget(Button(text='Attribute auswürfeln', size_hint_y=None, height=dp(52), on_release=self.roll_abilities))
+        self.roll_button = Button(text='Attribute auswürfeln (4W6, niedrigster zählt nicht)', size_hint_y=None,
+                                  height=dp(52), on_release=self.roll_abilities)
+        panel.add_widget(self.roll_button)
+        self.refresh_race_info()
+        self.refresh_abilities()
         self.show_creator_step(0)
+
+    # ---------- Attribute: Standardwerte, Punktekauf, frei ----------
+    def race_bonus(self, ability):
+        return int(RACE_DATA.get(self.inputs['Rasse'].text, {}).get('ability_score_increase', {}).get(ability, 0) or 0)
+
+    def set_ability_method(self, method):
+        from core import creation
+        if method == self.ability_method:
+            return
+        self.ability_method = method
+        if method == 'standard':
+            self.ability_scores = creation.standard_assignment(self.inputs['Klasse'].text)
+            self._standard_auto = True
+        elif method == 'points':
+            self.ability_scores = creation.point_buy_start()
+        self.refresh_abilities()
+
+    def class_changed(self):
+        from core import creation
+        if self.ability_method == 'standard' and self._standard_auto and self.ability_scores_labels:
+            self.ability_scores = creation.standard_assignment(self.inputs['Klasse'].text)
+            self.refresh_abilities()
+
+    def refresh_abilities(self):
+        from core import creation
+        for ability, label in self.ability_scores_labels.items():
+            base = int(self.ability_scores.get(ability, 10))
+            bonus = self.race_bonus(ability)
+            total = base + bonus
+            mod = (total - 10) // 2
+            extra = f'  [size=13sp]+{bonus} Volk = {total}[/size]' if bonus else ''
+            label.text = f'[b]{base}[/b]{extra}  [size=13sp](Mod {mod:+d})[/size]'
+        hint = {'standard': 'Standardwerte 15, 14, 13, 12, 10, 8: + und − tauschen den Wert mit einem anderen '
+                            'Attribut. Der Vorschlag passt zur Klasse.',
+                'points': f'Punktekauf: noch {creation.POINT_BUDGET - creation.points_spent(self.ability_scores)} '
+                          f'von {creation.POINT_BUDGET} Punkten. Werte von 8 bis 15; 14 kostet 7, 15 kostet 9 Punkte.',
+                'free': 'Würfeln oder die mit der Spielleitung vereinbarten Werte eintragen (3 bis 20).'}
+        if getattr(self, 'method_hint', None) is not None:
+            self.method_hint.text = hint[self.ability_method]
+        if getattr(self, 'roll_button', None) is not None:
+            free = self.ability_method == 'free'
+            self.roll_button.opacity = 1 if free else 0
+            self.roll_button.disabled = not free
+            self.roll_button.height = dp(52) if free else 0
+
+    def refresh_race_info(self):
+        info = RACE_DATA.get(self.inputs['Rasse'].text, {})
+        label = getattr(self, 'race_info', None)
+        if label is None:
+            return
+        bonus = ', '.join(f'{a} +{v}' for a, v in info.get('ability_score_increase', {}).items())
+        speed = f"{info.get('speed', 9):g}".replace('.', ',')
+        lines = [f'Attribute: {bonus or "–"} · Bewegung {speed} m',
+                 'Sprachen: ' + (', '.join(info.get('languages', [])) or '–')]
+        if info.get('proficiencies'):
+            lines.append('Übung: ' + ', '.join(info['proficiencies']))
+        lines += ['• ' + t for t in info.get('traits', [])]
+        label.text = '\n'.join(lines)
+        if self.ability_scores_labels:
+            self.refresh_abilities()
 
     # ---------- Aussehen (Pixel-Sprite) ----------
     def _build_appearance_block(self, panel):
@@ -131,15 +225,24 @@ class CharacterCreator(Screen):
         apply_styles_to_widget(self)
 
     def adjust_ability(self, ability, amount, instance):
-        current_score = int(self.ability_scores_labels[ability].text)
-        new_score = max(1, min(20, current_score + amount))
-        self.ability_scores_labels[ability].text = str(new_score)
+        from core import creation
+        try:
+            if self.ability_method == 'standard':
+                self.ability_scores = creation.standard_step(self.ability_scores, ability, amount)
+                self._standard_auto = False
+            elif self.ability_method == 'points':
+                self.ability_scores = creation.point_buy_step(self.ability_scores, ability, amount)
+            else:
+                self.ability_scores = creation.free_step(self.ability_scores, ability, amount)
+        except ValueError as exc:
+            self.method_hint.text = str(exc)
+            return
+        self.refresh_abilities()
 
     def roll_abilities(self, instance):
-        for ability in self.ability_scores_labels:
-            rolls = sorted([random.randint(1, 6) for _ in range(4)])
-            score = sum(rolls[1:])
-            self.ability_scores_labels[ability].text = str(score)
+        from core import creation
+        self.ability_scores = creation.roll_scores(random)
+        self.refresh_abilities()
 
     def create_character(self, instance):
         name = self.inputs['Name'].text.strip()
@@ -149,8 +252,8 @@ class CharacterCreator(Screen):
 
         character = Character(name, self.inputs['Rasse'].text, self.inputs['Klasse'].text)
 
-        for ability, label in self.ability_scores_labels.items():
-            character.base_abilities[ability] = int(label.text)
+        for ability in self.ability_scores_labels:
+            character.base_abilities[ability] = int(self.ability_scores.get(ability, 10))
 
         character.alignment = self.inputs['Gesinnung'].text
         character.background = self.inputs['Hintergrund'].text
@@ -391,6 +494,56 @@ class CharacterCreator(Screen):
 
     def finish_character_creation(self, character):
         character.initialize_character()
+        self.show_starting_equipment_popup(character)
+
+    def show_starting_equipment_popup(self, character):
+        """Letzter Schritt: Ausrüstungspaket der Klasse, Startgold auswürfeln oder ohne Ausrüstung."""
+        from core import creation
+        content = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(10))
+        scroll = ScrollView(do_scroll_x=False)
+        column = GridLayout(cols=1, spacing=dp(8), size_hint_y=None)
+        column.bind(minimum_height=column.setter('height'))
+
+        def text(value, height=40, **kwargs):
+            label = Label(text=value, size_hint_y=None, height=dp(height), halign='left', valign='middle', **kwargs)
+            label.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(8), None)),
+                       texture_size=lambda w, s: setattr(w, 'height', max(dp(height), s[1] + dp(8))))
+            return label
+
+        popup = None
+
+        def choose(kind, *_):
+            if kind == 'package':
+                gold = creation.give_starting_package(character)
+                note = f'Ausrüstungspaket und {gold} Gold aus dem Hintergrund erhalten.'
+            elif kind == 'gold':
+                gold, rolls = creation.roll_starting_gold(character, random)
+                note = f"Startgold: {' + '.join(map(str, rolls))} = {sum(rolls)}" + \
+                       (f' × 10 = {gold} Gold.' if gold != sum(rolls) else ' Gold.')
+            else:
+                note = ''
+            popup.dismiss()
+            self._save_new_character(character, note)
+
+        column.add_widget(text('Ausrüstungspaket der Klasse', 30, bold=True))
+        column.add_widget(text(', '.join(creation.package_lines(character.char_class, character.background)), 40,
+                               font_size='14sp'))
+        column.add_widget(Button(text='Paket nehmen (Rüstung und Waffe angelegt)', size_hint_y=None, height=dp(52),
+                                 on_release=partial(choose, 'package')))
+        column.add_widget(text('Oder Startgold auswürfeln und selbst einkaufen', 30, bold=True))
+        column.add_widget(Button(text=f'Startgold würfeln ({creation.gold_formula(character.char_class)})',
+                                 size_hint_y=None, height=dp(52), on_release=partial(choose, 'gold')))
+        column.add_widget(Button(text='Ohne Ausrüstung (die Spielleitung verteilt sie)', size_hint_y=None,
+                                 height=dp(52), on_release=partial(choose, 'none')))
+        scroll.add_widget(column)
+        content.add_widget(scroll)
+        popup = create_styled_popup(title='Startausrüstung', content=content, size_hint=(0.92, 0.8),
+                                    auto_dismiss=False)
+        popup.open()
+        self.equipment_popup = popup
+        return popup
+
+    def _save_new_character(self, character, note=''):
         try:
             CharacterRepository().save(character)  # autosave only for the final character
         except Exception as e:
@@ -398,6 +551,8 @@ class CharacterCreator(Screen):
             return
         self.manager.get_screen('sheet').load_character(character)
         self.manager.current = 'sheet'
+        if note:
+            self.show_popup('Startausrüstung', note)
 
     def show_spell_info_popup(self, spell_name, instance):
         spell_info = SPELL_DATA.get(spell_name, {})
