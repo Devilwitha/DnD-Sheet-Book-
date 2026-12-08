@@ -127,8 +127,9 @@ class CharacterSheet(Screen):
         self.update_weapon_info()
 
         self.ids.currency_box.clear_widgets()
-        for curr in ["KP", "SP", "EP", "GM", "PP"]:
-            self.ids.currency_box.add_widget(Label(text=f"{curr}:"))
+        from core.loot import COIN_LABELS, CURRENCIES
+        for curr in CURRENCIES:
+            self.ids.currency_box.add_widget(Label(text=f"{COIN_LABELS[curr]}:"))
             self.currency_labels[curr] = Label(text=str(self.character.currency[curr]))
             self.ids.currency_box.add_widget(self.currency_labels[curr])
             btn_box = BoxLayout()

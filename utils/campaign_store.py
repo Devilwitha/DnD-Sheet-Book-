@@ -114,6 +114,34 @@ class CampaignStore(SessionArchive):
                 result.append((cid, name))
         return result
 
+    def ensure_campaign(self, name):
+        """ID der Kampagne mit diesem Namen; legt sie an, wenn es sie noch nicht gibt."""
+        name = text(str(name or '').strip(), 200)
+        if not name:
+            raise ValueError('Bitte einen Kampagnennamen eingeben.')
+        with self.connect() as db:
+            return self._campaign_id(db, name)
+
+    def open_plans(self, limit=50):
+        """Noch nicht gestartete Spielabende aller Kampagnen, zuletzt bearbeitete zuerst."""
+        with self.connect() as db:
+            rows = db.execute('''SELECT p.id,p.title,p.scheduled,p.updated,p.data,c.name AS campaign
+                FROM preparations p JOIN campaigns c ON c.id=p.campaign_id
+                WHERE p.session_id IS NULL ORDER BY p.updated DESC,p.id LIMIT ?''', (limit,)).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            try:
+                data = json.loads(item.pop('data'))
+            except ValueError:
+                data = {}
+            data = data if isinstance(data, dict) else {}
+            game_map = data.get('map_data')
+            item['has_map'] = bool(isinstance(game_map, dict) and game_map.get('tiles'))
+            item['enemies'] = len(data.get('enemies') or [])
+            result.append(item)
+        return result
+
     def campaign_list(self):
         with self.connect() as db:
             return [dict(r) for r in db.execute('SELECT * FROM campaigns ORDER BY name COLLATE NOCASE')]

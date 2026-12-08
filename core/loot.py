@@ -71,7 +71,7 @@ def is_empty(contents):
 
 def describe(contents):
     parts = [e['name'] + (f" ×{e['quantity']}" if e.get('quantity', 1) > 1 else '') for e in contents.get('items', [])]
-    coins = [f'{v} {k}' for k, v in (contents.get('coins') or {}).items() if v]
+    coins = [f'{v} {COIN_LABELS.get(k, k)}' for k, v in (contents.get('coins') or {}).items() if v]
     return ', '.join(parts + coins) or 'nichts'
 
 

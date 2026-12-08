@@ -762,7 +762,7 @@ def price_text(gm):
     if not gm:
         return 'unbezahlbar'
     if gm >= 1:
-        return f"{gm:g} GM".replace('.', ',')
+        return f"{gm:g} Gold".replace('.', ',')
     if gm >= 0.1:
-        return f'{round(gm * 10):d} SP'
-    return f'{round(gm * 100):d} KP'
+        return f'{round(gm * 10):d} Silber'
+    return f'{round(gm * 100):d} Kupfer'

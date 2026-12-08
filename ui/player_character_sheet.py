@@ -57,8 +57,9 @@ class PlayerCharacterSheet(Screen):
             self.ids.stats_box.add_widget(Label(text=f"{score} ({sign}{modifier})"))
 
         self.ids.currency_box.clear_widgets()
+        from core.loot import COIN_LABELS
         for curr, amount in self.character.currency.items():
-            self.ids.currency_box.add_widget(Label(text=f"{curr}:"))
+            self.ids.currency_box.add_widget(Label(text=f"{COIN_LABELS.get(curr, curr)}:"))
             self.ids.currency_box.add_widget(Label(text=str(amount)))
 
         self.update_inventory_display()

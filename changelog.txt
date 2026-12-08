@@ -1,3 +1,13 @@
+0.17.0-local.1 (08.12.2026)
+- "Spiel als DM leiten" (bisher "Schnellstart als DM") öffnet zuerst eine Auswahl, statt sofort eine leere Sitzung zu starten:
+  - Vorbereitete Spielabende aller Kampagnen lassen sich direkt hosten, inklusive Karte, Gegnern und Notizen. "Bearbeiten" öffnet stattdessen die Vorbereitung.
+  - "Weiterspielen" zeigt die zuletzt offenen Sitzungen.
+  - "Neuen Spielabend anlegen": Kampagne wählen (oder neu anlegen), Namen vergeben und eine Karte aus der Kartenwerkstatt wählen oder neu zeichnen. Der Abend ist sofort gespeichert. Danach geht es in der Vorbereitung mit "Mit Spielergeräten starten" weiter.
+  - Eine leere Sitzung geht weiterhin sofort.
+- Wird eine Karte aus der Kartenwerkstatt gewählt, legt der Editor vorher keine leere "Neue Kampfkarte" mehr in der Kartenliste ab.
+- Währungen sind ausgeschrieben: Kupfer, Silber, Elektrum, Gold und Platin statt KP, SP, EP, GM und PP. Das gilt im Charakterbogen, bei Preisen ("15 Gold"), bei gefundener Beute und im Inhalt von Truhen. Gespeicherte Charaktere bleiben unverändert gültig.
+- Inhalt von Truhen auf dem Handy: Die Münzfelder sind breit genug, zwei Münzen stehen je Zeile.
+
 0.16.2-local.1 (08.12.2026)
 - Sitzungsarchiv auf dem Handy: Unter "Spielstände" schob sich die Kopfzeile in den Titel und der Hinweistext lag über der Auswahl. Unter "Notizen" war nur ein schmaler leerer Balken zu sehen. Jetzt bleiben Kopfzeile und Reiter oben stehen und alles darunter lässt sich scrollen. Der gewählte Reiter ist hervorgehoben.
 - Notizen werden mit Überschriften je Abschnitt angezeigt (Zusammenfassung, Offene Aufgaben, NPCs …), Journaleinträge einzeln mit lesbarer Zeit inklusive Zeitzone. Datumsangaben im Archiv erscheinen als "08.12.2026, 11:54".

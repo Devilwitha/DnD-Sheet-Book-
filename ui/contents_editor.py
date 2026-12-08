@@ -34,11 +34,17 @@ def open_contents_editor(furniture, on_change=None, level=1):
     scroll.add_widget(rows)
     box.add_widget(scroll)
 
-    coins_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(4))
+    # Ausgeschriebene Münznamen brauchen Platz: drei Münzen je Zeile.
+    coins_row = GridLayout(cols=6, size_hint_y=None, row_default_height=dp(44), row_force_default=True,
+                           spacing=dp(4))
+    coins_row.bind(minimum_height=coins_row.setter('height'),
+                   width=lambda w, v: setattr(w, 'cols', 6 if v >= dp(560) else 4))
     coin_inputs = {}
     for coin in loot.CURRENCIES:
-        coins_row.add_widget(Label(text=coin, size_hint_x=None, width=dp(30)))
-        field = TextInput(text='', multiline=False, input_filter='int', write_tab=False)
+        coin_label = Label(text=loot.COIN_LABELS[coin], size_hint_x=None, width=dp(72), halign='right', valign='middle')
+        coin_label.bind(size=lambda w, s: setattr(w, 'text_size', s))
+        coins_row.add_widget(coin_label)
+        field = TextInput(text='', multiline=False, input_filter='int', write_tab=False, padding=(dp(10), dp(12)))
         coin_inputs[coin] = field
         coins_row.add_widget(field)
     box.add_widget(coins_row)

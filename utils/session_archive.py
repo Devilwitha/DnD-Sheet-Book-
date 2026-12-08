@@ -139,6 +139,13 @@ class SessionArchive:
                 ORDER BY updated DESC,id LIMIT ? OFFSET ?''',
                 (campaign, campaign, query, query, query, limit, offset))]
 
+    def resumable(self, limit=3):
+        """Nicht beendete Sitzungen mit gesichertem Spielstand, zuletzt gespielte zuerst."""
+        with self.connect() as db:
+            return [dict(r) for r in db.execute('''SELECT id,campaign,title,started,updated FROM sessions
+                WHERE ended IS NULL AND latest_snapshot IS NOT NULL AND latest_snapshot != ''
+                ORDER BY updated DESC,id LIMIT ?''', (limit,))]
+
     def events(self, sid, query='', offset=0, limit=100):
         with self.connect() as db:
             args = (sid, text(query, 500).casefold())

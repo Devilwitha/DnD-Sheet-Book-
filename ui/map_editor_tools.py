@@ -566,8 +566,14 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         walk(self.atlas.root_id)
         self._choice_popup('Karten im Atlas', choices)
 
+    def _untouched_new_draft(self):
+        """Frisch angelegte, unberührte Karte, die nie gespeichert wurde."""
+        return (not self.dirty and self.atlas is not None
+                and not os.path.isfile(safe_save_path(get_user_saves_dir(self._atlas_folder()), self.atlas.id + '.json')))
+
     def load_map_popup(self):
-        if self.atlas and not self._persist():
+        # Eine leere Startkarte nicht erst ablegen: sie stünde sonst als „Neue Kampfkarte“ in der Liste.
+        if self.atlas and not self._untouched_new_draft() and not self._persist():
             return
         from ui.map_library import MapLibrary
         self.library_popup = MapLibrary(self)

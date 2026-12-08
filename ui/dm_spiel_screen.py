@@ -30,12 +30,13 @@ class DMSpielScreen(Screen):
         # Adressen über ifaddr, QR-Code für den Beitritt).
 
     def host_dm(self):
+        """Vorbereiteten Spielabend laden, weiterspielen oder neu anlegen – dann Spieler einladen."""
+        from ui.dm_start_dialog import DMStartDialog
         try:
-            App.get_running_app().sm.get_screen('dm_main').start_new_dm_session()
+            self.start_dialog = DMStartDialog(App.get_running_app())
+            self.start_dialog.open()
         except Exception as exc:
             create_styled_popup(title='Archivfehler', content=Label(text=str(exc)), size_hint=(.8,.5)).open()
-            return
-        self.manager.current = 'dm_lobby'
 
     def quick_play(self):
         """Startet sofort eine spielbare Runde: Probe-Karte, drei Helden, Goblins und Gegner-KI."""
