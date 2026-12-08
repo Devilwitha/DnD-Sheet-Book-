@@ -170,6 +170,7 @@ def pytest_configure(config):
         'kivy.uix.textinput': MagicMock(),
         'kivy.uix.spinner': MagicMock(),
         'kivy.uix.togglebutton': MagicMock(),
+        'kivy.uix.anchorlayout': MagicMock(),
         'kivy.uix.modalview': MagicMock(),
         'kivy.uix.filechooser': MagicMock(),
         'kivy.metrics': MagicMock(dp=lambda value: value, sp=lambda value: value),

@@ -1,0 +1,261 @@
+"""Zustände nach SRD 5.1 (Vergiftet, Liegend, Gelähmt …) und Erschöpfung.
+
+Gespeichert wird je Figur eine Liste ``conditions`` aus Einträgen ``{'key': 'poisoned', 'rounds': 3}``
+(rounds 0 = bis die Spielleitung den Zustand entfernt) und ``{'key': 'exhaustion', 'level': 2}``.
+Die Regeln wirken auf Angriffe (Vorteil/Nachteil, kritische Treffer), Bewegung, Rettungswürfe und darauf,
+ob eine Figur in ihrem Zug handeln kann.
+"""
+
+NORMAL, ADVANTAGE, DISADVANTAGE = 'normal', 'advantage', 'disadvantage'
+
+# key: (Name, Kurzregel). Reihenfolge = Anzeige im Auswahlfenster.
+CONDITIONS = {
+    'blinded': ('Blind', 'Sieht nichts. Angriffe gegen die Figur haben Vorteil, ihre eigenen Nachteil.'),
+    'charmed': ('Bezaubert', 'Greift den Bezauberer nicht an. Der Bezauberer hat bei sozialen Würfen Vorteil.'),
+    'deafened': ('Taub', 'Hört nichts.'),
+    'frightened': ('Verängstigt', 'Nachteil bei Angriffen und Attributswürfen, solange die Quelle der Angst zu sehen ist. '
+                                  'Bewegt sich nicht freiwillig auf sie zu.'),
+    'grappled': ('Gepackt', 'Bewegungsrate 0.'),
+    'incapacitated': ('Kampfunfähig', 'Kann weder Aktionen noch Reaktionen ausführen.'),
+    'invisible': ('Unsichtbar', 'Eigene Angriffe haben Vorteil, Angriffe gegen die Figur Nachteil.'),
+    'paralyzed': ('Gelähmt', 'Kampfunfähig und bewegungslos. Angriffe gegen die Figur haben Vorteil, Treffer aus '
+                             'bis zu 1,5 m sind kritisch. Rettungswürfe auf Stärke und Geschicklichkeit misslingen.'),
+    'petrified': ('Versteinert', 'Kampfunfähig und bewegungslos. Angriffe gegen die Figur haben Vorteil. '
+                                 'Rettungswürfe auf Stärke und Geschicklichkeit misslingen.'),
+    'poisoned': ('Vergiftet', 'Nachteil bei Angriffen und Attributswürfen.'),
+    'prone': ('Liegend', 'Eigene Angriffe haben Nachteil. Angriffe aus 1,5 m haben Vorteil, aus größerer Entfernung '
+                         'Nachteil. Aufstehen kostet die halbe Bewegung.'),
+    'restrained': ('Festgesetzt', 'Bewegungsrate 0. Eigene Angriffe haben Nachteil, Angriffe gegen die Figur Vorteil. '
+                                  'Nachteil bei Rettungswürfen auf Geschicklichkeit.'),
+    'stunned': ('Betäubt', 'Kampfunfähig und bewegungslos. Angriffe gegen die Figur haben Vorteil. '
+                           'Rettungswürfe auf Stärke und Geschicklichkeit misslingen.'),
+    'unconscious': ('Bewusstlos', 'Kampfunfähig, liegend und bemerkt nichts. Angriffe gegen die Figur haben Vorteil, '
+                                  'Treffer aus bis zu 1,5 m sind kritisch.'),
+}
+EXHAUSTION = 'exhaustion'
+EXHAUSTION_NAME = 'Erschöpfung'
+EXHAUSTION_LEVELS = {
+    1: 'Nachteil bei Attributswürfen',
+    2: 'Bewegungsrate halbiert',
+    3: 'Nachteil bei Angriffen und Rettungswürfen',
+    4: 'Maximale TP halbiert',
+    5: 'Bewegungsrate 0',
+    6: 'Tod',
+}
+MAX_ROUNDS = 1000
+MAX_ENTRIES = 20
+
+# Zustände, die weitere mit sich bringen
+_IMPLIES = {'paralyzed': ('incapacitated',), 'petrified': ('incapacitated',), 'stunned': ('incapacitated',),
+            'unconscious': ('incapacitated', 'prone')}
+_NO_MOVE = ('grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious')
+_ATTACKER_DIS = ('blinded', 'frightened', 'poisoned', 'prone', 'restrained')
+_TARGET_ADV = ('blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious')
+_AUTO_CRIT = ('paralyzed', 'unconscious')
+_FAIL_STR_DEX = ('paralyzed', 'petrified', 'stunned', 'unconscious')
+
+
+def name(key):
+    if key == EXHAUSTION:
+        return EXHAUSTION_NAME
+    return CONDITIONS.get(key, (key, ''))[0]
+
+
+def rule_text(key):
+    return CONDITIONS.get(key, ('', ''))[1]
+
+
+def normalize(value):
+    """Liste aus Spielständen oder vom Netz prüfen: unbekannte Zustände fallen weg, Zahlen werden begrenzt."""
+    out, seen = [], set()
+    if not isinstance(value, (list, tuple)):
+        return out
+    for raw in value[:MAX_ENTRIES * 2]:
+        if not isinstance(raw, dict):
+            continue
+        key = raw.get('key')
+        if key in seen or (key not in CONDITIONS and key != EXHAUSTION):
+            continue
+        if key == EXHAUSTION:
+            level = raw.get('level')
+            if type(level) is int and 1 <= level <= 6:
+                out.append({'key': EXHAUSTION, 'level': level})
+                seen.add(key)
+            continue
+        rounds = raw.get('rounds', 0)
+        rounds = rounds if type(rounds) is int and 0 <= rounds <= MAX_ROUNDS else 0
+        out.append({'key': key, 'rounds': rounds})
+        seen.add(key)
+    return out[:MAX_ENTRIES]
+
+
+def entries(figure):
+    return normalize(getattr(figure, 'conditions', None) or [])
+
+
+def _is_hero(figure):
+    return hasattr(figure, 'hit_points') and hasattr(figure, 'death_saves')
+
+
+def active_keys(figure):
+    """Alle wirksamen Zustände inklusive mitgebrachter (Gelähmt → Kampfunfähig) und Bewusstlos bei 0 TP."""
+    keys = {e['key'] for e in entries(figure) if e['key'] != EXHAUSTION}
+    if _is_hero(figure) and int(getattr(figure, 'hit_points', 1) or 0) <= 0:
+        keys.add('unconscious')
+    for key in list(keys):
+        keys.update(_IMPLIES.get(key, ()))
+    return keys
+
+
+def has(figure, key):
+    return key in active_keys(figure)
+
+
+def exhaustion(figure):
+    return next((e['level'] for e in entries(figure) if e['key'] == EXHAUSTION), 0)
+
+
+def add(figure, key, rounds=0):
+    """Zustand setzen oder seine Dauer erneuern."""
+    if key not in CONDITIONS:
+        raise ValueError('Unbekannter Zustand.')
+    if type(rounds) is not int or not 0 <= rounds <= MAX_ROUNDS:
+        raise ValueError(f'Dauer bitte von 0 bis {MAX_ROUNDS} Runden.')
+    current = [e for e in entries(figure) if e['key'] != key]
+    current.append({'key': key, 'rounds': rounds})
+    figure.conditions = normalize(current)
+
+
+def remove(figure, key):
+    before = entries(figure)
+    figure.conditions = [e for e in before if e['key'] != key]
+    return len(figure.conditions) != len(before)
+
+
+def set_exhaustion(figure, level):
+    if type(level) is not int or not 0 <= level <= 6:
+        raise ValueError('Erschöpfung hat die Stufen 0 bis 6.')
+    current = [e for e in entries(figure) if e['key'] != EXHAUSTION]
+    if level:
+        current.append({'key': EXHAUSTION, 'level': level})
+    figure.conditions = normalize(current)
+
+
+def can_act(figure):
+    return 'incapacitated' not in active_keys(figure) and exhaustion(figure) < 6
+
+
+def speed_factor(figure):
+    """1, 0.5 oder 0: Faktor auf die Bewegung dieses Zuges (ohne Aufstehen aus dem Liegen)."""
+    keys = active_keys(figure)
+    level = exhaustion(figure)
+    if keys & set(_NO_MOVE) or level >= 5:
+        return 0
+    return 0.5 if level >= 2 else 1
+
+
+def attack_mode(attacker, target, distance=None):
+    """Vorteil/Nachteil eines Angriffs durch Zustände. Liefert (Vorteilsgründe, Nachteilsgründe).
+
+    distance in Feldern; None = unbekannt (ohne Karte), dann zählt „Liegend“ beim Ziel nicht."""
+    adv, dis = [], []
+    own, theirs = active_keys(attacker), active_keys(target)
+    for key in _ATTACKER_DIS:
+        if key in own:
+            dis.append(f'{name(key)} ({attacker.name})')
+    if exhaustion(attacker) >= 3:
+        dis.append(f'{EXHAUSTION_NAME} {exhaustion(attacker)} ({attacker.name})')
+    if 'invisible' in own:
+        adv.append(f'Unsichtbar ({attacker.name})')
+    for key in _TARGET_ADV:
+        if key in theirs:
+            adv.append(f'{name(key)} ({target.name})')
+    if 'invisible' in theirs:
+        dis.append(f'Unsichtbar ({target.name})')
+    if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)
+        (adv if distance <= 1 else dis).append(f'Liegend ({target.name})')
+    return adv, dis
+
+
+def combine(adv, dis):
+    """Vorteil und Nachteil heben sich auf (egal wie viele Gründe)."""
+    if adv and not dis:
+        return ADVANTAGE
+    if dis and not adv:
+        return DISADVANTAGE
+    return NORMAL
+
+
+def auto_critical(target, distance):
+    """Treffer aus bis zu 1,5 m gegen Gelähmte oder Bewusstlose sind kritisch (nur mit bekannter Entfernung)."""
+    return distance is not None and distance <= 1 and bool(active_keys(target) & set(_AUTO_CRIT))
+
+
+def save_effect(figure, ability):
+    """'fail' (misslingt automatisch), 'disadvantage' oder None für einen Rettungswurf."""
+    keys = active_keys(figure)
+    if ability in ('Stärke', 'Geschicklichkeit') and keys & set(_FAIL_STR_DEX):
+        return 'fail'
+    if (ability == 'Geschicklichkeit' and 'restrained' in keys) or exhaustion(figure) >= 3:
+        return 'disadvantage'
+    return None
+
+
+def end_of_turn(figure):
+    """Zustände mit Dauer zählen am Ende des eigenen Zugs eine Runde herunter. Liefert die beendeten Namen."""
+    kept, ended = [], []
+    for e in entries(figure):
+        if e['key'] != EXHAUSTION and e['rounds']:
+            e = dict(e, rounds=e['rounds'] - 1)
+            if e['rounds'] <= 0:
+                ended.append(name(e['key']))
+                continue
+        kept.append(e)
+    if kept != entries(figure):
+        figure.conditions = kept
+    return ended
+
+
+def stand_up(figure):
+    """Zu Beginn des Zugs steht eine liegende Figur auf, wenn sie sich bewegen kann (kostet die halbe Bewegung)."""
+    keys = {e['key'] for e in entries(figure)}
+    if 'prone' in keys and can_act(figure) and speed_factor(figure) > 0 and 'unconscious' not in active_keys(figure):
+        remove(figure, 'prone')
+        return True
+    return False
+
+
+def long_rest(figure):
+    """Eine lange Rast senkt die Erschöpfung um eine Stufe."""
+    level = exhaustion(figure)
+    if level:
+        set_exhaustion(figure, level - 1)
+    return level
+
+
+def entry_label(entry, with_rounds=True):
+    if entry['key'] == EXHAUSTION:
+        return f"{EXHAUSTION_NAME} {entry['level']}"
+    rounds = entry.get('rounds', 0)
+    if with_rounds and rounds:
+        return f"{name(entry['key'])} ({rounds} {'Runde' if rounds == 1 else 'Runden'})"
+    return name(entry['key'])
+
+
+def labels(figure, with_rounds=True):
+    """Kurze Anzeige, z. B. ['Vergiftet (3 Runden)', 'Erschöpfung 2', 'Bewusstlos']."""
+    stored = entries(figure)
+    out = [entry_label(e, with_rounds) for e in stored]
+    if _is_hero(figure) and int(getattr(figure, 'hit_points', 1) or 0) <= 0 and \
+            not any(e['key'] == 'unconscious' for e in stored):
+        out.append(name('unconscious'))
+    return out
+
+
+def apply_selection(old, selected, rounds=0, exhaustion_level=0):
+    """Neue Liste aus der Auswahl im Dialog: bestehende Zustände behalten ihre Dauer, neue bekommen ``rounds``."""
+    keep = {e['key']: e for e in normalize(old)}
+    out = [keep.get(key) or {'key': key, 'rounds': rounds} for key in CONDITIONS if key in selected]
+    if exhaustion_level:
+        out.append({'key': EXHAUSTION, 'level': exhaustion_level})
+    return normalize(out)

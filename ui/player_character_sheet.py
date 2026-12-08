@@ -48,6 +48,15 @@ class PlayerCharacterSheet(Screen):
             self.ids.id_card.refresh(self.character)
         self.ids.hp_label.text = f"TP: {self.character.hit_points} / {self.character.max_hit_points}"
         self.ids.weapon_label.text = f"Waffe: {self.character.equipped_weapon}"
+        from core import experience
+        from ui.conditions_dialog import summary
+        if 'xp_label' in self.ids:
+            text = experience.progress_text(self.character)
+            if experience.can_level_up(self.character):
+                text += f'\nStufe {self.character.level + 1} möglich (beim DM)'
+            self.ids.xp_label.text = text
+        if 'conditions_button' in self.ids:
+            self.ids.conditions_button.text = summary(self.character)
 
         self.ids.stats_box.clear_widgets()
         for ability, score in self.character.abilities.items():
@@ -63,6 +72,11 @@ class PlayerCharacterSheet(Screen):
             self.ids.currency_box.add_widget(Label(text=str(amount)))
 
         self.update_inventory_display()
+
+    def show_conditions(self):
+        if self.character:
+            from ui.conditions_dialog import show_conditions_info
+            show_conditions_info(self.character)
 
     def update_inventory_display(self):
         self.ids.inventory_layout.clear_widgets()

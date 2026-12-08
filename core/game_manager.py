@@ -7,7 +7,7 @@ from utils.non_ui_helpers import roll_dice
 from utils.data_manager import ENEMY_DATA
 from utils.map_actions import reachable_tiles, find_path, distance_field, chebyshev
 from utils.map_templates import item_key, tile_blocks
-from core import combat, items
+from core import combat, conditions, items
 from core.game_abilities import AbilityRules
 from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
@@ -28,6 +28,7 @@ class GameManager(AbilityRules, VisionRules):
         self.current_turn_index = -1
         self.turn_action_state = {}
         self.round_number = 0
+        self.xp_pool = 0  # EP besiegter Gegner, die noch nicht verteilt sind
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -75,6 +76,7 @@ class GameManager(AbilityRules, VisionRules):
         if not self.initiative_order:
             return None
         previous = self.current_turn_index
+        self.end_of_turn_effects(self.get_character_or_enemy_by_name(self.get_current_turn_info()['name']))
         self.current_turn_index = (self.current_turn_index + 1) % len(self.initiative_order)
         if self.current_turn_index <= previous:
             self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
@@ -92,12 +94,20 @@ class GameManager(AbilityRules, VisionRules):
             name = self.initiative_order[self.current_turn_index][1]
             actor = self.get_character_or_enemy_by_name(name)
             if actor:
-                incapacitated = isinstance(actor, Character) and actor.hit_points <= 0
+                incapacitated = (isinstance(actor, Character) and actor.hit_points <= 0) or not conditions.can_act(actor)
+                movement = self.movement_tiles(actor)
+                if not incapacitated and conditions.stand_up(actor):
+                    movement //= 2
+                    self.logger(f'{name} steht auf (kostet die halbe Bewegung).')
+                movement = int(movement * conditions.speed_factor(actor))
                 self.turn_action_state = {
-                    'movement_left': 0 if incapacitated else self.movement_tiles(actor),
+                    'movement_left': 0 if incapacitated else movement,
                     'attacks_left': 0 if incapacitated else actor.actions_per_turn,
                 }
                 self.logger(f'Next turn: {name}')
+                active = conditions.labels(actor, with_rounds=False)
+                if active:
+                    self.logger(f"{name}: {', '.join(active)}" + (' – kann nicht handeln.' if incapacitated else '.'))
                 self.start_of_turn_effects(actor)
                 return self.get_current_turn_info()
             self.logger(f'Character {name} not found, advancing turn.')
@@ -133,6 +143,8 @@ class GameManager(AbilityRules, VisionRules):
         actor = self.get_character_or_enemy_by_name(obj_name)
         if not dm_override and isinstance(actor, Character) and actor.hit_points <= 0:
             return False, 'Bei 0 TP kann die Figur nicht selbst handeln. Der DM kann eingreifen.'
+        if not dm_override and actor is not None and conditions.speed_factor(actor) == 0:
+            return False, f"{obj_name} kann sich nicht bewegen ({', '.join(conditions.labels(actor, False))})."
         if not dm_override and obj_name != self.get_current_turn_info()['name']:
             self.logger(f'Error: {obj_name} tried to move out of turn.')
             return False, 'Cannot move out of turn.'
@@ -219,6 +231,8 @@ class GameManager(AbilityRules, VisionRules):
             return {'success': False, 'reason': 'Bei 0 TP kann die Figur nicht selbst angreifen.'}
         if attacker is target:
             return {'success': False, 'reason': 'Cannot attack self.'}
+        if not dm_override and not conditions.can_act(attacker):
+            return {'success': False, 'reason': f"{attacker.name} kann nicht handeln ({', '.join(conditions.labels(attacker, False))})."}
 
         def ok(v, lo, hi):
             return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
@@ -232,6 +246,7 @@ class GameManager(AbilityRules, VisionRules):
             return {'success': False, 'reason': 'Invalid attack roll.'}
 
         attack_info = self._select_attack(attacker, attack_name)
+        distance = None  # ohne Karte unbekannt
         if self.map_data and self.map_data.get('tiles'):
             pa, pb = self.find_object_pos(attacker_name), self.find_object_pos(target_name)
             if pa is None or pb is None:
@@ -240,7 +255,8 @@ class GameManager(AbilityRules, VisionRules):
                 rng = int(attack_info.get('range', 1))
             except (TypeError, ValueError):
                 rng = 1
-            if not dm_override and max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1])) > max(rng, 1):
+            distance = max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1]))
+            if not dm_override and distance > max(rng, 1):
                 return {'success': False, 'reason': 'Target out of range.'}
             if not dm_override and not line_of_sight(self.map_data, pa, pb):
                 return {'success': False, 'reason': 'No line of sight.'}
@@ -248,6 +264,10 @@ class GameManager(AbilityRules, VisionRules):
             self.alert(target)  # wer angegriffen wird, hat die Helden bemerkt
 
         die = None
+        adv, dis = conditions.attack_mode(attacker, target, distance)
+        if self._pack_tactics(attacker, target):
+            adv.append('Rudeltaktik')
+        mode = conditions.combine(adv, dis)
         if attack_roll is not None:
             final_roll = attack_roll
             detail = f'Manueller Gesamtwurf: {final_roll}'
@@ -257,21 +277,28 @@ class GameManager(AbilityRules, VisionRules):
             except (TypeError, ValueError):
                 bonus = 0
             die = random.randint(1, 20) if natural_roll is None else natural_roll
-            advantage = natural_roll is None and self._pack_tactics(attacker, target)
-            if advantage:
-                die = max(die, random.randint(1, 20))
+            if natural_roll is None and mode != conditions.NORMAL:
+                second = random.randint(1, 20)
+                die = max(die, second) if mode == conditions.ADVANTAGE else min(die, second)
             final_roll = die + bonus
             detail = f'W20: {die} | Angriffsbonus: {bonus:+d} | Gesamt: {final_roll}'
-            if advantage:
-                detail += ' | Vorteil (Rudeltaktik)'
+        if adv or dis:
+            label = {conditions.ADVANTAGE: 'Vorteil', conditions.DISADVANTAGE: 'Nachteil'}.get(mode, 'Vorteil und Nachteil heben sich auf')
+            detail += f" | {label} ({', '.join(adv + dis)})"
+            if mode != conditions.NORMAL and (natural_roll is not None or attack_roll is not None):
+                detail += ' – bitte beim eigenen Wurf berücksichtigen'
         self.logger(f'{attacker.name} greift {target.name} an: {detail}')
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
                    'attack_total': final_roll, 'roll_detail': detail, 'attack_name': attack_info.get('name')}
         auto_hit = die == 20
-        critical = auto_hit and not (isinstance(target, Character) and items.has_flag(target, 'crit_immune'))
+        hit_roll = auto_hit or (die != 1 and final_roll >= target.armor_class)
+        critical = (auto_hit or (hit_roll and conditions.auto_critical(target, distance))) and \
+            not (isinstance(target, Character) and items.has_flag(target, 'crit_immune'))
         outcome['critical'] = critical
         notes = []
-        if auto_hit or (die != 1 and final_roll >= target.armor_class):
+        if critical and not auto_hit:
+            notes.append('kritisch, weil das Ziel wehrlos ist')
+        if hit_roll:
             if damage_roll is not None:
                 damage = damage_roll
             else:
@@ -348,6 +375,8 @@ class GameManager(AbilityRules, VisionRules):
         if isinstance(obj, Enemy) and obj in self.enemies:
             self.drop_loot(obj, self.find_object_pos(character_name))
             self.enemies.remove(obj)
+            if getattr(obj, 'faction', None) != ALLY:
+                self.xp_pool = min(10 ** 7, int(getattr(self, 'xp_pool', 0) or 0) + int(getattr(obj, 'xp', 0) or 0))
         if defeated_index != -1:
             self.initiative_order.pop(defeated_index)
         if defeated_index != -1 and defeated_index < self.current_turn_index:
@@ -439,6 +468,8 @@ class GameManager(AbilityRules, VisionRules):
         if isinstance(rnd, bool) or not isinstance(rnd, int) or rnd < 0:
             rnd = 1 if idx >= 0 else 0
         self.round_number = rnd
+        pool = session.get('xp_pool', 0)
+        self.xp_pool = pool if type(pool) is int and 0 <= pool <= 10 ** 7 else 0
     def capture_snapshot(self):
         return copy.deepcopy({
             'offline_players': self.offline_players,
@@ -450,6 +481,7 @@ class GameManager(AbilityRules, VisionRules):
             'current_turn_index': self.current_turn_index,
             'turn_action_state': self.turn_action_state,
             'round_number': getattr(self, 'round_number', 0),
+            'xp_pool': getattr(self, 'xp_pool', 0),
         })
     def restore_snapshot(self, snap):
         snap = copy.deepcopy(snap)
@@ -462,6 +494,7 @@ class GameManager(AbilityRules, VisionRules):
         self.current_turn_index = snap['current_turn_index']
         self.turn_action_state = snap['turn_action_state']
         self.round_number = snap.get('round_number', 1 if self.current_turn_index >= 0 else 0)
+        self.xp_pool = snap.get('xp_pool', 0)
     def find_object_pos(self, name):
         md = self.map_data
         if not md or not isinstance(md.get('tiles'), dict):

@@ -48,6 +48,8 @@ class Character:
         self.death_saves = {'successes': 0, 'failures': 0}
         self.temp_hp = 0
         self.active_effects = []  # Tränke u. Ä. auf Zeit (core/items.py)
+        self.conditions = []  # Zustände wie Vergiftet oder Liegend (core/conditions.py)
+        self.experience = 0  # Erfahrungspunkte (core/experience.py)
         self.initialization_complete = False
 
     def initialize_character(self):
@@ -125,8 +127,9 @@ class Character:
         recovered_dice = max(1, self.max_hit_dice // 2)
         self.hit_dice = min(self.max_hit_dice, self.hit_dice + recovered_dice)
         # Ladungen magischer Gegenstände auffüllen; Tränke auf Zeit und temporäre TP enden
-        from core import items
+        from core import items, conditions
         items.long_rest(self)
+        conditions.long_rest(self)
         self.refresh_item_effects()
         self.hit_points = self.max_hit_points
 
@@ -294,6 +297,8 @@ class Character:
             'appearance': dict(getattr(self, 'appearance', None) or {}),
             'temp_hp': int(getattr(self, 'temp_hp', 0) or 0),
             'active_effects': copy.deepcopy(getattr(self, 'active_effects', None) or []),
+            'conditions': copy.deepcopy(getattr(self, 'conditions', None) or []),
+            'experience': int(getattr(self, 'experience', 0) or 0),
         }
 
     @classmethod
@@ -312,7 +317,7 @@ class Character:
             'ideals', 'bonds', 'flaws', 'features', 'proficiencies', 'languages', 'spells',
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
-            'death_saves', 'appearance', 'temp_hp', 'active_effects',
+            'death_saves', 'appearance', 'temp_hp', 'active_effects', 'conditions', 'experience',
         ]
         for key in fields:
             if key in data:

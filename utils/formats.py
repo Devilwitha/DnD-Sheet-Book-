@@ -202,6 +202,9 @@ def validate_character(data):
         out['appearance'] = {}
     out['temp_hp'] = _int(g('temp_hp', 0), 0, 1000, 'temp_hp')
     out['active_effects'] = _active_effects(g('active_effects', []))
+    from core.conditions import normalize as normalize_conditions
+    out['conditions'] = normalize_conditions(_list(g('conditions', []), 'conditions', 40))
+    out['experience'] = _int(g('experience', 0), 0, 10 ** 7, 'experience')
     return out
 
 
@@ -492,6 +495,8 @@ def decode_session(data):
     out['turn_action_state'] = _turn_state(d.get('turn_action_state'))
     if d.get('round_number') is not None:
         out['round_number'] = _int(d['round_number'], 0, 1000000, 'round_number')
+    if d.get('xp_pool') is not None:
+        out['xp_pool'] = _int(d['xp_pool'], 0, 10 ** 7, 'xp_pool')
     cnt = [0]
     logs = []
     for e in _list(d.get('logs') or [], 'logs', 10000):

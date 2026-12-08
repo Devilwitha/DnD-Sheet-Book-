@@ -420,7 +420,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
 
     def figure_infos(self, public=False):
         """Anzeigedaten aller Figuren: Seite, Lebenspunkte, Aussehen. public=True für Spielergeräte."""
-        from core import appearance
+        from core import appearance, conditions
         gm = self.game_manager
         out = {}
         for char in gm.all_characters():
@@ -431,7 +431,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 'look': appearance.normalize(getattr(char, 'appearance', None) or {}, char.race,
                                              char.character_id or char.name),
                 'ac': char.armor_class, 'speed': GameManager.movement_tiles(char),
-                'kind': ' · '.join(p for p in (race, char.char_class, f'Stufe {char.level}') if p)}
+                'kind': ' · '.join(p for p in (race, char.char_class, f'Stufe {char.level}') if p),
+                'conditions': conditions.labels(char)}
             if public:
                 # Lebenspunkte sieht nur die Spielleitung; die eigenen erfährt jeder Spieler über seinen Charakter.
                 hits = self._count_hits(char.name, char.hit_points)
@@ -444,7 +445,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             faction = getattr(enemy, 'faction', None)
             side = 'ally' if faction == ALLY else 'neutral' if faction == NEUTRAL else 'enemy'
             label = FACTION_LABELS.get(faction, 'Gegner') if side != 'enemy' else 'Gegner'
-            info = {'side': side, 'enemy': enemy.name, 'kind': label}
+            info = {'side': side, 'enemy': enemy.name, 'kind': label, 'conditions': conditions.labels(enemy)}
             if public:
                 info['hits'] = self._count_hits(enemy.name, enemy.hp)
             else:
@@ -855,6 +856,86 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                 size_hint=(0.8, 0.4)).open()
         return None
 
+    def edit_selected_conditions(self):
+        """Zustände der gewählten Figur setzen (Vergiftet, Liegend, Erschöpfung …)."""
+        name = self.dm_selected_attacker
+        figure = self.game_manager.get_character_or_enemy_by_name(name) if name else None
+        if figure is None:
+            self.map_feedback('Zuerst eine Figur mit Kampfwerten wählen.')
+            return None
+        from ui.conditions_dialog import open_conditions_editor
+        return open_conditions_editor(figure, lambda entries: self.set_conditions(name, entries))
+
+    def set_conditions(self, name, entries):
+        """Neue Zustandsliste übernehmen; liefert einen Fehlertext oder None."""
+        from core import conditions
+        gm = self.game_manager
+        figure = gm.get_character_or_enemy_by_name(name)
+        if figure is None:
+            return f'{name} ist nicht mehr in der Sitzung.'
+        entries = conditions.normalize(entries)
+        probe = copy.copy(figure)
+        probe.conditions = entries
+        labels = conditions.labels(probe)
+        message = f"DM: {name} – {', '.join(labels) if labels else 'keine Zustände mehr'}."
+        if isinstance(figure, Character):
+            changed = copy.deepcopy(figure)
+            changed.conditions = entries
+            try:
+                self.commit_character(changed, message)
+            except ValueError as exc:
+                return str(exc)
+            figure = changed
+        else:
+            figure.conditions = entries
+            self.log_message(message)
+        if gm.get_current_turn_info()['name'] == name:
+            if not conditions.can_act(figure):
+                gm.turn_action_state.update(movement_left=0, attacks_left=0)
+            elif conditions.speed_factor(figure) == 0:
+                gm.turn_action_state['movement_left'] = 0
+        self.feed(message[4:])
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
+        return None
+
+    def open_xp_award(self):
+        """EP besiegter Gegner (oder einen eigenen Betrag) auf die Helden verteilen."""
+        from ui.xp_dialog import open_xp_award
+        heroes = self.game_manager.all_characters()
+        if not heroes:
+            create_styled_popup(title='EP verteilen', content=Label(text='Noch keine Helden in der Sitzung.'),
+                                size_hint=(0.7, 0.3)).open()
+            return None
+        return open_xp_award(heroes, int(getattr(self.game_manager, 'xp_pool', 0) or 0), self.award_xp)
+
+    def award_xp(self, total, heroes):
+        """EP gleichmäßig verteilen; liefert einen Fehlertext oder None."""
+        from core import experience
+        gm = self.game_manager
+        current = [gm.get_character_or_enemy_by_name(h.name) for h in heroes]
+        current = [c for c in current if isinstance(c, Character)]
+        if not current:
+            return 'Keiner der gewählten Helden ist noch in der Sitzung.'
+        try:
+            share, changes = experience.distribute(current, total)
+        except ValueError as exc:
+            return str(exc)
+        for changed, message in changes:
+            try:
+                self.commit_character(changed, f'EP: {message}')
+            except ValueError as exc:
+                return str(exc)
+        gm.xp_pool = max(0, int(getattr(gm, 'xp_pool', 0) or 0) - total)
+        ready = [c.name for c, _m in changes if experience.can_level_up(c)]
+        self.feed(f'{experience.number(share)} EP für {len(changes)} Helden.'
+                  + (f" Stufenaufstieg möglich: {', '.join(ready)}." if ready else ''))
+        self.share_with_players('Erfahrungspunkte', f'Jeder Held erhält {experience.number(share)} EP.'
+                                + (f" Stufenaufstieg möglich: {', '.join(ready)}." if ready else ''))
+        self.checkpoint_archive('EP verteilt')
+        return None
+
     def refresh_hud(self):
         ids = getattr(self, 'ids', None)
         if ids is None or 'figure_card' not in ids:
@@ -871,6 +952,11 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             ids['enemy_turn_button'].disabled = not isinstance(gm.get_character_or_enemy_by_name(current), Enemy)
         if 'hp_buttons' in ids:
             ids['hp_buttons'].disabled = gm.get_character_or_enemy_by_name(name) is None if name else True
+        if 'conditions_button' in ids:
+            from ui.conditions_dialog import summary
+            figure = gm.get_character_or_enemy_by_name(name) if name else None
+            ids['conditions_button'].disabled = figure is None
+            ids['conditions_button'].text = summary(figure) if figure is not None else 'Zustände'
         if 'round_label' in ids:
             ids['round_label'].text = ('Auf-\nstellung' if self.in_map_setup() else
                                        f'Runde\n[size=24sp]{gm.round_number}[/size]' if current else 'Vor dem\nKampf')

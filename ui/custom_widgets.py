@@ -487,6 +487,20 @@ class MapGridWidget(Widget):
             texture = self._label('K.O.', max(sp(9), ts * 0.2), theme.DANGER)
             Color(1, 1, 1, 1)
             Rectangle(texture=texture, pos=(cx - texture.width / 2, base_y + d * 0.1), size=texture.size)
+        states = info.get('conditions') or []
+        if states and not down and ts >= 12:
+            # Zustände (Vergiftet, Liegend …): goldener Punkt oben rechts am Token, ab mittlerer Größe mit Anzahl
+            r = max(dp(4), ts * 0.15)
+            bx, by = cx + d * 0.36, base_y + d * 0.36
+            Color(0.05, 0.05, 0.08, 0.9)
+            Ellipse(pos=(bx - r - 1, by - r - 1), size=(2 * r + 2, 2 * r + 2))
+            Color(*theme.GOLD)
+            Ellipse(pos=(bx - r, by - r), size=(2 * r, 2 * r))
+            if r >= dp(6):
+                texture = self._label(str(len(states)), max(sp(8), r * 1.3), (0.08, 0.08, 0.1, 1), bold=True,
+                                      outline=False)
+                Color(1, 1, 1, 1)
+                Rectangle(texture=texture, pos=(bx - texture.width / 2, by - texture.height / 2), size=texture.size)
 
     def _draw_name(self, name, cx, y, ts):
         texture = self._label(str(name)[:24], _clamp(ts * 0.22, sp(10), sp(15)), (1, 1, 1, 1), bold=True,

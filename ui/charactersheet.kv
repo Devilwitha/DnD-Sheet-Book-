@@ -119,6 +119,26 @@
                                 on_press: root.change_hp(1)
                                 disabled: root.client_mode
 
+                        # Erfahrungspunkte und Zustände; Antippen öffnet Eingabe bzw. Auswahl
+                        BoxLayout:
+                            size_hint_y: None
+                            height: max(dp(52), xp_button.texture_size[1] + dp(16), conditions_button.texture_size[1] + dp(16))
+                            spacing: dp(4)
+                            Button:
+                                id: xp_button
+                                text: 'EP'
+                                font_size: '14sp'
+                                text_size: self.width - dp(12), None
+                                halign: 'center'
+                                on_release: root.edit_experience()
+                            Button:
+                                id: conditions_button
+                                text: 'Keine Zustände'
+                                font_size: '14sp'
+                                text_size: self.width - dp(12), None
+                                halign: 'center'
+                                on_release: root.edit_conditions()
+
                         # Todesrettungswürfe: nur sichtbar bei 0 TP (Höhe setzt character_sheet.py)
                         BoxLayout:
                             id: death_box

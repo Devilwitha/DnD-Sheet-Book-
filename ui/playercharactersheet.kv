@@ -68,6 +68,26 @@
                             halign: 'center'
                             valign: 'middle'
 
+                    # EP und Zustände verwaltet die Spielleitung; Antippen erklärt die Zustände
+                    BoxLayout:
+                        size_hint_y: None
+                        height: max(dp(52), xp_label.texture_size[1] + dp(16), conditions_button.texture_size[1] + dp(16))
+                        spacing: dp(4)
+                        Label:
+                            id: xp_label
+                            text: ''
+                            font_size: '14sp'
+                            text_size: self.width - dp(8), None
+                            halign: 'center'
+                            valign: 'middle'
+                        Button:
+                            id: conditions_button
+                            text: 'Keine Zustände'
+                            font_size: '14sp'
+                            text_size: self.width - dp(12), None
+                            halign: 'center'
+                            on_release: root.show_conditions()
+
                     GridLayout:
                         cols: 1
                         size_hint_y: None

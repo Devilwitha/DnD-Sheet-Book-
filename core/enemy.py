@@ -32,7 +32,7 @@ DAMAGE_TYPES = ('Wucht', 'Stich', 'Hieb', 'Feuer', 'Kälte', 'Blitz', 'Donner', 
 ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
 SHAPES = ('kugel', 'kegel', 'linie', 'wuerfel', 'aura', 'ziel')
 RULE_FIELDS = ('creature_type', 'faction', 'resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical',
-               'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used')
+               'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used', 'conditions')
 TRAIT_KEYS = {'magic_resistance': bool, 'pack_tactics': bool, 'magic_weapons': bool, 'undead_fortitude': bool,
               'sunlight_sensitivity': bool, 'legendary_resistance': int, 'regeneration': int}
 
@@ -86,6 +86,9 @@ def _rule_fields(raw):
         out['xp'] = raw['xp']
     if _int(raw.get('legendary_left'), 0, 9) is not None:
         out['legendary_left'] = raw['legendary_left']
+    if isinstance(raw.get('conditions'), list):
+        from core.conditions import normalize
+        out['conditions'] = normalize(raw['conditions'])
     if isinstance(raw.get('special_used'), dict):
         out['special_used'] = {str(k)[:60]: v for k, v in raw['special_used'].items()
                                if type(v) is int and 0 <= v <= 9}
@@ -119,6 +122,7 @@ class Enemy:
         self.traits = clean.get('traits', {})
         self.cr_value = clean.get('cr_value', 0.0)
         self.xp = clean.get('xp', 0)
+        self.conditions = clean.get('conditions', [])
         if 'legendary_left' in clean:
             self.legendary_left = clean['legendary_left']
         if 'special_used' in clean:
@@ -143,7 +147,8 @@ class Enemy:
 
     def rule_dict(self):
         out = {'creature_type': getattr(self, 'creature_type', ''), 'faction': getattr(self, 'faction', FOE)}
-        for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical', 'loot', 'specials'):
+        for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical', 'loot', 'specials',
+                    'conditions'):
             value = getattr(self, key, None)
             if value:
                 out[key] = deepcopy(value)

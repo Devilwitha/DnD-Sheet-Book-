@@ -122,6 +122,8 @@ class PlayerMapScreen(Screen):
                 item['look'] = {k: v for k, v in list(info['look'].items())[:16]
                                 if isinstance(k, str) and isinstance(v, (str, int)) and not isinstance(v, bool)}
             item['down'] = bool(info.get('down'))
+            if isinstance(info.get('conditions'), list):
+                item['conditions'] = [c[:60] for c in info['conditions'][:12] if isinstance(c, str)]
             out[name] = item
         return out
 

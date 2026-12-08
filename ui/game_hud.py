@@ -122,7 +122,7 @@ class FigureCard(_Card):
                               height=dp(20), color=theme.color('MUTED'))
         self.hp = HpBar(size_hint_y=None, height=dp(20))
         self.stats = Label(font_size='13sp', halign='left', valign='middle', markup=True, size_hint_y=None,
-                           height=dp(20))
+                           height=dp(20), shorten=True, shorten_from='right')
         for widget in (self.title, self.subtitle, self.hp, self.stats):
             if isinstance(widget, Label):
                 widget.bind(size=lambda w, s: setattr(w, 'text_size', s))
@@ -161,6 +161,9 @@ class FigureCard(_Card):
             parts.append(f"Angriffe [b]{turn_state.get('attacks_left', 0)}[/b]")
         elif info.get('speed') is not None:
             parts.append(f"Tempo {info['speed']} Felder")
+        states = [str(s) for s in (info.get('conditions') or []) if isinstance(s, str)]
+        if states:
+            parts.append('[color=f5b942][b]' + ', '.join(states).replace('[', '(').replace(']', ')') + '[/b][/color]')
         self.stats.text = '   '.join(parts)
 
 

@@ -95,7 +95,7 @@ class AbilityRules:
             from core.rules import spellcasting_ability
             ability = dict(ability, mod=(actor.abilities.get(spellcasting_ability(actor) or 'Weisheit', 10) - 10) // 2)
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
-                                 spell=bool(ability.get('spell')))
+                                 spell=bool(ability.get('spell')), origin=origin)
         defeated, victory = [], False
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -125,6 +125,9 @@ class AbilityRules:
             return {'success': False, 'reason': 'Keine Aktion mehr übrig.'}
         if actor.hit_points <= 0 and not dm_override:
             return {'success': False, 'reason': 'Bei 0 TP kann die Figur nicht handeln.'}
+        from core import conditions
+        if not dm_override and not conditions.can_act(actor):
+            return {'success': False, 'reason': f"{actor_name} kann nicht handeln ({', '.join(conditions.labels(actor, False))})."}
         available = {a['index']: a for a in items.item_actions(actor)}
         if type(index) is not int or index not in available:
             return {'success': False, 'reason': 'Dieser Gegenstand hat keine nutzbare Ladung.'}
@@ -236,6 +239,16 @@ class AbilityRules:
         for line in lines:
             self.logger(line)
         return lines
+
+    def end_of_turn_effects(self, actor):
+        """Zustände mit Dauer laufen am Ende des eigenen Zugs eine Runde ab. Liefert die beendeten Namen."""
+        if actor is None:
+            return []
+        from core import conditions
+        ended = conditions.end_of_turn(actor)
+        if ended:
+            self.logger(f"{actor.name}: {', '.join(ended)} endet.")
+        return ended
 
     def tick_round(self):
         """Neue Runde: Tränke und andere Wirkungen auf Zeit laufen ab."""

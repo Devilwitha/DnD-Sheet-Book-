@@ -218,10 +218,18 @@ def test_finesse_weapon_uses_better_ability_in_combat():
 
 
 def test_damage_to_downed_player_counts_as_failed_death_save():
-    gm, hero = battle('Langschwert', (0, 1))
+    gm, hero = battle('Langschwert', (0, 6))
     hero.hit_points = 0
     gm.handle_attack('Goblin', 'Held', attack_roll=15, damage_roll=3, dm_override=True)
-    assert hero.death_saves == {'successes': 0, 'failures': 1}
+    assert hero.death_saves == {'successes': 0, 'failures': 1}  # aus der Ferne: normaler Treffer
     gm.handle_attack('Goblin', 'Held', natural_roll=20, dm_override=True)
     assert hero.death_saves['failures'] == 3
     assert rules.death_status(hero) == 'dead'
+
+
+def test_melee_hit_on_downed_player_is_critical_and_costs_two_death_saves():
+    gm, hero = battle('Langschwert', (0, 1))
+    hero.hit_points = 0
+    result = gm.handle_attack('Goblin', 'Held', attack_roll=15, damage_roll=3, dm_override=True)
+    assert result['critical'] and 'wehrlos' in ' '.join(result.get('notes', []))
+    assert hero.death_saves == {'successes': 0, 'failures': 2}

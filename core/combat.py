@@ -105,13 +105,19 @@ def save_bonus(figure, ability):
 
 def roll_save(figure, ability, dc, rng=random, magical=False):
     """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge."""
+    from core import conditions
+    effect = conditions.save_effect(figure, ability)
     advantage = magical and bool((getattr(figure, 'traits', None) or {}).get('magic_resistance'))
     die = rng.randint(1, 20)
-    if advantage:
+    if advantage and effect != 'disadvantage':
         die = max(die, rng.randint(1, 20))
+    elif effect == 'disadvantage' and not advantage:
+        die = min(die, rng.randint(1, 20))
     total = die + save_bonus(figure, ability)
-    success = total >= dc
-    note = ''
+    success = total >= dc and effect != 'fail'
+    note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ''
+    if effect == 'fail':
+        return {'success': False, 'total': total, 'die': die, 'advantage': advantage, 'note': note}
     if not success and not is_hero(figure):
         left = getattr(figure, 'legendary_left', None)
         if left is None:
@@ -177,7 +183,7 @@ def in_range(origin, target, ability):
 
 
 # -- Auflösung --------------------------------------------------------------------
-def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False):
+def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, origin=None):
     """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
 
     ability: {'kind': attack|save|auto|heal|stabilize, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
@@ -213,13 +219,22 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False):
         critical = False
         hit, factor = True, 1.0
         if kind == 'attack':
+            from core import conditions
+            distance = _cheb(origin, pos) if origin is not None and pos is not None else None
+            adv, dis = conditions.attack_mode(actor, figure, distance) if actor is not None else ([], [])
+            mode = conditions.combine(adv, dis)
             die = rng.randint(1, 20)
+            if mode != conditions.NORMAL:
+                second = rng.randint(1, 20)
+                die = max(die, second) if mode == conditions.ADVANTAGE else min(die, second)
             bonus = int(ability.get('to_hit', attack_bonus) or 0)
             total = die + bonus
             ac = figure.armor_class
-            critical = die == 20
-            hit = critical or (die != 1 and total >= ac)
+            hit = die == 20 or (die != 1 and total >= ac)
+            critical = die == 20 or (hit and conditions.auto_critical(figure, distance))
             entry['roll'] = f'W20 {die} {bonus:+d} = {total} gegen RK {ac}'
+            if mode != conditions.NORMAL:
+                entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
         elif kind == 'save':
             save = roll_save(figure, ability.get('save', 'Geschicklichkeit'), int(ability.get('dc', 10)), rng,
                              magical=spell or magical)

@@ -1,3 +1,14 @@
+0.19.0-local.1 (08.12.2026)
+- Zustände nach den Regeln (SRD 5.1): Blind, Bezaubert, Taub, Verängstigt, Gepackt, Kampfunfähig, Unsichtbar, Gelähmt, Versteinert, Vergiftet, Liegend, Festgesetzt, Betäubt, Bewusstlos und Erschöpfung (Stufe 1 bis 6).
+  - Die Spielleitung wählt eine Figur und tippt unter den TP-Knöpfen auf "Zustände". Jeder Zustand steht mit einer kurzen Regel da. Auf Wunsch endet ein Zustand nach 1, 2 oder 3 Runden oder nach einer Minute von selbst.
+  - Die Zustände wirken im Spiel. Angriffe bekommen Vorteil oder Nachteil (z. B. Vergiftet, Festgesetzt, Unsichtbar, Liegend je nach Entfernung). Treffer aus 1,5 m gegen Gelähmte oder Bewusstlose sind kritisch. Gepackte oder festgesetzte Figuren können sich nicht bewegen, betäubte oder gelähmte nicht handeln. Rettungswürfe auf Stärke und Geschicklichkeit misslingen bei Gelähmt, Betäubt und Versteinert. Liegende Figuren stehen zu Beginn ihres Zugs auf, das kostet die halbe Bewegung. Eine lange Rast senkt die Erschöpfung um eine Stufe.
+  - Helden mit 0 TP gelten als bewusstlos. Ein Treffer aus 1,5 m ist deshalb kritisch und zählt als zwei Fehlschläge beim Todesrettungswurf.
+  - Zustände stehen auf der Figurenkarte, im Charakterbogen und als goldener Punkt an der Figur auf der Karte. Spieler sehen ihre Zustände und lesen per Antippen nach, was sie bedeuten.
+- Erfahrungspunkte (EP):
+  - Besiegte Gegner sammeln ihre EP in einem Topf. Unter "Leitung" verteilt "EP verteilen" den Topf oder einen eigenen Betrag gleichmäßig auf die gewählten Helden. Die Spieler erhalten eine Meldung.
+  - Im Charakterbogen stehen die EP mit der Grenze zur nächsten Stufe, z. B. "350 / 900 EP". Sind genug EP da, erscheint "Stufe 3 möglich". Die Spielleitung kann EP dort auch direkt dazugeben, abziehen oder setzen.
+  - Der EP-Topf wird mit dem Spielstand gespeichert.
+
 0.18.0-local.1 (08.12.2026)
 - Beträge eintippen statt oft auf +/- zu drücken:
   - Im Charakterbogen öffnet ein Tipp auf die Trefferpunkte ein Feld mit "Schaden", "Heilen" und "Temporäre TP". Schaden zieht zuerst temporäre TP ab. Schaden bei 0 TP zählt als Fehlschlag beim Todesrettungswurf. Temporäre TP addieren sich nicht.

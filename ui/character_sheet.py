@@ -114,6 +114,7 @@ class CharacterSheet(Screen):
 
         self.ids.hp_label.text = self.hp_text()
         self.update_death_box()
+        self.update_status_buttons()
 
         self._rendering_weapon = True
         try:
@@ -203,7 +204,59 @@ class CharacterSheet(Screen):
         self.ids.hp_label.text = self.hp_text()
         self.update_death_box()
         self.refresh_id_card()
+        self.update_status_buttons()
         self.sync_character()
+
+    def update_status_buttons(self):
+        """EP (mit Hinweis auf möglichen Stufenaufstieg) und Zustände unter den Trefferpunkten."""
+        from core import experience
+        from ui.conditions_dialog import summary
+        ids = getattr(self, 'ids', {})
+        if not self.character:
+            return
+        if 'xp_button' in ids:
+            text = experience.progress_text(self.character)
+            if experience.can_level_up(self.character):
+                text += f'\nStufe {self.character.level + 1} möglich'
+            ids['xp_button'].text = text
+        if 'conditions_button' in ids:
+            ids['conditions_button'].text = summary(self.character)
+
+    def edit_experience(self):
+        """EP dazugeben, abziehen oder setzen (nur die Spielleitung bzw. ohne Netzwerkspiel)."""
+        if not self.character or not self.allow_dm_edit():
+            return
+        from core import experience
+        from ui.amount_dialog import ask_amount
+
+        def chosen(mode, amount):
+            current = int(getattr(self.character, 'experience', 0) or 0)
+            delta = {'add': amount, 'remove': -min(amount, current), 'set': amount - current}[mode]
+            try:
+                message = experience.award(self.character, delta)
+            except ValueError as exc:
+                return str(exc)
+            self.roll_history.appendleft(message)
+            self.update_status_buttons()
+            self.sync_character()
+            return None
+        ask_amount('Erfahrungspunkte', f'{self.character.name}: {experience.progress_text(self.character)}',
+                   [('Dazu', 'add'), ('Abziehen', 'remove'), ('Setzen', 'set')], chosen, quick=(50, 100, 300, 1000))
+
+    def edit_conditions(self):
+        """Spielleitung: Zustände setzen. Spieler: nachlesen, was die eigenen Zustände bedeuten."""
+        if not self.character:
+            return
+        from ui.conditions_dialog import open_conditions_editor, show_conditions_info
+        if self.is_client():
+            return show_conditions_info(self.character)
+
+        def apply(entries):
+            self.character.conditions = entries
+            self.update_status_buttons()
+            self.sync_character()
+            return None
+        return open_conditions_editor(self.character, apply)
 
     def edit_hp_amount(self):
         """Schaden, Heilung oder temporäre TP als Betrag eingeben statt vieler Taps."""
