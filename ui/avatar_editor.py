@@ -66,6 +66,7 @@ class AvatarEditor(BoxLayout):
         preview = BoxLayout(orientation='vertical', spacing=dp(8), size_hint_x=0.42)
         self.preview = AvatarView(look=self.look, race=self.race, ring_color=theme.accent())
         preview.add_widget(self.preview)
+        side = BoxLayout(orientation='vertical', spacing=dp(4), size_hint_y=None, height=dp(108))
         tokens = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(10))
         tokens.add_widget(Widget())
         self.token = AvatarView(look=self.look, race=self.race, shape='circle', ring_color=theme.PLAYER,
@@ -74,12 +75,15 @@ class AvatarEditor(BoxLayout):
         tokens.add_widget(_label('Spielfigur auf der Karte', font_size='13sp', color=theme.color('MUTED'),
                                  halign='left', valign='middle', size_hint_x=None, width=dp(150)))
         tokens.add_widget(Widget())
-        preview.add_widget(tokens)
+        side.add_widget(tokens)
         race_label = appearance.race_profile(self.race)['label']
-        preview.add_widget(_label(f'Rassenmerkmale ({race_label}) kommen automatisch dazu.', font_size='13sp',
-                                  color=theme.color('MUTED'), size_hint_y=None, height=dp(40), halign='center',
-                                  valign='middle'))
+        side.add_widget(_label(f'Rassenmerkmale ({race_label}) kommen automatisch dazu.', font_size='13sp',
+                               color=theme.color('MUTED'), size_hint_y=None, height=dp(40), halign='center',
+                               valign='middle'))
+        preview.add_widget(side)
         body.add_widget(preview)
+        self._body, self._preview_box, self._side = body, preview, side
+        self.bind(width=self._arrange)
 
         scroll = ScrollView(do_scroll_x=False, bar_width=dp(4))
         grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None, padding=(0, 0, dp(6), 0))
@@ -98,10 +102,30 @@ class AvatarEditor(BoxLayout):
         self.add_widget(buttons)
         self.refresh()
 
+    def _arrange(self, *_):
+        """Schmal (Handy hochkant): Vorschau oben quer über die Breite, darunter die Auswahl in voller Breite."""
+        narrow = self.width < dp(560)
+        body, box, side = self._body, self._preview_box, self._side
+        if narrow:
+            body.orientation = 'vertical'
+            box.orientation = 'horizontal'
+            box.size_hint = (1, None)
+            box.height = dp(150)
+            self.preview.size_hint = (None, 1)
+            self.preview.width = dp(150)
+            side.size_hint_y = 1
+        else:
+            body.orientation = 'horizontal'
+            box.orientation = 'vertical'
+            box.size_hint = (0.42, 1)
+            self.preview.size_hint = (1, 1)
+            side.size_hint_y = None
+            side.height = dp(108)
+
     def _row(self, field):
         row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
-        row.add_widget(_label(appearance.LABELS[field], size_hint_x=0.34, halign='left', valign='middle',
-                              shorten=True))
+        row.add_widget(_label(appearance.LABELS[field], size_hint_x=None, width=dp(118), halign='left',
+                              valign='middle', shorten=True))
         row.add_widget(Button(text='<', size_hint_x=None, width=dp(48),
                               on_release=lambda *_: self.step(field, -1)))
         holder = BoxLayout()

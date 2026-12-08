@@ -1,3 +1,14 @@
+0.25.0-local.1 (09.12.2026)
+- Handbuch: Unter Optionen › Info und Hilfe öffnet der neue Knopf "Handbuch" eine Anleitung als PDF, mit Bildern vom PC und vom Handy. Sie zeigt, wo man was findet und wie alles funktioniert:
+  - Installation und Updates, Charakter erstellen (mit Aussehen), Charakterbogen, Stufenaufstieg und Mehrfachklassen.
+  - Gemeinsam spielen: Sitzung starten und einladen, die Spielansicht der Spielleitung, Karten bauen, als Spieler beitreten und auf der Karte kämpfen (mit Metamagie und Fähigkeiten).
+  - Das lebendige Charakterbild, welche Regeln die App rechnet, Daten übertragen, Sitzungsarchiv, Optionen und Hilfe bei Problemen.
+  - Hinweise nur für Windows-PC oder nur für Android stehen in eigenen farbigen Kästen.
+  - Am PC landet das PDF unter Dokumente\DnD Lokal und öffnet sich im PDF-Programm. Auf Android wählt man den Speicherort (z. B. Downloads), danach öffnet die PDF-App das Handbuch.
+  - Das PDF wird je App-Version einmal erstellt; danach geht das Öffnen sofort.
+- Aussehen-Editor auf schmalen Handys: Die Vorschau steht über den Einstellungen, und Beschriftungen wie "Haarfarbe" oder "Kleidungsfarbe" werden nicht mehr abgeschnitten.
+- Flexibles Wirken: "1 Zauberpunkt" statt "1 Zauberpunkte".
+
 0.24.0-local.1 (08.12.2026)
 - Lebendiges Charakterbild: Das Bild auf dem Abenteurerausweis und auf der Figurenkarte der Karte bewegt sich. Die Figur schaut sich um, blinzelt und atmet. Es ist das eigene Pixelbild aus dem Aussehen des Charakters.
   - Je weniger Lebenspunkte, desto mitgenommener das Gesicht: erst ein Kratzer, dann Platzwunde und Veilchen, später mehr Blut, blasse Haut und gerötete Augen. Schwer verletzt atmet die Figur schneller und blickt sich nervös um.

@@ -1,0 +1,361 @@
+"""Inhalt des Handbuchs (Optionen › Handbuch): Kapitel mit Text, Bildern und Hinweisen für PC und Android.
+
+Reine Daten ohne Kivy und ohne PDF-Bibliothek; utils/manual_pdf.py setzt daraus das PDF. Ein Block ist ein
+Tupel, das erste Feld sagt, was er ist:
+
+  ('p', text)                       Absatz
+  ('h', text)                       Zwischenüberschrift
+  ('list', [text, ...])             Aufzählung
+  ('steps', [text, ...])            nummerierte Schritte
+  ('img', bild, unterschrift)       ein Bild (assets/manual/<bild>.jpg); ein Handy-Bild (hochkant) steht
+                                    rechts, die Textblöcke danach fließen links daneben
+  ('pair', bild, bild, unterschrift)   zwei Bilder nebeneinander (PC und Handy oder zwei Handys)
+  ('pc', text) / ('android', text)  Hinweis nur für Windows-PC bzw. Android
+  ('tip', text)                     Tipp
+
+In Texten markiert **so** fette Stellen (Namen von Knöpfen und Bildschirmen).
+"""
+
+IMAGE_DIR = 'assets/manual'
+LOGO = 'title_logo'   # Logo der Titelseite, ebenfalls in IMAGE_DIR
+TITLE = 'DnD Lokal – Handbuch'
+SUBTITLE = 'Charaktere, Spielabende und Karten an einem Tisch · für Windows-PC und Android'
+
+CHAPTERS = [
+    {'title': 'Willkommen', 'blocks': [
+        ('p', 'DnD Lokal ist dein digitaler Spieltisch für Dungeons & Dragons (5. Edition, freie Grundregeln). '
+              'Du erstellst damit Charaktere, führst den Charakterbogen und spielst gemeinsam auf einer 2D-Karte: '
+              'Die Spielleitung (DM) leitet die Runde auf einem Gerät, die Spieler nehmen mit ihren Handys teil. '
+              'Die App rechnet die Regeln für euch: Angriffe, Schaden, Zauber, Rettungswürfe, Zustände und Rasten.'),
+        ('p', 'Alles läuft lokal. Es gibt kein Konto und keinen Server im Internet: Die Geräte verbinden sich '
+              'direkt im selben WLAN. Charaktere, Karten und Spielstände bleiben auf deinen Geräten.'),
+        ('pair', 'pc_main', 'phone_main', 'Das Hauptmenü am PC (links) und auf dem Handy (rechts).'),
+        ('h', 'Das Hauptmenü'),
+        ('list', ['**Charakter**: Helden erstellen, laden und den Charakterbogen öffnen.',
+                  '**DM Spiel**: gemeinsam spielen – eine Sitzung leiten oder einer beitreten.',
+                  '**Optionen**: Design, Hintergründe, Datenübertragung, Updates, Info und dieses Handbuch.']),
+        ('h', 'PC oder Handy?'),
+        ('p', 'Die App gibt es für Windows-PCs und Android-Geräte; beide können alles. Für die Spielleitung '
+              'eignet sich ein PC, Laptop oder Tablet mit großem Bildschirm am besten, weil Karte, Initiativeleiste '
+              'und Figurenkarte nebeneinander Platz haben. Spieler brauchen nur ihr Handy.'),
+        ('pc', 'Am PC bedienst du alles mit der Maus. Mit dem Mausrad zoomst du die Karte, mit der mittleren '
+               'Maustaste verschiebst du sie.'),
+        ('android', 'Auf dem Handy tippst du. Die Karte zoomst du mit zwei Fingern oder den Knöpfen **+**, **−** und '
+                    '**1:1**; mit einem Finger verschiebst du sie. Die Zurück-Taste des Handys führt eine Seite zurück.'),
+    ]},
+    {'title': 'Installation und Updates', 'blocks': [
+        ('h', 'Installieren'),
+        ('pc', 'Lade das Windows-Paket (ZIP) herunter, entpacke es in einen Ordner deiner Wahl und starte '
+               '**DnDLocal.exe**. Beim ersten Hosten fragt Windows, ob die App im Netzwerk kommunizieren darf: '
+               'Erlaube den Zugriff für **private Netzwerke**, sonst finden die Handys der Spieler den PC nicht.'),
+        ('android', 'Lade die APK-Datei herunter und öffne sie. Android fragt einmal, ob die Installation aus '
+                    'dieser Quelle erlaubt ist; bestätige das. Die App braucht keine Speicherberechtigung: Wenn du '
+                    'etwas exportierst, wählst du den Speicherort selbst.'),
+        ('h', 'Updates'),
+        ('p', 'Unter **Optionen › Nach Updates suchen** prüft die App, ob es eine neue Version gibt, lädt sie und '
+              'installiert sie. Deine Charaktere, Karten und Spielstände bleiben dabei erhalten. Was neu ist, steht '
+              'unter **Optionen › Änderungen**.'),
+        ('pc', 'Unter Windows lädt die App das neue Paket, ersetzt die Programmdateien und startet neu.'),
+        ('android', 'Auf Android öffnet sich nach dem Download die Installationsabfrage des Systems; bestätige sie.'),
+        ('tip', 'Alle Geräte einer Runde brauchen dieselbe Version. Passt sie nicht, meldet die App beim Beitreten '
+                '„Unterschiedliche App-Versionen“ – dann alle Geräte aktualisieren.'),
+    ]},
+    {'title': 'Einen Charakter erstellen', 'blocks': [
+        ('p', 'Öffne **Charakter › Neuen Charakter erstellen**. Die Erstellung hat drei Schritte; mit **Weiter** und '
+              '**Vorheriger Schritt** wechselst du zwischen ihnen. Nichts ist endgültig, bis du am Ende erstellst.'),
+        ('h', 'Schritt 1 – Grundidee'),
+        ('img', 'phone_creator_1', 'Schritt 1: Name, Volk, Klasse, Hintergrund und Aussehen.'),
+        ('p', 'Gib Name, Volk (mit Unterart, z. B. Hochelf oder Hügelzwerg), Klasse und Hintergrund an. Unter der '
+              'Auswahl zeigt die App, was das Volk mitbringt: Attributsboni, Bewegung, Sinne und besondere '
+              'Merkmale. Hier gestaltest du auch das **Aussehen** deines Helden.'),
+        ('h', 'Das Aussehen'),
+        ('img', 'phone_appearance', 'Der Aussehen-Editor mit Vorschau als Ausweisbild und als Spielfigur.'),
+        ('p', 'Jeder Held hat ein eigenes Pixelbild. Du wählst Hautton, Frisur, Haarfarbe, Bart, Augen, Kleidung, '
+              'Zubehör (z. B. Kapuze, Helm, Spitzhut) und ein Merkmal wie Narbe oder Sommersprossen. Typisches für das '
+              'Volk – spitze Ohren, Hörner, Hauer oder Schuppen – kommt automatisch dazu. **Aussehen gestalten** öffnet '
+              'den Editor, **Zufälliges Aussehen** würfelt ein neues aus. Das Bild erscheint auf dem Ausweis, auf der Karte und in der Initiativeleiste.'),
+        ('h', 'Schritt 2 – Attribute'),
+        ('img', 'phone_creator_2', 'Schritt 2: Punktekauf mit Anzeige der freien Punkte.'),
+        ('p', 'Die sechs Attribute (Stärke, Geschicklichkeit, Konstitution, Intelligenz, Weisheit, Charisma) '
+              'verteilst du auf eine von drei Arten:'),
+        ('list', ['**Standardwerte**: 15, 14, 13, 12, 10 und 8. Die App schlägt eine Verteilung für deine Klasse vor; '
+                  '**+** und **−** tauschen einen Wert mit einem anderen.',
+                  '**Punktekauf**: Alle beginnen bei 8, du hast 27 Punkte. Werte über 13 kosten mehr. Die App zeigt, '
+                  'wie viele Punkte noch frei sind.',
+                  '**Würfeln oder frei**: Trag gewürfelte oder abgesprochene Werte direkt ein.']),
+        ('p', 'Neben jedem Wert stehen der Volksbonus, das Ergebnis und der Modifikator, z. B. „15 +2 Volk = 17, Mod +3“.'),
+        ('h', 'Schritt 3 – Persönlichkeit'),
+        ('img', 'phone_creator_3', 'Schritt 3: Persönlichkeit (optional).'),
+        ('p', 'Gesinnung, Persönlichkeitsmerkmale, Ideale, Bindungen und Makel – alles optional. Danach erstellt '
+              'die App den Helden und fragt nacheinander, was die Klasse noch braucht: Fertigkeiten, bei '
+              'Zauberwirkern die Startzauber und zuletzt die **Startausrüstung**. Nimm das Paket der Klasse '
+              '(Rüstung und Waffe werden gleich angelegt) oder stattdessen Gold zum Selbstkaufen.'),
+        ('tip', 'Manche Klassen haben schon auf Stufe 1 Wahlen, z. B. den Kampfstil des Kämpfers oder die Expertise des '
+                'Schurken. Was noch offen ist, zeigt der Charakterbogen unter **Klassenwahlen**.'),
+    ]},
+    {'title': 'Der Charakterbogen', 'blocks': [
+        ('p', 'Der Charakterbogen öffnet sich nach der Erstellung und über **Charakter › Charakter laden**. Oben steht '
+              'der **Abenteurerausweis** mit Bild, Volk, Klasse, Stufe, Lebenspunkten (TP) und Rüstungsklasse (RK).'),
+        ('pair', 'pc_sheet', 'phone_sheet', 'Der Charakterbogen am PC und auf dem Handy.'),
+        ('h', 'Lebenspunkte, Erfahrung und Zustände'),
+        ('list', ['**−** und **+** ändern die TP um 1. Tippst du auf die TP-Anzeige, gibst du einen Betrag ein: '
+                  'Schaden, Heilung oder temporäre TP.',
+                  '**EP** trägt Erfahrungspunkte ein. Reichen sie für die nächste Stufe, zeigt die App das an.',
+                  '**Keine Zustände** öffnet die Zustände (z. B. vergiftet, liegend, verängstigt) mit ihren Regeln.',
+                  'Bei 0 TP erscheint **Todesrettungswurf**: drei Erfolge stabilisieren, drei Fehlschläge sind tödlich.']),
+        ('h', 'Würfeln'),
+        ('p', 'Unter **W20-Würfe mit** stellst du Normal, Vorteil oder Nachteil ein. Antippen eines Rettungswurfs, '
+              'einer Fertigkeit oder der Initiative würfelt sofort mit deinen Boni. **Angriff würfeln** und '
+              '**Schaden würfeln** nutzen die ausgerüstete Waffe; **Würfeln** öffnet einen freien Würfelbecher.'),
+        ('h', 'Fähigkeiten und Klassenwahlen'),
+        ('img', 'phone_class_choices', 'Klassenwahlen: Offenes antippen und übernehmen.'),
+        ('p', 'Unter **Fähigkeiten** stehen alle Merkmale von Volk, Klasse und Unterklasse. Ganz oben ist der Knopf '
+              '**Klassenwahlen**: Er zeigt Unterklasse, Kampfstil, Expertise, Metamagie, Invokationen und andere '
+              'Wahlen. Steht dort „offen – jetzt wählen“, fehlt noch etwas – etwa bei älteren Spielständen.'),
+        ('h', 'Inventar, Ausrüstung und Währung'),
+        ('list', ['**Gegenstand aus Katalog** fügt Waffen, Rüstungen, Tränke und magische Gegenstände mit ihren Regeln hinzu.',
+                  '**Eigener Gegenstand** legt etwas Freies an.',
+                  'Angelegte Rüstung und Schilde rechnet die App in die RK ein, die Waffe in Angriff und Schaden.',
+                  '**Währung** verwaltet Kupfer-, Silber-, Elektrum-, Gold- und Platinmünzen.']),
+        ('h', 'Zauber und Rasten'),
+        ('img', 'phone_spells', 'Das Zauberfenster mit Zauberplätzen.'),
+        ('p', '**Zauber** zeigt bekannte und vorbereitete Zauber, Zaubertricks und die freien Zauberplätze je Grad. '
+              '**Rast** bietet die kurze Rast (Trefferwürfel ausgeben, Merkmale wie Zweite Luft oder Ki kommen zurück) '
+              'und die lange Rast (alle TP, Zauberplätze und die Hälfte der Trefferwürfel).'),
+        ('p', '**Speichern** sichert den Helden. **Info** zeigt Hintergrund und Persönlichkeit, **Fertigkeiten** alle '
+              'Fertigkeiten mit Übung und Expertise.'),
+        ('tip', 'Spielst du in einer Sitzung, verwaltet die Spielleitung deinen Spielstand: Stufe und Grundwerte änderst '
+                'du dann nicht selbst; dein Bogen bekommt jede Änderung vom DM automatisch.'),
+    ]},
+    {'title': 'Stufenaufstieg und Mehrfachklassen', 'blocks': [
+        ('p', 'Reichen die Erfahrungspunkte, öffnet **Stufenaufstieg** im Charakterbogen den Aufstieg. In einer '
+              'Sitzung macht das die Spielleitung für dich.'),
+        ('img', 'pc_level_up', 'Der Stufenaufstieg: Klasse wählen, neue Merkmale ansehen, Wahlen treffen.'),
+        ('steps', ['Oben wählst du die Klasse. Normalerweise steigt deine Klasse; du kannst aber auch eine **neue Klasse** '
+                   'beginnen (Mehrfachklassen).',
+                   'Darunter siehst du den TP-Zuwachs (der Trefferwürfel ist schon gewürfelt) und die neuen Merkmale.',
+                   'Alle Wahlen der Stufe stehen zum Antippen da: Unterklasse, Kampfstil, Expertise, Metamagie, '
+                   'Schreckensinvokationen und mehr. Fehlt eine Wahl, sagt die App welche.',
+                   'Auf bestimmten Stufen (meist 4, 8, 12, 16 und 19) verteilst du zwei Attributspunkte oder nimmst '
+                   'stattdessen ein Talent.',
+                   '**Zauber auswählen** lernt neue Zauber, falls die Klasse welche bekommt.',
+                   'Bestätigen – fertig.']),
+        ('h', 'Mehrfachklassen'),
+        ('p', 'Für eine zweite Klasse brauchst du in den Hauptattributen beider Klassen mindestens 13. Ist das nicht '
+              'erfüllt, steht die Klasse mit „nicht möglich“ in der Liste. Die neue Klasse bringt Trefferwürfel und '
+              'einen Teil ihrer Übungen mit. Zauberplätze rechnet die App nach der Tabelle für Mehrfachklassen.'),
+    ]},
+    {'title': 'Gemeinsam spielen – der Überblick', 'blocks': [
+        ('p', 'Eine Runde braucht ein Gerät für die Spielleitung und für jeden Spieler ein Handy (oder ein anderes '
+              'Gerät). Alle müssen im **selben WLAN** sein. Die Spielleitung startet eine Sitzung, die Spieler treten mit '
+              'einem Code oder QR-Code bei und bringen ihren Charakter mit.'),
+        ('pair', 'pc_dm_spiel', 'phone_dm_spiel', 'DM Spiel: der Startpunkt für alle gemeinsamen Runden.'),
+        ('list', ['**Probe-Abenteuer spielen**: eine fertige Karte mit Helden und Goblins – ideal zum Ausprobieren.',
+                  '**Spiel als DM leiten**: Vorbereitetes laden oder neu anlegen, dann Spieler einladen.',
+                  '**Spieler beitreten**: als Spieler einer Sitzung beitreten.',
+                  '**Kampagnen & Spielabende**: Abenteuer vorbereiten und Abende planen.',
+                  '**Kartenwerkstatt**: Karten vorbereiten und wiederverwenden.',
+                  '**Sitzung laden** setzt einen gespeicherten Spielstand fort, **Sitzungsarchiv** enthält Notizen und '
+                  'das Journal vergangener Abende.']),
+        ('tip', 'Ohne Spielergeräte geht es auch: Die Spielleitung kann Helden als **Offline-Spieler** hinzufügen und '
+                'deren Züge selbst ausführen – praktisch, wenn alle am selben Tisch auf einen Bildschirm schauen.'),
+    ]},
+    {'title': 'Spielleitung: Sitzung starten und einladen', 'blocks': [
+        ('steps', ['**DM Spiel › Spiel als DM leiten** wählen.',
+                   'Einen vorbereiteten Spielabend laden oder neu anlegen – mit oder ohne Karte.',
+                   'Die Spielansicht öffnet sich. Im Reiter **Leitung** zeigt **Spieler einladen: QR-Code und '
+                   'Beitrittscode** den QR-Code, den 16-stelligen Beitrittscode und die Adresse des Geräts.',
+                   'Die Spieler scannen den Code oder tippen ihn ein. Die App zeigt dir jeden neuen Helden; mit '
+                   '**Charakter übernehmen** nimmst du ihn in die Sitzung auf.']),
+        ('img', 'pc_dm_invite', 'Spieler einladen: QR-Code, Beitrittscode und Adresse.'),
+        ('p', 'Beitreten geht auch während der laufenden Sitzung. Verliert ein Spieler die Verbindung, bleibt sein Held '
+              'erhalten und er kann einfach wieder beitreten.'),
+        ('h', 'Kampagnen und Spielabende'),
+        ('p', 'Unter **Kampagnen & Spielabende** legst du eine Kampagne an und planst Abende: Name und Termin, offene '
+              'Aufgaben und geplanter Ablauf, Gegner und Karte. Am Abend startest du direkt **Mit Spielergeräten** oder '
+              '**Ohne Netzwerk**.'),
+        ('img', 'pc_prep', 'Einen Spielabend vorbereiten.'),
+        ('pc', 'Findet kein Handy den PC, öffne im Einladungsfenster die **Verbindungshilfe**. Sie zeigt die Adressen '
+               'des PCs und richtet mit **Windows-Freigabe einrichten** die Freigabe für das lokale Netzwerk ein '
+               '(Windows fragt dabei einmal nach Administratorrechten).'),
+    ]},
+    {'title': 'Spielleitung: die Spielansicht', 'blocks': [
+        ('p', 'Die Spielansicht hat drei Reiter: **Spiel** (Karte und Kampf), **Übersicht** (alle Helden und Gegner '
+              'mit ihren Werten) und **Leitung** (Sitzung, Spieler, Gegner, Speichern, Archiv).'),
+        ('img', 'pc_dm_game', 'Reiter Spiel: Initiativeleiste oben, Karte links, Figurenkarte und Aktionen rechts.'),
+        ('h', 'Initiative und Züge'),
+        ('p', 'Nach dem Laden einer Karte beginnt die **Aufstellung**: Du setzt die Helden auf ihre Felder. Die '
+              'Spieler sehen die Karte erst, wenn du **Karte freigeben** tippst.'),
+        ('p', 'Danach heißt der Knopf **Initiative würfeln** und startet den Kampf. Die Leiste oben zeigt die '
+              'Reihenfolge; wer am Zug ist, ist gold umrandet. **Zug beenden** gibt an die nächste Figur weiter. '
+              'Spieler führen ihre Züge selbst auf dem Handy aus; Gegner ziehen mit **Gegnerzug ausführen** oder '
+              'automatisch, wenn **Gegner-KI automatisch** an ist.'),
+        ('h', 'Die Figurenkarte'),
+        ('p', 'Rechts oben steht die gewählte Figur mit Bild, TP-Balken, RK, Bewegung und Angriffen. Eine Figur wählst du '
+              'durch Antippen auf der Karte, in der Initiativeleiste oder über **Figur wählen**. Darunter:'),
+        ('list', ['**−5 TP**, **−1 TP**, **+1 TP**, **+5 TP** und **Betrag** (Schaden, Heilung, temporäre TP eintippen).',
+                  '**Zustände** setzt und entfernt Zustände, **Inspiration** vergibt Inspiration.']),
+        ('img', 'pc_dm_hp', 'TP ändern mit Betrag: Schaden, Heilen oder temporäre TP.'),
+        ('h', 'Aktionen'),
+        ('list', ['**Bewegen**: markiertes Feld antippen. Die App zeigt, wie weit die Figur noch kommt.',
+                  '**Angreifen**: rot markierten Gegner antippen. Die App würfelt Angriff und Schaden mit allen Boni.',
+                  '**Zauber**: Zauber und Grad wählen, dann Ziel oder Feld antippen.',
+                  '**Fähigkeit**: Klassenmerkmale wie Kampfrausch, Zweite Luft, Göttlicher Schlag oder Tiergestalt.',
+                  '**Gegenstand**: Tränke und Gegenstände einsetzen. **Benutzen**: Türen, Truhen und Hebel.',
+                  '**Platzieren** stellt Figuren auf, **Ansehen** zeigt Werte, ohne etwas zu tun.',
+                  '**Regeln prüfen**: Ist es an, achtet die App auf Reichweite, Bewegung und Aktionen. Ausgeschaltet darf '
+                  'die Spielleitung alles frei bewegen und auslösen.']),
+        ('h', 'Weitere Werkzeuge im Reiter Leitung'),
+        ('list', ['**Spieler einladen** und **Offline Spieler hinzufügen**.',
+                  '**Gegner hinzufügen**: Monster aus der Liste wählen und auf die Karte stellen; Verbündete und '
+                  'Neutrale sind möglich.',
+                  '**Würfeln**: freie Würfe der Spielleitung.',
+                  '**EP verteilen**: Erfahrungspunkte an die Gruppe; die App sagt, wer aufsteigen kann.',
+                  '**Gruppenrast**: kurze oder lange Rast für alle Helden.',
+                  '**Sitzung speichern** sichert den Stand, **Ganze Sitzung beenden** schließt den Abend.',
+                  '**Sitzungsarchiv und DM-Notizen**: Notizen und das vollständige Journal.']),
+        ('p', 'Im Reiter Spiel zeigt **Ereignisse** die letzten Würfe und Aktionen.'),
+        ('img', 'pc_dm_overview', 'Reiter Übersicht: alle Helden und Gegner mit ihren Werten.'),
+        ('img', 'pc_dm_lead', 'Reiter Leitung: Spieler, Gegner, Würfel, Rast, Speichern und Archiv.'),
+    ]},
+    {'title': 'Karten bauen', 'blocks': [
+        ('p', 'In der **Kartenwerkstatt** (DM Spiel) oder über **Karte … › Karte erstellen** in der Spielansicht baust '
+              'du eigene Level. Links stehen die **Werkzeuge**: **Räume** (Raumvorlagen zum Stempeln), **Wände & Türen**, '
+              '**Gegenstände** (Möbel, Truhen, Fässer), **Gegner**, **Helden**, **Startfelder**, **Entfernen** und '
+              '**Verschieben**. **Mehr Werkzeuge …** zeigt den Rest, etwa Gelände und Zeichenwerkzeuge.'),
+        ('img', 'pc_map_editor', 'Der Karteneditor mit Werkzeugen, Vorlagen und Kartenbibliothek.'),
+        ('list', ['**Rückgängig** und **Wiederholen** machen Schritte rückgängig.',
+                  '**Prüfen** sucht Probleme, z. B. Figuren auf Wänden, fehlende Startfelder, Gegner ohne Spielwerte '
+                  'oder Gegner, die die Helden nicht erreichen können.',
+                  '**Speichern** legt die Karte ab; **Bibliothek** und **Atlas** verwalten Karten und Kampagnenwelten.',
+                  'In der Sitzung öffnest du eine Karte mit **Karte … › Karte laden**, stellst die Helden auf und tippst '
+                  '**Karte freigeben**. Was die Helden nicht sehen, bleibt für die Spieler im Nebel.']),
+        ('pc', 'Mausrad vor: näher heran; mittlere Maustaste: Karte verschieben; **Einpassen** zeigt die ganze Karte.'),
+        ('android', 'Mit zwei Fingern zoomen und verschieben; **Einpassen** zeigt die ganze Karte.'),
+    ]},
+    {'title': 'Als Spieler beitreten', 'blocks': [
+        ('img', 'phone_player_lobby', 'Spieler beitreten: Charakter wählen, Code scannen oder eintippen.'),
+        ('steps', ['**DM Spiel › Spieler beitreten** öffnen.',
+                   '**Charakter auswählen**: den Helden wählen, mit dem du spielst.',
+                   '**QR-Code mit Kamera scannen** – das füllt alles aus. Ohne QR-Code: die Sitzung unter **Verfügbare '
+                   'DMs** antippen (oder die Adresse eintragen) und den 16-stelligen **Beitrittscode** eintippen.',
+                   '**Verbinden**. Sobald die Spielleitung dich zulässt, öffnet sich dein Charakterbogen.']),
+        ('android', 'Für den QR-Code fragt Android einmal nach der Kamera.'),
+        ('pc', 'Am PC gibt es keinen Kamerascan: Sitzung unter **Verfügbare DMs** wählen oder Adresse eintragen und '
+               'den Beitrittscode eintippen.'),
+        ('img', 'phone_player_sheet', 'Der Spieler-Charakterbogen während einer Sitzung.'),
+        ('p', 'Im Spieler-Charakterbogen siehst du deine Werte, würfelst Rettungswürfe und Fertigkeiten und öffnest '
+              'Zauber und Inventar. **Karte anzeigen** wechselt zur Spielkarte, **Verbindung trennen** verlässt die Sitzung.'),
+        ('tip', 'Klappt die Verbindung nicht, prüfe, ob beide Geräte im selben WLAN sind (nicht im Gäste-WLAN). Als '
+                'letzte Möglichkeit kannst du die Adresse des DM-Geräts (IP:Port) von Hand eintragen.'),
+    ]},
+    {'title': 'Kämpfen auf der Karte (Spieler)', 'blocks': [
+        ('img', 'phone_player_map', 'Die Spielerkarte auf dem Handy mit eigener Figurenkarte und Aktionen.'),
+        ('p', 'Auf der Karte siehst du die Umgebung, soweit dein Held sie sieht. Unten steht deine **Figurenkarte** mit '
+              'Bild, TP, RK, Bewegung und Angriffen, darunter die Aktionen. Bist du am Zug, zeigt die Statuszeile das an '
+              'und **Bewegen** ist gleich aktiv.'),
+        ('list', ['**Bewegen**: ein markiertes Feld antippen; die Figur läuft hin. Bewegung kannst du über den Zug verteilen.',
+                  '**Angreifen**: einen rot markierten Gegner antippen. Dann **Angriff automatisch würfeln** oder deine '
+                  'eigenen Würfelergebnisse eintragen. Optionen wie Göttlicher Schlag, Rücksichtsloser Angriff oder '
+                  'Inspiration erscheinen im selben Fenster, sobald dein Held sie hat.',
+                  '**Zauber**: Zauber und Grad wählen, dann das Ziel antippen.',
+                  '**Fähigkeit**: Klassenmerkmale. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie oft es '
+                  'noch geht und warum ein Eintrag gesperrt ist.',
+                  '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen.',
+                  '**Zug beenden**, wenn du fertig bist.']),
+        ('pair', 'phone_player_attack', 'phone_player_features',
+         'Angreifen: automatisch würfeln oder eigene Würfel eintragen (links). Fähigkeiten mit Aktionsart, Kosten '
+         'und verbleibenden Nutzungen (rechts).'),
+        ('h', 'Zaubern mit Metamagie'),
+        ('img', 'phone_player_spells', 'Das Zauberfenster mit Metamagie.'),
+        ('p', 'Zauberer (Hexenmeister in der App) sehen im Zauberfenster ihre Metamagie mit den Kosten in Zauberpunkten. '
+              'Beim **Doppelten Zauber** tippst du nach dem ersten ein zweites Ziel an.'),
+        ('h', 'Bei 0 Lebenspunkten'),
+        ('p', 'Fällt dein Held auf 0 TP, ist er bewusstlos. In deinem Zug würfelst du Todesrettungswürfe; Heilung bringt '
+              'ihn sofort zurück.'),
+    ]},
+    {'title': 'Das lebendige Charakterbild', 'blocks': [
+        ('p', 'Das Bild auf dem Abenteurerausweis und auf der Figurenkarte lebt: Die Figur schaut sich um, blinzelt und '
+              'atmet. Je weniger Lebenspunkte sie hat, desto mitgenommener sieht sie aus.'),
+        ('img', 'portrait_strip', 'Zwei Beispielfiguren in allen Zuständen – so ändert sich das Bild im Spiel.'),
+        ('list', ['Über 80 % TP: unverletzt. Danach Kratzer, Platzwunde und Veilchen, später mehr Blut, blasse Haut und '
+                  'gerötete Augen. Schwer verletzt atmet die Figur schneller und blickt sich nervös um.',
+                  '**Schaden**: Das Gesicht verzieht sich, das Bild wackelt und blitzt rot auf.',
+                  '**Heilung**: Die Figur lächelt, grüne Funken leuchten.',
+                  '**Angriff und Zauber**: zornige Augenbrauen, gefletschte Zähne, das Bild rückt kurz vor.',
+                  '**0 TP**: Augen geschlossen, graue Haut, die Figur liegt still.']),
+    ]},
+    {'title': 'Regeln, die die App für dich rechnet', 'blocks': [
+        ('list', ['Angriffe mit Übungsbonus, Attribut, Waffe, magischen Boni, Kampfstil und Vorteil/Nachteil; kritische '
+                  'Treffer verdoppeln die Schadenswürfel.',
+                  'Rettungswürfe, Konzentration (Rettungswurf bei Schaden), Resistenzen und Immunitäten.',
+                  'Zustände mit ihren Folgen, z. B. liegend (Nahkampf mit Vorteil), vergiftet, gelähmt, verängstigt.',
+                  'Zauberplätze, auch für Mehrfachklassen, und Paktmagie, die nach kurzer Rast zurückkommt.',
+                  'Klassenmerkmale und Unterklassen aller zwölf Klassen, z. B. Kampfrausch, Hinterhältiger Angriff, '
+                  'Göttlicher Schlag, Ki, Metamagie, Tiergestalt und Schreckensinvokationen.',
+                  'Packen und Stoßen statt eines Angriffs.',
+                  'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
+                  'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
+        ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '
+                'kann sie jede Situation von Hand regeln.'),
+    ]},
+    {'title': 'Daten sichern und übertragen', 'blocks': [
+        ('img', 'phone_transfer', 'Daten übertragen: Senden oder Empfangen.'),
+        ('p', 'Unter **Optionen › Daten übertragen** schickst du Charaktere, Karten, Gegnerlisten, Spielstände sowie '
+              'Kampagnen und die Kartenbibliothek von einem Gerät zum anderen – zum Beispiel vom PC aufs Handy.'),
+        ('steps', ['Auf dem empfangenden Gerät **Empfangen** öffnen.',
+                   'Auf dem sendenden Gerät **Senden** wählen und die Dateien aussuchen (oder **Alle auswählen**).',
+                   'Den QR-Code des Senders scannen oder den 16-stelligen Code eintippen. Die Daten landen automatisch '
+                   'am richtigen Ort.']),
+        ('h', 'Sitzungsarchiv'),
+        ('p', 'Das **Sitzungsarchiv** (DM Spiel) sammelt zu jedem Spielabend Notizen der Spielleitung, das vollständige '
+              'Journal aller Würfe und Ereignisse und die Spielstände. Von dort setzt du einen Abend fort. Am PC '
+              'exportierst du das Protokoll als Text oder PDF (**Exportordner öffnen** zeigt die Datei im Explorer); '
+              'auf dem Handy liest du Notizen und Journal direkt in der App.'),
+        ('img', 'pc_archive', 'Das Sitzungsarchiv: Notizen, Journal und Spielstände eines Abends.'),
+    ]},
+    {'title': 'Optionen', 'blocks': [
+        ('img', 'phone_options', 'Die Optionen.'),
+        ('list', ['**Design und Hintergründe**: Farbschema, Akzentfarbe, Eckenrundung, Schriftfarben, Hintergrundbilder '
+                  '(auch eigene) und durchsichtige Knöpfe. Änderungen wirken sofort.',
+                  '**Daten übertragen**: siehe Kapitel „Daten sichern und übertragen“.',
+                  '**Nach Updates suchen** und **Änderungen**: neue Version laden und lesen, was neu ist.',
+                  '**Über die App**: Version, Mitwirkende und Lizenzen. **Gerät und System**: Angaben zum Gerät.',
+                  '**Technische Logs exportieren**: eine Diagnose-Datei für Fehlerberichte.',
+                  '**Handbuch**: erstellt dieses Handbuch als PDF und öffnet es.']),
+        ('img', 'phone_design', 'Design und Hintergründe.'),
+        ('pc', 'Am PC gibt es zusätzlich **App neu starten** und den Schalter für die **Bildschirmtastatur** '
+               '(für Touchscreens ohne Tastatur). Das Handbuch landet unter Dokumente\\DnD Lokal.'),
+        ('android', 'Auf Android fragt die App, wo das Handbuch gespeichert werden soll, und öffnet es danach in deiner '
+                    'PDF-App.'),
+    ]},
+    {'title': 'Hilfe bei Problemen', 'blocks': [
+        ('h', 'Die Spieler finden die Sitzung nicht'),
+        ('list', ['Sind alle Geräte im selben WLAN? Gäste-WLANs trennen Geräte oft voneinander.',
+                  'Am PC: Im Einladungsfenster **Verbindungshilfe** öffnen und **Windows-Freigabe einrichten** tippen.',
+                  'QR-Code scannen statt den Code abzutippen, oder die Adresse (IP:Port) von Hand eintragen.']),
+        ('h', 'Die Verbindung bricht ab'),
+        ('p', 'Der Held bleibt in der Sitzung. Einfach erneut beitreten – die Spielleitung lässt den Spieler wieder zu, '
+              'und der Stand ist wie vorher.'),
+        ('h', 'Etwas funktioniert nicht wie erwartet'),
+        ('p', 'Unter **Optionen › Technische Logs exportieren** erstellt die App eine Diagnose-Datei mit den technischen '
+              'Meldungen der App (ohne Charakterbögen und Notizen). Sie hilft bei der Fehlersuche.'),
+        ('h', 'Wo liegen meine Daten?'),
+        ('pc', 'Im Ordner %APPDATA%\\BolliDnD-Local (in die Adresszeile des Explorers eintippen). Sichere ihn, um '
+               'alles aufzuheben.'),
+        ('android', 'Im privaten Speicher der App. Zum Sichern oder Umziehen auf ein neues Handy nutze '
+                    '**Daten übertragen**.'),
+    ]},
+]
+
+
+def images():
+    """Alle Bildnamen, die das Handbuch braucht (ohne Endung), in Reihenfolge des Auftretens."""
+    names = []
+    for chapter in CHAPTERS:
+        for block in chapter['blocks']:
+            if block[0] == 'img':
+                names.append(block[1])
+            elif block[0] == 'pair':
+                names.extend(block[1:3])
+    return list(dict.fromkeys(names))

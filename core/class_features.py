@@ -972,7 +972,7 @@ def actions(figure):
         maximum = {str(k): int(v) for k, v in (getattr(figure, 'max_spell_slots', None) or {}).items()}
         for level in range(1, 6):
             if slots.get(str(level), 0) > 0:
-                out.append(_entry('slot_to_points', f'Zauberplatz Grad {level} in {level} Zauberpunkte', BONUS,
+                out.append(_entry('slot_to_points', f"Zauberplatz Grad {level} in {level} Zauberpunkt{'e' if level > 1 else ''}", BONUS,
                                   'Flexibles Wirken.', option=level, cost=f'{points}/{sorcerer} Zauberpunkte'))
         for level, price in FONT_COST.items():
             if slots.get(str(level), 0) < maximum.get(str(level), 0):

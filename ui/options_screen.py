@@ -73,3 +73,8 @@ class OptionsScreen(SystemActionsMixin, Screen):
     def export_logs(self):
         from ui.version_screen import export_logs
         export_logs()
+
+    def open_manual(self):
+        """Handbuch als PDF erstellen, speichern und öffnen (ui/manual_export.py)."""
+        from ui.manual_export import open_manual
+        open_manual(read_app_version())

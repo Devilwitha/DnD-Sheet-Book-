@@ -76,6 +76,11 @@
                     text: 'Info und Hilfe'
 
                 MenuTile:
+                    id: manual_tile
+                    text: theme.tile_text('Handbuch', 'Anleitung mit Bildern für PC und Android – als PDF speichern und öffnen', theme.palette.revision)
+                    on_press: root.open_manual()
+
+                MenuTile:
                     text: theme.tile_text('Über die App', 'Version ' + root.app_version + ' · Mitwirkende und Lizenzen', theme.palette.revision)
                     on_press: root.go_to_screen('version')
 
