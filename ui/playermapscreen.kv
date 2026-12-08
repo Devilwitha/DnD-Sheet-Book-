@@ -111,7 +111,9 @@
                     cols: 2
                     spacing: dp(6)
                     size_hint_y: None
-                    height: dp(106)
+                    row_force_default: True
+                    row_default_height: dp(50)
+                    height: self.minimum_height
                     Button:
                         id: move_button
                         text: 'Bewegen'
@@ -120,6 +122,10 @@
                         id: attack_button
                         text: 'Angreifen'
                         on_release: root.select_action('attack')
+                    Button:
+                        id: spell_button
+                        text: 'Zauber'
+                        on_release: root.choose_spell_action()
                     Button:
                         id: item_button
                         text: 'Gegenstand'

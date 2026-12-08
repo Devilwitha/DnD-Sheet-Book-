@@ -63,7 +63,7 @@ class AbilityRules:
         return (area or {}).get('shape', 'ziel') not in ('kegel', 'linie', 'aura')
 
     # -- Gemeinsame Auflösung -----------------------------------------------------------
-    def _resolve_ability(self, actor_name, ability, target_pos, source_name, rng=random):
+    def _resolve_ability(self, actor_name, ability, target_pos, source_name, rng=random, log=True):
         """Fläche bestimmen, Ziele ermitteln, Würfe auswerten, Besiegte entfernen."""
         md = self.map_data or {}
         origin = self.find_object_pos(actor_name)
@@ -88,10 +88,14 @@ class AbilityRules:
                     self.get_character_or_enemy_by_name(actor_name)):
                 return {'success': False, 'reason': 'Heilung nur für die eigene Seite.'}
         actor = self.get_character_or_enemy_by_name(actor_name)
+        side = ability.get('side')
+        if side in ('foes', 'allies') and actor is not None:
+            targets = [(f, p) for f, p in targets
+                       if (self.is_opponent(actor, f) if side == 'foes' else self.side_of(f) == self.side_of(actor))]
         attack_bonus = 0
         if ability.get('improvised') and actor is not None:
             attack_bonus = (actor.abilities.get('Geschicklichkeit', 10) - 10) // 2 if isinstance(actor, Character) else 0
-        if isinstance(actor, Character) and kind == 'heal':
+        if isinstance(actor, Character) and kind == 'heal' and 'mod' not in ability:
             from core.rules import spellcasting_ability
             ability = dict(ability, mod=(actor.abilities.get(spellcasting_ability(actor) or 'Weisheit', 10) - 10) // 2)
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
@@ -107,7 +111,8 @@ class AbilityRules:
             elif isinstance(figure, Character) and figure.hit_points <= 0 and entry.get('damage'):
                 entry['incapacitated'] = True
         text = combat.describe_results(f'{actor_name} – {source_name}', results)
-        self.logger(text)
+        if log:
+            self.logger(text)
         return {'success': True, 'name': source_name, 'actor': actor_name, 'results': results,
                 'tiles': sorted(tiles), 'origin': origin, 'target': target_pos, 'text': text,
                 'defeated': defeated, 'combat_result': 'VICTORY' if victory else None,
@@ -144,6 +149,100 @@ class AbilityRules:
         if not dm_override and self.initiative_order:
             self.turn_action_state['attacks_left'] = 0
         return outcome
+
+    # -- Zauber der Helden ---------------------------------------------------------------
+    def cast_spell_action(self, actor_name, spell_name, slot_level, target_pos, *, dm_override=False, rng=random):
+        """Kampfzauber im eigenen Zug wirken: verbraucht Aktion (oder Bonusaktion) und den Zauberplatz."""
+        from core import conditions, spells
+        actor = self.get_character_or_enemy_by_name(actor_name)
+        if not isinstance(actor, Character):
+            return {'success': False, 'reason': 'Nur Helden wirken Zauber über die Karte.'}
+        if not isinstance(spell_name, str) or spell_name not in spells.known(actor):
+            return {'success': False, 'reason': 'Dieser Zauber ist dem Charakter nicht bekannt.'}
+        effect = spells.EFFECTS.get(spell_name)
+        level = spells.spell_level(spell_name)
+        if effect is None or level is None:
+            return {'success': False, 'reason': 'Dieser Zauber hat auf der Karte keine Wirkung. Nutze ihn im Charakterbogen.'}
+        if level == 0:
+            slot_level = 0
+        elif slot_level not in spells.free_slot_levels(actor, spell_name):
+            return {'success': False, 'reason': 'Kein freier Zauberplatz auf diesem Grad.'}
+        if actor.hit_points <= 0 and not dm_override:
+            return {'success': False, 'reason': 'Bei 0 TP kann die Figur nicht handeln.'}
+        if not dm_override and not conditions.can_act(actor):
+            return {'success': False, 'reason': f"{actor_name} kann nicht handeln ({', '.join(conditions.labels(actor, False))})."}
+        bonus = bool(effect.get('bonus'))
+        ruled = not dm_override and bool(self.initiative_order)
+        if ruled:
+            if actor_name != self.get_current_turn_info()['name']:
+                return {'success': False, 'reason': 'Diese Figur ist nicht am Zug.'}
+            if bonus and self.turn_action_state.get('bonus_used'):
+                return {'success': False, 'reason': 'Die Bonusaktion ist in diesem Zug schon verbraucht.'}
+            if not bonus and self.turn_action_state.get('attacks_left', 0) <= 0:
+                return {'success': False, 'reason': 'Keine Aktion mehr übrig.'}
+        try:
+            action = spells.build(actor, spell_name, slot_level)
+        except ValueError as exc:
+            return {'success': False, 'reason': str(exc)}
+        if not spells.needs_target(spell_name) or target_pos is None:
+            target_pos = target_pos if target_pos is not None else self.find_object_pos(actor_name)
+        title = spell_name + (f' (Grad {slot_level})' if level and slot_level > level else '')
+        outcome, results, defeated, victory = None, [], [], False
+        for beam in range(max(1, action.pop('beams', 1))):
+            step = self._resolve_ability(actor_name, action, target_pos, title, rng, log=False)
+            if not step.get('success'):
+                if beam == 0:
+                    return step
+                break  # Ziel schon besiegt: übrige Strahlen verfallen
+            outcome = outcome or step
+            results += step['results']
+            defeated += step['defeated']
+            victory = victory or step.get('combat_result') == 'VICTORY'
+        applied = []
+        for entry in results:
+            figure = self.get_character_or_enemy_by_name(entry['name'])
+            if (figure is None or not effect.get('conditions') or entry.get('saved') is not False
+                    or entry.get('note') == 'keine Wirkung' or not self.alive(figure)):
+                continue
+            for key in effect['conditions']:
+                repeat = effect.get('repeat') and key != 'prone'
+                conditions.add_from_spell(figure, key, int(effect.get('rounds', 0)), spell_name,
+                                          action['save'] if repeat else None, action['dc'] if repeat else None)
+            entry['conditions'] = [conditions.name(k) for k in effect['conditions']]
+            applied.append(entry['name'])
+        drained = 0
+        if effect.get('drain'):
+            drained = combat.heal(actor, sum(r.get('damage', 0) for r in results) // 2)
+        if level:
+            key = str(slot_level)
+            actor.current_spell_slots[key] = actor.current_spell_slots.get(key, 0) - 1
+        if ruled:
+            if bonus:
+                self.turn_action_state['bonus_used'] = True
+            else:
+                self.turn_action_state['attacks_left'] = 0
+        text = self._spell_text(actor_name, title, results, effect, drained)
+        self.logger(text)
+        return dict(outcome, results=results, defeated=defeated, text=text, name=title,
+                    combat_result='VICTORY' if victory else None, conditions=applied)
+
+    @staticmethod
+    def _spell_text(actor_name, title, results, effect, drained):
+        if not effect.get('conditions'):
+            text = combat.describe_results(f'{actor_name} – {title}', results)
+        else:
+            parts = []
+            for r in results:
+                if r.get('conditions'):
+                    parts.append(f"{r['name']}: {', '.join(r['conditions'])}")
+                elif r.get('note') == 'keine Wirkung':
+                    parts.append(f"{r['name']}: keine Wirkung")
+                else:
+                    parts.append(f"{r['name']} widersteht")
+            text = f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
+        if drained:
+            text += f' {actor_name} heilt {drained} TP.'
+        return text
 
     def _self_item_action(self, actor, index, entry, action, dm_override):
         """Wirkung auf die eigene Figur (z. B. Stiefel der Schnelligkeit, Bonusaktion): keine Aktion verbraucht."""
@@ -245,10 +344,20 @@ class AbilityRules:
         if actor is None:
             return []
         from core import conditions
+        released = []
+        for spell, (ability, dc) in conditions.repeat_saves(actor).items():
+            save = combat.roll_save(actor, ability, dc, magical=True)
+            if save['success']:
+                names = conditions.end_spell(actor, spell)
+                released += names
+                self.logger(f"{actor.name} widersteht {spell} (Rettungswurf {save['total']} gegen SG {dc}): "
+                            f"{', '.join(names)} endet.")
+            else:
+                self.logger(f"{actor.name} bleibt unter {spell} (Rettungswurf {save['total']} gegen SG {dc}).")
         ended = conditions.end_of_turn(actor)
         if ended:
             self.logger(f"{actor.name}: {', '.join(ended)} endet.")
-        return ended
+        return released + ended
 
     def tick_round(self):
         """Neue Runde: Tränke und andere Wirkungen auf Zeit laufen ab."""

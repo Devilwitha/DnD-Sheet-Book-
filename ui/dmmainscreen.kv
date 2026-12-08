@@ -207,6 +207,10 @@
                                     text: 'Angreifen'
                                     on_release: root.select_map_action('attack')
                                 Button:
+                                    id: dm_spell_button
+                                    text: 'Zauber'
+                                    on_release: root.choose_spell_action()
+                                Button:
                                     id: dm_item_button
                                     text: 'Gegenstand'
                                     on_release: root.choose_item_action()

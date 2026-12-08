@@ -1222,6 +1222,11 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.ids.dm_move_button.disabled = not active
         self.ids.dm_attack_button.disabled = not active or gm.get_character_or_enemy_by_name(name) is None
         self.ids.dm_interact_button.disabled = not active
+        figure = gm.get_character_or_enemy_by_name(name) if name else None
+        if 'dm_spell_button' in self.ids:
+            from core import spells
+            self.ids.dm_spell_button.disabled = not active or not (isinstance(figure, Character)
+                                                                   and spells.castable(figure))
         self.ids.dm_place_button.disabled = not name or not gm.map_data
         self.ids.dm_end_turn_button.disabled = not current
         rules = self._rules_actor(name)
@@ -1242,7 +1247,9 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 'attack': 'DM-Angriff: Zielfigur antippen. Spieleraktionen werden nicht verbraucht.',
                 'place': 'Ein freies Feld antippen. Die ausgewählte Figur wird dort platziert.',
                 'interact': 'DM-Interaktion: Gegenstand antippen; Entfernung spielt keine Rolle.',
-                'item': f'{item_name}: Zielfeld antippen (Kegel und Linie: Richtung).'}.get(self.action_mode, '')
+                'item': f'{item_name}: Zielfeld antippen (Kegel und Linie: Richtung).',
+                'spell': f"{(getattr(self, '_spell_choice', None) or {}).get('name', 'Zauber')}: Ziel antippen "
+                         '(Kegel und Linie: Richtung).'}.get(self.action_mode, '')
         if rules and self.action_mode == 'move':
             hint = (f"{name}: markiertes Feld antippen ({state.get('movement_left', 0)} Felder übrig)."
                     + (' Rot markierte Gegner antippen = Angriff.' if state.get('attacks_left', 0) > 0 else ''))
@@ -1262,7 +1269,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         except Exception:
             active_color = (0.25, 0.65, 1, 1)
         for ident, mode in (('dm_move_button', 'move'), ('dm_attack_button', 'attack'), ('dm_place_button', 'place'),
-                            ('dm_interact_button', 'interact'), ('dm_item_button', 'item')):
+                            ('dm_interact_button', 'interact'), ('dm_item_button', 'item'),
+                            ('dm_spell_button', 'spell')):
             if ident in self.ids:
                 self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
         spent = bool(current) and state.get('movement_left', 0) <= 0 and state.get('attacks_left', 0) <= 0
@@ -1353,6 +1361,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.broadcast_game_state()
         elif self.action_mode == 'item' and name and getattr(self, '_item_choice', None):
             self.dm_use_item(name, (row, col))
+        elif self.action_mode == 'spell' and name and getattr(self, '_spell_choice', None):
+            self.dm_cast_spell(name, (row, col))
         elif tile.get('object'):
             self.select_map_actor(tile['object'])
         else:
@@ -1374,6 +1384,43 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             else:
                 self.dm_use_item(name, self.game_manager.find_object_pos(name))
         return open_item_action_picker(hero, picked, title=f'{name}: Gegenstand einsetzen')
+
+    def choose_spell_action(self):
+        """Kampfzauber für den gewählten Helden (Feuerpfeil, Heilendes Wort, Feuerball …)."""
+        name = self.dm_selected_attacker
+        hero = self.game_manager.get_character_or_enemy_by_name(name) if name else None
+        if not isinstance(hero, Character):
+            self.map_feedback('Zuerst einen Helden wählen. Gegner nutzen ihre Fähigkeiten über die Gegner-KI.')
+            return None
+        from core import spells
+        from ui.spell_picker import open_spell_picker
+
+        def picked(choice):
+            self._spell_choice = choice
+            if spells.needs_target(choice['name']):
+                self.select_map_action('spell')
+            else:
+                self.dm_cast_spell(name, self.game_manager.find_object_pos(name))
+        return open_spell_picker(hero, picked, title=f'{name}: Zauber wirken')
+
+    def dm_cast_spell(self, name, pos):
+        choice = getattr(self, '_spell_choice', None) or {}
+        result = self.game_manager.cast_spell_action(name, choice.get('name'), choice.get('level'), pos,
+                                                     dm_override=not self._rules_actor(name))
+        if not result.get('success'):
+            self.map_feedback(result.get('reason'))
+            return result
+        self._spell_choice = None
+        self.action_mode = 'inspect'
+        self._ability_effect(result)
+        self.feed(result.get('text', ''))
+        self.map_feedback(result.get('text', ''))
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
+        if result.get('combat_result') == 'VICTORY':
+            self.announce_victory()
+        return result
 
     def dm_use_item(self, name, pos):
         choice = getattr(self, '_item_choice', None) or {}
@@ -1961,7 +2008,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             payload = {}
         send = self.network_manager.send_message
 
-        if msg_type in ('MOVE_OBJECT', 'PLAYER_ATTACK', 'END_TURN', 'INTERACT_WITH_OBJECT', 'INTERACT', 'USE_ITEM_ACTION'):
+        if msg_type in ('MOVE_OBJECT', 'PLAYER_ATTACK', 'END_TURN', 'INTERACT_WITH_OBJECT', 'INTERACT', 'USE_ITEM_ACTION',
+                        'CAST_SPELL'):
             from collections import OrderedDict
             import re
             request_id = payload.get('request_id')
@@ -2063,6 +2111,25 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 self.broadcast_map_data()
                 self.broadcast_game_state()
                 send(source, 'ACTION_RESULT', {'message': result.get('text', 'Gegenstand eingesetzt.')})
+                if result.get('combat_result') == 'VICTORY':
+                    self.announce_victory()
+            else:
+                send(source, 'ERROR', action_reason(result.get('reason')))
+
+        elif msg_type == 'CAST_SPELL':
+            spell, level = payload.get('spell'), payload.get('level')
+            if not isinstance(spell, str) or len(spell) > 80 or type(level) is not int:
+                send(source, 'ERROR', 'Ungültige Zauberangabe.')
+                return
+            pos = self._parse_pos(payload.get('pos'))
+            result = self.game_manager.cast_spell_action(actor, spell, level, pos)
+            if result.get('success'):
+                self._ability_effect(result)
+                self.feed(result.get('text', ''))
+                self.update_ui()
+                self.broadcast_map_data()
+                self.broadcast_game_state()
+                send(source, 'ACTION_RESULT', {'message': result.get('text', 'Zauber gewirkt.')})
                 if result.get('combat_result') == 'VICTORY':
                     self.announce_victory()
             else:

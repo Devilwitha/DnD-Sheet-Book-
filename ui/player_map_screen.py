@@ -270,6 +270,7 @@ class PlayerMapScreen(Screen):
         self.ids.move_button.disabled = not active or down or self.turn_action_state.get('movement_left', 0) <= 0
         self.ids.attack_button.disabled = not active or down or self.turn_action_state.get('attacks_left', 0) <= 0
         self.ids.interact_button.disabled = not active or down
+        self._update_spell_button(active, down)
         if 'item_button' in self.ids:
             # K.O.: Aus „Gegenstand“ wird der Todesrettungswurf (würfelt der DM-Host).
             self.ids.item_button.text = 'Todesrettungswurf' if down else 'Gegenstand'
@@ -281,7 +282,7 @@ class PlayerMapScreen(Screen):
         except Exception:
             active_color = (0.25, 0.65, 1, 1)
         for ident, mode in (('move_button', 'move'), ('attack_button', 'attack'), ('interact_button', 'interact'),
-                            ('item_button', 'item')):
+                            ('item_button', 'item'), ('spell_button', 'spell')):
             if ident in self.ids:
                 self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
         choice = getattr(self, '_item_choice', None) or {}
@@ -289,7 +290,9 @@ class PlayerMapScreen(Screen):
                         'move': 'Bewegen: Ein markiertes Feld antippen.',
                         'attack': 'Angreifen: Eine rot markierte Zielfigur antippen.',
                         'interact': 'Benutzen: Benachbarte Tür oder Gegenstand antippen (Truhe, Regal, Beute …).',
-                        'item': f"{choice.get('name', 'Gegenstand')}: Zielfeld antippen."}
+                        'item': f"{choice.get('name', 'Gegenstand')}: Zielfeld antippen.",
+                        'spell': f"{(getattr(self, '_spell_choice', None) or {}).get('name', 'Zauber')}: Ziel antippen "
+                                 '(Kegel und Linie: Richtung).'}
         self.ids.action_hint.text = self._feedback or instructions.get(self.action_mode, '')
 
     def attack_targets(self, pos):
@@ -360,6 +363,10 @@ class PlayerMapScreen(Screen):
         elif self.action_mode == 'item' and getattr(self, '_item_choice', None):
             choice = self._item_choice
             self._send('USE_ITEM_ACTION', {'index': choice['index'], 'name': choice['name'], 'pos': [row, col]})
+            self.action_mode = 'inspect'
+        elif self.action_mode == 'spell' and getattr(self, '_spell_choice', None):
+            choice = self._spell_choice
+            self._send('CAST_SPELL', {'spell': choice['name'], 'level': choice['level'], 'pos': [row, col]})
             self.action_mode = 'inspect'
 
     def _send(self, kind, payload):
@@ -466,6 +473,46 @@ class PlayerMapScreen(Screen):
             else:
                 self._send('USE_ITEM_ACTION', {'index': entry['index'], 'name': entry['name']})
         return open_item_action_picker(self.app.character, picked)
+
+    def choose_spell_action(self):
+        """Kampfzauber wählen, dann das Ziel antippen (Zauber um die eigene Figur gehen sofort los)."""
+        if self._pending or not self.is_my_turn or self.my_position() is None or self.is_down():
+            self.update_ui()
+            return None
+        from core import spells
+        from ui.spell_picker import open_spell_picker
+
+        def picked(choice):
+            self._spell_choice = choice
+            if spells.needs_target(choice['name']):
+                self.select_action('spell')
+            else:
+                pos = self.my_position()
+                self._send('CAST_SPELL', {'spell': choice['name'], 'level': choice['level'], 'pos': list(pos)})
+        return open_spell_picker(self.app.character, picked)
+
+    def _update_spell_button(self, active, down):
+        """„Zauber“ nur für Figuren mit Kampfzaubern; sonst bleibt die Leiste wie bisher."""
+        button = getattr(self, '_spell_button', None)
+        if button is None:
+            proxy = self.ids.get('spell_button')
+            if proxy is None:
+                return
+            # ids halten nur schwache Verweise: ohne eigenen Verweis räumt Kivy den abgenommenen Knopf weg
+            button = self._spell_button = getattr(proxy, '__self__', proxy)
+        from core import spells
+        try:
+            entries = spells.castable(self.app.character) if self.app.character is not None else []
+        except Exception:
+            entries = []
+        grid = self.ids.action_grid
+        if entries and button.parent is None:
+            grid.add_widget(button, index=len(grid.children) - 2)
+        elif not entries and button.parent is not None:
+            grid.remove_widget(button)
+        state = self.turn_action_state
+        bonus_ready = not state.get('bonus_used') and any(e['effect'].get('bonus') and e['slots'] for e in entries)
+        button.disabled = not active or down or (state.get('attacks_left', 0) <= 0 and not bonus_ready)
 
     def go_back(self):
         self.manager.current = 'player_sheet'

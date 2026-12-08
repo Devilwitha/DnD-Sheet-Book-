@@ -1,3 +1,13 @@
+0.21.0-local.1 (08.12.2026)
+- Zauber wirken auf der Karte: Neben "Angreifen" gibt es den Knopf "Zauber", für Spieler in ihrer App und für die Spielleitung bei ihren eigenen Helden. Man wählt Zauber und Grad, dann tippt man das Ziel an (bei Kegel und Linie die Richtung).
+  - 41 Kampfzauber haben Werte, z. B. Feuerpfeil, Heilige Flamme, Magisches Geschoss, Brennende Hände, Wunden heilen, Heilendes Wort, Sengender Strahl, Person festhalten, Feuerball, Blitz, Geisterwächter und Kältekegel.
+  - Angriffsbonus und Rettungswurf-SG kommen aus dem Zauberattribut der Klasse. Zaubertricks werden auf Stufe 5, 11 und 17 stärker. Höhere Zauberplätze geben mehr Würfel oder Strahlen.
+  - Ein Zauber verbraucht die Aktion und den gewählten Zauberplatz; Heilendes Wort und Geisterwaffe kosten die Bonusaktion. Flächen treffen alle Figuren darin; Geisterwächter nur Gegner, Massenheilung nur Verbündete.
+  - Zauber wie Person festhalten, Netz, Furcht oder Blindheit setzen Zustände. Das Ziel würfelt am Ende jedes eigenen Zugs einen neuen Rettungswurf.
+  - Das Auswahlfenster zeigt bei jedem Zauber Bonus, Schaden, Fläche, Reichweite und freie Zauberplätze. Andere Zauber wirkt man wie bisher im Charakterbogen.
+- Im Probe-Abenteuer hat die Magierin Lyra jetzt ein Zauberbuch.
+- Fehler behoben: Der Stab der Heilung (Würfel "1W8 + Modifikator") brach beim Einsetzen mit einer Fehlermeldung ab.
+
 0.20.1-local.1 (08.12.2026)
 - Alte Seiten entfernt, die in der App nicht mehr erreichbar waren: das frühere Einstellungsmenü, die alte Hintergrundseite, die alte Systemseite und das alte Info-Menü. Alles davon steht schon direkt in den Optionen (Design, Bildschirmtastatur, Neustart, Update, Über die App, Gerät).
 - Die veraltete Hilfe des früheren Karteneditors ist entfernt. "Bedienung erklären" im Karteneditor zeigt weiter die aktuelle Hilfe.

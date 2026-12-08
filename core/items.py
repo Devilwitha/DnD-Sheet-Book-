@@ -615,7 +615,7 @@ def roll(expression, rng=random, mod=0):
     total_value = 0
     for sign, part in re.findall(r'([+-]?)([^+-]+)', text):
         factor = -1 if sign == '-' else 1
-        if part == 'MOD':
+        if part.upper() == 'MOD':  # „MOD“ wird oben zu „MOd“, weil jedes D zum Würfel-d wird
             total_value += factor * mod
             continue
         match = _DICE.match(part)

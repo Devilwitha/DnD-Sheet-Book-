@@ -1,0 +1,278 @@
+"""Zauber im Kampf (SRD 5.1): Wirkung kampfrelevanter Zauber für die Karte.
+
+Die Zauberliste (utils/data/json_data/spells_translated.json) enthält nur Grad, Schule und Beschreibung. Diese Tabelle
+ergänzt für häufige Kampfzauber die Werte, die das Spiel auswertet. Format wie die Gegenstandsaktionen
+(core/combat.resolve): kind attack|save|auto|heal|stabilize, damage, type, save, half, range (Felder à 1,5 m),
+area {'shape', 'size'}. Dazu:
+  beams         mehrere Strahlen mit je eigenem Angriffswurf (Sengender Strahl)
+  cantrip_beams Zaubertrick mit mehr Strahlen statt mehr Würfeln (Schauriger Strahl)
+  upcast        zusätzlicher Schaden bzw. Heilung je Grad über dem Zaubergrad; upcast_beams zusätzliche Strahlen
+  conditions    Zustände bei misslungenem Rettungswurf; repeat = am Ende jedes Zugs neuer Rettungswurf
+  side          'foes' bzw. 'allies': die Fläche trifft nur Gegner bzw. nur die eigene Seite
+  bonus         Bonusaktion statt Aktion
+  drain         der Zaubernde heilt die Hälfte des verursachten Schadens
+  note          Vereinfachung, die im Auswahlfenster steht
+Reine Funktionen ohne Kivy.
+"""
+import re
+
+from core.rules import ability_modifier, proficiency_bonus, spellcasting_ability
+
+MINUTE = 10  # Runden
+
+EFFECTS = {
+    # -- Zaubertricks (Schaden steigt auf Charakterstufe 5, 11 und 17) --
+    'Feuerpfeil': {'kind': 'attack', 'damage': '1d10', 'type': 'Feuer', 'range': 24},
+    'Kältestrahl': {'kind': 'attack', 'damage': '1d8', 'type': 'Kälte', 'range': 12,
+                    'note': 'Verlangsamung des Ziels nicht berechnet'},
+    'Schauriger Strahl': {'kind': 'attack', 'damage': '1d10', 'type': 'Energie', 'range': 24, 'cantrip_beams': True},
+    'Säurespritzer': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '1d6', 'type': 'Säure', 'range': 12},
+    'Heilige Flamme': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '1d8', 'type': 'Gleißend', 'range': 12},
+    'Giftstrahl': {'kind': 'save', 'save': 'Konstitution', 'damage': '1d12', 'type': 'Gift', 'range': 2},
+    'Berührung des Frosts': {'kind': 'attack', 'damage': '1d8', 'type': 'Nekrotisch', 'range': 24},
+    'Schockgriff': {'kind': 'attack', 'damage': '1d8', 'type': 'Blitz', 'range': 1},
+    'Flamme erzeugen': {'kind': 'attack', 'damage': '1d8', 'type': 'Feuer', 'range': 6},
+    'Böser Spott': {'kind': 'save', 'save': 'Weisheit', 'damage': '1d4', 'type': 'Psychisch', 'range': 12,
+                    'note': 'Nachteil beim nächsten Angriff des Ziels nicht berechnet'},
+    'Die Sterbenden schonen': {'kind': 'stabilize', 'range': 1},
+    # -- Grad 1 --
+    'Magisches Geschoss': {'kind': 'auto', 'damage': '3d4+3', 'type': 'Energie', 'range': 24, 'upcast': '1d4+1',
+                           'note': 'alle Geschosse auf ein Ziel'},
+    'Brennende Hände': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '3d6', 'type': 'Feuer',
+                        'area': {'shape': 'kegel', 'size': 3}, 'upcast': '1d6'},
+    'Donnerwelle': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '2d8', 'type': 'Donner',
+                    'area': {'shape': 'wuerfel', 'size': 3}, 'range': 2, 'upcast': '1d8',
+                    'note': 'Wegstoßen nicht berechnet'},
+    'Wunden heilen': {'kind': 'heal', 'heal': '1d8+MOD', 'range': 1, 'upcast': '1d8'},
+    'Heilendes Wort': {'kind': 'heal', 'heal': '1d4+MOD', 'range': 12, 'upcast': '1d4', 'bonus': True},
+    'Wunden verursachen': {'kind': 'attack', 'damage': '3d10', 'type': 'Nekrotisch', 'range': 1, 'upcast': '1d10'},
+    'Leitender Blitz': {'kind': 'attack', 'damage': '4d6', 'type': 'Gleißend', 'range': 24, 'upcast': '1d6',
+                        'note': 'Vorteil für den nächsten Angriff nicht berechnet'},
+    'Abscheuliches Lachen': {'kind': 'save', 'save': 'Weisheit', 'range': 6, 'repeat': True,
+                             'conditions': ('prone', 'incapacitated'), 'rounds': MINUTE},
+    'Person bezaubern': {'kind': 'save', 'save': 'Weisheit', 'range': 6, 'only_vs': ('humanoid',),
+                         'conditions': ('charmed',), 'rounds': 0},
+    'Verstricken': {'kind': 'save', 'save': 'Stärke', 'range': 18, 'area': {'shape': 'wuerfel', 'size': 4},
+                    'conditions': ('restrained',), 'rounds': MINUTE, 'repeat': True,
+                    'note': 'Befreien als Stärke-Rettungswurf am Zugende'},
+    # -- Grad 2 --
+    'Sengender Strahl': {'kind': 'attack', 'damage': '2d6', 'type': 'Feuer', 'range': 24, 'beams': 3,
+                         'upcast_beams': 1, 'note': 'alle Strahlen auf ein Ziel'},
+    'Zerschmettern': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '3d8', 'type': 'Donner',
+                      'area': {'shape': 'kugel', 'size': 2}, 'range': 12, 'upcast': '1d8'},
+    'Säurepfeil': {'kind': 'attack', 'damage': '4d4', 'type': 'Säure', 'range': 18, 'upcast': '1d4',
+                   'note': 'Nachschaden und halber Schaden bei Fehlschlag nicht berechnet'},
+    'Mondstrahl': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '2d10', 'type': 'Gleißend',
+                   'range': 24, 'upcast': '1d10', 'note': 'Schaden nur beim Wirken'},
+    'Flammende Kugel': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '2d6', 'type': 'Feuer',
+                        'range': 12, 'upcast': '1d6', 'note': 'Schaden nur beim Wirken'},
+    'Person festhalten': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'only_vs': ('humanoid',),
+                          'conditions': ('paralyzed',), 'rounds': MINUTE, 'repeat': True},
+    'Blindheit/Taubheit': {'kind': 'save', 'save': 'Konstitution', 'range': 6, 'conditions': ('blinded',),
+                           'rounds': MINUTE, 'repeat': True},
+    'Netz': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 12, 'area': {'shape': 'wuerfel', 'size': 4},
+             'conditions': ('restrained',), 'rounds': MINUTE, 'repeat': True,
+             'note': 'Befreien als Rettungswurf am Zugende'},
+    'Geisterwaffe': {'kind': 'attack', 'damage': '1d8+MOD', 'type': 'Energie', 'range': 12, 'bonus': True,
+                     'upcast': '1d8', 'upcast_every': 2, 'note': 'ein Angriff beim Wirken'},
+    # -- Grad 3 --
+    'Feuerball': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '8d6', 'type': 'Feuer',
+                  'area': {'shape': 'kugel', 'size': 4}, 'range': 30, 'upcast': '1d6'},
+    'Blitz': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '8d6', 'type': 'Blitz',
+              'area': {'shape': 'linie', 'size': 20}, 'upcast': '1d6'},
+    'Vampirische Berührung': {'kind': 'attack', 'damage': '3d6', 'type': 'Nekrotisch', 'range': 1, 'upcast': '1d6',
+                              'drain': True},
+    'Geisterwächter': {'kind': 'save', 'save': 'Weisheit', 'half': True, 'damage': '3d8', 'type': 'Gleißend',
+                       'area': {'shape': 'aura', 'size': 3}, 'side': 'foes', 'upcast': '1d8',
+                       'note': 'Schaden nur beim Wirken'},
+    'Massen-Heilendes Wort': {'kind': 'heal', 'heal': '1d4+MOD', 'range': 12, 'area': {'shape': 'kugel', 'size': 4},
+                              'side': 'allies', 'bonus': True, 'upcast': '1d4'},
+    'Furcht': {'kind': 'save', 'save': 'Weisheit', 'area': {'shape': 'kegel', 'size': 6},
+               'conditions': ('frightened',), 'rounds': MINUTE, 'repeat': True},
+    'Hypnotisches Muster': {'kind': 'save', 'save': 'Weisheit', 'range': 24, 'area': {'shape': 'wuerfel', 'size': 6},
+                            'conditions': ('charmed', 'incapacitated'), 'rounds': MINUTE,
+                            'note': 'endet nicht automatisch bei Schaden'},
+    # -- Grad 4 und 5 --
+    'Verdorren': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '8d8', 'type': 'Nekrotisch',
+                  'range': 6, 'upcast': '1d8'},
+    'Kältekegel': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '8d8', 'type': 'Kälte',
+                   'area': {'shape': 'kegel', 'size': 12}, 'upcast': '1d8'},
+    'Monster festhalten': {'kind': 'save', 'save': 'Weisheit', 'range': 18, 'conditions': ('paralyzed',),
+                           'rounds': MINUTE, 'repeat': True},
+    'Massen-Wundenheilen': {'kind': 'heal', 'heal': '3d8+MOD', 'range': 12, 'area': {'shape': 'kugel', 'size': 6},
+                            'side': 'allies', 'upcast': '1d8'},
+}
+
+# Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
+RACE_ABILITY = {'Elf (Hochelf)': 'Intelligenz', 'Tiefling': 'Charisma', 'Elf (Dunkelelf)': 'Charisma'}
+SHAPES = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis'}
+_DICE = re.compile(r'^(\d+)d(\d+)$')
+
+
+def spell_level(name):
+    from utils.data_manager import SPELL_DATA
+    level = (SPELL_DATA.get(name) or {}).get('level')
+    return level if type(level) is int else None
+
+
+def known(character):
+    return {s for spells in (getattr(character, 'spells', None) or {}).values() for s in spells}
+
+
+def casting_ability(character):
+    return spellcasting_ability(character) or RACE_ABILITY.get(getattr(character, 'race', ''), 'Charisma')
+
+
+def casting_numbers(character):
+    """(Angriffsbonus, Rettungswurf-SG, Modifikator) für Zauber dieses Charakters."""
+    mod = ability_modifier(character, casting_ability(character))
+    bonus = proficiency_bonus(character.level) + mod
+    return bonus, 8 + bonus, mod
+
+
+def cantrip_tier(level):
+    return 1 + (level >= 5) + (level >= 11) + (level >= 17)
+
+
+def free_slot_levels(character, spell):
+    """Grade, auf denen der Zauber gerade gewirkt werden kann (Zaubertricks: [0])."""
+    level = spell_level(spell)
+    if level is None:
+        return []
+    if level == 0:
+        return [0]
+    out = []
+    for key, count in (getattr(character, 'current_spell_slots', None) or {}).items():
+        try:
+            slot = int(key)
+        except (TypeError, ValueError):
+            continue
+        if slot >= level and type(count) is int and count > 0:
+            out.append(slot)
+    return sorted(out)
+
+
+def castable(character):
+    """Bekannte Zauber mit Kampfwirkung: [{'name', 'level', 'effect', 'slots'}], Zaubertricks zuerst."""
+    out = []
+    for name in known(character):
+        effect = EFFECTS.get(name)
+        level = spell_level(name)
+        if effect is None or level is None:
+            continue
+        out.append({'name': name, 'level': level, 'effect': effect, 'slots': free_slot_levels(character, name)})
+    return sorted(out, key=lambda e: (e['level'], e['name']))
+
+
+def _scale(dice, factor):
+    """„2d6+3“ × factor beim Würfelanteil: Zaubertricks auf höheren Stufen."""
+    parts = []
+    for sign, part in re.findall(r'([+-]?)([^+-]+)', str(dice)):
+        match = _DICE.match(part)
+        parts.append(sign + (f'{int(match.group(1)) * factor}d{match.group(2)}' if match else part))
+    return ''.join(parts).lstrip('+')
+
+
+def _add(dice, extra, times):
+    """„8d6“ + 2 × „1d6“ = „10d6“; Würfel gleicher Art und feste Zahlen werden zusammengefasst."""
+    if not times or not extra:
+        return dice
+    counts, flat, mod = {}, 0, ''
+    for sign, part in re.findall(r'([+-]?)([^+-]+)', '+'.join([str(dice)] + [str(extra)] * times)):
+        factor = -1 if sign == '-' else 1
+        match = _DICE.match(part)
+        if match:
+            counts[int(match.group(2))] = counts.get(int(match.group(2)), 0) + factor * int(match.group(1))
+        elif part == 'MOD':
+            mod = '+MOD'
+        else:
+            flat += factor * int(part)
+    text = '+'.join(f'{n}d{sides}' for sides, n in sorted(counts.items(), reverse=True) if n > 0)
+    return text + (f'{flat:+d}' if flat else '') + mod
+
+
+def build(character, name, slot_level):
+    """Fähigkeit für combat.resolve, schon mit Angriffsbonus, SG, Skalierung und Strahlen. ValueError bei Unsinn."""
+    effect = EFFECTS.get(name)
+    level = spell_level(name)
+    if effect is None or level is None:
+        raise ValueError('Dieser Zauber hat auf der Karte keine Wirkung.')
+    if level == 0:
+        slot_level = 0
+    elif type(slot_level) is not int or slot_level < level or slot_level > 9:
+        raise ValueError('Ungültiger Zaubergrad.')
+    bonus, dc, mod = casting_numbers(character)
+    action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
+                                                           'cantrip_beams')}
+    action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
+    if level == 0:
+        tier = cantrip_tier(int(getattr(character, 'level', 1) or 1))
+        if effect.get('cantrip_beams'):
+            action['beams'] = tier
+        elif effect.get('damage'):
+            action['damage'] = _scale(effect['damage'], tier)
+    else:
+        steps = (slot_level - level) // int(effect.get('upcast_every', 1))
+        key = 'heal' if effect.get('kind') == 'heal' else 'damage'
+        if effect.get('upcast') and key in effect:
+            action[key] = _add(effect[key], effect['upcast'], steps)
+        action['beams'] += int(effect.get('upcast_beams', 0)) * (slot_level - level)
+    if effect.get('conditions') and 'damage' not in action:
+        action['damage'] = '0'
+    return action
+
+
+def summary(character, name, slot_level=None):
+    """Kurzbeschreibung für das Auswahlfenster: „Angriff +5 · 1W10 Feuer · Reichweite 24 Felder“."""
+    level = spell_level(name) or 0
+    try:
+        action = build(character, name, slot_level if slot_level is not None else level)
+    except ValueError as exc:
+        return str(exc)
+    effect = EFFECTS[name]
+    parts = []
+    kind = action.get('kind')
+    if kind == 'attack':
+        parts.append(f"Angriff {action['to_hit']:+d}" + (f" · {action['beams']} Strahlen" if action['beams'] > 1 else ''))
+    elif kind == 'save':
+        parts.append(f"{str(action.get('save', ''))[:2].upper()}-Rettungswurf SG {action['dc']}")
+    elif kind == 'auto':
+        parts.append('trifft automatisch')
+    elif kind == 'stabilize':
+        parts.append('stabilisiert eine sterbende Figur')
+    dice = action.get('damage')
+    if dice and dice != '0':
+        text = _pretty(dice, action.get('mod', 0))
+        parts.append(f"{text} {action.get('type', '')}".strip() + (' (halb bei Erfolg)' if action.get('half') else ''))
+    if action.get('heal'):
+        parts.append('heilt ' + _pretty(action['heal'], action.get('mod', 0)))
+    if effect.get('conditions'):
+        from core import conditions
+        names = ', '.join(conditions.name(k) for k in effect['conditions'])
+        duration = '1 Minute' if effect.get('rounds') == MINUTE else 'bis entfernt'
+        parts.append(f"{names} ({duration}" + (', neuer Rettungswurf je Zug)' if effect.get('repeat') else ')'))
+    area = effect.get('area') or {}
+    if area.get('shape') in SHAPES:
+        parts.append(f"{SHAPES[area['shape']]} {area.get('size', 1)} Felder")
+    if area.get('shape') not in ('kegel', 'linie', 'aura'):
+        parts.append('Berührung' if effect.get('range', 1) <= 1 else f"Reichweite {effect.get('range', 1)} Felder")
+    if effect.get('side') == 'foes':
+        parts.append('nur Gegner')
+    elif effect.get('side') == 'allies':
+        parts.append('nur Verbündete')
+    if effect.get('bonus'):
+        parts.append('Bonusaktion')
+    if effect.get('drain'):
+        parts.append('heilt dich um den halben Schaden')
+    if effect.get('note'):
+        parts.append(effect['note'])
+    return ' · '.join(parts)
+
+
+def _pretty(dice, mod):
+    text = str(dice).replace('MOD', f'{mod}').replace('+-', '-')
+    return text.replace('d', 'W')
+
+
+def needs_target(name):
+    return (EFFECTS.get(name, {}).get('area') or {}).get('shape') != 'aura'

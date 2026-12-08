@@ -2,6 +2,8 @@
 
 Gespeichert wird je Figur eine Liste ``conditions`` aus Einträgen ``{'key': 'poisoned', 'rounds': 3}``
 (rounds 0 = bis die Spielleitung den Zustand entfernt) und ``{'key': 'exhaustion', 'level': 2}``.
+Zustände aus Zaubern tragen zusätzlich ``'spell'`` und, wenn das Ziel am Ende jedes eigenen Zugs einen neuen
+Rettungswurf hat, ``'save'`` (Attribut) und ``'dc'``.
 Die Regeln wirken auf Angriffe (Vorteil/Nachteil, kritische Treffer), Bewegung, Rettungswürfe und darauf,
 ob eine Figur in ihrem Zug handeln kann.
 """
@@ -44,6 +46,7 @@ EXHAUSTION_LEVELS = {
 }
 MAX_ROUNDS = 1000
 MAX_ENTRIES = 20
+SAVE_ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
 
 # Zustände, die weitere mit sich bringen
 _IMPLIES = {'paralyzed': ('incapacitated',), 'petrified': ('incapacitated',), 'stunned': ('incapacitated',),
@@ -84,7 +87,14 @@ def normalize(value):
             continue
         rounds = raw.get('rounds', 0)
         rounds = rounds if type(rounds) is int and 0 <= rounds <= MAX_ROUNDS else 0
-        out.append({'key': key, 'rounds': rounds})
+        entry = {'key': key, 'rounds': rounds}
+        spell = raw.get('spell')
+        if isinstance(spell, str) and 0 < len(spell) <= 60:
+            entry['spell'] = spell
+            dc = raw.get('dc')
+            if raw.get('save') in SAVE_ABILITIES and type(dc) is int and 1 <= dc <= 30:
+                entry.update(save=raw['save'], dc=dc)
+        out.append(entry)
         seen.add(key)
     return out[:MAX_ENTRIES]
 
@@ -124,6 +134,31 @@ def add(figure, key, rounds=0):
     current = [e for e in entries(figure) if e['key'] != key]
     current.append({'key': key, 'rounds': rounds})
     figure.conditions = normalize(current)
+
+
+def add_from_spell(figure, key, rounds, spell, save=None, dc=None):
+    """Zustand aus einem Zauber; mit save und dc würfelt das Ziel am Ende jedes eigenen Zugs neu."""
+    add(figure, key, rounds)
+    entry = {'key': key, 'rounds': rounds, 'spell': spell}
+    if save is not None:
+        entry.update(save=save, dc=dc)
+    figure.conditions = normalize([e for e in entries(figure) if e['key'] != key] + [entry])
+
+
+def repeat_saves(figure):
+    """{Zauber: (Attribut, SG)} für Zustände, die am Zugende einen neuen Rettungswurf erlauben."""
+    out = {}
+    for e in entries(figure):
+        if e.get('save'):
+            out.setdefault(e['spell'], (e['save'], e['dc']))
+    return out
+
+
+def end_spell(figure, spell):
+    """Alle Zustände eines Zaubers mit Rettungswurf beenden; liefert ihre Namen."""
+    ended = [name(e['key']) for e in entries(figure) if e.get('spell') == spell and e.get('save')]
+    figure.conditions = [e for e in entries(figure) if not (e.get('spell') == spell and e.get('save'))]
+    return ended
 
 
 def remove(figure, key):

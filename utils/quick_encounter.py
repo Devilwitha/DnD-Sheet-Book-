@@ -40,6 +40,9 @@ HEROES = (
       'hair_color': '4a3222', 'beard': 'keiner', 'mark': 'sommersprossen'}),
 )
 ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
+# Zauberbuch der Magierin: Kampfzauber für die Karte und ein paar Hilfszauber
+SPELLS = {'Lyra': {0: ['Feuerpfeil', 'Kältestrahl', 'Magierhand', 'Licht'],
+                   1: ['Magisches Geschoss', 'Brennende Hände', 'Donnerwelle', 'Schild', 'Magierrüstung', 'Schlaf']}}
 ENEMY_FALLBACK = {
     'Goblin': {'hp': 7, 'ac': 15, 'speed': 30, 'attacks': [{'name': 'Krummsäbel', 'to_hit': 4, 'damage': '1d6+2'}]},
     'Orc': {'hp': 15, 'ac': 13, 'speed': 30, 'attacks': [{'name': 'Großaxt', 'to_hit': 5, 'damage': '1d12+3'}]},
@@ -77,6 +80,8 @@ def demo_heroes():
         hero.equipped_weapon = weapon
         hero.background = 'Abenteurer'
         hero.initialize_character()
+        if name in SPELLS:
+            hero.spells = {level: list(names) for level, names in SPELLS[name].items()}
         from core.appearance import normalize
         hero.appearance = normalize(look, race, hero.character_id)
         heroes.append(hero)
