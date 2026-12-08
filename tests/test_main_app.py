@@ -7,8 +7,8 @@ import pytest
 
 UI_MODULES = [
     'main_menu', 'character_creator', 'character_sheet', 'options_screen',
-    'character_menu_screen', 'level_up_screen', 'character_editor', 'info_menu_screen',
-    'model_screen', 'version_screen', 'settings_screen', 'background_settings_screen',
+    'character_menu_screen', 'level_up_screen', 'character_editor',
+    'model_screen', 'version_screen', 'background_settings_screen',
     'customization_settings_screen', 'splash_screen', 'system_screen', 'changelog_screen',
     'transfer_screen', 'dm_spiel_screen', 'dm_lobby_screen', 'player_lobby_screen',
     'dm_prep_screen', 'dm_main_screen', 'player_character_sheet', 'player_waiting_screen',
@@ -61,7 +61,7 @@ class FakeScreenManager:
 
 SCREEN_NAMES = [
     'splash', 'main', 'character_menu', 'creator', 'editor', 'sheet', 'options',
-    'settings', 'background_settings', 'system', 'changelog', 'transfer',
+    'customization_settings', 'changelog', 'transfer',
     'dm_spiel', 'player_sheet', 'level_up',
 ]
 
@@ -139,7 +139,7 @@ def test_go_back_at_root_returns_false(app):
 
 def test_going_back_does_not_add_history_entries(app):
     app.change_screen('options')
-    app.change_screen('settings')
+    app.change_screen('customization_settings')
     app.go_back_screen()
     assert app.sm.current == 'options'
     assert app.screen_history == ['main']
@@ -157,7 +157,7 @@ def test_splash_is_not_recorded_in_history(app):
 
 def test_returning_to_earlier_screen_cuts_loop(app):
     app.change_screen('options')
-    app.change_screen('settings')
+    app.change_screen('customization_settings')
     assert app.screen_history == ['main', 'options']
     app.change_screen('options')
     assert app.screen_history == ['main']
@@ -165,14 +165,14 @@ def test_returning_to_earlier_screen_cuts_loop(app):
 
 def test_entering_root_screen_clears_history(app):
     app.change_screen('options')
-    app.change_screen('settings')
+    app.change_screen('customization_settings')
     app.change_screen('main')
     assert app.screen_history == []
 
 
 def test_go_back_skips_missing_history_entries_and_uses_parent(app):
-    app.sm._current = 'settings'
-    app._last_screen = 'settings'
+    app.sm._current = 'customization_settings'
+    app._last_screen = 'customization_settings'
     app.screen_history = ['ghost']
     assert app.go_back_screen() is True
     assert app.sm.current == 'options'
@@ -189,9 +189,11 @@ def test_go_back_from_unmapped_non_root_screen_goes_to_main(app, main_module):
 
 
 def test_settings_pages_lead_back_to_the_options(main_module):
-    for name in ('customization_settings', 'background_settings', 'changelog', 'version', 'model',
+    for name in ('customization_settings', 'changelog', 'version', 'model',
                  'system_info', 'transfer'):
         assert main_module.PARENT_MAP[name] == 'options'
+    for old in ('settings', 'background_settings', 'system', 'info_menu'):
+        assert old not in main_module.PARENT_MAP  # alte Untermenüs sind entfernt
 
 
 def test_back_key_in_transfer_first_leaves_the_inner_view(app):

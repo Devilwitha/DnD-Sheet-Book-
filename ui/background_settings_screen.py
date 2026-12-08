@@ -1,19 +1,16 @@
 from kivy.metrics import dp
 import os
-from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.filechooser import FileChooserListView
-from kivy.uix.popup import Popup
-from kivy.uix.screenmanager import Screen
 from kivy.uix.label import Label
 from utils.helpers import (
-    load_settings, save_settings, apply_background, apply_styles_to_widget,
+    load_settings, save_settings, apply_background,
     create_styled_popup
 )
 
 class BackgroundChoiceMixin:
-    """Hintergrundbilder an/aus und je Bereich wählen (Design-Seite und ältere Hintergrundseite)."""
+    """Hintergrundbilder an/aus und je Bereich wählen (Design-Seite)."""
 
     def load_background_switch(self):
         switch = self.ids.get('background_switch')
@@ -71,21 +68,3 @@ class BackgroundChoiceMixin:
     def show_popup(self, title, message):
         popup = create_styled_popup(title=title, content=Label(text=message), size_hint=(0.7, 0.5))
         popup.open()
-
-
-class BackgroundSettingsScreen(BackgroundChoiceMixin, Screen):
-    """Ältere Hintergrundseite; dieselben Einstellungen stehen jetzt auf der Design-Seite."""
-    def __init__(self, **kwargs):
-        super(BackgroundSettingsScreen, self).__init__(**kwargs)
-        self.app = App.get_running_app()
-
-    def on_pre_enter(self, *args):
-        apply_background(self)
-        apply_styles_to_widget(self)
-        self.load_and_apply_settings()
-
-    def load_and_apply_settings(self):
-        self.load_background_switch()
-
-    def go_back(self):
-        self.app.go_back_screen()

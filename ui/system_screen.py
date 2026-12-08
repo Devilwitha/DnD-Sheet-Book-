@@ -2,18 +2,16 @@ from kivy.metrics import dp
 import os
 import sys
 
-from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.button import Button
-from kivy.uix.screenmanager import Screen
 from kivy.clock import Clock
 from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.gridlayout import GridLayout
 
 from utils.helpers import (
-    apply_styles_to_widget, apply_background, create_styled_popup,
+    apply_styles_to_widget, create_styled_popup,
     load_settings, save_settings
 )
 from utils import wifi
@@ -263,30 +261,3 @@ class SystemActionsMixin:
             return
         self.show_popup("Success", f"Successfully connected to {ssid}")
         self.refresh_wifi_status(None)
-
-
-class SystemScreen(SystemActionsMixin, Screen):
-    """Ältere Systemseite; die Optionen bieten dieselben Aktionen direkt an."""
-    def __init__(self, **kwargs):
-        super(SystemScreen, self).__init__(**kwargs)
-        self.app = App.get_running_app()
-
-    def on_pre_enter(self, *args):
-        apply_background(self)
-        apply_styles_to_widget(self)
-        self.load_keyboard_switch(self.ids.keyboard_switch)
-        features = device_features()
-        visibility = {
-            'shutdown_button': features['shutdown'],
-            'restart_button': features['restart'],
-            'wifi_button': features['wifi'],
-            'update_button': features['update'],
-            'restart_app_button': features['restart_app'],
-        }
-        for btn_id, visible in visibility.items():
-            button = self.ids.get(btn_id)
-            if button:
-                button.size_hint_y = None
-                button.height = dp(56) if visible else 0
-                button.opacity = 1 if visible else 0
-                button.disabled = not visible

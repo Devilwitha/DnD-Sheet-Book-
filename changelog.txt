@@ -1,3 +1,7 @@
+0.20.1-local.1 (08.12.2026)
+- Alte Seiten entfernt, die in der App nicht mehr erreichbar waren: das frühere Einstellungsmenü, die alte Hintergrundseite, die alte Systemseite und das alte Info-Menü. Alles davon steht schon direkt in den Optionen (Design, Bildschirmtastatur, Neustart, Update, Über die App, Gerät).
+- Die veraltete Hilfe des früheren Karteneditors ist entfernt. "Bedienung erklären" im Karteneditor zeigt weiter die aktuelle Hilfe.
+
 0.20.0-local.1 (08.12.2026)
 - Charaktererschaffung, Attribute: Oben wählt man, wie die Werte entstehen.
   - Standardwerte 15, 14, 13, 12, 10 und 8 sind schon passend zur Klasse verteilt, z. B. beim Magier 15 auf Intelligenz. Mit + und − tauscht ein Attribut seinen Wert mit einem anderen, so bleibt jeder Wert genau einmal vergeben.

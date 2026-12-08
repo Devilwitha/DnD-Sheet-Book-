@@ -100,14 +100,10 @@ from ui.options_screen import OptionsScreen
 from ui.character_menu_screen import CharacterMenuScreen
 from ui.level_up_screen import LevelUpScreen
 from ui.character_editor import CharacterEditor
-from ui.info_menu_screen import InfoMenuScreen
 from ui.model_screen import ModelScreen
 from ui.version_screen import VersionScreen
-from ui.settings_screen import SettingsScreen
-from ui.background_settings_screen import BackgroundSettingsScreen
 from ui.customization_settings_screen import CustomizationSettingsScreen
 from ui.splash_screen import SplashScreen
-from ui.system_screen import SystemScreen
 from ui.changelog_screen import ChangelogScreen
 from ui.transfer_screen import TransferScreen
 from ui.dm_spiel_screen import DMSpielScreen
@@ -125,10 +121,8 @@ MAX_EVENTS_PER_FRAME = 64
 PARENT_MAP = {
     'dm_spiel': 'main',
     'character_menu': 'main', 'creator': 'character_menu', 'editor': 'character_menu',
-    'sheet': 'character_menu', 'options': 'main', 'settings': 'options',
-    'background_settings': 'options', 'customization_settings': 'options',
-    'system': 'options', 'changelog': 'options', 'system_info': 'options',
-    'info_menu': 'options', 'model': 'options', 'version': 'options',
+    'sheet': 'character_menu', 'options': 'main', 'customization_settings': 'options',
+    'changelog': 'options', 'system_info': 'options', 'model': 'options', 'version': 'options',
     'level_up': 'sheet', 'transfer': 'options', 'player_lobby': 'dm_spiel',
     'dm_lobby': 'dm_spiel', 'dm_prep': 'dm_spiel', 'dm_main': 'dm_spiel',
     'player_waiting': 'dm_spiel', 'map_editor': 'dm_spiel', 'player_map': 'player_sheet',
@@ -136,9 +130,8 @@ PARENT_MAP = {
 KV_FILES = [
     'commoncontrols',
     'splashscreen', 'mainmenu', 'charactercreator', 'charactereditor', 'charactersheet',
-    'charactermenuscreen', 'levelupscreen', 'optionsscreen', 'settingsscreen',
-    'backgroundsettingsscreen', 'customizationsettingsscreen', 'systemscreen',
-    'changelogscreen', 'infomenuscreen', 'modelscreen', 'versionscreen',
+    'charactermenuscreen', 'levelupscreen', 'optionsscreen', 'customizationsettingsscreen',
+    'changelogscreen', 'modelscreen', 'versionscreen',
     'systeminfoscreen', 'transferscreen', 'dmspielscreen', 'dmlobbyscreen',
     'playerlobbyscreen', 'dmprepscreen', 'dmmainscreen', 'playerwaitingscreen',
     'playercharactersheet', 'mapeditorscreen', 'playermapscreen',
@@ -438,12 +431,8 @@ class DnDApp(App):
         sm.add_widget(CharacterEditor(name='editor'))
         sm.add_widget(CharacterSheet(name='sheet'))
         sm.add_widget(OptionsScreen(name='options'))
-        sm.add_widget(SettingsScreen(name='settings'))
-        sm.add_widget(BackgroundSettingsScreen(name='background_settings'))
         sm.add_widget(CustomizationSettingsScreen(name='customization_settings'))
-        sm.add_widget(SystemScreen(name='system'))
         sm.add_widget(ChangelogScreen(name='changelog'))
-        sm.add_widget(InfoMenuScreen(name='info_menu'))
         sm.add_widget(ModelScreen(name='model'))
         sm.add_widget(VersionScreen(name='version'))
         if platform not in ('android', 'ios'):
