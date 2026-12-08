@@ -1,3 +1,8 @@
+0.16.2-local.1 (08.12.2026)
+- Sitzungsarchiv auf dem Handy: Unter "Spielstände" schob sich die Kopfzeile in den Titel und der Hinweistext lag über der Auswahl. Unter "Notizen" war nur ein schmaler leerer Balken zu sehen. Jetzt bleiben Kopfzeile und Reiter oben stehen und alles darunter lässt sich scrollen. Der gewählte Reiter ist hervorgehoben.
+- Notizen werden mit Überschriften je Abschnitt angezeigt (Zusammenfassung, Offene Aufgaben, NPCs …), Journaleinträge einzeln mit lesbarer Zeit inklusive Zeitzone. Datumsangaben im Archiv erscheinen als "08.12.2026, 11:54".
+- "Zur Übersicht" und "Archiv schließen" stehen nebeneinander unten. Die Export-Knöpfe sitzen am Ende jeder Ansicht.
+
 0.16.1-local.1 (07.12.2026)
 - Absturz behoben: Wer die Optionen verließ (z. B. zu "Änderungen") und wieder zurückging, konnte die App zum Absturz bringen ("weakly-referenced object no longer exists"). Betroffen waren Geräte, auf denen die Optionen Kacheln ausblenden, etwa Windows und Android.
 

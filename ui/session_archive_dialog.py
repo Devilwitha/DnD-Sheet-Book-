@@ -14,33 +14,110 @@ from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
+from kivy.uix.togglebutton import ToggleButton
+from kivy.utils import escape_markup
 
 from utils.session_archive import NOTE_FIELDS
 from utils.campaign_store import CampaignStore
 from utils.archive_export import export_archive
 
+# Lines per label when long notes or journal pages are shown: one huge label
+# would exceed the GPU texture limit on phones and stay blank.
+CHUNK_LINES = 40
+
 
 def button(text, callback, height=48):
-    obj = Button(text=text, size_hint_y=None, height=dp(height), halign='center', valign='middle')
-    obj.bind(size=lambda w, s: setattr(w, 'text_size', (s[0]-dp(12), s[1])))
+    """Button with a minimum height that grows when its text wraps on narrow screens."""
+    minimum = dp(height)
+    obj = Button(text=text, size_hint_y=None, height=minimum, halign='center', valign='middle')
+    obj.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(16), None)))
+    obj.bind(texture_size=lambda w, s: setattr(w, 'height', max(minimum, s[1] + dp(16))))
     obj.bind(on_release=callback)
     return obj
 
 
 def label(text, height=48):
-    obj = Label(text=text, size_hint_y=None, height=dp(height), halign='left', valign='middle')
-    obj.bind(size=lambda w, s: setattr(w, 'text_size', (s[0]-dp(8), s[1])))
+    """Left aligned text that wraps and grows instead of being cut off or overlapping."""
+    minimum = dp(height)
+    obj = Label(text=text, size_hint_y=None, height=minimum, halign='left', valign='middle')
+    obj.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(8), None)))
+    obj.bind(texture_size=lambda w, s: setattr(w, 'height', max(minimum, s[1] + dp(8))))
     return obj
 
 
-def reading_view(text=''):
-    obj = TextInput(text=text, readonly=True, font_size=dp(16), padding=(dp(12), dp(12)),
-                    background_color=(.13, .14, .16, 1), foreground_color=(.94, .94, .94, 1))
-    def top(dt):
-        obj.cursor = (0, 0)
-        obj.scroll_y = 0
-    obj.bind(text=lambda *_: Clock.schedule_once(top, 0))
-    Clock.schedule_once(top, 0)
+def heading(text):
+    obj = label(text, 30)
+    obj.bold = True
+    obj.font_size = '17sp'
+    try:
+        from ui import theme
+        obj.color = theme.accent()
+    except Exception:
+        pass
+    return obj
+
+
+def column():
+    """Vertical list for a ScrollView: as tall as its content."""
+    obj = GridLayout(cols=1, size_hint_y=None, spacing=dp(8), padding=(dp(4), dp(4)))
+    obj.bind(minimum_height=obj.setter('height'))
+    return obj
+
+
+def nice_time(stamp, with_time=True):
+    """'2026-12-08T11:54:02+01:00' -> '08.12.2026, 11:54'; unknown formats stay as they are."""
+    try:
+        value = datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return str(stamp or '')
+    return value.strftime('%d.%m.%Y, %H:%M' if with_time else '%d.%m.%Y')
+
+
+def journal_time(stamp):
+    """'2026-12-08T16:28:55+01:00' -> '08.12.2026, 16:28:55 (UTC+01:00)': readable, zone kept."""
+    try:
+        value = datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return str(stamp or '')
+    text = value.strftime('%d.%m.%Y, %H:%M:%S')
+    offset = value.utcoffset()
+    if offset is None:
+        return text
+    minutes = int(offset.total_seconds() // 60)
+    sign = '+' if minutes >= 0 else '-'
+    return f'{text} (UTC{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d})'
+
+
+def search_field(text, hint):
+    return TextInput(text=text, hint_text=hint, multiline=False, size_hint_y=None, height=dp(48),
+                     padding=(dp(12), dp(14), dp(12), dp(10)))
+
+
+def text_chunks(text, max_lines=CHUNK_LINES):
+    """Paragraphs of the text, long ones split so no single label gets too tall."""
+    for paragraph in str(text or '').strip().split('\n\n'):
+        lines = paragraph.strip('\n').split('\n')
+        for start in range(0, len(lines), max_lines):
+            chunk = '\n'.join(lines[start:start + max_lines]).strip()
+            if chunk:
+                yield chunk
+
+
+def add_text(target, text, empty='Noch keine Notizen.'):
+    chunks = list(text_chunks(text)) or [empty]
+    for chunk in chunks:
+        target.add_widget(label(chunk, 24))
+
+
+def row(*widgets, spacing=6):
+    """Side-by-side widgets; the row grows with the tallest one (wrapped button texts)."""
+    obj = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(spacing))
+    def fit(*_):
+        obj.height = max([dp(48)] + [w.height for w in obj.children])
+    for widget in widgets:
+        obj.add_widget(widget)
+        widget.bind(height=fit)
+    fit()
     return obj
 
 
@@ -56,14 +133,24 @@ class ArchiveBrowser(Popup):
         self.export_busy = False
         self.content = BoxLayout(orientation='vertical', padding=dp(6), spacing=dp(8))
         self.body = BoxLayout(orientation='vertical', spacing=dp(8))
-        self.status = label('', 50)
+        self.status = label('', 28)
+        self.overview_button = button('Zur Übersicht', lambda *_: self.safely(self.show_list))
+        self.close_button = button('Zurück zum Spiel' if current_dm else 'Archiv schließen', self.dismiss)
+        self.nav = row(self.overview_button, self.close_button)
+        self.nav.remove_widget(self.overview_button)
         self.content.add_widget(self.body)
         self.content.add_widget(self.status)
-        self.content.add_widget(button('Zurück zum Spiel' if current_dm else 'Archiv schließen', self.dismiss))
+        self.content.add_widget(self.nav)
         if self.sid:
             self.detail(self.sid)
         else:
             self.show_list()
+
+    def show_overview_button(self, visible):
+        if visible and self.overview_button.parent is None:
+            self.nav.add_widget(self.overview_button, index=len(self.nav.children))
+        elif not visible and self.overview_button.parent is not None:
+            self.nav.remove_widget(self.overview_button)
 
     def error(self, exc):
         self.status.text = f'Nicht gespeichert / Aktion fehlgeschlagen: {exc}'
@@ -81,26 +168,20 @@ class ArchiveBrowser(Popup):
 
     def show_list(self):
         self.body.clear_widgets()
-        row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-        self.search = TextInput(text=self.query, hint_text='Kampagne, Notizen oder Journal durchsuchen', multiline=False)
-        row.add_widget(self.search)
-        row.add_widget(button('Suchen', lambda *_: self.search_sessions()))
-        self.body.add_widget(row)
+        self.show_overview_button(False)
+        self.search = search_field(self.query, 'Kampagne, Notizen, Journal')
+        search_button = button('Suchen', lambda *_: self.search_sessions())
+        search_button.size_hint_x = None
+        search_button.width = dp(110)
+        self.body.add_widget(row(self.search, search_button, spacing=8))
         self.campaign_choice = Spinner(text=self.campaign or 'Alle Kampagnen',
                                        values=['Alle Kampagnen', *self.archive.campaigns()], size_hint_y=None, height=dp(48))
         self.campaign_choice.bind(text=lambda w, v: self.filter_campaign(v))
         self.body.add_widget(self.campaign_choice)
-        self.results = GridLayout(cols=1, size_hint_y=None, spacing=dp(6))
-        self.results.bind(minimum_height=self.results.setter('height'))
+        self.results = column()
         scroll = ScrollView(do_scroll_x=False)
         scroll.add_widget(self.results)
         self.body.add_widget(scroll)
-        pager = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-        self.previous = button('Vorherige', lambda *_: self.page_sessions(-50))
-        self.next = button('Weitere', lambda *_: self.page_sessions(50))
-        pager.add_widget(self.previous)
-        pager.add_widget(self.next)
-        self.body.add_widget(pager)
         self.body.add_widget(button('Ältere gespeicherte Sitzungen ins Archiv übernehmen', lambda *_: self.safely(self.import_old)))
         self.refresh_results()
 
@@ -122,10 +203,16 @@ class ArchiveBrowser(Popup):
         rows = self.archive.sessions(self.query, self.campaign, self.offset, 51)
         self.results.clear_widgets()
         for item in rows[:50]:
-            caption = f"{item['campaign']} · {item['title']}\n{item['started'][:10]} · {'Abgeschlossen' if item['ended'] else 'Offen / vorbereitet'}"
-            self.results.add_widget(button(caption, lambda _, sid=item['id']: self.safely(lambda: self.detail(sid)), 76))
-        self.previous.disabled = self.offset == 0
-        self.next.disabled = len(rows) <= 50
+            state = 'Abgeschlossen' if item['ended'] else 'Offen / vorbereitet'
+            caption = f"{item['campaign']} · {item['title']}\n{nice_time(item['started'], False)} · {state}"
+            self.results.add_widget(button(caption, lambda _, sid=item['id']: self.safely(lambda: self.detail(sid)), 72))
+        # Paging only takes room when there is more than one page.
+        if self.offset or len(rows) > 50:
+            self.previous = button('Vorherige', lambda *_: self.page_sessions(-50))
+            self.next = button('Weitere', lambda *_: self.page_sessions(50))
+            self.previous.disabled = self.offset == 0
+            self.next.disabled = len(rows) <= 50
+            self.results.add_widget(row(self.previous, self.next, spacing=8))
         self.message(f'{len(rows[:50])} Sitzungen angezeigt.' if rows else 'Noch keine Treffer. Ältere Spielstände können unten übernommen werden.')
 
     def import_old(self):
@@ -142,59 +229,68 @@ class ArchiveBrowser(Popup):
         self.sid = sid
         item = self.archive.get(sid)
         self.body.clear_widgets()
-        self.body.add_widget(label(f"{item['campaign']} · {item['title']}\nBeginn: {item['started']} | {'Abgeschlossen' if item['ended'] else 'Offen / vorbereitet'}", 60))
-        tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
+        self.show_overview_button(True)
+        self.status.text = ''
+        state = 'Abgeschlossen' if item['ended'] else 'Offen / vorbereitet'
+        self.body.add_widget(label(f"{item['campaign']} · {item['title']}\nBeginn: {nice_time(item['started'])} · {state}", 48))
+        tabs = []
+        group = f'archive-tabs-{id(self)}'
         for title, view in [('Notizen', 'notes'), ('Journal', 'journal'), ('Spielstände', 'saves')]:
-            tabs.add_widget(button(title, lambda _, v=view: self.safely(lambda: self.detail(sid, v))))
-        self.body.add_widget(tabs)
+            tab_button = ToggleButton(text=title, group=group, allow_no_selection=False,
+                                      state='down' if view == tab else 'normal', size_hint_y=None, height=dp(48))
+            tab_button.bind(on_release=lambda _, v=view: self.safely(lambda: self.detail(sid, v)))
+            tabs.append(tab_button)
+        self.body.add_widget(row(*tabs))
+        # Everything below the tabs scrolls, so nothing is squeezed or overlaps on small screens.
+        page = self.page = column()
+        scroll = ScrollView(do_scroll_x=False)
+        scroll.add_widget(page)
+        self.body.add_widget(scroll)
         if tab == 'notes':
-            notes = '\n\n'.join(f'{label}\n{item["notes"].get(key) or "Noch keine Notizen."}' for key, label in NOTE_FIELDS.items())
-            self.body.add_widget(reading_view(notes))
-            self.body.add_widget(button('Rückblick und offene Aufgaben bearbeiten', lambda *_: self.edit_notes()))
-            self.body.add_widget(button('Rückblick aus Journal vorschlagen', lambda *_: self.safely(self.recap_draft)))
+            for key, title in NOTE_FIELDS.items():
+                page.add_widget(heading(title))
+                add_text(page, item['notes'].get(key))
+            page.add_widget(button('Rückblick und offene Aufgaben bearbeiten', lambda *_: self.edit_notes()))
+            page.add_widget(button('Rückblick aus Journal vorschlagen', lambda *_: self.safely(self.recap_draft)))
             next_button = button('Nächsten Spielabend vorbereiten', lambda *_: self.safely(self.prepare_next))
             next_button.disabled = self.current_dm is not None
-            self.body.add_widget(next_button)
+            page.add_widget(next_button)
         elif tab == 'journal':
-            self.body.add_widget(label('Alle Ereignisse bleiben gespeichert. Zeitangaben enthalten die Zeitzone.', 44))
-            row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-            self.journal_search = TextInput(text=self.journal_query, hint_text='Dieses Journal durchsuchen', multiline=False)
-            row.add_widget(self.journal_search)
-            row.add_widget(button('Suchen', lambda *_: self.search_events()))
-            self.body.add_widget(row)
-            self.journal_text = reading_view()
-            self.body.add_widget(self.journal_text)
-            row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
+            page.add_widget(label('Alle Ereignisse bleiben gespeichert. Zeitangaben enthalten die Zeitzone.', 32))
+            self.journal_search = search_field(self.journal_query, 'Dieses Journal durchsuchen')
+            search_button = button('Suchen', lambda *_: self.search_events())
+            search_button.size_hint_x = None
+            search_button.width = dp(110)
+            page.add_widget(row(self.journal_search, search_button, spacing=8))
+            self.journal_box = column()
+            self.journal_box.padding = (0, 0)
+            page.add_widget(self.journal_box)
             self.events_previous = button('Vorherige Einträge', lambda *_: self.page_events(-50))
             self.events_next = button('Weitere Einträge', lambda *_: self.page_events(50))
-            row.add_widget(self.events_previous)
-            row.add_widget(self.events_next)
-            self.body.add_widget(row)
+            page.add_widget(row(self.events_previous, self.events_next))
             self.show_events()
         else:
-            self.body.add_widget(label('Automatische Sicherung: spätestens alle 20 Sekunden. Manuelle Versionen bleiben erhalten.', 55))
+            page.add_widget(label('Automatische Sicherung: spätestens alle 20 Sekunden. Manuelle Versionen bleiben erhalten.', 32))
             self.versions = {'Letzter automatisch gesicherter Stand': None}
             for rev in self.archive.revisions(sid):
-                self.versions[f"{rev['time']} · {rev['label']} · {rev['id'][:8]}"] = rev['id']
+                self.versions[f"{nice_time(rev['time'])} · {rev['label']} · {rev['id'][:8]}"] = rev['id']
             self.revision_choice = Spinner(text=next(iter(self.versions)), values=list(self.versions), size_hint_y=None, height=dp(56))
-            self.body.add_widget(self.revision_choice)
-            self.body.add_widget(Label(text='Beim Fortsetzen bleibt das bisherige Journal erhalten.\nFür einen neuen Spielabend eine neue Sitzung vorbereiten.', text_size=(dp(310), None)))
+            page.add_widget(self.revision_choice)
+            page.add_widget(label('Beim Fortsetzen bleibt das bisherige Journal erhalten. '
+                                  'Für einen neuen Spielabend eine neue Sitzung vorbereiten.', 32))
             resume = button('Ausgewählten Spielstand fortsetzen', lambda *_: self.safely(lambda: self.load_game(False)))
             prepare = button('Nächste Sitzung mit diesem Spielstand vorbereiten', lambda *_: self.safely(lambda: self.load_game(True)))
             resume.disabled = prepare.disabled = self.current_dm is not None
-            self.body.add_widget(resume)
-            self.body.add_widget(prepare)
+            page.add_widget(resume)
+            page.add_widget(prepare)
             if self.current_dm:
                 self.message('Zum Laden eines anderen Spielstands zuerst die laufende Sitzung beenden.')
-        exports = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
-        self.txt_button = button('Als Text exportieren', lambda *_: self.export('txt'))
-        self.pdf_button = button('Als PDF exportieren', lambda *_: self.export('pdf'))
+        page.add_widget(heading('Exportieren'))
+        self.txt_button = button('Als Text', lambda *_: self.export('txt'))
+        self.pdf_button = button('Als PDF', lambda *_: self.export('pdf'))
         self.txt_button.disabled = self.export_busy
         self.pdf_button.disabled = self.export_busy or not sys.platform.startswith('win')
-        exports.add_widget(self.txt_button)
-        exports.add_widget(self.pdf_button)
-        self.body.add_widget(exports)
-        self.body.add_widget(button('Zur Sitzungsübersicht', lambda *_: self.safely(self.show_list)))
+        page.add_widget(row(self.txt_button, self.pdf_button))
 
     def search_events(self):
         self.journal_query = self.journal_search.text.strip()
@@ -207,7 +303,22 @@ class ArchiveBrowser(Popup):
 
     def show_events(self):
         count, rows = self.archive.events(self.sid, self.journal_query, self.event_offset, 50)
-        self.journal_text.text = '\n\n'.join(f"{r['time']} | {r['actor']} | {r['kind']}\n{r['message']}" for r in rows) or 'Keine passenden Einträge.'
+        self.journal_box.clear_widgets()
+        try:
+            from ui import theme
+            muted = theme.hex_color('MUTED')
+        except Exception:
+            muted = '9aa0c0'
+        for r in rows:
+            meta = escape_markup(f"{journal_time(r['time'])} · {r['actor']} · {r['kind']}")
+            for index, chunk in enumerate(list(text_chunks(r['message'])) or ['']):
+                entry = label(escape_markup(chunk), 24)
+                if index == 0:
+                    entry.text = f'[size=13sp][color={muted}]{meta}[/color][/size]\n{entry.text}'
+                entry.markup = True
+                self.journal_box.add_widget(entry)
+        if not rows:
+            self.journal_box.add_widget(label('Keine passenden Einträge.', 40))
         self.events_previous.disabled = self.event_offset == 0
         self.events_next.disabled = self.event_offset + len(rows) >= count
         self.message(f'{count} passende Einträge · Seite {self.event_offset//50+1}')
