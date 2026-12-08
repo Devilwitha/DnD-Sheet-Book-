@@ -11,7 +11,7 @@ from kivy.properties import BooleanProperty
 
 SETUP_WAIT = 'Die Spielleitung stellt gerade die Helden auf. Die Karte erscheint, sobald sie freigegeben wird.'
 SETUP_ACTIONS = ('MOVE_OBJECT', 'PLAYER_ATTACK', 'END_TURN', 'INTERACT_WITH_OBJECT', 'INTERACT', 'USE_ITEM_ACTION',
-                 'CAST_SPELL')
+                 'CAST_SPELL', 'USE_FEATURE')
 
 
 class MapSetupMixin:

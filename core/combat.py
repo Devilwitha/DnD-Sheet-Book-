@@ -103,21 +103,46 @@ def save_bonus(figure, ability):
         return 0
 
 
-def roll_save(figure, ability, dc, rng=random, magical=False):
-    """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge."""
-    from core import conditions
+def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0):
+    """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge.
+
+    Helden: Gefahrensinn, Kampfrausch und Ausweichen geben Vorteil, Unbezwingbar wiederholt einen
+    Fehlschlag, Bardeninspiration rettet knappe Fehlschläge. ``bonus`` kommt von außen (Aura des Schutzes)."""
+    from core import class_features, conditions
     effect = conditions.save_effect(figure, ability)
-    advantage = magical and bool((getattr(figure, 'traits', None) or {}).get('magic_resistance'))
-    die = rng.randint(1, 20)
-    if advantage and effect != 'disadvantage':
-        die = max(die, rng.randint(1, 20))
-    elif effect == 'disadvantage' and not advantage:
-        die = min(die, rng.randint(1, 20))
-    total = die + save_bonus(figure, ability)
+    reasons = []
+    if magical and (getattr(figure, 'traits', None) or {}).get('magic_resistance'):
+        reasons.append('Magieresistenz')
+    feature = class_features.save_advantage(figure, ability)
+    if feature:
+        reasons.append(feature)
+    advantage = bool(reasons)
+
+    def throw():
+        die = rng.randint(1, 20)
+        if advantage and effect != 'disadvantage':
+            die = max(die, rng.randint(1, 20))
+        elif effect == 'disadvantage' and not advantage:
+            die = min(die, rng.randint(1, 20))
+        return die
+
+    die = throw()
+    total = die + save_bonus(figure, ability) + int(bonus or 0)
     success = total >= dc and effect != 'fail'
-    note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ''
+    note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ', '.join(r for r in reasons if r != 'Magieresistenz')
     if effect == 'fail':
         return {'success': False, 'total': total, 'die': die, 'advantage': advantage, 'note': note}
+    if not success and is_hero(figure) and class_features.use_indomitable(figure):
+        die = throw()
+        total = die + save_bonus(figure, ability) + int(bonus or 0)
+        success = total >= dc
+        note = ', '.join(n for n in (note, 'Unbezwingbar: neu gewürfelt') if n)
+    if not success and is_hero(figure):
+        extra = class_features.use_bardic(figure, dc - total, rng)
+        if extra:
+            total += extra
+            success = total >= dc
+            note = ', '.join(n for n in (note, f'Bardeninspiration +{extra}') if n)
     if not success and not is_hero(figure):
         left = getattr(figure, 'legendary_left', None)
         if left is None:
@@ -183,12 +208,14 @@ def in_range(origin, target, ability):
 
 
 # -- Auflösung --------------------------------------------------------------------
-def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, origin=None):
+def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, origin=None, save_mods=None):
     """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
 
     ability: {'kind': attack|save|auto|heal|stabilize, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
               'heal', 'only_vs', 'magical'}
+    save_mods(figure, attribut) liefert einen Bonus auf Rettungswürfe (Aura des Schutzes).
     """
+    from core.class_features import evasion
     kind = ability.get('kind', 'auto')
     results = []
     magical = bool(ability.get('magical', True))
@@ -236,14 +263,20 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             if mode != conditions.NORMAL:
                 entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
         elif kind == 'save':
-            save = roll_save(figure, ability.get('save', 'Geschicklichkeit'), int(ability.get('dc', 10)), rng,
-                             magical=spell or magical)
+            save_ability = ability.get('save', 'Geschicklichkeit')
+            extra = save_mods(figure, save_ability) if save_mods else 0
+            save = roll_save(figure, save_ability, int(ability.get('dc', 10)), rng, magical=spell or magical,
+                             bonus=extra)
             entry['saved'] = save['success']
             entry['roll'] = f"Rettungswurf {save['total']} gegen SG {ability.get('dc', 10)}"
-            if save['note']:
-                entry['roll'] += f" ({save['note']})"
+            notes = [n for n in (save['note'], f'Aura +{extra}' if extra else '') if n]
+            if notes:
+                entry['roll'] += f" ({', '.join(notes)})"
             if save['success']:
                 factor = 0.5 if ability.get('half') else 0.0
+            if ability.get('half') and save_ability == 'Geschicklichkeit' and evasion(figure):
+                factor = 0.0 if save['success'] else 0.5
+                entry['roll'] += ' (Entrinnen)'
         if not hit:
             entry['note'] = 'verfehlt'
             results.append(entry)

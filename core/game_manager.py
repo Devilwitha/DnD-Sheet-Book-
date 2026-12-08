@@ -8,11 +8,13 @@ from utils.data_manager import ENEMY_DATA
 from utils.map_actions import reachable_tiles, find_path, distance_field, chebyshev
 from utils.map_templates import item_key, tile_blocks
 from core import combat, conditions, items
+from core import class_features
 from core.game_abilities import AbilityRules
+from core.game_features import FeatureRules
 from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
-class GameManager(AbilityRules, VisionRules):
+class GameManager(AbilityRules, VisionRules, FeatureRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -29,6 +31,7 @@ class GameManager(AbilityRules, VisionRules):
         self.turn_action_state = {}
         self.round_number = 0
         self.xp_pool = 0  # EP besiegter Gegner, die noch nicht verteilt sind
+        self.reactions = {}  # Name -> Runde: Reaktion bis zum nächsten eigenen Zug verbraucht
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -100,14 +103,21 @@ class GameManager(AbilityRules, VisionRules):
                     movement //= 2
                     self.logger(f'{name} steht auf (kostet die halbe Bewegung).')
                 movement = int(movement * conditions.speed_factor(actor))
+                per = actor.actions_per_turn
+                if isinstance(actor, Character):
+                    per = max(int(per or 1), class_features.attacks_per_action(actor))
                 self.turn_action_state = {
                     'movement_left': 0 if incapacitated else movement,
-                    'attacks_left': 0 if incapacitated else actor.actions_per_turn,
+                    'attacks_left': 0 if incapacitated else per,
+                    'attacks_per_action': per,
+                    'action_used': incapacitated,
+                    'bonus_used': incapacitated,
                 }
                 self.logger(f'Next turn: {name}')
                 active = conditions.labels(actor, with_rounds=False)
                 if active:
                     self.logger(f"{name}: {', '.join(active)}" + (' – kann nicht handeln.' if incapacitated else '.'))
+                self.start_of_turn_features(actor)
                 self.start_of_turn_effects(actor)
                 return self.get_current_turn_info()
             self.logger(f'Character {name} not found, advancing turn.')
@@ -206,7 +216,8 @@ class GameManager(AbilityRules, VisionRules):
             figure.hit_points = max(0, figure.hit_points - damage)
             event['hp'] = figure.hit_points
             if figure.hit_points <= 0 and self.get_current_turn_info()['name'] == name:
-                self.turn_action_state.update(movement_left=0, attacks_left=0)
+                self.turn_action_state.update(movement_left=0, attacks_left=0, bonus_attacks=0)
+            self.after_damage(figure, damage)
         elif isinstance(figure, Enemy):
             figure.hp -= damage
             event['hp'] = figure.hp
@@ -217,12 +228,21 @@ class GameManager(AbilityRules, VisionRules):
         self.trap_events = list(getattr(self, 'trap_events', []))[-7:] + [event]
         return event
 
-    def handle_attack(self, attacker_name, target_name, attack_roll=None, damage_roll=None, attack_name=None, *, dm_override=False, natural_roll=None):
-        """Handles an attack. Explicit rolls (manual dice) must be bounded ints; otherwise server rolls."""
+    def handle_attack(self, attacker_name, target_name, attack_roll=None, damage_roll=None, attack_name=None, *,
+                      dm_override=False, natural_roll=None, options=None, rng=random):
+        """Handles an attack. Explicit rolls (manual dice) must be bounded ints; otherwise server rolls.
+
+        options (nur Helden): {'smite': Grad, 'stun': True, 'reckless': True, 'inspiration': True}.
+        Sind alle Angriffe der Aktion verbraucht, aber Bonusschläge (Kampfkünste, Schlaghagel) offen,
+        wird waffenlos zugeschlagen."""
+        state = self.turn_action_state
+        bonus_strike = False
         if not dm_override and attacker_name != self.get_current_turn_info()['name']:
             return {'success': False, 'reason': 'Cannot attack out of turn.'}
-        if not dm_override and self.turn_action_state.get('attacks_left', 0) <= 0:
-            return {'success': False, 'reason': 'No attacks left.'}
+        if not dm_override and state.get('attacks_left', 0) <= 0:
+            if state.get('bonus_attacks', 0) <= 0:
+                return {'success': False, 'reason': 'No attacks left.'}
+            bonus_strike = True
         attacker = self.get_character_or_enemy_by_name(attacker_name)
         target = self.get_character_or_enemy_by_name(target_name)
         if not attacker or not target:
@@ -245,18 +265,23 @@ class GameManager(AbilityRules, VisionRules):
         if natural_roll is not None and (not ok(natural_roll, 1, 20) or attack_roll is not None):
             return {'success': False, 'reason': 'Invalid attack roll.'}
 
-        attack_info = self._select_attack(attacker, attack_name)
+        attack_info = self.bonus_attack_profile(attacker) if bonus_strike else self._select_attack(attacker, attack_name)
+        opts = {}
+        if isinstance(attacker, Character):
+            opts, problem = class_features.check_options(attacker, attack_info, options)
+            if problem:
+                return {'success': False, 'reason': problem}
         distance = None  # ohne Karte unbekannt
         if self.map_data and self.map_data.get('tiles'):
             pa, pb = self.find_object_pos(attacker_name), self.find_object_pos(target_name)
             if pa is None or pb is None:
                 return {'success': False, 'reason': 'Attacker or target not on map.'}
             try:
-                rng = int(attack_info.get('range', 1))
+                reach = int(attack_info.get('range', 1))
             except (TypeError, ValueError):
-                rng = 1
+                reach = 1
             distance = max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1]))
-            if not dm_override and distance > max(rng, 1):
+            if not dm_override and distance > max(reach, 1):
                 return {'success': False, 'reason': 'Target out of range.'}
             if not dm_override and not line_of_sight(self.map_data, pa, pb):
                 return {'success': False, 'reason': 'No line of sight.'}
@@ -267,7 +292,13 @@ class GameManager(AbilityRules, VisionRules):
         adv, dis = conditions.attack_mode(attacker, target, distance)
         if self._pack_tactics(attacker, target):
             adv.append('Rudeltaktik')
+        self.feature_modes(attacker, target, attack_info, opts, adv, dis)
         mode = conditions.combine(adv, dis)
+        if opts.get('inspiration'):
+            attacker.inspiration = False
+        if opts.get('reckless'):
+            state['reckless'] = True
+            class_features.add_effect(attacker, 'Rücksichtsloser Angriff', class_features.RECKLESS, 2)
         if attack_roll is not None:
             final_roll = attack_roll
             detail = f'Manueller Gesamtwurf: {final_roll}'
@@ -276,9 +307,9 @@ class GameManager(AbilityRules, VisionRules):
                 bonus = int(attack_info.get('to_hit', 0) or 0)
             except (TypeError, ValueError):
                 bonus = 0
-            die = random.randint(1, 20) if natural_roll is None else natural_roll
+            die = rng.randint(1, 20) if natural_roll is None else natural_roll
             if natural_roll is None and mode != conditions.NORMAL:
-                second = random.randint(1, 20)
+                second = rng.randint(1, 20)
                 die = max(die, second) if mode == conditions.ADVANTAGE else min(die, second)
             final_roll = die + bonus
             detail = f'W20: {die} | Angriffsbonus: {bonus:+d} | Gesamt: {final_roll}'
@@ -287,6 +318,12 @@ class GameManager(AbilityRules, VisionRules):
             detail += f" | {label} ({', '.join(adv + dis)})"
             if mode != conditions.NORMAL and (natural_roll is not None or attack_roll is not None):
                 detail += ' – bitte beim eigenen Wurf berücksichtigen'
+        if (isinstance(attacker, Character) and attack_roll is None and die not in (1, 20)
+                and final_roll < target.armor_class):
+            inspired = class_features.use_bardic(attacker, target.armor_class - final_roll, rng)
+            if inspired:
+                final_roll += inspired
+                detail += f' | Bardeninspiration +{inspired} = {final_roll}'
         self.logger(f'{attacker.name} greift {target.name} an: {detail}')
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
                    'attack_total': final_roll, 'roll_detail': detail, 'attack_name': attack_info.get('name')}
@@ -302,17 +339,20 @@ class GameManager(AbilityRules, VisionRules):
             if damage_roll is not None:
                 damage = damage_roll
             else:
-                from utils.non_ui_helpers import parse_dice
                 try:
-                    count, sides, fixed = parse_dice(attack_info.get('damage', '1d4'))
                     modifier = attack_info.get('damage_modifier', 0)
                     if type(modifier) is not int or not -100 <= modifier <= 100:
                         raise ValueError('Invalid modifier')
-                    dice_count = count * (2 if critical else 1)
-                    damage = max(0, sum(random.randint(1, sides) for _ in range(dice_count)) + fixed + modifier)
-                    damage = self._typed_damage(attacker, target, attack_info, damage, critical, notes)
+                    damage = max(0, self._weapon_dice(attack_info, critical, rng) + modifier)
+                    damage = self._typed_damage(attacker, target, attack_info, damage, critical, notes, rng)
                 except (ValueError, TypeError):
                     return {'success': False, 'reason': 'Ungültiger Schadensausdruck. Bitte Angriff beim DM prüfen.'}
+            if attack_info.get('style'):
+                notes.append(f"Kampfstil {attack_info['style']}")
+            if attack_info.get('rage'):
+                notes.append(f"Kampfrausch +{attack_info['rage']}")
+            damage += self.feature_damage(attacker, target, attack_info, opts, mode, critical, notes, rng)
+            damage = self.defensive_reactions(attacker, target, attack_info, damage, notes, rng)
             if isinstance(target, Character):
                 temp = int(getattr(target, 'temp_hp', 0) or 0)
                 if temp and damage > 0:
@@ -332,6 +372,8 @@ class GameManager(AbilityRules, VisionRules):
             else:
                 target.hp -= damage
                 outcome['target_hp'] = target.hp
+            if opts.get('stun') and outcome['target_hp'] > 0:
+                self.stunning_strike(attacker, target, notes, rng)
             outcome['hit'] = True
             outcome['damage'] = damage
             outcome['damage_type'] = attack_info.get('type', '')
@@ -339,22 +381,45 @@ class GameManager(AbilityRules, VisionRules):
                 outcome['notes'] = notes
             self.logger(f"HIT! {target.name} takes {damage} damage. HP is now {outcome['target_hp']}."
                         + (f" ({'; '.join(notes)})" if notes else ''))
-            if not dm_override:
-                self.turn_action_state['attacks_left'] -= 1
+            self.after_damage(target, damage, rng)
             if outcome['target_hp'] <= 0:
                 if isinstance(target, Character):
                     outcome['incapacitated'] = True
                     self.logger(f'{target.name} hat 0 TP und bleibt auf der Karte. Todesrettungswürfe über den Charakterbogen.')
                     if self.get_current_turn_info()['name'] == target.name:
-                        self.turn_action_state.update(movement_left=0, attacks_left=0)
+                        self.turn_action_state.update(movement_left=0, attacks_left=0, bonus_attacks=0)
                 else:
                     outcome['combat_result'] = self.handle_character_death(target.name)
                     outcome['defeated'] = True
         else:
             self.logger(f"MISS! {attacker.name}'s attack on {target.name} failed.")
-            if not dm_override:
-                self.turn_action_state['attacks_left'] -= 1
+        if not dm_override:
+            if bonus_strike:
+                state['bonus_attacks'] = max(0, state.get('bonus_attacks', 0) - 1)
+            else:
+                state['attacks_left'] = max(0, state.get('attacks_left', 0) - 1)
+                state['action_used'] = True
+                state['attacked'] = True
+                if state['attacks_left'] <= 0 and isinstance(attacker, Character):
+                    self.spend_action()
         return outcome
+
+    @staticmethod
+    def _weapon_dice(attack_info, critical, rng=random):
+        """Waffenwürfel: Kritisch verdoppelt sie, Brutaler Kritischer Treffer legt Würfel dazu,
+        Kampf mit großen Waffen würfelt 1 und 2 einmal neu."""
+        from utils.non_ui_helpers import parse_dice
+        count, sides, fixed = parse_dice(attack_info.get('damage', '1d4'))
+        dice = count * (2 if critical else 1)
+        if critical and sides:
+            dice += int(attack_info.get('brutal', 0) or 0)
+        total = fixed
+        for _ in range(dice if sides else 0):
+            value = rng.randint(1, sides)
+            if attack_info.get('reroll_low') and value <= 2:
+                value = rng.randint(1, sides)
+            total += value
+        return total
 
     def handle_character_death(self, character_name):
         """Removes a defeated character/enemy from combat; safe without a map."""
@@ -652,6 +717,10 @@ class GameManager(AbilityRules, VisionRules):
             attacks = [a for a in (actor.attacks or []) if isinstance(a, dict)]
             if attacks:
                 return max(self._range_of(a) for a in attacks)
+        state = self.turn_action_state or {}
+        if (isinstance(actor, Character) and self.get_current_turn_info()['name'] == actor.name
+                and state.get('attacks_left', 0) <= 0 and state.get('bonus_attacks', 0) > 0):
+            return self._range_of(self.bonus_attack_profile(actor))
         return self._range_of(self._select_attack(actor, attack_name))
 
     def _choose_enemy_attack(self, actor, slot, distance):

@@ -153,6 +153,16 @@ class CharacterSheet(Screen):
         self.ids.currency_box.add_widget(Label(text=''))
 
         self.ids.features_layout.clear_widgets()
+        from core import class_features
+        combat_lines = class_features.summary_lines(self.character)
+        if combat_lines:
+            btn = Button(text='Im Kampf: ' + ' · '.join(combat_lines), size_hint_y=None, height=dp(48),
+                         halign='left', valign='middle', padding=(10, 4))
+            btn.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(20), None)),
+                     texture_size=lambda w, s: setattr(w, 'height', max(dp(48), s[1] + dp(12))))
+            btn.bind(on_press=lambda *_: self.show_combat_features())
+            apply_styles_to_widget(btn)
+            self.ids.features_layout.add_widget(btn)
         for feature in self.character.features:
             btn = Button(text=feature['name'], size_hint_y=None, height=dp(48), halign='left', valign='middle', padding=(10, 0))
             btn.bind(on_press=partial(self.show_feature_popup, feature))
@@ -162,6 +172,17 @@ class CharacterSheet(Screen):
         self.update_inventory_display()
         self.update_equipment_display()
 
+
+    def show_combat_features(self):
+        """Klassenressourcen und Klassenaktionen mit Regeltext (Einsatz über „Fähigkeit“ auf der Karte)."""
+        from core import class_features
+        lines = [f'[b]{line}[/b]' for line in class_features.summary_lines(self.character)]
+        for entry in class_features.actions(self.character):
+            cost = f" ({entry['cost']})" if entry['cost'] else ''
+            lines.append(f"\n[b]{entry['name']}[/b] · {entry['timing']}{cost}\n{entry['text']}")
+        lines.append('\nIm Kampf setzt du diese Merkmale über „Fähigkeit“ auf der Karte ein. Göttlicher Schlag, '
+                     'Lähmschlag, Rücksichtsloser Angriff und Inspiration wählst du beim Angreifen.')
+        self.show_popup('Kampfmerkmale', '\n'.join(lines))
 
     def show_popup(self, title, message):
         content = ScrollView()

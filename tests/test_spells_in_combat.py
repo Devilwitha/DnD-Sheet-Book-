@@ -178,7 +178,9 @@ def test_hold_person_paralyzes_humanoids_until_a_repeated_save_succeeds():
     result = gm.cast_spell_action(cleric.name, 'Person festhalten', 2, (0, 5), rng=FixedRng(1))
     assert result['success'] and result['conditions'] == ['Goblin #1']
     entry = [e for e in gob.conditions if e['key'] == 'paralyzed'][0]
-    assert entry == {'key': 'paralyzed', 'rounds': 10, 'spell': 'Person festhalten', 'save': 'Weisheit', 'dc': 13}
+    assert entry == {'key': 'paralyzed', 'rounds': 10, 'spell': 'Person festhalten', 'save': 'Weisheit', 'dc': 13,
+                     'by': 'Brom'}
+    assert gm.get_character_or_enemy_by_name('Brom').concentration == {'spell': 'Person festhalten', 'rounds': 10}
     assert 'Goblin #1: Gelähmt' in result['text']
     assert not conditions.can_act(gob)
     gm.end_of_turn_effects(gob)  # Rettungswurf misslingt immer
@@ -188,7 +190,7 @@ def test_hold_person_paralyzes_humanoids_until_a_repeated_save_succeeds():
     assert ended == ['Gelähmt'] and not conditions.has(gob, 'paralyzed')
     # Kein Humanoide: keine Wirkung
     cleric.current_spell_slots['2'] = 1
-    gm.turn_action_state['attacks_left'] = 1
+    gm.turn_action_state.update(attacks_left=1, action_used=False)
     beast = gm.cast_spell_action(cleric.name, 'Person festhalten', 2, (2, 5), rng=FixedRng(1))
     assert beast['success'] and beast['conditions'] == [] and not wolf.conditions
     assert 'Wolf #1: keine Wirkung' in beast['text']

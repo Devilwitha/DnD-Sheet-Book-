@@ -168,16 +168,27 @@
                                     font_size: '14sp'
                                     bold: True
                                     on_release: root.edit_selected_hp()
-                            Button:
-                                id: conditions_button
-                                text: 'Zustände'
-                                font_size: '14sp'
+                            BoxLayout:
                                 size_hint_y: None
                                 height: dp(40)
-                                shorten: True
-                                text_size: self.width - dp(16), None
-                                halign: 'center'
-                                on_release: root.edit_selected_conditions()
+                                spacing: dp(4)
+                                Button:
+                                    id: conditions_button
+                                    text: 'Zustände'
+                                    font_size: '14sp'
+                                    shorten: True
+                                    text_size: self.width - dp(16), None
+                                    halign: 'center'
+                                    on_release: root.edit_selected_conditions()
+                                Button:
+                                    id: inspiration_button
+                                    text: 'Inspiration'
+                                    font_size: '14sp'
+                                    size_hint_x: 0.55
+                                    shorten: True
+                                    text_size: self.width - dp(8), None
+                                    halign: 'center'
+                                    on_release: root.toggle_inspiration()
                             Spinner:
                                 id: actor_selector
                                 text: 'Figur wählen'
@@ -194,10 +205,10 @@
                                 size_hint_y: None
                                 height: max(dp(36), self.texture_size[1] + dp(6))
                             GridLayout:
-                                cols: 4
+                                cols: 3
                                 spacing: dp(5)
                                 size_hint_y: None
-                                height: dp(102)
+                                height: dp(156)
                                 Button:
                                     id: dm_move_button
                                     text: 'Bewegen'
@@ -210,6 +221,10 @@
                                     id: dm_spell_button
                                     text: 'Zauber'
                                     on_release: root.choose_spell_action()
+                                Button:
+                                    id: dm_feature_button
+                                    text: 'Fähigkeit'
+                                    on_release: root.choose_feature_action()
                                 Button:
                                     id: dm_item_button
                                     text: 'Gegenstand'

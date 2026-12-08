@@ -50,6 +50,9 @@ class Character:
         self.active_effects = []  # Tränke u. Ä. auf Zeit (core/items.py)
         self.conditions = []  # Zustände wie Vergiftet oder Liegend (core/conditions.py)
         self.experience = 0  # Erfahrungspunkte (core/experience.py)
+        self.used_resources = {}  # verbrauchte Klassenressourcen wie Ki oder Kampfrausch (core/class_features.py)
+        self.concentration = {}  # {'spell', 'rounds'} während ein Konzentrationszauber wirkt
+        self.inspiration = False  # Inspiration vom DM: Vorteil auf einen Angriff
         self.initialization_complete = False
 
     def initialize_character(self):
@@ -130,11 +133,18 @@ class Character:
         from core import items, conditions
         items.long_rest(self)
         conditions.long_rest(self)
+        from core import class_features
+        class_features.recover(self, class_features.LONG)
+        self.concentration = {}
         self.refresh_item_effects()
         self.hit_points = self.max_hit_points
 
     def short_rest(self, dice_to_spend):
-        """Führt eine kurze Rast aus und gibt die Menge der geheilten HP zurück."""
+        """Führt eine kurze Rast aus und gibt die Menge der geheilten HP zurück.
+
+        Klassenressourcen wie Ki, Zweite Luft oder Aktionsschub kommen zurück, Paktmagier erhalten ihre
+        Zauberplätze und Magier nutzen Arkane Erholung (einmal pro Tag, automatisch)."""
+        self.last_rest_notes = self.rest_features()
         if self.hit_dice <= 0:
             return 0
 
@@ -147,9 +157,28 @@ class Character:
             roll = random.randint(1, hit_die_type)
             healed_amount += max(0, roll + con_modifier) # Heilung kann nicht negativ sein
 
+        before = self.hit_points
         self.hit_points = min(self.max_hit_points, self.hit_points + healed_amount)
         self.hit_dice -= dice_to_spend
-        return healed_amount
+        return max(0, self.hit_points - before)  # tatsächlich geheilt, nicht über das Maximum
+
+    def rest_features(self):
+        """Merkmale einer kurzen Rast; liefert kurze Hinweise für die Anzeige."""
+        from core import class_features
+        notes = []
+        class_features.recover(self, class_features.SHORT)
+        if class_features.class_of(self) == class_features.WARLOCK and self.max_spell_slots:
+            if self.current_spell_slots != self.max_spell_slots:
+                notes.append('Paktmagie: Zauberplätze zurück')
+            self.current_spell_slots = dict(self.max_spell_slots)
+        if class_features.resource_left(self, 'arcane_recovery'):
+            regained = class_features.arcane_recovery_slots(self)
+            if regained:
+                class_features.spend(self, 'arcane_recovery')
+                for key, amount in regained.items():
+                    self.current_spell_slots[key] = self.current_spell_slots.get(key, 0) + amount
+                notes.append('Arkane Erholung: ' + ', '.join(f'{n}× Grad {k}' for k, n in sorted(regained.items())))
+        return notes
 
     def update_features(self):
         class_features = CLASS_DATA.get(self.char_class, {}).get('features', {})
@@ -160,8 +189,9 @@ class Character:
             if lvl in class_features:
                 self.features.extend(dict(f) for f in class_features[lvl])
         if self.fighting_style:
+            from core.class_features import STYLE_NAMES
             self.features.append({
-                'name': f'Kampfstil: {self.fighting_style}',
+                'name': f'Kampfstil: {STYLE_NAMES.get(self.fighting_style, self.fighting_style)}',
                 'desc': FIGHTING_STYLE_DATA.get(self.fighting_style, '')
             })
 
@@ -299,6 +329,9 @@ class Character:
             'active_effects': copy.deepcopy(getattr(self, 'active_effects', None) or []),
             'conditions': copy.deepcopy(getattr(self, 'conditions', None) or []),
             'experience': int(getattr(self, 'experience', 0) or 0),
+            'used_resources': dict(getattr(self, 'used_resources', None) or {}),
+            'concentration': dict(getattr(self, 'concentration', None) or {}),
+            'inspiration': bool(getattr(self, 'inspiration', False)),
         }
 
     @classmethod
@@ -318,6 +351,7 @@ class Character:
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
             'death_saves', 'appearance', 'temp_hp', 'active_effects', 'conditions', 'experience',
+            'used_resources', 'concentration', 'inspiration',
         ]
         for key in fields:
             if key in data:

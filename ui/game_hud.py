@@ -158,7 +158,8 @@ class FigureCard(_Card):
             parts.append(f"RK [b]{info['ac']}[/b]")
         if active and turn_state:
             parts.append(f"Bewegung [b]{turn_state.get('movement_left', 0)}[/b]")
-            parts.append(f"Angriffe [b]{turn_state.get('attacks_left', 0)}[/b]")
+            bonus = turn_state.get('bonus_attacks', 0)
+            parts.append(f"Angriffe [b]{turn_state.get('attacks_left', 0)}[/b]" + (f' +{bonus}' if bonus else ''))
         elif info.get('speed') is not None:
             parts.append(f"Tempo {info['speed']} Felder")
         states = [str(s) for s in (info.get('conditions') or []) if isinstance(s, str)]

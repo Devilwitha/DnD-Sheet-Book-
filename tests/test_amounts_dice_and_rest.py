@@ -178,14 +178,15 @@ def test_long_rest_plan_restores_everyone_without_touching_the_originals():
     assert changes[0][0].hit_dice == 1 and a.hit_dice == 0 and a.hit_points == 1
 
 
-def test_short_rest_plan_only_includes_chosen_heroes_and_reports_missing_dice():
+def test_short_rest_plan_rests_everyone_and_reports_missing_dice():
     from ui.group_rest_dialog import plan_rest, suggested_dice
     a, b, c = hero('A', hp=1), hero('B', hp=2), hero('C')
     b.hit_dice = 0
     assert (suggested_dice(a), suggested_dice(b), suggested_dice(c)) == (1, 0, 0)
     changes, notes = plan_rest([a, b, c], 'short', {a.character_id: 1, b.character_id: 1})
-    assert [x.name for x, _m in changes] == ['A']
+    assert [x.name for x, _m in changes] == ['A', 'C']  # C rastet ohne Trefferwürfel mit
     assert changes[0][0].hit_dice == a.hit_dice - 1
+    assert changes[1][0].hit_dice == c.hit_dice and 'ohne Trefferwürfel' in changes[1][1]
     assert notes == ['B: Nicht genug Trefferwürfel für diese Rast.']
 
 
@@ -203,9 +204,12 @@ def test_dm_group_rest_commits_every_hero_and_tells_the_players():
                                                'title': 'Lange Rast'})]
 
 
-def test_dm_short_rest_without_dice_explains_why_nothing_happened():
+def test_dm_short_rest_without_dice_still_restores_class_resources():
     dm, _addr, char = dm_screen()
-    assert 'mindestens einen Trefferwürfel' in dm.group_rest('short', {char.character_id: 0})
+    gm_char = dm.game_manager.online_players[char.name]
+    gm_char.used_resources = {'second_wind': 1}
+    assert dm.group_rest('short', {char.character_id: 0}) is None
+    assert dm.game_manager.online_players[char.name].used_resources == {}
 
 
 # -- Karteneditor: „Keine“ ---------------------------------------------------------------

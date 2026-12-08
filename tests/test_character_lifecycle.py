@@ -98,7 +98,7 @@ def test_fighting_style_and_half_elf_preserved_without_double_counting():
     assert c2.fighting_style == 'Defense'
     assert c2.half_elf_bonuses == c.half_elf_bonuses
     assert 'Akrobatik' in c2.proficiencies
-    assert any('Defense' in f['name'] for f in c2.features)
+    assert any(f['name'] == 'Kampfstil: Verteidigung' for f in c2.features)
 
 
 def test_level_up_screen_reset_does_not_leak():

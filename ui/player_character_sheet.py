@@ -57,6 +57,10 @@ class PlayerCharacterSheet(Screen):
             self.ids.xp_label.text = text
         if 'conditions_button' in self.ids:
             self.ids.conditions_button.text = summary(self.character)
+        if 'combat_button' in self.ids:
+            from core import class_features
+            lines = class_features.summary_lines(self.character)
+            self.ids.combat_button.text = ('Im Kampf: ' + ' · '.join(lines)) if lines else ''
 
         self.ids.stats_box.clear_widgets()
         for ability, score in self.character.abilities.items():
@@ -72,6 +76,24 @@ class PlayerCharacterSheet(Screen):
             self.ids.currency_box.add_widget(Label(text=str(amount)))
 
         self.update_inventory_display()
+
+    def show_combat_features(self):
+        """Ressourcen und Klassenaktionen mit Regeltext; eingesetzt werden sie über „Fähigkeit“ auf der Karte."""
+        if not self.character:
+            return None
+        from core import class_features
+        lines = [f'[b]{line}[/b]' for line in class_features.summary_lines(self.character)]
+        for entry in class_features.actions(self.character):
+            cost = f" ({entry['cost']})" if entry['cost'] else ''
+            lines.append(f"[b]{entry['name']}[/b] · {entry['timing']}{cost}: {entry['text']}")
+        label = Label(text=chr(10).join(lines), markup=True, size_hint_y=None, halign='left', padding=(10, 10))
+        label.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
+                   texture_size=lambda w, s: setattr(w, 'height', s[1]))
+        scroll = ScrollView()
+        scroll.add_widget(label)
+        popup = create_styled_popup(title='Kampfmerkmale', content=scroll, size_hint=(0.9, 0.85))
+        popup.open()
+        return popup
 
     def show_conditions(self):
         if self.character:

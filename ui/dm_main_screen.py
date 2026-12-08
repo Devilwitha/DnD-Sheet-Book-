@@ -420,7 +420,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
 
     def figure_infos(self, public=False):
         """Anzeigedaten aller Figuren: Seite, Lebenspunkte, Aussehen. public=True für Spielergeräte."""
-        from core import appearance, conditions
+        from core import appearance, class_features, conditions
         gm = self.game_manager
         out = {}
         for char in gm.all_characters():
@@ -432,7 +432,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                              char.character_id or char.name),
                 'ac': char.armor_class, 'speed': GameManager.movement_tiles(char),
                 'kind': ' · '.join(p for p in (race, char.char_class, f'Stufe {char.level}') if p),
-                'conditions': conditions.labels(char)}
+                'conditions': conditions.labels(char) + class_features.status_labels(char)}
             if public:
                 # Lebenspunkte sieht nur die Spielleitung; die eigenen erfährt jeder Spieler über seinen Charakter.
                 hits = self._count_hits(char.name, char.hit_points)
@@ -723,6 +723,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             if before <= 0 < figure.hit_points:
                 figure.death_saves = {'successes': 0, 'failures': 0}
             change, now = figure.hit_points - before, figure.hit_points
+            if change < 0:
+                gm.after_damage(figure, -change)  # Konzentration, Kampfrausch bei 0 TP
         else:
             before = figure.hp
             ceiling = max(getattr(figure, 'max_hp', before), before)
@@ -783,6 +785,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         before = figure.hit_points
         try:
             message = apply_hp_amount(changed, kind, amount)
+            if kind == 'damage':
+                gm.after_damage(changed, amount)  # Konzentration, Kampfrausch bei 0 TP
             self.commit_character(changed, f'DM: {message}')
         except ValueError as exc:
             return str(exc)
@@ -957,6 +961,11 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             figure = gm.get_character_or_enemy_by_name(name) if name else None
             ids['conditions_button'].disabled = figure is None
             ids['conditions_button'].text = summary(figure) if figure is not None else 'Zustände'
+        if 'inspiration_button' in ids:
+            figure = gm.get_character_or_enemy_by_name(name) if name else None
+            ids['inspiration_button'].disabled = not isinstance(figure, Character)
+            ids['inspiration_button'].text = ('Inspiration: ja' if getattr(figure, 'inspiration', False)
+                                              else 'Inspiration')
         if 'round_label' in ids:
             ids['round_label'].text = ('Auf-\nstellung' if self.in_map_setup() else
                                        f'Runde\n[size=24sp]{gm.round_number}[/size]' if current else 'Vor dem\nKampf')
@@ -1227,6 +1236,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             from core import spells
             self.ids.dm_spell_button.disabled = not active or not (isinstance(figure, Character)
                                                                    and spells.castable(figure))
+        if 'dm_feature_button' in self.ids:
+            self.ids.dm_feature_button.disabled = not active or not isinstance(figure, Character)
         self.ids.dm_place_button.disabled = not name or not gm.map_data
         self.ids.dm_end_turn_button.disabled = not current
         rules = self._rules_actor(name)
@@ -1249,12 +1260,14 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 'interact': 'DM-Interaktion: Gegenstand antippen; Entfernung spielt keine Rolle.',
                 'item': f'{item_name}: Zielfeld antippen (Kegel und Linie: Richtung).',
                 'spell': f"{(getattr(self, '_spell_choice', None) or {}).get('name', 'Zauber')}: Ziel antippen "
-                         '(Kegel und Linie: Richtung).'}.get(self.action_mode, '')
+                         '(Kegel und Linie: Richtung).',
+                'feature': f"{(getattr(self, '_feature_choice', None) or {}).get('name', 'Fähigkeit')}: "
+                           'Verbündeten antippen.'}.get(self.action_mode, '')
         if rules and self.action_mode == 'move':
             hint = (f"{name}: markiertes Feld antippen ({state.get('movement_left', 0)} Felder übrig)."
-                    + (' Rot markierte Gegner antippen = Angriff.' if state.get('attacks_left', 0) > 0 else ''))
+                    + (' Rot markierte Gegner antippen = Angriff.' if gm.can_attack_now() else ''))
         elif rules and self.action_mode == 'attack':
-            hint = (f'{name}: rot markiertes Ziel in Reichweite antippen.' if state.get('attacks_left', 0) > 0
+            hint = (f'{name}: rot markiertes Ziel in Reichweite antippen.' if gm.can_attack_now()
                     else f'{name} hat in diesem Zug keinen Angriff mehr.')
         elif rules and self.action_mode == 'interact':
             hint = f'{name}: benachbarten Gegenstand antippen (Truhe, Tür, Fass …).'
@@ -1270,10 +1283,10 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             active_color = (0.25, 0.65, 1, 1)
         for ident, mode in (('dm_move_button', 'move'), ('dm_attack_button', 'attack'), ('dm_place_button', 'place'),
                             ('dm_interact_button', 'interact'), ('dm_item_button', 'item'),
-                            ('dm_spell_button', 'spell')):
+                            ('dm_spell_button', 'spell'), ('dm_feature_button', 'feature')):
             if ident in self.ids:
                 self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
-        spent = bool(current) and state.get('movement_left', 0) <= 0 and state.get('attacks_left', 0) <= 0
+        spent = bool(current) and state.get('movement_left', 0) <= 0 and not gm.can_attack_now()
         self.ids.dm_end_turn_button.background_color = active_color if spent else (1, 1, 1, 1)
         free_tiles = [pos for pos, tile in (gm.map_data or {}).get('tiles', {}).items()
                       if not tile_blocks(tile)]
@@ -1286,7 +1299,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         else:
             self.highlighted_tiles = []
         if rules and self.action_mode in ('move', 'attack'):
-            self.target_tiles = gm.attack_targets(name) if state.get('attacks_left', 0) > 0 else []
+            self.target_tiles = gm.attack_targets(name) if gm.can_attack_now() else []
         elif self.action_mode == 'attack' and position is not None:
             self.target_tiles = [pos for pos, tile in (gm.map_data or {}).get('tiles', {}).items()
                                  if tile.get('object') and pos != position]
@@ -1337,7 +1350,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         target = tile.get('object')
         if (target and target != name and self.action_mode in ('move', 'attack') and self._rules_actor(name)
                 and (row, col) in self.game_manager.attack_targets(name)
-                and self.game_manager.turn_action_state.get('attacks_left', 0) > 0):
+                and self.game_manager.can_attack_now()):
             self.dm_attack(name, target)
         elif tile.get('object') and self.action_mode in ('inspect', 'move', 'place'):
             self.select_map_actor(tile['object'])
@@ -1363,6 +1376,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.dm_use_item(name, (row, col))
         elif self.action_mode == 'spell' and name and getattr(self, '_spell_choice', None):
             self.dm_cast_spell(name, (row, col))
+        elif self.action_mode == 'feature' and name and getattr(self, '_feature_choice', None):
+            self.dm_use_feature(name, (row, col))
         elif tile.get('object'):
             self.select_map_actor(tile['object'])
         else:
@@ -1402,6 +1417,65 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             else:
                 self.dm_cast_spell(name, self.game_manager.find_object_pos(name))
         return open_spell_picker(hero, picked, title=f'{name}: Zauber wirken')
+
+    def choose_feature_action(self):
+        """Klassenaktion für den gewählten Helden (Zweite Luft, Kampfrausch, Handauflegen …)."""
+        name = self.dm_selected_attacker
+        hero = self.game_manager.get_character_or_enemy_by_name(name) if name else None
+        if not isinstance(hero, Character):
+            self.map_feedback('Zuerst einen Helden wählen. Gegner nutzen ihre Fähigkeiten über die Gegner-KI.')
+            return None
+        from ui.feature_picker import open_feature_picker
+        rules = self._rules_actor(name)
+
+        def picked(entry):
+            self._feature_choice = entry
+            if entry['target']:
+                self.select_map_action('feature')
+            else:
+                self.dm_use_feature(name, None)
+        state = self.game_manager.turn_action_state if rules else {'attacks_left': 1}
+        return open_feature_picker(hero, state, picked, title=f'{name}: Fähigkeit einsetzen')
+
+    def dm_use_feature(self, name, pos):
+        choice = getattr(self, '_feature_choice', None) or {}
+        result = self.game_manager.use_feature(name, choice.get('key'), choice.get('option'), pos,
+                                               dm_override=not self._rules_actor(name))
+        if not result.get('success'):
+            self.map_feedback(result.get('reason'))
+            return result
+        self._feature_choice = None
+        self.action_mode = 'inspect'
+        self._ability_effect(result)
+        self.feed(result.get('text', ''))
+        self.map_feedback(result.get('text', ''))
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
+        if result.get('combat_result') == 'VICTORY':
+            self.announce_victory()
+        return result
+
+    def toggle_inspiration(self):
+        """Inspiration für den gewählten Helden geben oder zurücknehmen."""
+        name = self.dm_selected_attacker
+        hero = self.game_manager.get_character_or_enemy_by_name(name) if name else None
+        if not isinstance(hero, Character):
+            self.map_feedback('Inspiration gibt es nur für Helden.')
+            return None
+        changed = copy.deepcopy(hero)
+        changed.inspiration = not bool(getattr(hero, 'inspiration', False))
+        text = f'{name} erhält Inspiration.' if changed.inspiration else f'{name}: Inspiration zurückgenommen.'
+        try:
+            self.commit_character(changed, f'DM: {text}')
+        except ValueError as exc:
+            self.map_feedback(str(exc))
+            return None
+        self.feed(text)
+        self.map_feedback(text)
+        self.update_ui()
+        self.broadcast_game_state()
+        return changed.inspiration
 
     def dm_cast_spell(self, name, pos):
         choice = getattr(self, '_spell_choice', None) or {}
@@ -1471,16 +1545,68 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             scroll.add_widget(grid)
             content.add_widget(scroll)
             popup.open()
+        elif isinstance(attacker, Character) and self._hero_attack_options(attacker):
+            self._open_hero_attack_options(attacker, target_name)
         elif attacker:
             self._execute_dm_attack(attacker, target_name, None)
         else:
             self.map_feedback('Angreifer nicht vorhanden.')
 
-    def _execute_dm_attack(self, attacker, target_name, attack):
+    @staticmethod
+    def _hero_attack_options(hero):
+        from core import class_features
+        return class_features.attack_options(hero)
+
+    def _open_hero_attack_options(self, attacker, target_name):
+        """Göttlicher Schlag, Lähmschlag, Rücksichtslos oder Inspiration vor dem Angriff eines Helden wählen."""
+        from kivy.uix.togglebutton import ToggleButton
+        from kivy.uix.widget import Widget
+        offered = self._hero_attack_options(attacker)
+        content = BoxLayout(orientation='vertical', spacing=dp(6), padding=dp(6))
+        popup = create_styled_popup(title=f'{attacker.name} greift {target_name} an', content=content,
+                                    size_hint=(0.85, 0.75))
+        toggles = {}
+        if offered.get('smite'):
+            row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+            row.add_widget(Label(text='Göttlicher Schlag', size_hint_x=0.4))
+            for level in offered['smite'][:4]:
+                button = ToggleButton(text=f'Grad {level}', group=f'dm-smite-{id(popup)}')
+                button.smite = level
+                row.add_widget(button)
+                toggles.setdefault('smite', []).append(button)
+            content.add_widget(row)
+        for key, text in (('stun', 'Lähmschlag (1 Ki)'), ('reckless', 'Rücksichtsloser Angriff'),
+                          ('inspiration', 'Inspiration einsetzen (Vorteil)')):
+            if offered.get(key):
+                toggles[key] = ToggleButton(text=text, size_hint_y=None, height=dp(46))
+                content.add_widget(toggles[key])
+        content.add_widget(Widget())
+        go = Button(text='Angreifen', bold=True, size_hint_y=None, height=dp(50))
+        cancel = Button(text='Abbrechen', size_hint_y=None, height=dp(46))
+        content.add_widget(go)
+        content.add_widget(cancel)
+        popup.attack_toggles = toggles
+
+        def attack(*_):
+            options = {}
+            for button in toggles.get('smite', []):
+                if button.state == 'down':
+                    options['smite'] = button.smite
+            for key in ('stun', 'reckless', 'inspiration'):
+                if key in toggles and toggles[key].state == 'down':
+                    options[key] = True
+            popup.dismiss()
+            self._execute_dm_attack(attacker, target_name, None, options)
+        go.bind(on_release=attack)
+        cancel.bind(on_release=popup.dismiss)
+        popup.open()
+        return popup
+
+    def _execute_dm_attack(self, attacker, target_name, attack, options=None):
         rules = self._rules_actor(attacker.name)
         target_pos = self.game_manager.find_object_pos(target_name)
         result = self.game_manager.handle_attack(attacker.name, target_name, attack_name=(attack or {}).get('name'),
-                                                 dm_override=not rules)
+                                                 dm_override=not rules, options=options)
         self.log_message(f"{'Angriff' if rules else 'DM-Angriff'}: {attacker.name} greift {target_name} an.")
         self.map_feedback(attack_result_text(attacker.name, target_name, result))
         if result.get('success'):
@@ -2009,7 +2135,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         send = self.network_manager.send_message
 
         if msg_type in ('MOVE_OBJECT', 'PLAYER_ATTACK', 'END_TURN', 'INTERACT_WITH_OBJECT', 'INTERACT', 'USE_ITEM_ACTION',
-                        'CAST_SPELL'):
+                        'CAST_SPELL', 'USE_FEATURE'):
             from collections import OrderedDict
             import re
             request_id = payload.get('request_id')
@@ -2076,10 +2202,12 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 kwargs['damage_roll'] = payload.get('damage')
             target_name = payload.get('enemy_name')
             target_pos = self.game_manager.find_object_pos(target_name) if isinstance(target_name, str) else None
+            options = payload.get('options')
             result = self.game_manager.handle_attack(
                 attacker_name=actor,
                 target_name=target_name,
                 attack_name=payload.get('attack_name'),
+                options=options if isinstance(options, dict) else None,
                 **kwargs
             )
             if result.get('success'):
@@ -2130,6 +2258,25 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 self.broadcast_map_data()
                 self.broadcast_game_state()
                 send(source, 'ACTION_RESULT', {'message': result.get('text', 'Zauber gewirkt.')})
+                if result.get('combat_result') == 'VICTORY':
+                    self.announce_victory()
+            else:
+                send(source, 'ERROR', action_reason(result.get('reason')))
+
+        elif msg_type == 'USE_FEATURE':
+            key, option = payload.get('feature'), payload.get('option')
+            if not isinstance(key, str) or len(key) > 40 or (option is not None and type(option) is not int):
+                send(source, 'ERROR', 'Ungültige Fähigkeit.')
+                return
+            pos = self._parse_pos(payload.get('pos')) if payload.get('pos') is not None else None
+            result = self.game_manager.use_feature(actor, key, option, pos)
+            if result.get('success'):
+                self._ability_effect(result)
+                self.feed(result.get('text', ''))
+                self.update_ui()
+                self.broadcast_map_data()
+                self.broadcast_game_state()
+                send(source, 'ACTION_RESULT', {'message': result.get('text', 'Fähigkeit eingesetzt.')})
                 if result.get('combat_result') == 'VICTORY':
                     self.announce_victory()
             else:

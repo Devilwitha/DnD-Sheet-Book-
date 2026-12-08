@@ -104,6 +104,13 @@ EFFECTS = {
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
+# Zauber, die Konzentration erfordern: ein neuer beendet den alten, Schaden erzwingt Rettungswürfe
+CONCENTRATION = frozenset({
+    'Abscheuliches Lachen', 'Verstricken', 'Mondstrahl', 'Flammende Kugel', 'Person festhalten', 'Netz',
+    'Geisterwächter', 'Furcht', 'Hypnotisches Muster', 'Monster festhalten', 'Segen', 'Schutzschild des Glaubens',
+    'Hexenmal', 'Hexenfluch', 'Fluch', 'Unsichtbarkeit', 'Hast', 'Verlangsamen', 'Fliegen', 'Verschwimmen',
+})
+
 RACE_ABILITY = {'Elf (Hochelf)': 'Intelligenz', 'Tiefling': 'Charisma', 'Elf (Dunkelelf)': 'Charisma'}
 SHAPES = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis'}
 _DICE = re.compile(r'^(\d+)d(\d+)$')

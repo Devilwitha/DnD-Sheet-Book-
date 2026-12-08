@@ -164,7 +164,8 @@ def test_turn_start_applies_conditions_to_movement_and_actions():
     conditions.remove(held, 'grappled')
     conditions.add(held, 'unconscious')
     gm.start_next_turn()
-    assert gm.turn_action_state == {'movement_left': 0, 'attacks_left': 0}
+    assert {k: gm.turn_action_state[k] for k in ('movement_left', 'attacks_left')} == {'movement_left': 0,
+                                                                                        'attacks_left': 0}
 
 
 def test_ending_the_turn_counts_down_the_actor_conditions():

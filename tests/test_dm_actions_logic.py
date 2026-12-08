@@ -46,7 +46,9 @@ def start_turn_of(gm, index):
 
 def test_turn_state_is_initialized_from_actor(setup_map_and_gamemanager):
     gm, player, enemy = setup_map_and_gamemanager
-    assert gm.turn_action_state == {'movement_left': 3, 'attacks_left': 1}
+    assert {k: gm.turn_action_state[k] for k in ('movement_left', 'attacks_left')} == {'movement_left': 3,
+                                                                                        'attacks_left': 1}
+    assert gm.turn_action_state['action_used'] is False and gm.turn_action_state['bonus_used'] is False
     assert gm.get_current_turn_info()['name'] == 'Player1'
 
 

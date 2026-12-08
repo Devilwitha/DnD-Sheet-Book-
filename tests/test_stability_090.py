@@ -37,7 +37,8 @@ def test_zero_hp_preserves_position_and_turn_but_blocks_player_actions():
     assert hero.hit_points == 0 and gm.find_object_pos(hero.name) == (0, 0)
     gm.end_turn()
     assert gm.get_current_turn_info()['name'] == hero.name
-    assert gm.turn_action_state == {'movement_left': 0, 'attacks_left': 0}
+    assert {k: gm.turn_action_state[k] for k in ('movement_left', 'attacks_left')} == {'movement_left': 0,
+                                                                                        'attacks_left': 0}
     assert not gm.move_object(hero.name, (1, 0))[0]
     assert gm.move_object(hero.name, (1, 0), dm_override=True)[0]
     assert not gm.handle_attack(hero.name, enemy.name)['success']

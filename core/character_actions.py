@@ -113,10 +113,14 @@ def apply_character_action(character, action, args):
         message = f'{changed.name} wirkt {name}.'
     elif action == 'short_rest':
         count = args.get('dice', 1)
-        if type(count) is not int or not 1 <= count <= changed.hit_dice:
+        if type(count) is not int or not 0 <= count <= changed.hit_dice:
             raise ValueError('Nicht genug Trefferwürfel für diese Rast.')
         healed = changed.short_rest(count)
-        message = f'{changed.name} macht eine kurze Rast: +{healed} TP, {count} Trefferwürfel verbraucht.'
+        message = (f'{changed.name} macht eine kurze Rast: +{healed} TP, {count} Trefferwürfel verbraucht.'
+                   if count else f'{changed.name} macht eine kurze Rast ohne Trefferwürfel.')
+        notes = getattr(changed, 'last_rest_notes', None) or []
+        if notes:
+            message += ' ' + '; '.join(notes) + '.'
     elif action == 'long_rest':
         changed.long_rest()
         message = f'{changed.name} macht eine lange Rast.'

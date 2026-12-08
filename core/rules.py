@@ -33,6 +33,9 @@ WEAPON_RANGE = {
     'Glefe': 2, 'Hellebarde': 2, 'Lanze': 2, 'Pike': 2, 'Peitsche': 2,
 }
 
+RANGED_WEAPONS = frozenset({'Kurzbogen', 'Leichte Armbrust', 'Schwere Armbrust', 'Langbogen', 'Schleuder',
+                            'Handarmbrust', 'Blasrohr'})
+
 NORMAL, ADVANTAGE, DISADVANTAGE = 'normal', 'advantage', 'disadvantage'
 MODE_LABELS = {NORMAL: 'Normal', ADVANTAGE: 'Vorteil', DISADVANTAGE: 'Nachteil'}
 DICE_SIDES = (4, 6, 8, 10, 12, 20, 100)
@@ -96,6 +99,10 @@ def skill_bonus(character, skill):
     bonus = ability_modifier(character, ability)
     if skill_proficient(character, skill):
         bonus += proficiency_bonus(character.level)
+    else:
+        from core.class_features import jack_of_all_trades  # Barde: Alleskönner
+        if jack_of_all_trades(character):
+            bonus += proficiency_bonus(character.level) // 2
     from core.items import check_bonus  # Glücksstein
     return bonus + check_bonus(character)
 
@@ -129,7 +136,13 @@ def weapon_profile(character, weapon_name=None):
 
     Waffen aus dem Gegenstandskatalog (core/items.py) bringen Eigenschaften wie Vielseitig, Finesse,
     Wurfweite, Schadensart, Übung und magische Boni mit; ältere Namen fallen auf weapons.json zurück.
+    Klassenmerkmale (Kampfkünste, Kampfstil, Kampfrausch …) rechnet core/class_features.py hinzu.
     """
+    from core import class_features
+    return class_features.adjust_profile(character, _base_weapon_profile(character, weapon_name))
+
+
+def _base_weapon_profile(character, weapon_name=None):
     from core import items
     inventory = [e for e in (getattr(character, 'inventory', None) or []) if isinstance(e, dict)]
     if weapon_name is None:
@@ -165,6 +178,7 @@ def weapon_profile(character, weapon_name=None):
         'finesse': name in FINESSE_WEAPONS,
         'type': 'Wucht' if name == 'Unbewaffneter Schlag' else '',
         'magical': False,
+        'ranged': name in RANGED_WEAPONS,
     }
 
 

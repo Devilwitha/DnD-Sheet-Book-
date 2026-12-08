@@ -1,3 +1,19 @@
+0.22.0-local.1 (08.12.2026)
+- Klassenmerkmale im Kampf: Auf der Karte gibt es neben "Zauber" den Knopf "Fähigkeit", für Spieler in ihrer App und für die Spielleitung bei ihren eigenen Helden. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie viele Einsätze übrig sind und warum ein Eintrag gerade gesperrt ist.
+  - Kämpfer: Zusätzlicher Angriff (ab Stufe 5 zwei, ab 11 drei, ab 20 vier Angriffe je Aktion), Zweite Luft, Aktionsschub und Unbeugsam (ein misslungener Rettungswurf wird wiederholt).
+  - Kampfstile wirken jetzt: Bogenschießen +2 auf Fernkampfangriffe, Verteidigung +1 RK mit Rüstung, Duellieren +2 Schaden, Kampf mit großen Waffen würfelt Einsen und Zweien neu. Bogenschießen ist in der Erschaffung wählbar, die Stile haben deutsche Namen.
+  - Barbar: Kampfrausch (Bonusschaden, Resistenz gegen Wucht, Stich und Hieb, Vorteil auf Stärke-Rettungswürfe), Rücksichtsloser Angriff, Gefahrensinn, Schnelle Bewegung und Brutaler kritischer Treffer.
+  - Schurke: Hinterhältiger Angriff (einmal pro Zug, mit Vorteil oder einem Verbündeten neben dem Ziel), Raffinierte Aktion, Unglaubliches Ausweichen und Entrinnen.
+  - Mönch: Kampfkünste (Geschicklichkeit, Kampfkunstwürfel, waffenloser Schlag als Bonusaktion), Ki für Schlaghagel, Geduldige Verteidigung, Schritt des Windes und Lähmschlag, dazu Geschosse abwehren und Ungepanzerte Bewegung.
+  - Paladin: Göttlicher Schlag (beim Angriff einen Zauberplatz wählen, gegen Untote und Unholde ein Würfel mehr), Handauflegen, Aura des Schutzes und Verbesserter göttlicher Schlag.
+  - Kleriker: Untote vertreiben, ab Stufe 5 Untote zerstören. Barde: Bardische Inspiration für Verbündete, Alleskönner und Lied der Erholung. Zauberer: Zauberpunkte und das Tauschen von Plätzen und Punkten. Hexenmeister bekommen ihre Paktplätze bei der kurzen Rast zurück, Magier nutzen Arkane Erholung.
+  - Alle Helden können Spurt und Ausweichen als Aktion wählen.
+- Im Angriffsfenster stehen passende Zusatzoptionen zum Antippen: Göttlicher Schlag mit Grad, Lähmschlag, Rücksichtsloser Angriff und Inspiration.
+- Inspiration: Die Spielleitung vergibt sie mit dem Knopf "Inspiration" neben "Zustände". Der Spieler setzt sie beim Angriff für Vorteil ein, danach ist sie verbraucht.
+- Konzentration: Zauber wie Person festhalten, Netz oder Segen halten nur, solange der Zauberwirker sich konzentriert. Schaden verlangt einen Rettungswurf auf Konstitution (SG 10 oder halber Schaden), bei 0 TP oder einem neuen Konzentrationszauber endet der alte Zauber samt seinen Zuständen.
+- Einsätze wie Ki, Kampfrausch oder Aktionsschub werden gezählt und bei kurzer oder langer Rast nach den Regeln wieder aufgefüllt. Im Charakterbogen fasst "Im Kampf" Einsätze und aktive Merkmale zusammen.
+- Kurze Gruppenrast: Alle Helden rasten mit, auch wer keine Trefferwürfel ausgibt, damit ihre Einsätze zurückkommen.
+
 0.21.0-local.1 (08.12.2026)
 - Zauber wirken auf der Karte: Neben "Angreifen" gibt es den Knopf "Zauber", für Spieler in ihrer App und für die Spielleitung bei ihren eigenen Helden. Man wählt Zauber und Grad, dann tippt man das Ziel an (bei Kegel und Linie die Richtung).
   - 41 Kampfzauber haben Werte, z. B. Feuerpfeil, Heilige Flamme, Magisches Geschoss, Brennende Hände, Wunden heilen, Heilendes Wort, Sengender Strahl, Person festhalten, Feuerball, Blitz, Geisterwächter und Kältekegel.

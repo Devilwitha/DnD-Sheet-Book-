@@ -87,6 +87,17 @@
                             text_size: self.width - dp(12), None
                             halign: 'center'
                             on_release: root.show_conditions()
+                    Button:
+                        id: combat_button
+                        text: ''
+                        font_size: '14sp'
+                        size_hint_y: None
+                        height: max(dp(48), self.texture_size[1] + dp(14)) if self.text else 0
+                        opacity: 1 if self.text else 0
+                        disabled: not self.text
+                        text_size: self.width - dp(16), None
+                        halign: 'center'
+                        on_release: root.show_combat_features()
 
                     GridLayout:
                         cols: 1

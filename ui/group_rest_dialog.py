@@ -10,8 +10,9 @@ from utils.helpers import create_styled_popup
 
 LONG_REST_INFO = ('Lange Rast (8 Stunden): alle Helden erhalten alle TP, ihre Zauberplätze und die Hälfte '
                   'ihrer Trefferwürfel zurück. Temporäre TP enden.')
-SHORT_REST_INFO = ('Kurze Rast (1 Stunde): jeder Held gibt so viele Trefferwürfel aus, wie unten eingestellt. '
-                   'Jeder Würfel heilt einen Wurf plus Konstitutionsmodifikator.')
+SHORT_REST_INFO = ('Kurze Rast (1 Stunde): alle Helden rasten und erhalten Ki, Zweite Luft, Aktionsschub, '
+                   'Paktmagie und Ähnliches zurück. Jeder gibt so viele Trefferwürfel aus, wie unten eingestellt; '
+                   'jeder Würfel heilt einen Wurf plus Konstitutionsmodifikator.')
 
 
 def hero_line(hero):
@@ -29,20 +30,28 @@ def plan_rest(heroes, kind, dice=None):
     """Rast für alle Helden durchrechnen, ohne etwas zu übernehmen.
 
     Liefert (änderungen, hinweise): änderungen ist [(geänderte Kopie, Meldung)], hinweise nennt übersprungene
-    Helden. dice: {character_id: Anzahl} für die kurze Rast; 0 bedeutet, dieser Held rastet nicht."""
+    Helden. dice: {character_id: Anzahl} für die kurze Rast; 0 bedeutet Rast ohne Trefferwürfel.
+    Lied der Rast: Ist ein Barde ab Stufe 2 dabei, heilt jeder, der Trefferwürfel ausgibt, zusätzlich."""
+    import random
+    from core import class_features
     changes, notes = [], []
+    singer = max((class_features.song_die(class_features.level_of(h)) for h in heroes
+                  if class_features.class_of(h) == class_features.BARD and h.hit_points > 0), default=0)
     for hero in heroes:
         if kind == 'long':
             changed, message = apply_character_action(hero, 'long_rest', {})
         else:
-            count = int((dice or {}).get(hero.character_id, 0) or 0)
-            if count <= 0:
-                continue
+            count = max(0, int((dice or {}).get(hero.character_id, 0) or 0))
             try:
                 changed, message = apply_character_action(hero, 'short_rest', {'dice': count})
             except ValueError as exc:
                 notes.append(f'{hero.name}: {exc}')
                 continue
+            if singer and count:
+                before = changed.hit_points
+                changed.hit_points = min(changed.max_hit_points, before + random.randint(1, singer))
+                if changed.hit_points > before:
+                    message += f' Lied der Rast: +{changed.hit_points - before} TP.'
         changes.append((changed, message))
     return changes, notes
 
@@ -91,7 +100,7 @@ def open_group_rest(heroes, on_done):
 
         def show(cid=hero.character_id, widget=shown):
             count = counts[cid]
-            widget.text = 'rastet nicht mit' if count == 0 else f'{count} Trefferwürfel ausgeben'
+            widget.text = 'ohne Trefferwürfel' if count == 0 else f'{count} Trefferwürfel ausgeben'
 
         def step(delta, hero=hero, refresh=show):
             counts[hero.character_id] = max(0, min(hero.hit_dice, counts[hero.character_id] + delta))

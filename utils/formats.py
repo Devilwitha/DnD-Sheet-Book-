@@ -205,6 +205,19 @@ def validate_character(data):
     from core.conditions import normalize as normalize_conditions
     out['conditions'] = normalize_conditions(_list(g('conditions', []), 'conditions', 40))
     out['experience'] = _int(g('experience', 0), 0, 10 ** 7, 'experience')
+    from core.class_features import RESOURCES
+    used = _dict(g('used_resources', {}), 'used_resources')
+    out['used_resources'] = {k: _int(x, 0, 1000, 'used_resources.' + k) for k, x in used.items() if k in RESOURCES}
+    conc = g('concentration', {})
+    if isinstance(conc, dict) and conc.get('spell'):
+        out['concentration'] = {'spell': _str(conc['spell'], 'concentration', 1, 80),
+                                'rounds': _int(conc.get('rounds', 10), 0, 1000, 'concentration rounds')}
+    else:
+        out['concentration'] = {}
+    inspiration = g('inspiration', False)
+    if not isinstance(inspiration, bool):
+        raise ValidationError('inspiration must be bool')
+    out['inspiration'] = inspiration
     return out
 
 
@@ -221,9 +234,12 @@ def _active_effects(value):
         if 'set' in e:
             item['set'] = {a: _int(v, 1, 30, 'effect set') for a, v in _dict(e['set'], 'effect set').items()
                            if a in ABILITIES}
-        for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10)):
+        for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12)):
             if key in e:
                 item[key] = _int(e[key], lo, hi, 'effect ' + key)
+        from core.class_features import MARKERS
+        if e.get('feature') in MARKERS:
+            item['feature'] = e['feature']
         out.append(item)
     return out
 

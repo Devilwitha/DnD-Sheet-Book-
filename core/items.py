@@ -382,6 +382,9 @@ def armor_class(character):
         bonus = 2 + (info['effects'].get('bonus', 0) if (not info['attune'] or shield_entry.get('attuned')) else 0)
         ac += bonus
         parts.append(f'Schild +{bonus}')
+    if armor_entry and getattr(character, 'fighting_style', None) == 'Defense':
+        ac += 1
+        parts.append('Kampfstil Verteidigung +1')
     extra = total(character, 'ac')
     if extra:
         ac += extra
@@ -430,6 +433,13 @@ def adjust_speed(character, fields):
     if carried_weight(character) > carrying_capacity(character):
         speed = min(speed, 1)
         notes.append('überladen')
+    from core import class_features  # Schnelle Bewegung, Ungepanzerte Bewegung
+    armor = (resolve(armor_entry)['armor'] or {}) if armor_entry else {}
+    bonus = class_features.speed_bonus(character, heavy_armor=armor.get('type') == 'schwer',
+                                       armor=bool(armor_entry), shield=bool(equipped(character, 'schild')[1]))
+    if bonus:
+        speed += bonus
+        notes.append(f'Klassenmerkmal: +{bonus * 1.5:g} m')
     floor = max((e.get('speed_min', 0) for e in active_effects(character)), default=0)
     if floor and speed < floor:
         speed = floor
@@ -505,7 +515,8 @@ def weapon_profile(character, entry=None):
         'finesse': 'Finesse' in props, 'type': effects.get('damage_type') or weapon.get('type', ''),
         'magical': bool(info['magic']), 'extra': list(effects.get('extra') or []) if is_active(entry, info) or not
         info['attune'] else [], 'crit_extra': effects.get('crit_extra'), 'proficient': bool(prof),
-        'properties': list(props),
+        'properties': list(props), 'ranged': bool(weapon.get('ranged')),
+        'two_handed': 'Zweihändig' in props or bool(weapon.get('versatile') and not shield),
     }
 
 

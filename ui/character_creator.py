@@ -344,7 +344,8 @@ class CharacterCreator(Screen):
         scroll_content = GridLayout(cols=1, size_hint_y=None, spacing=15)
         scroll_content.bind(minimum_height=scroll_content.setter('height'))
 
-        fighter_styles = ["Defense", "Dueling", "Great Weapon Fighting", "Protection"]
+        from core.class_features import CLASS_STYLES, FIGHTER, STYLE_NAMES
+        fighter_styles = CLASS_STYLES.get(character.char_class, CLASS_STYLES[FIGHTER])
 
         style_checkboxes = {}
         for style_name in fighter_styles:
@@ -354,7 +355,8 @@ class CharacterCreator(Screen):
                 style_checkboxes[style_name] = cb
 
                 desc = FIGHTING_STYLE_DATA[style_name]
-                info_btn = Button(text=f"{style_name}: {desc}", text_size=(self.width - 150, None), halign='left')
+                info_btn = Button(text=f"{STYLE_NAMES.get(style_name, style_name)}: {desc}",
+                                  text_size=(self.width - 150, None), halign='left')
 
                 box.add_widget(cb)
                 box.add_widget(info_btn)

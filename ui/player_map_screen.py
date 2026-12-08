@@ -260,17 +260,22 @@ class PlayerMapScreen(Screen):
                       if self.turn_action_state.get('death_save_done')
                       else 'Du bist K.O. (0 TP) | Todesrettungswurf würfeln, dann Zug beenden')
         elif self.is_my_turn:
-            status = (f"Dein Zug | Bewegung: {self.turn_action_state.get('movement_left', 0)} Felder"
-                      f" | Angriffe: {self.turn_action_state.get('attacks_left', 0)}")
+            state = self.turn_action_state
+            attacks = state.get('attacks_left', 0)
+            status = (f"Dein Zug | Bewegung: {state.get('movement_left', 0)} Felder | Angriffe: {attacks}"
+                      + (f" + {state['bonus_attacks']} Bonus" if state.get('bonus_attacks') else '')
+                      + (' | Bonusaktion verbraucht' if state.get('bonus_used') else ''))
         else:
             status = f'Am Zug: {self.current_turn_name}'
         self.ids.turn_status_label.text = status
         down = self.is_down()
         active = self.is_my_turn and pos is not None and not self._pending
         self.ids.move_button.disabled = not active or down or self.turn_action_state.get('movement_left', 0) <= 0
-        self.ids.attack_button.disabled = not active or down or self.turn_action_state.get('attacks_left', 0) <= 0
+        self.ids.attack_button.disabled = not active or down or not self.can_attack()
         self.ids.interact_button.disabled = not active or down
         self._update_spell_button(active, down)
+        if 'feature_button' in self.ids:
+            self.ids.feature_button.disabled = not active or down
         if 'item_button' in self.ids:
             # K.O.: Aus „Gegenstand“ wird der Todesrettungswurf (würfelt der DM-Host).
             self.ids.item_button.text = 'Todesrettungswurf' if down else 'Gegenstand'
@@ -282,7 +287,7 @@ class PlayerMapScreen(Screen):
         except Exception:
             active_color = (0.25, 0.65, 1, 1)
         for ident, mode in (('move_button', 'move'), ('attack_button', 'attack'), ('interact_button', 'interact'),
-                            ('item_button', 'item'), ('spell_button', 'spell')):
+                            ('item_button', 'item'), ('spell_button', 'spell'), ('feature_button', 'feature')):
             if ident in self.ids:
                 self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
         choice = getattr(self, '_item_choice', None) or {}
@@ -292,17 +297,25 @@ class PlayerMapScreen(Screen):
                         'interact': 'Benutzen: Benachbarte Tür oder Gegenstand antippen (Truhe, Regal, Beute …).',
                         'item': f"{choice.get('name', 'Gegenstand')}: Zielfeld antippen.",
                         'spell': f"{(getattr(self, '_spell_choice', None) or {}).get('name', 'Zauber')}: Ziel antippen "
-                                 '(Kegel und Linie: Richtung).'}
+                                 '(Kegel und Linie: Richtung).',
+                        'feature': f"{(getattr(self, '_feature_choice', None) or {}).get('name', 'Fähigkeit')}: "
+                                   'Verbündeten antippen.'}
         self.ids.action_hint.text = self._feedback or instructions.get(self.action_mode, '')
+
+    def can_attack(self):
+        """Angriff möglich: Angriffe der Aktion oder Bonusschläge (Kampfkünste, Schlaghagel) übrig."""
+        state = self.turn_action_state or {}
+        return state.get('attacks_left', 0) > 0 or state.get('bonus_attacks', 0) > 0
 
     def attack_targets(self, pos):
         """Gegnerfiguren in Reichweite (Reichweite prüft der DM verbindlich; hier nur Anzeige)."""
-        if pos is None or not self.is_my_turn or self.turn_action_state.get('attacks_left', 0) <= 0:
+        if pos is None or not self.is_my_turn or not self.can_attack():
             return []
         reach = 1
         try:
             from core.rules import weapon_profile
-            reach = weapon_profile(self.app.character)['range']
+            unarmed = self.turn_action_state.get('attacks_left', 0) <= 0  # nur noch Bonusschläge
+            reach = weapon_profile(self.app.character, 'Unbewaffneter Schlag' if unarmed else None)['range']
         except Exception:
             pass
         out = []
@@ -368,6 +381,10 @@ class PlayerMapScreen(Screen):
             choice = self._spell_choice
             self._send('CAST_SPELL', {'spell': choice['name'], 'level': choice['level'], 'pos': [row, col]})
             self.action_mode = 'inspect'
+        elif self.action_mode == 'feature' and getattr(self, '_feature_choice', None):
+            choice = self._feature_choice
+            self._send('USE_FEATURE', {'feature': choice['key'], 'option': choice['option'], 'pos': [row, col]})
+            self.action_mode = 'inspect'
 
     def _send(self, kind, payload):
         if self._pending:
@@ -405,10 +422,11 @@ class PlayerMapScreen(Screen):
         label = Label(text=f'{self.app.character.name} greift {enemy_name} an.\nDer DM-Host rechnet deinen Angriffsbonus hinzu.', size_hint_y=None, height=dp(64))
         label.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)))
         content.add_widget(label)
+        chosen = self._attack_option_widgets(content)
         auto = Button(text='Angriff automatisch würfeln', size_hint_y=None, height=dp(52))
         content.add_widget(auto)
         roll = TextInput(hint_text='Eigener W20: 1–20, ohne Bonus', multiline=False, size_hint_y=None, height=dp(48))
-        damage = TextInput(hint_text='Schaden gesamt (leer = automatisch)', multiline=False, size_hint_y=None, height=dp(48))
+        damage = TextInput(hint_text='Waffenschaden (leer = automatisch)', multiline=False, size_hint_y=None, height=dp(48))
         content.add_widget(roll)
         content.add_widget(damage)
         manual = Button(text='Manuelle Würfe senden', size_hint_y=None, height=dp(48))
@@ -421,7 +439,7 @@ class PlayerMapScreen(Screen):
         popup = create_styled_popup(title=f'Angriff auf {enemy_name}', content=outer, size_hint=(0.95, 0.85))
         def send_auto(*args):
             popup.dismiss()
-            self._send('PLAYER_ATTACK', {'type': 'auto', 'enemy_name': enemy_name})
+            self._send('PLAYER_ATTACK', {'type': 'auto', 'enemy_name': enemy_name, 'options': chosen()})
         def send_manual(*args):
             try:
                 a = int(roll.text)
@@ -432,11 +450,67 @@ class PlayerMapScreen(Screen):
                 error.text = 'W20: 1–20. Schaden: leer oder 0–1000.'
                 return
             popup.dismiss()
-            self._send('PLAYER_ATTACK', {'type': 'dice', 'enemy_name': enemy_name, 'd20': a, 'damage': d})
+            self._send('PLAYER_ATTACK', {'type': 'dice', 'enemy_name': enemy_name, 'd20': a, 'damage': d,
+                                         'options': chosen()})
         auto.bind(on_release=send_auto)
         manual.bind(on_release=send_manual)
         close.bind(on_release=popup.dismiss)
         popup.open()
+
+    def _attack_option_widgets(self, content):
+        """Umschalter für Göttlichen Schlag, Lähmschlag, Rücksichtslos und Inspiration. Liefert eine Funktion,
+        die die gewählten Optionen als Dict zurückgibt."""
+        from kivy.uix.togglebutton import ToggleButton
+        from core import class_features
+        offered = class_features.attack_options(self.app.character)
+        widgets = {}
+        self._attack_toggles = widgets
+        if offered.get('smite'):
+            row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
+            row.add_widget(Label(text='Göttlicher Schlag', size_hint_x=0.4))
+            for level in offered['smite'][:4]:
+                button = ToggleButton(text=f'Grad {level}', group=f'smite-{id(content)}')
+                button.smite = level
+                row.add_widget(button)
+                widgets.setdefault('smite', []).append(button)
+            content.add_widget(row)
+        for key, text in (('stun', 'Lähmschlag (1 Ki)'), ('reckless', 'Rücksichtsloser Angriff'),
+                          ('inspiration', 'Inspiration einsetzen (Vorteil)')):
+            if offered.get(key):
+                button = ToggleButton(text=text, size_hint_y=None, height=dp(48))
+                widgets[key] = button
+                content.add_widget(button)
+        if widgets:
+            note = Label(text='Zusatzschaden (Hinterhältiger Angriff, Göttlicher Schlag) würfelt der DM-Host.',
+                         size_hint_y=None, height=dp(40), font_size='13sp')
+            note.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)))
+            content.add_widget(note)
+
+        def chosen():
+            out = {}
+            for button in widgets.get('smite', []):
+                if button.state == 'down':
+                    out['smite'] = button.smite
+            for key in ('stun', 'reckless', 'inspiration'):
+                if key in widgets and widgets[key].state == 'down':
+                    out[key] = True
+            return out
+        return chosen
+
+    def choose_feature_action(self):
+        """Klassenaktion wählen; Handauflegen und Bardeninspiration brauchen danach ein Ziel."""
+        if self._pending or not self.is_my_turn or self.my_position() is None or self.is_down():
+            self.update_ui()
+            return None
+        from ui.feature_picker import open_feature_picker
+
+        def picked(entry):
+            self._feature_choice = entry
+            if entry['target']:
+                self.select_action('feature')
+            else:
+                self._send('USE_FEATURE', {'feature': entry['key'], 'option': entry['option']})
+        return open_feature_picker(self.app.character, self.turn_action_state, picked)
 
     def end_turn(self):
         if self.is_my_turn:
@@ -512,7 +586,8 @@ class PlayerMapScreen(Screen):
             grid.remove_widget(button)
         state = self.turn_action_state
         bonus_ready = not state.get('bonus_used') and any(e['effect'].get('bonus') and e['slots'] for e in entries)
-        button.disabled = not active or down or (state.get('attacks_left', 0) <= 0 and not bonus_ready)
+        action_ready = not state.get('action_used') and state.get('attacks_left', 0) > 0
+        button.disabled = not active or down or (not action_ready and not bonus_ready)
 
     def go_back(self):
         self.manager.current = 'player_sheet'

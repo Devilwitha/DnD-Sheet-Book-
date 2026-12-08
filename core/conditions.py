@@ -94,6 +94,9 @@ def normalize(value):
             dc = raw.get('dc')
             if raw.get('save') in SAVE_ABILITIES and type(dc) is int and 1 <= dc <= 30:
                 entry.update(save=raw['save'], dc=dc)
+            by = raw.get('by')
+            if isinstance(by, str) and 0 < len(by) <= 120:
+                entry['by'] = by  # Zaubernder: endet seine Konzentration, endet auch der Zustand
         out.append(entry)
         seen.add(key)
     return out[:MAX_ENTRIES]
@@ -136,12 +139,14 @@ def add(figure, key, rounds=0):
     figure.conditions = normalize(current)
 
 
-def add_from_spell(figure, key, rounds, spell, save=None, dc=None):
+def add_from_spell(figure, key, rounds, spell, save=None, dc=None, by=None):
     """Zustand aus einem Zauber; mit save und dc würfelt das Ziel am Ende jedes eigenen Zugs neu."""
     add(figure, key, rounds)
     entry = {'key': key, 'rounds': rounds, 'spell': spell}
     if save is not None:
         entry.update(save=save, dc=dc)
+    if by:
+        entry['by'] = by
     figure.conditions = normalize([e for e in entries(figure) if e['key'] != key] + [entry])
 
 
@@ -159,6 +164,14 @@ def end_spell(figure, spell):
     ended = [name(e['key']) for e in entries(figure) if e.get('spell') == spell and e.get('save')]
     figure.conditions = [e for e in entries(figure) if not (e.get('spell') == spell and e.get('save'))]
     return ended
+
+
+def end_concentration(figure, spell, caster):
+    """Zustände, die ``caster`` mit ``spell`` verursacht hat, enden (Konzentration verloren). Liefert die Namen."""
+    hit = [e for e in entries(figure) if e.get('spell') == spell and e.get('by') == caster]
+    if hit:
+        figure.conditions = [e for e in entries(figure) if e not in hit]
+    return [name(e['key']) for e in hit]
 
 
 def remove(figure, key):

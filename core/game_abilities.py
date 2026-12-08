@@ -99,10 +99,12 @@ class AbilityRules:
             from core.rules import spellcasting_ability
             ability = dict(ability, mod=(actor.abilities.get(spellcasting_ability(actor) or 'Weisheit', 10) - 10) // 2)
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
-                                 spell=bool(ability.get('spell')), origin=origin)
+                                 spell=bool(ability.get('spell')), origin=origin, save_mods=self.save_modifiers)
         defeated, victory = [], False
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
+            if isinstance(figure, Character) and entry.get('damage'):
+                self.after_damage(figure, entry['damage'], rng)
             if isinstance(figure, Enemy) and figure.hp <= 0:
                 outcome = self.handle_character_death(figure.name)
                 entry['defeated'] = True
@@ -126,7 +128,7 @@ class AbilityRules:
             return {'success': False, 'reason': 'Nur Helden benutzen Gegenstände.'}
         if not dm_override and actor_name != self.get_current_turn_info()['name'] and self.initiative_order:
             return {'success': False, 'reason': 'Diese Figur ist nicht am Zug.'}
-        if not dm_override and self.initiative_order and self.turn_action_state.get('attacks_left', 0) <= 0:
+        if not dm_override and self.initiative_order and not self.action_ready():
             return {'success': False, 'reason': 'Keine Aktion mehr übrig.'}
         if actor.hit_points <= 0 and not dm_override:
             return {'success': False, 'reason': 'Bei 0 TP kann die Figur nicht handeln.'}
@@ -147,7 +149,7 @@ class AbilityRules:
         if index < len(actor.inventory) and actor.inventory[index].get('name') == entry['name']:
             items.spend(actor, index, action)
         if not dm_override and self.initiative_order:
-            self.turn_action_state['attacks_left'] = 0
+            self.spend_action()
         return outcome
 
     # -- Zauber der Helden ---------------------------------------------------------------
@@ -178,7 +180,7 @@ class AbilityRules:
                 return {'success': False, 'reason': 'Diese Figur ist nicht am Zug.'}
             if bonus and self.turn_action_state.get('bonus_used'):
                 return {'success': False, 'reason': 'Die Bonusaktion ist in diesem Zug schon verbraucht.'}
-            if not bonus and self.turn_action_state.get('attacks_left', 0) <= 0:
+            if not bonus and not self.action_ready():
                 return {'success': False, 'reason': 'Keine Aktion mehr übrig.'}
         try:
             action = spells.build(actor, spell_name, slot_level)
@@ -198,6 +200,8 @@ class AbilityRules:
             results += step['results']
             defeated += step['defeated']
             victory = victory or step.get('combat_result') == 'VICTORY'
+        if spell_name in spells.CONCENTRATION:  # vor den Zuständen: ein alter Konzentrationszauber endet zuerst
+            self.start_concentration(actor, spell_name, int(effect.get('rounds', 0) or spells.MINUTE))
         applied = []
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -207,7 +211,8 @@ class AbilityRules:
             for key in effect['conditions']:
                 repeat = effect.get('repeat') and key != 'prone'
                 conditions.add_from_spell(figure, key, int(effect.get('rounds', 0)), spell_name,
-                                          action['save'] if repeat else None, action['dc'] if repeat else None)
+                                          action['save'] if repeat else None, action['dc'] if repeat else None,
+                                          by=actor_name if spell_name in spells.CONCENTRATION else None)
             entry['conditions'] = [conditions.name(k) for k in effect['conditions']]
             applied.append(entry['name'])
         drained = 0
@@ -220,7 +225,7 @@ class AbilityRules:
             if bonus:
                 self.turn_action_state['bonus_used'] = True
             else:
-                self.turn_action_state['attacks_left'] = 0
+                self.spend_action()
         text = self._spell_text(actor_name, title, results, effect, drained)
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
@@ -346,7 +351,7 @@ class AbilityRules:
         from core import conditions
         released = []
         for spell, (ability, dc) in conditions.repeat_saves(actor).items():
-            save = combat.roll_save(actor, ability, dc, magical=True)
+            save = combat.roll_save(actor, ability, dc, magical=True, bonus=self.save_modifiers(actor, ability))
             if save['success']:
                 names = conditions.end_spell(actor, spell)
                 released += names
@@ -360,12 +365,13 @@ class AbilityRules:
         return released + ended
 
     def tick_round(self):
-        """Neue Runde: Tränke und andere Wirkungen auf Zeit laufen ab."""
+        """Neue Runde: Tränke, Kampfrausch und andere Wirkungen auf Zeit laufen ab, ebenso Konzentration."""
         for character in self.all_characters():
             ended = items.tick(character, 1)
             if ended:
                 character.refresh_item_effects()
                 self.logger(f"{character.name}: {', '.join(ended)} endet.")
+        self.tick_concentration()
 
     # -- Beute ---------------------------------------------------------------------------
     def drop_loot(self, enemy, pos, rng=random):
