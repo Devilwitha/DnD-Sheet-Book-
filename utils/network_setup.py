@@ -44,7 +44,35 @@ def _ifaddr_addresses():
                 yield name, ip.ip
 
 
-def _rank(pairs):
+def _default_route_address():
+    """IPv4-Adresse der Schnittstelle mit der Standardroute (WLAN/LAN statt VirtualBox & Co.).
+    UDP-connect sendet nichts, es wählt nur die Route."""
+    sock = None
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.connect(('192.0.2.1', 9))
+        return sock.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        if sock is not None:
+            sock.close()
+
+
+def order_candidates(addresses, local=None):
+    """Adressen im selben /24-Netz wie dieses Gerät zuerst, sonst Reihenfolge behalten.
+    Beispiel: DM meldet 192.168.56.1 (VirtualBox) und 192.168.1.140, Handy hat 192.168.1.127."""
+    if local is None:
+        try:
+            local = [row['address'] for row in local_interfaces()]
+        except Exception:
+            local = []
+    nets = {address.rsplit('.', 1)[0] for address in local if isinstance(address, str) and address.count('.') == 3}
+    unique = list(dict.fromkeys(addresses))
+    return sorted(unique, key=lambda a: 0 if isinstance(a, str) and a.rsplit('.', 1)[0] in nets else 1)
+
+
+def _rank(pairs, primary=None):
     result = []
     for name, value in pairs:
         try:
@@ -56,7 +84,8 @@ def _rank(pairs):
                        'virtual': any(word in folded for word in _VIRTUAL),
                        'mobile': any(word in folded for word in _MOBILE),
                        'link_local': ipaddress.IPv4Address(address).is_link_local})
-    result.sort(key=lambda r: (r['link_local'], r['virtual'], r['mobile'], r['adapter'].casefold(), r['address']))
+    result.sort(key=lambda r: (r['address'] != primary, r['link_local'], r['virtual'], r['mobile'],
+                               r['adapter'].casefold(), r['address']))
     seen = set()
     ordered = []
     for row in result:
@@ -68,9 +97,10 @@ def _rank(pairs):
 
 def local_interfaces():
     """Prefer physical LAN/WLAN; retain virtual and mobile-data addresses as fallbacks."""
+    primary = _default_route_address()
     for source in (_psutil_addresses, _ifaddr_addresses):
         try:
-            ranked = _rank(list(source()))
+            ranked = _rank(list(source()), primary)
         except Exception:
             continue
         if ranked:
@@ -78,10 +108,17 @@ def local_interfaces():
     return []
 
 
+BUSY_HELP = ('Auf diesem Gerät läuft noch deine eigene DM-Sitzung. Ein Gerät kann nicht gleichzeitig '
+             'DM und Spieler sein.\n\nBeende sie unter „DM Spiel“ mit „Sitzung beenden und trennen“ '
+             '(oder schliesse die App ganz) und verbinde dich dann erneut.')
+
+
 def connection_error_kind(error):
     text = str(error).lower()
     if 'abgebrochen' in text or 'cancel' in text:
         return 'cancelled'
+    if 'network manager is busy' in text or 'eigene dm-sitzung' in text:
+        return 'busy'
     if 'version' in text or 'protocol' in text:
         return 'version'
     if 'authentication' in text or 'wrong code' in text or 'proof' in text:
@@ -104,6 +141,7 @@ def connection_help(error):
         'version': 'Host und Smartphone verwenden unterschiedliche App-Versionen. Bitte beide aktualisieren.',
         'duplicate': 'Dieser Charakter ist bereits verbunden. Die alte Verbindung zuerst beenden oder einen anderen Charakter wählen.',
         'cancelled': 'Verbindungsaufbau abgebrochen.',
+        'busy': BUSY_HELP,
     }
     if kind in specific:
         return specific[kind]

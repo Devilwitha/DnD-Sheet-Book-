@@ -290,3 +290,43 @@ def test_stale_preflight_cannot_start_host_or_skip_next_check(monkeypatch):
     module.prepare_host(screen, start)
     callbacks.pop()(0)
     start.assert_called_once()
+
+
+def test_candidates_in_own_subnet_come_first():
+    from utils.network_setup import order_candidates
+    # DM-PC meldet zuerst seine VirtualBox-Adresse, das Handy ist im WLAN 192.168.1.x
+    assert order_candidates(['192.168.56.1', '192.168.1.140'], local=['192.168.1.127', '10.101.20.217']) == \
+        ['192.168.1.140', '192.168.56.1']
+    assert order_candidates(['10.0.0.2', '10.0.0.2', '172.16.0.1'], local=[]) == ['10.0.0.2', '172.16.0.1']
+
+
+def test_default_route_interface_is_advertised_first(monkeypatch):
+    import psutil
+    from utils import network_setup
+    addresses = {'Ethernet 2': '192.168.56.1', 'WLAN': '192.168.1.140'}  # VirtualBox Host-Only heisst oft "Ethernet 2"
+    monkeypatch.setattr(psutil, 'net_if_stats', lambda: {k: SimpleNamespace(isup=True) for k in addresses})
+    monkeypatch.setattr(psutil, 'net_if_addrs', lambda: {k: [SimpleNamespace(family=socket.AF_INET, address=v)] for k, v in addresses.items()})
+    monkeypatch.setattr(network_setup, '_default_route_address', lambda: '192.168.1.140')
+    assert [r['address'] for r in local_interfaces()] == ['192.168.1.140', '192.168.56.1']
+
+
+def test_busy_own_dm_session_gets_a_clear_message():
+    assert connection_error_kind('Network manager is busy.') == 'busy'
+    assert 'eigene DM-Sitzung' in connection_help('Network manager is busy.')
+
+
+def test_lobby_hides_own_dm_and_refuses_to_join_while_hosting(monkeypatch):
+    import ui.player_lobby_screen as module
+    screen = object.__new__(module.PlayerLobbyScreen)
+    screen.network_manager = SimpleNamespace(running=True, mode='dm', port=44699,
+                                             local_addresses=['10.101.20.217', '192.168.1.127'])
+    assert screen._is_own_dm({'addresses': ['10.101.20.217', '192.168.1.127'], 'port': 44699})
+    assert not screen._is_own_dm({'addresses': ['192.168.1.140'], 'port': 49755})
+    screen._connecting = False
+    screen.selected_char_file = 'nara.char'
+    screen.show_error_popup = MagicMock()
+    thread = MagicMock()
+    monkeypatch.setattr(module.threading, 'Thread', thread)
+    screen.connect_to_dm()
+    thread.assert_not_called()
+    assert 'eigene DM-Sitzung' in screen.show_error_popup.call_args.args[1]

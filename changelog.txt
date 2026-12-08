@@ -1,3 +1,7 @@
+0.16.3-local.1 (08.12.2026)
+- Spieler beitreten: Lief auf demselben Gerät noch eine eigene DM-Sitzung, schlug jeder Beitritt mit der allgemeinen Meldung "Die Verbindung zum DM konnte nicht aufgebaut werden" fehl. Jetzt sagt die App klar, dass zuerst die eigene DM-Sitzung beendet werden muss, und die eigene Sitzung erscheint nicht mehr in der Liste "Verfügbare DMs".
+- Richtige Adresse zuerst: Hat der DM-PC zusätzliche virtuelle Netzwerke (z. B. VirtualBox 192.168.56.1), stand diese Adresse vorne in Liste und QR-Code. Der DM meldet jetzt zuerst die Adresse seiner Internetverbindung, und das Handy probiert zuerst Adressen aus seinem eigenen WLAN.
+
 0.16.2-local.1 (08.12.2026)
 - Sitzungsarchiv auf dem Handy: Unter "Spielstände" schob sich die Kopfzeile in den Titel und der Hinweistext lag über der Auswahl. Unter "Notizen" war nur ein schmaler leerer Balken zu sehen. Jetzt bleiben Kopfzeile und Reiter oben stehen und alles darunter lässt sich scrollen. Der gewählte Reiter ist hervorgehoben.
 - Notizen werden mit Überschriften je Abschnitt angezeigt (Zusammenfassung, Offene Aufgaben, NPCs …), Journaleinträge einzeln mit lesbarer Zeit inklusive Zeitzone. Datumsangaben im Archiv erscheinen als "08.12.2026, 11:54".
