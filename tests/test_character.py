@@ -305,6 +305,9 @@ def fake_rules(monkeypatch):
             spell_data[n] = {'level': lvl, 'name': n}
     monkeypatch.setattr(character_module, 'CLASS_DATA', class_data)
     monkeypatch.setattr(character_module, 'SPELL_DATA', spell_data)
+    import utils.data_manager as data_manager  # core.progression liest die Daten dort
+    monkeypatch.setattr(data_manager, 'CLASS_DATA', class_data)
+    monkeypatch.setattr(data_manager, 'SPELL_DATA', spell_data)
 
 
 def make_caster(char_class, level, spells):

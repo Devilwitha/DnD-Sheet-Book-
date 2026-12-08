@@ -97,12 +97,16 @@ def skill_proficient(character, skill):
 def skill_bonus(character, skill):
     ability = SKILL_LIST.get(skill, 'Stärke')
     bonus = ability_modifier(character, ability)
+    from core import class_features
     if skill_proficient(character, skill):
         bonus += proficiency_bonus(character.level)
+        if skill in class_features.expertise(character):  # Expertise: doppelte Übung
+            bonus += proficiency_bonus(character.level)
     else:
-        from core.class_features import jack_of_all_trades  # Barde: Alleskönner
-        if jack_of_all_trades(character):
-            bonus += proficiency_bonus(character.level) // 2
+        half = proficiency_bonus(character.level) // 2 if class_features.jack_of_all_trades(character) else 0
+        if ability in ('Stärke', 'Geschicklichkeit', 'Konstitution'):  # Champion: Bemerkenswerter Athlet
+            half = max(half, class_features.athlete_bonus(character))
+        bonus += half
     from core.items import check_bonus  # Glücksstein
     return bonus + check_bonus(character)
 
@@ -112,8 +116,22 @@ def passive_perception(character):
 
 
 # -- Zauber -------------------------------------------------------------------
-def spellcasting_ability(character):
-    return SPELLCASTING_ABILITY.get(getattr(character, 'char_class', ''))
+def spellcasting_ability(character, spell=None):
+    """Zauberattribut. Bei Mehrfachklassen das der Klasse, über die der Zauber gelernt wurde."""
+    primary = SPELLCASTING_ABILITY.get(getattr(character, 'char_class', ''))
+    if spell is None:
+        return primary
+    from core import class_features, progression
+    for cls in class_features.class_levels(character):
+        if cls not in SPELLCASTING_ABILITY:
+            continue
+        names = progression.spell_list(cls, character)
+        if any(spell in group for group in names.values()) or spell in progression.subclass_spells(character):
+            return SPELLCASTING_ABILITY[cls]
+    if primary:
+        return primary
+    return next((SPELLCASTING_ABILITY[c] for c in class_features.class_levels(character)
+                 if c in SPELLCASTING_ABILITY), None)
 
 
 def spell_save_dc(character):

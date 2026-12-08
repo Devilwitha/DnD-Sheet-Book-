@@ -153,7 +153,16 @@ class CharacterSheet(Screen):
         self.ids.currency_box.add_widget(Label(text=''))
 
         self.ids.features_layout.clear_widgets()
-        from core import class_features
+        from core import class_features, progression
+        pending = progression.pending_choices(self.character)
+        label = (f'Klassenwahlen: {len(pending)} offen – jetzt wählen' if pending
+                 else 'Klassenwahlen (Unterklasse, Kampfstil, Talente …)')
+        btn = Button(text=label, size_hint_y=None, height=dp(48), bold=bool(pending))
+        btn.bind(on_press=lambda *_: self.show_class_choices())
+        apply_styles_to_widget(btn)
+        if pending:
+            btn.background_color = (0.95, 0.65, 0.2, 1)
+        self.ids.features_layout.add_widget(btn)
         combat_lines = class_features.summary_lines(self.character)
         if combat_lines:
             btn = Button(text='Im Kampf: ' + ' · '.join(combat_lines), size_hint_y=None, height=dp(48),
@@ -767,6 +776,82 @@ class CharacterSheet(Screen):
             self.show_spells_popup()
         else:
             self.show_popup("Keine Zauberplätze", f"Keine Zauberplätze für Level {spell_level} mehr übrig.")
+
+    def class_choice_lines(self):
+        """Übersicht: Klassen mit Unterklasse, Kampfstile, weitere Wahlen und Talente."""
+        from core import class_features as cf
+        from core.subclasses import SUBCLASSES, choice_label
+        char = self.character
+        lines = []
+        for cls, lvl in cf.class_levels(char).items():
+            sub = SUBCLASSES.get(cls, {}).get(cf.subclass(char, cls) or '', {}).get('name', '')
+            lines.append(f'{cls} {lvl}' + (f' – {sub}' if sub else ''))
+        if cf.styles(char):
+            lines.append(choice_label('style', cf.styles(char)))
+        for key, value in (getattr(char, 'class_choices', None) or {}).items():
+            if key != 'styles' and value not in (None, '', []):
+                lines.append(choice_label(key, value))
+        for feat in getattr(char, 'feats', None) or []:
+            lines.append(choice_label('feat', feat))
+        return lines
+
+    def show_class_choices(self):
+        """Klassenwahlen ansehen und offene Wahlen nachholen (alte Spielstände, Wahlen der 1. Stufe)."""
+        from core import class_features as cf
+        from core import progression
+        from ui.choice_form import ChoiceForm, wrap
+        char = self.character
+        if not char:
+            return
+        specs = progression.pending_choices(char)
+        content = BoxLayout(orientation='vertical', padding=10, spacing=10)
+        grid = GridLayout(cols=1, size_hint_y=None, spacing=dp(6))
+        grid.bind(minimum_height=grid.setter('height'))
+        grid.add_widget(wrap(Label(text='\n'.join(self.class_choice_lines()) or 'Noch keine Klassenwahlen.')))
+        form = ChoiceForm(warn=self.show_popup, defaults=())
+        if specs:
+            grid.add_widget(wrap(Label(text='[b]Offene Wahlen[/b] (aus früheren Stufen oder der Erstellung)',
+                                       markup=True, font_size='18sp'), 36))
+            for spec in specs:
+                form.add(grid, spec)
+        else:
+            grid.add_widget(wrap(Label(text='Alles gewählt. Neue Wahlen kommen mit dem Stufenaufstieg.')))
+        scroll = ScrollView()
+        scroll.add_widget(grid)
+        content.add_widget(scroll)
+        row = BoxLayout(size_hint_y=None, height=dp(50), spacing=10)
+        save_btn = Button(text='Wahlen übernehmen', disabled=not specs)
+        close_btn = Button(text='Schließen')
+        row.add_widget(save_btn)
+        row.add_widget(close_btn)
+        content.add_widget(row)
+        popup = create_styled_popup(title='Klassenwahlen', content=content, size_hint=(0.92, 0.92))
+
+        def save(_instance):
+            missing = form.missing(specs, lambda key: form.values.get(key) or cf.choice(char, key, ''))
+            if missing:
+                self.show_popup('Fehler', f'Bitte wählen: {missing}.')
+                return
+            choices = form.chosen()
+            if self.is_client():  # der DM prüft und überträgt den neuen Stand
+                if App.get_running_app().request_character_action('class_choices', choices=choices):
+                    popup.dismiss()
+                return
+            try:
+                char.apply_pending_choices(choices)
+            except ValueError as exc:
+                self.show_popup('Fehler', str(exc))
+                return
+            popup.dismiss()
+            self.update_sheet()
+            self.sync_character()
+            self.show_popup('Gespeichert', 'Die Klassenwahlen sind eingetragen.')
+
+        save_btn.bind(on_press=save)
+        close_btn.bind(on_press=popup.dismiss)
+        apply_styles_to_widget(content)
+        popup.open()
+        return popup
 
     def open_level_up_screen(self):
         if not self.allow_dm_edit():

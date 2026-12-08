@@ -126,13 +126,13 @@ def known(character):
     return {s for spells in (getattr(character, 'spells', None) or {}).values() for s in spells}
 
 
-def casting_ability(character):
-    return spellcasting_ability(character) or RACE_ABILITY.get(getattr(character, 'race', ''), 'Charisma')
+def casting_ability(character, spell=None):
+    return spellcasting_ability(character, spell) or RACE_ABILITY.get(getattr(character, 'race', ''), 'Charisma')
 
 
-def casting_numbers(character):
+def casting_numbers(character, spell=None):
     """(Angriffsbonus, Rettungswurf-SG, Modifikator) für Zauber dieses Charakters."""
-    mod = ability_modifier(character, casting_ability(character))
+    mod = ability_modifier(character, casting_ability(character, spell))
     bonus = proficiency_bonus(character.level) + mod
     return bonus, 8 + bonus, mod
 
@@ -208,7 +208,7 @@ def build(character, name, slot_level):
         slot_level = 0
     elif type(slot_level) is not int or slot_level < level or slot_level > 9:
         raise ValueError('Ungültiger Zaubergrad.')
-    bonus, dc, mod = casting_numbers(character)
+    bonus, dc, mod = casting_numbers(character, name)
     action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
                                                            'cantrip_beams')}
     action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
@@ -274,6 +274,15 @@ def summary(character, name, slot_level=None):
     if effect.get('note'):
         parts.append(effect['note'])
     return ' · '.join(parts)
+
+
+def maximize(dice):
+    """„2d8+MOD“ → „16+MOD“: jeder Würfel mit dem Höchstwert (Überragende Heilung)."""
+    parts = []
+    for sign, part in re.findall(r'([+-]?)([^+-]+)', str(dice)):
+        match = _DICE.match(part)
+        parts.append(sign + (str(int(match.group(1)) * int(match.group(2))) if match else part))
+    return ''.join(parts).lstrip('+')
 
 
 def _pretty(dice, mod):

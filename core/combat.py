@@ -61,12 +61,18 @@ def apply_damage(figure, amount, critical=False):
     """Zieht Schaden ab (temporäre TP zuerst). Liefert {'hp', 'absorbed', 'death_status'}."""
     out = {'absorbed': 0}
     if is_hero(figure):
+        from core.class_features import absorb_wild_shape
+        rest, ended = absorb_wild_shape(figure, amount)
+        out['absorbed'] += amount - rest
+        if ended:
+            out['wild_shape_ended'] = ended
+        amount = rest
         temp = int(getattr(figure, 'temp_hp', 0) or 0)
         if temp and amount > 0:
             used = min(temp, amount)
             figure.temp_hp = temp - used
             amount -= used
-            out['absorbed'] = used
+            out['absorbed'] += used
         if figure.hit_points <= 0 and amount > 0:
             from core.rules import damage_at_zero
             out['death_status'] = damage_at_zero(figure, critical)
@@ -81,6 +87,10 @@ def apply_damage(figure, amount, critical=False):
 
 def heal(figure, amount):
     if is_hero(figure):
+        from core.class_features import heal_wild_shape
+        healed = heal_wild_shape(figure, amount)
+        if healed is not None:
+            return healed
         before = max(0, figure.hit_points)
         figure.hit_points = min(figure.max_hit_points, before + max(0, amount))
         if before <= 0 < figure.hit_points:
@@ -103,7 +113,7 @@ def save_bonus(figure, ability):
         return 0
 
 
-def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0):
+def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(), disadvantage=False):
     """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge.
 
     Helden: Gefahrensinn, Kampfrausch und Ausweichen geben Vorteil, Unbezwingbar wiederholt einen
@@ -113,16 +123,17 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0):
     reasons = []
     if magical and (getattr(figure, 'traits', None) or {}).get('magic_resistance'):
         reasons.append('Magieresistenz')
-    feature = class_features.save_advantage(figure, ability)
+    feature = class_features.save_advantage(figure, ability, against)
     if feature:
         reasons.append(feature)
     advantage = bool(reasons)
+    worse = effect == 'disadvantage' or disadvantage  # Zustand oder Erhöhter Zauber
 
     def throw():
         die = rng.randint(1, 20)
-        if advantage and effect != 'disadvantage':
+        if advantage and not worse:
             die = max(die, rng.randint(1, 20))
-        elif effect == 'disadvantage' and not advantage:
+        elif worse and not advantage:
             die = min(die, rng.randint(1, 20))
         return die
 
@@ -143,6 +154,12 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0):
             total += extra
             success = total >= dc
             note = ', '.join(n for n in (note, f'Bardeninspiration +{extra}') if n)
+    if not success and is_hero(figure):
+        extra = class_features.use_dark_luck(figure, dc - total, rng)
+        if extra:
+            total += extra
+            success = total >= dc
+            note = ', '.join(n for n in (note, f'Glück des Dunklen +{extra}') if n)
     if not success and not is_hero(figure):
         left = getattr(figure, 'legendary_left', None)
         if left is None:
@@ -262,11 +279,22 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             entry['roll'] = f'W20 {die} {bonus:+d} = {total} gegen RK {ac}'
             if mode != conditions.NORMAL:
                 entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
+        elif kind == 'save' and figure.name in (ability.get('protected') or ()):
+            entry['saved'] = True
+            if ability.get('protect_mode') == 'careful':  # Vorsichtiger Zauber: geschafft, sonst wie gewohnt
+                entry['roll'] = 'Rettungswurf geschafft (Vorsichtiger Zauber)'
+                factor = 0.5 if ability.get('half') else 0.0
+            else:
+                entry['roll'] = 'verschont (Zauber formen)'
+                factor = 0.0
         elif kind == 'save':
             save_ability = ability.get('save', 'Geschicklichkeit')
             extra = save_mods(figure, save_ability) if save_mods else 0
+            heightened = figure.name == ability.get('heightened')
             save = roll_save(figure, save_ability, int(ability.get('dc', 10)), rng, magical=spell or magical,
-                             bonus=extra)
+                             bonus=extra, against=tuple(ability.get('against') or ()), disadvantage=heightened)
+            if heightened:
+                save['note'] = ', '.join(n for n in (save['note'], 'Nachteil: Erhöhter Zauber') if n)
             entry['saved'] = save['success']
             entry['roll'] = f"Rettungswurf {save['total']} gegen SG {ability.get('dc', 10)}"
             notes = [n for n in (save['note'], f'Aura +{extra}' if extra else '') if n]
@@ -282,7 +310,7 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             results.append(entry)
             continue
         dice = str(ability.get('damage', '0'))
-        amount = max(0, roll(dice, rng, mod))
+        amount = max(0, roll(dice, rng, mod, reroll_low=int(ability.get('empowered', 0) or 0)))
         if critical:
             amount += max(0, roll(dice.split('+')[0].split('-')[0], rng))
         amount = int(amount * factor)

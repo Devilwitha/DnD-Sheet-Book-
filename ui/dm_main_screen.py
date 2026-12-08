@@ -1479,8 +1479,18 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
 
     def dm_cast_spell(self, name, pos):
         choice = getattr(self, '_spell_choice', None) or {}
-        result = self.game_manager.cast_spell_action(name, choice.get('name'), choice.get('level'), pos,
-                                                     dm_override=not self._rules_actor(name))
+        from core import spells
+        if choice.get('metamagic') == 'twinned' and 'first' not in choice and spells.needs_target(choice.get('name')):
+            choice['first'] = pos
+            self.map_feedback('Doppelter Zauber: jetzt das zweite Ziel antippen.')
+            return {'success': False, 'reason': 'Zweites Ziel fehlt.'}
+        first = choice.get('first')
+        result = self.game_manager.cast_spell_action(name, choice.get('name'), choice.get('level'),
+                                                     tuple(first) if first else pos,
+                                                     dm_override=not self._rules_actor(name),
+                                                     metamagic=choice.get('metamagic'), twin_pos=pos if first else None)
+        if not result.get('success') and first:
+            choice.pop('first', None)  # neu beginnen: erstes Ziel wieder antippen
         if not result.get('success'):
             self.map_feedback(result.get('reason'))
             return result
@@ -1575,7 +1585,19 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 row.add_widget(button)
                 toggles.setdefault('smite', []).append(button)
             content.add_widget(row)
+        state = self.game_manager.turn_action_state or {}
+        if offered.get('open_hand') and state.get('attacks_left', 0) <= 0 and state.get('flurry_left', 0) > 0:
+            from core.subclasses import OPEN_HAND
+            row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+            row.add_widget(Label(text='Offene Hand', size_hint_x=0.3))
+            for kind, label in OPEN_HAND.items():
+                button = ToggleButton(text=label, group=f'dm-hand-{id(popup)}')
+                button.hand = kind
+                row.add_widget(button)
+                toggles.setdefault('open_hand', []).append(button)
+            content.add_widget(row)
         for key, text in (('stun', 'Lähmschlag (1 Ki)'), ('reckless', 'Rücksichtsloser Angriff'),
+                          ('hurl', 'Durch die Hölle schleudern (10W10)'),
                           ('inspiration', 'Inspiration einsetzen (Vorteil)')):
             if offered.get(key):
                 toggles[key] = ToggleButton(text=text, size_hint_y=None, height=dp(46))
@@ -1592,7 +1614,10 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             for button in toggles.get('smite', []):
                 if button.state == 'down':
                     options['smite'] = button.smite
-            for key in ('stun', 'reckless', 'inspiration'):
+            for button in toggles.get('open_hand', []):
+                if button.state == 'down':
+                    options['open_hand'] = button.hand
+            for key in ('stun', 'reckless', 'hurl', 'inspiration'):
                 if key in toggles and toggles[key].state == 'down':
                     options[key] = True
             popup.dismiss()
@@ -2250,7 +2275,12 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 send(source, 'ERROR', 'Ungültige Zauberangabe.')
                 return
             pos = self._parse_pos(payload.get('pos'))
-            result = self.game_manager.cast_spell_action(actor, spell, level, pos)
+            meta = payload.get('metamagic')
+            if meta is not None and (not isinstance(meta, str) or len(meta) > 20):
+                send(source, 'ERROR', 'Ungültige Metamagie.')
+                return
+            twin = self._parse_pos(payload.get('twin')) if payload.get('twin') is not None else None
+            result = self.game_manager.cast_spell_action(actor, spell, level, pos, metamagic=meta, twin_pos=twin)
             if result.get('success'):
                 self._ability_effect(result)
                 self.feed(result.get('text', ''))

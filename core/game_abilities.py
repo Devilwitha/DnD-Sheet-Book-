@@ -4,6 +4,7 @@ Mixin für core.game_manager.GameManager (reine Logik, ohne Kivy).
 """
 import random
 
+from core import class_features as cf
 from core import combat, items, loot
 from core.character import Character
 from core.enemy import ALLY, FOE, NEUTRAL, Enemy
@@ -92,6 +93,9 @@ class AbilityRules:
         if side in ('foes', 'allies') and actor is not None:
             targets = [(f, p) for f, p in targets
                        if (self.is_opponent(actor, f) if side == 'foes' else self.side_of(f) == self.side_of(actor))]
+        if ability.get('protect') and actor is not None:
+            allies = [f.name for f, _p in targets if f is not actor and self.side_of(f) == self.side_of(actor)]
+            ability = dict(ability, protected=allies[:int(ability['protect'])])
         attack_bonus = 0
         if ability.get('improvised') and actor is not None:
             attack_bonus = (actor.abilities.get('Geschicklichkeit', 10) - 10) // 2 if isinstance(actor, Character) else 0
@@ -106,6 +110,7 @@ class AbilityRules:
             if isinstance(figure, Character) and entry.get('damage'):
                 self.after_damage(figure, entry['damage'], rng)
             if isinstance(figure, Enemy) and figure.hp <= 0:
+                self.on_kill(actor, figure)
                 outcome = self.handle_character_death(figure.name)
                 entry['defeated'] = True
                 defeated.append(figure.name)
@@ -153,8 +158,11 @@ class AbilityRules:
         return outcome
 
     # -- Zauber der Helden ---------------------------------------------------------------
-    def cast_spell_action(self, actor_name, spell_name, slot_level, target_pos, *, dm_override=False, rng=random):
-        """Kampfzauber im eigenen Zug wirken: verbraucht Aktion (oder Bonusaktion) und den Zauberplatz."""
+    def cast_spell_action(self, actor_name, spell_name, slot_level, target_pos, *, dm_override=False, rng=random,
+                          metamagic=None, twin_pos=None):
+        """Kampfzauber im eigenen Zug wirken: verbraucht Aktion (oder Bonusaktion) und den Zauberplatz.
+
+        ``metamagic``: Schlüssel aus core.subclasses.METAMAGIC (Zauberer); ``twin_pos``: zweites Ziel (Doppelt)."""
         from core import conditions, spells
         actor = self.get_character_or_enemy_by_name(actor_name)
         if not isinstance(actor, Character):
@@ -173,7 +181,13 @@ class AbilityRules:
             return {'success': False, 'reason': 'Bei 0 TP kann die Figur nicht handeln.'}
         if not dm_override and not conditions.can_act(actor):
             return {'success': False, 'reason': f"{actor_name} kann nicht handeln ({', '.join(conditions.labels(actor, False))})."}
-        bonus = bool(effect.get('bonus'))
+        if cf.wild_shape(actor) and cf.level_in(actor, cf.DRUID) < 18:
+            return {'success': False, 'reason': 'In Tiergestalt kannst du nicht zaubern (erst ab Druidenstufe 18).'}
+        meta, cost, problem = self._metamagic_check(actor, spell_name, effect, level, slot_level, metamagic,
+                                                    target_pos, twin_pos)
+        if problem:
+            return {'success': False, 'reason': problem}
+        bonus = bool(effect.get('bonus')) or meta == 'quickened'
         ruled = not dm_override and bool(self.initiative_order)
         if ruled:
             if actor_name != self.get_current_turn_info()['name']:
@@ -186,50 +200,176 @@ class AbilityRules:
             action = spells.build(actor, spell_name, slot_level)
         except ValueError as exc:
             return {'success': False, 'reason': str(exc)}
+        once = self._spell_features(actor, spell_name, level, slot_level, action)
+        rounds = int(effect.get('rounds', 0) or 0)
+        if meta:
+            rounds = self._metamagic_apply(actor, meta, action, target_pos, rounds)
+            if meta == 'twinned':
+                origin = self.find_object_pos(actor_name)
+                if not combat.in_range(origin, tuple(twin_pos), action):
+                    return {'success': False, 'reason': 'Doppelter Zauber: zweites Ziel außer Reichweite.'}
         if not spells.needs_target(spell_name) or target_pos is None:
             target_pos = target_pos if target_pos is not None else self.find_object_pos(actor_name)
         title = spell_name + (f' (Grad {slot_level})' if level and slot_level > level else '')
-        outcome, results, defeated, victory = None, [], [], False
-        for beam in range(max(1, action.pop('beams', 1))):
-            step = self._resolve_ability(actor_name, action, target_pos, title, rng, log=False)
+        if meta:
+            from core.subclasses import METAMAGIC
+            title += f' · {METAMAGIC[meta][0]}'
+        aims = [target_pos] + ([tuple(twin_pos)] if meta == 'twinned' else [])
+        outcome, results, defeated, victory, missed = None, [], [], False, ''
+        beams = max(1, action.pop('beams', 1))
+        for aim, beam in [(aim, beam) for aim in aims for beam in range(beams)]:
+            step_action = action
+            if beam == 0 and aim == target_pos and once and action.get('damage') not in (None, '0'):
+                step_action = dict(action, damage=f"{action['damage']}+{once}")  # nur ein Schadenswurf
+            if aim != target_pos:
+                step_action = {k: v for k, v in step_action.items() if k not in ('heightened', 'empowered')}
+            step = self._resolve_ability(actor_name, step_action, aim, title, rng, log=False)
             if not step.get('success'):
-                if beam == 0:
+                if beam == 0 and aim == target_pos:
                     return step
-                break  # Ziel schon besiegt: übrige Strahlen verfallen
+                if aim != target_pos:
+                    missed = f" Zweites Ziel: {step.get('reason', 'keine Wirkung')}"
+                continue  # Ziel schon besiegt: übrige Strahlen verfallen
             outcome = outcome or step
             results += step['results']
             defeated += step['defeated']
             victory = victory or step.get('combat_result') == 'VICTORY'
         if spell_name in spells.CONCENTRATION:  # vor den Zuständen: ein alter Konzentrationszauber endet zuerst
-            self.start_concentration(actor, spell_name, int(effect.get('rounds', 0) or spells.MINUTE))
+            self.start_concentration(actor, spell_name, rounds or spells.MINUTE * (2 if meta == 'extended' else 1))
         applied = []
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
             if (figure is None or not effect.get('conditions') or entry.get('saved') is not False
                     or entry.get('note') == 'keine Wirkung' or not self.alive(figure)):
                 continue
-            for key in effect['conditions']:
+            keys = [k for k in effect['conditions'] if not self.condition_blocked(figure, k)]
+            if not keys:
+                entry['note'] = 'keine Wirkung (' + self.condition_blocked(figure, effect['conditions'][0]) + ')'
+                continue
+            for key in keys:
                 repeat = effect.get('repeat') and key != 'prone'
-                conditions.add_from_spell(figure, key, int(effect.get('rounds', 0)), spell_name,
+                conditions.add_from_spell(figure, key, rounds, spell_name,
                                           action['save'] if repeat else None, action['dc'] if repeat else None,
                                           by=actor_name if spell_name in spells.CONCENTRATION else None)
-            entry['conditions'] = [conditions.name(k) for k in effect['conditions']]
+            entry['conditions'] = [conditions.name(k) for k in keys]
             applied.append(entry['name'])
+        if spell_name == 'Schauriger Strahl' and cf.invocation(actor, 'repelling'):
+            for entry in results:
+                figure = self.get_character_or_enemy_by_name(entry['name'])
+                if entry.get('damage') and figure is not None and self.alive(figure):
+                    moved = self.push_away(actor, figure, 2)
+                    if moved:
+                        entry['note'] = ', '.join(n for n in (entry.get('note'), f'{moved * 1.5:g} m weggestoßen') if n)
+        if (effect.get('kind') == 'heal' and level and cf.has_sub(actor, cf.CLERIC, 'life', 6)
+                and any(r.get('healed') and r['name'] != actor_name for r in results)):
+            blessed = combat.heal(actor, 2 + slot_level)
+            if blessed:
+                results.append({'name': actor_name, 'pos': self.find_object_pos(actor_name), 'healed': blessed,
+                                'damage': 0, 'note': 'Gesegneter Heiler', 'hp': actor.hit_points})
         drained = 0
         if effect.get('drain'):
             drained = combat.heal(actor, sum(r.get('damage', 0) for r in results) // 2)
         if level:
             key = str(slot_level)
             actor.current_spell_slots[key] = actor.current_spell_slots.get(key, 0) - 1
+        if cost:
+            cf.spend(actor, 'sorcery', cost)
         if ruled:
             if bonus:
                 self.turn_action_state['bonus_used'] = True
             else:
                 self.spend_action()
-        text = self._spell_text(actor_name, title, results, effect, drained)
+        text = self._spell_text(actor_name, title, results, effect, drained) + missed
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def _metamagic_check(self, actor, spell_name, effect, level, slot_level, key, target_pos, twin_pos):
+        """(Schlüssel oder None, Kosten in Zauberpunkten, Fehlertext)."""
+        from core import spells
+        from core.subclasses import METAMAGIC
+        if key in (None, ''):
+            return None, 0, ''
+        if not isinstance(key, str) or key not in METAMAGIC:
+            return None, 0, 'Unbekannte Metamagie.'
+        name, cost, _text = METAMAGIC[key]
+        if key not in (cf.choice(actor, 'metamagic', []) or []):
+            return None, 0, f'{name}: Diese Metamagie kennst du nicht.'
+        area = (effect.get('area') or {}).get('shape', 'ziel')
+        kind = effect.get('kind')
+        if key == 'twinned':
+            cost = max(1, slot_level or 0)
+            if area != 'ziel' or int(effect.get('beams', 1)) > 1 or effect.get('cantrip_beams') \
+                    or spell_name == 'Magisches Geschoss':
+                return None, 0, f'{name} geht nur mit Zaubern, die genau eine Kreatur treffen.'
+            if not isinstance(twin_pos, (tuple, list)) or len(twin_pos) != 2 or target_pos is None \
+                    or tuple(twin_pos) == tuple(target_pos):
+                return None, 0, f'{name}: Bitte ein zweites, anderes Ziel antippen.'
+            if not self.figures_at([tuple(twin_pos)]):
+                return None, 0, f'{name}: Auf dem zweiten Zielfeld steht keine Figur.'
+        problem = {
+            'quickened': 'Der Zauber ist schon eine Bonusaktion.' if effect.get('bonus') else '',
+            'careful': '' if kind == 'save' and area != 'ziel' else 'nur bei Flächenzaubern mit Rettungswurf',
+            'heightened': '' if kind == 'save' else 'nur bei Zaubern mit Rettungswurf',
+            'empowered': '' if effect.get('damage') else 'nur bei Zaubern mit Schaden',
+            'distant': '' if area not in ('kegel', 'linie', 'aura') else 'nur bei Zaubern mit Reichweite',
+            'extended': '' if effect.get('rounds') or spell_name in spells.CONCENTRATION
+                        else 'nur bei Zaubern mit Wirkungsdauer',
+        }.get(key, '')
+        if problem:
+            return None, 0, f'{name}: {problem}'
+        if cf.resource_left(actor, 'sorcery') < cost:
+            return None, 0, f'{name}: Nicht genug Zauberpunkte ({cost} nötig).'
+        return key, cost, ''
+
+    def _metamagic_apply(self, actor, key, action, target_pos, rounds):
+        """Ändert die Fähigkeit für combat.resolve. Liefert die (ggf. verdoppelte) Dauer in Runden."""
+        cha = max(1, (actor.abilities.get('Charisma', 10) - 10) // 2)
+        if key == 'careful':
+            action.update(protect=cha, protect_mode='careful')
+        elif key == 'distant':
+            action['range'] = 6 if int(action.get('range', 1) or 1) <= 1 else 2 * int(action['range'])
+        elif key == 'empowered':
+            action['empowered'] = cha
+        elif key == 'heightened':
+            here = self.figures_at([tuple(target_pos)]) if target_pos is not None else []
+            action['heightened'] = here[0][0].name if here else ''
+        elif key == 'extended':
+            rounds *= 2
+        return rounds
+
+    def _spell_features(self, actor, spell_name, level, slot_level, action):
+        """Klassenmerkmale auf einen Zauber anwenden. Liefert einen Bonus, der nur einmal zählt (oder 0)."""
+        from core import spells
+        from utils.data_manager import SPELL_DATA
+        school = (SPELL_DATA.get(spell_name) or {}).get('school', '')
+        kind = action.get('kind')
+        once = 0
+        if kind == 'heal' and level and cf.has_sub(actor, cf.CLERIC, 'life'):
+            heal = action.get('heal', '0')
+            if cf.level_in(actor, cf.CLERIC) >= 17:  # Überragende Heilung
+                heal = spells.maximize(heal)
+            action['heal'] = f'{heal}+{2 + slot_level}'  # Jünger des Lebens
+        if spell_name == 'Schauriger Strahl':
+            cha = max(0, (actor.abilities.get('Charisma', 10) - 10) // 2)
+            if cf.invocation(actor, 'agonizing') and cha:
+                action['damage'] = f"{action.get('damage', '1d10')}+{cha}"
+            if cf.invocation(actor, 'eldritch_spear'):
+                action['range'] = max(int(action.get('range', 1) or 1), 60)
+        damage_type = action.get('type', '')
+        if action.get('damage') not in (None, '0') and damage_type and damage_type == cf.dragon_type(actor) \
+                and cf.level_in(actor, cf.SORCERER) >= 6:
+            once += max(0, (actor.abilities.get('Charisma', 10) - 10) // 2)  # Elementare Affinität
+        if school == 'Hervorrufung' and cf.has_sub(actor, cf.WIZARD, 'evocation'):
+            if (action.get('area') or {}).get('shape', 'ziel') != 'ziel':
+                action['protect'] = 1 + (slot_level or 0)  # Zauber formen
+            if level == 0 and kind == 'save' and cf.level_in(actor, cf.WIZARD) >= 6:
+                action['half'] = True  # Mächtiger Zaubertrick
+            if cf.level_in(actor, cf.WIZARD) >= 10 and action.get('damage') not in (None, '0'):
+                once += max(0, (actor.abilities.get('Intelligenz', 10) - 10) // 2)  # Verstärkte Hervorrufung
+        if action.get('conditions'):
+            action['against'] = tuple(action['conditions'])
+        return once
 
     @staticmethod
     def _spell_text(actor_name, title, results, effect, drained):

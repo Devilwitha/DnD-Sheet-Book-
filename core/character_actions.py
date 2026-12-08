@@ -124,6 +124,10 @@ def apply_character_action(character, action, args):
     elif action == 'long_rest':
         changed.long_rest()
         message = f'{changed.name} macht eine lange Rast.'
+    elif action == 'class_choices':
+        from core.subclasses import choice_label
+        picked = changed.apply_pending_choices(args.get('choices'))
+        message = f'{changed.name} wählt: ' + '; '.join(choice_label(k, v) for k, v in picked.items()) + '.'
     elif action == 'death_save':
         from core.rules import death_save  # the host rolls; clients only send the intent
         result = death_save(changed)

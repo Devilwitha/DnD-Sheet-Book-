@@ -135,6 +135,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             speed = int(getattr(actor, 'speed', 6) or 0)
         except (TypeError, ValueError):
             speed = 6
+        beast = class_features.beast_data(actor) if isinstance(actor, Character) else None
+        if beast is not None:  # Tiergestalt: Bewegung des Tiers (Fuß)
+            speed = max(1, int(beast.get('speed', 30) or 30) // 5)
         if isinstance(actor, Enemy) and speed >= 15:
             speed = min(14, speed // 5)  # ältere Spielstände speichern Fuß
         return max(0, speed)
@@ -236,13 +239,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         Sind alle Angriffe der Aktion verbraucht, aber Bonusschläge (Kampfkünste, Schlaghagel) offen,
         wird waffenlos zugeschlagen."""
         state = self.turn_action_state
-        bonus_strike = False
+        bonus_strike = horde_strike = False
         if not dm_override and attacker_name != self.get_current_turn_info()['name']:
             return {'success': False, 'reason': 'Cannot attack out of turn.'}
         if not dm_override and state.get('attacks_left', 0) <= 0:
-            if state.get('bonus_attacks', 0) <= 0:
+            if state.get('bonus_attacks', 0) > 0:
+                bonus_strike = True
+            elif state.get('horde_attacks', 0) > 0:
+                horde_strike = True
+            else:
                 return {'success': False, 'reason': 'No attacks left.'}
-            bonus_strike = True
         attacker = self.get_character_or_enemy_by_name(attacker_name)
         target = self.get_character_or_enemy_by_name(target_name)
         if not attacker or not target:
@@ -265,12 +271,23 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         if natural_roll is not None and (not ok(natural_roll, 1, 20) or attack_roll is not None):
             return {'success': False, 'reason': 'Invalid attack roll.'}
 
-        attack_info = self.bonus_attack_profile(attacker) if bonus_strike else self._select_attack(attacker, attack_name)
+        if horde_strike:
+            origin = self.find_object_pos(state.get('horde_from', ''))
+            spot = self.find_object_pos(target_name)
+            if (target_name == state.get('horde_from') or origin is None or spot is None
+                    or max(abs(origin[0] - spot[0]), abs(origin[1] - spot[1])) > 1):
+                return {'success': False, 'reason': 'Hordenbrecher: nur gegen eine andere Kreatur neben dem ersten Ziel.'}
+        unarmed_bonus = bonus_strike and state.get('bonus_kind', 'unarmed') == 'unarmed'
+        attack_info = self.bonus_attack_profile(attacker) if unarmed_bonus else self._select_attack(attacker, attack_name)
+        if bonus_strike and not unarmed_bonus and not attack_info.get('melee', True):
+            return {'success': False, 'reason': 'Raserei: Der Bonusangriff geht nur mit einer Nahkampfwaffe.'}
         opts = {}
         if isinstance(attacker, Character):
             opts, problem = class_features.check_options(attacker, attack_info, options)
             if problem:
                 return {'success': False, 'reason': problem}
+            if opts.get('open_hand') and not (dm_override or (unarmed_bonus and state.get('flurry_left', 0) > 0)):
+                return {'success': False, 'reason': 'Technik der offenen Hand gilt nur für die Schläge des Schlaghagels.'}
         distance = None  # ohne Karte unbekannt
         if self.map_data and self.map_data.get('tiles'):
             pa, pb = self.find_object_pos(attacker_name), self.find_object_pos(target_name)
@@ -318,21 +335,36 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             detail += f" | {label} ({', '.join(adv + dis)})"
             if mode != conditions.NORMAL and (natural_roll is not None or attack_roll is not None):
                 detail += ' – bitte beim eigenen Wurf berücksichtigen'
+        target_ac = target.armor_class
+        own_turn = self.get_current_turn_info()['name'] == attacker_name
+        if (isinstance(target, Character) and own_turn and target_name in state.get('hit_list', ())
+                and class_features.has_sub(target, class_features.RANGER, 'hunter', 7)
+                and class_features.choice(target, 'hunter_defense') == 'multiattack'):
+            target_ac += 4
+            detail += ' | Mehrfachangriffs-Verteidigung +4 RK'
         if (isinstance(attacker, Character) and attack_roll is None and die not in (1, 20)
-                and final_roll < target.armor_class):
-            inspired = class_features.use_bardic(attacker, target.armor_class - final_roll, rng)
+                and final_roll < target_ac):
+            inspired = class_features.use_bardic(attacker, target_ac - final_roll, rng)
             if inspired:
                 final_roll += inspired
                 detail += f' | Bardeninspiration +{inspired} = {final_roll}'
+        crit_at = int(attack_info.get('crit', 20) or 20) if die is not None else 20
+        notes = []
+        if die is not None and die < crit_at and die != 1:
+            before = final_roll
+            final_roll = self.cutting_words(attacker, target, final_roll, target_ac, notes, rng)
+            if final_roll != before:
+                detail += f' | {notes[-1]} = {final_roll}'
         self.logger(f'{attacker.name} greift {target.name} an: {detail}')
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
                    'attack_total': final_roll, 'roll_detail': detail, 'attack_name': attack_info.get('name')}
-        auto_hit = die == 20
-        hit_roll = auto_hit or (die != 1 and final_roll >= target.armor_class)
+        auto_hit = die is not None and die >= crit_at
+        hit_roll = auto_hit or (die != 1 and final_roll >= target_ac)
         critical = (auto_hit or (hit_roll and conditions.auto_critical(target, distance))) and \
             not (isinstance(target, Character) and items.has_flag(target, 'crit_immune'))
         outcome['critical'] = critical
-        notes = []
+        if critical and auto_hit and die < 20:
+            notes.append(f'kritisch ab {crit_at}')
         if critical and not auto_hit:
             notes.append('kritisch, weil das Ziel wehrlos ist')
         if hit_roll:
@@ -354,6 +386,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             damage += self.feature_damage(attacker, target, attack_info, opts, mode, critical, notes, rng)
             damage = self.defensive_reactions(attacker, target, attack_info, damage, notes, rng)
             if isinstance(target, Character):
+                rest, ended = class_features.absorb_wild_shape(target, damage)
+                if rest != damage:
+                    notes.append(ended or f'{damage - rest} trifft die Tiergestalt')
+                beast_part, damage = damage - rest, rest
                 temp = int(getattr(target, 'temp_hp', 0) or 0)
                 if temp and damage > 0:
                     used = min(temp, damage)
@@ -369,11 +405,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                                 f"{' – tot.' if status == 'dead' else '.'}")
                 target.hit_points = max(0, target.hit_points - damage)
                 outcome['target_hp'] = target.hit_points
+                damage += beast_part  # zählt als erlittener Schaden (Konzentration, Anzeige)
             else:
                 target.hp -= damage
                 outcome['target_hp'] = target.hp
             if opts.get('stun') and outcome['target_hp'] > 0:
                 self.stunning_strike(attacker, target, notes, rng)
+            if opts.get('open_hand') and outcome['target_hp'] > 0:
+                self.open_hand_technique(attacker, target, opts['open_hand'], notes, rng)
+            if own_turn and not dm_override:
+                state['hit_list'] = list(state.get('hit_list', ())) + [target_name]
             outcome['hit'] = True
             outcome['damage'] = damage
             outcome['damage_type'] = attack_info.get('type', '')
@@ -382,7 +423,11 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             self.logger(f"HIT! {target.name} takes {damage} damage. HP is now {outcome['target_hp']}."
                         + (f" ({'; '.join(notes)})" if notes else ''))
             self.after_damage(target, damage, rng)
+            if isinstance(target, Character):
+                outcome['target_hp'] = target.hit_points  # Unermüdlicher Kampfrausch kann 1 TP lassen
             if outcome['target_hp'] <= 0:
+                if not isinstance(target, Character):
+                    self.on_kill(attacker, target)
                 if isinstance(target, Character):
                     outcome['incapacitated'] = True
                     self.logger(f'{target.name} hat 0 TP und bleibt auf der Karte. Todesrettungswürfe über den Charakterbogen.')
@@ -396,10 +441,19 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         if not dm_override:
             if bonus_strike:
                 state['bonus_attacks'] = max(0, state.get('bonus_attacks', 0) - 1)
+                if unarmed_bonus and state.get('flurry_left', 0) > 0:
+                    state['flurry_left'] -= 1
+            elif horde_strike:
+                state['horde_attacks'] = 0
             else:
                 state['attacks_left'] = max(0, state.get('attacks_left', 0) - 1)
                 state['action_used'] = True
                 state['attacked'] = True
+                if (isinstance(attacker, Character) and not state.get('horde_used')
+                        and class_features.has_sub(attacker, class_features.RANGER, 'hunter', 3)
+                        and class_features.choice(attacker, 'hunter_prey') == 'horde'):
+                    state.update(horde_used=True, horde_attacks=1, horde_from=target_name)
+                    outcome['horde'] = True
                 if state['attacks_left'] <= 0 and isinstance(attacker, Character):
                     self.spend_action()
         return outcome
@@ -674,6 +728,12 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         return max(0, total)
 
     def _select_attack(self, attacker, attack_name=None):
+        if isinstance(attacker, Character) and class_features.wild_shape(attacker):
+            state = self.turn_action_state or {}
+            used = max(0, int(state.get('attacks_per_action', 1) or 1) - int(state.get('attacks_left', 1) or 0))
+            profile = class_features.beast_profile(attacker, used, attack_name)
+            if profile:
+                return profile
         if isinstance(attacker, Character) and attacker in self.offline_players and getattr(attacker, 'attacks', []):
             selected = next((a for a in attacker.attacks if a.get('name') == attack_name), attacker.attacks[0])
             info = dict(selected)
@@ -719,7 +779,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                 return max(self._range_of(a) for a in attacks)
         state = self.turn_action_state or {}
         if (isinstance(actor, Character) and self.get_current_turn_info()['name'] == actor.name
-                and state.get('attacks_left', 0) <= 0 and state.get('bonus_attacks', 0) > 0):
+                and state.get('attacks_left', 0) <= 0 and state.get('bonus_attacks', 0) > 0
+                and state.get('bonus_kind', 'unarmed') == 'unarmed'):
             return self._range_of(self.bonus_attack_profile(actor))
         return self._range_of(self._select_attack(actor, attack_name))
 

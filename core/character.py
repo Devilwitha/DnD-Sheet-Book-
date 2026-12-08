@@ -53,6 +53,11 @@ class Character:
         self.used_resources = {}  # verbrauchte Klassenressourcen wie Ki oder Kampfrausch (core/class_features.py)
         self.concentration = {}  # {'spell', 'rounds'} während ein Konzentrationszauber wirkt
         self.inspiration = False  # Inspiration vom DM: Vorteil auf einen Angriff
+        self.subclasses = {}  # {Klasse: Unterklasse}, z. B. {'Kämpfer': 'champion'} (core/subclasses.py)
+        self.class_choices = {}  # weitere Wahlen: Drachenart, Expertise, Metamagie, Invokationen … (core/progression.py)
+        self.feats = []  # Talente, z. B. ['grappler']
+        self.multiclass = {}  # weitere Klassen mit ihren Stufen; level bleibt die Gesamtstufe
+        self.wild_shape = None  # Tiergestalt des Druiden: {'beast', 'hp', 'max_hp'} (core/class_features.py)
         self.initialization_complete = False
 
     def initialize_character(self):
@@ -60,6 +65,8 @@ class Character:
         if self.initialization_complete:
             self.recalculate_derived()
             return
+        from core import progression
+        progression.auto_subclasses(self)  # Domäne, Blutlinie, Schutzpatron der 1. Stufe (vor den TP)
         self.update_race_bonuses_and_speed()
         self.collect_proficiencies_and_languages()
         self.calculate_initial_hp()
@@ -97,6 +104,7 @@ class Character:
         proficiencies.update(class_info.get('proficiencies', []))
         proficiencies.update(self.selected_skills or [])
         proficiencies.update((self.half_elf_bonuses or {}).get('skills', []))
+        proficiencies.update(self.feature_proficiencies())
         self.proficiencies = sorted(proficiencies)
 
         languages = set(race_info.get('languages', []))
@@ -105,10 +113,24 @@ class Character:
         self.languages = sorted(languages)
 
     def calculate_initial_hp(self):
+        from core import class_features
         hit_die = CLASS_DATA.get(self.char_class, {}).get("hit_die", 8)
         con_modifier = (self.abilities["Konstitution"] - 10) // 2
-        self.max_hit_points = hit_die + con_modifier
+        self.max_hit_points = hit_die + con_modifier + class_features.hp_bonus(self)
         self.hit_points = self.max_hit_points
+
+    def feature_proficiencies(self):
+        """Übungen aus Unterklassen, Mehrfachklassen und Wahlen beim Aufstieg."""
+        from core import class_features as cf
+        from core import progression
+        found = set(progression.multiclass_proficiencies(self))
+        found.update(cf.choice(self, 'mc_skills', []) or [])
+        found.update(cf.choice(self, 'lore_skills', []) or [])
+        if cf.has_sub(self, cf.CLERIC, 'life'):
+            found.add('Schwere Rüstung')
+        if cf.invocation(self, 'beguiling'):
+            found.update(('Täuschung', 'Überzeugen'))
+        return found
 
     def initialize_hit_dice(self):
         """Initialisiert die Trefferwürfel des Charakters."""
@@ -116,14 +138,15 @@ class Character:
         self.hit_dice = self.level
 
     def initialize_spell_slots(self):
-        """Initializes spell slots (string keys) based on class and level."""
-        progression = CLASS_DATA.get(self.char_class, {}).get('progression', {})
-        slots = progression.get(self.level, {}).get('spell_slots', {})
-        self.max_spell_slots = {str(k): v for k, v in slots.items()}
+        """Initializes spell slots (string keys) based on class and level (auch Mehrfachklassen)."""
+        from core import progression
+        self.max_spell_slots = progression.spell_slots(self)
         self.current_spell_slots = self.max_spell_slots.copy()
 
     def long_rest(self):
         """Führt eine lange Rast aus."""
+        from core import class_features as cf
+        cf.end_wild_shape(self)  # höchstens Druidenstufe/2 Stunden
         self.hit_points = self.max_hit_points
         self.current_spell_slots = self.max_spell_slots.copy()
         # Man erhält die Hälfte der maximalen Trefferwürfel zurück (mindestens 1)
@@ -150,10 +173,12 @@ class Character:
 
         dice_to_spend = min(dice_to_spend, self.hit_dice)
         healed_amount = 0
-        hit_die_type = CLASS_DATA.get(self.char_class, {}).get("hit_die", 8)
+        from core import progression
+        available = progression.available_hit_dice(self)  # Mehrfachklassen: größte Würfel zuerst
         con_modifier = (self.abilities["Konstitution"] - 10) // 2
 
-        for _ in range(dice_to_spend):
+        for index in range(dice_to_spend):
+            hit_die_type = available[index] if index < len(available) else available[-1] if available else 8
             roll = random.randint(1, hit_die_type)
             healed_amount += max(0, roll + con_modifier) # Heilung kann nicht negativ sein
 
@@ -165,35 +190,99 @@ class Character:
     def rest_features(self):
         """Merkmale einer kurzen Rast; liefert kurze Hinweise für die Anzeige."""
         from core import class_features
+        from core import progression
         notes = []
         class_features.recover(self, class_features.SHORT)
-        if class_features.class_of(self) == class_features.WARLOCK and self.max_spell_slots:
-            if self.current_spell_slots != self.max_spell_slots:
+        pact_level, pact_count = progression.pact_slots(self)
+        if pact_count:
+            key = str(pact_level)
+            top = int((self.max_spell_slots or {}).get(key, 0) or 0)
+            have = int((self.current_spell_slots or {}).get(key, 0) or 0)
+            back = max(0, min(top, have + pact_count) - have)
+            if back:
+                self.current_spell_slots[key] = have + back
                 notes.append('Paktmagie: Zauberplätze zurück')
-            self.current_spell_slots = dict(self.max_spell_slots)
-        if class_features.resource_left(self, 'arcane_recovery'):
-            regained = class_features.arcane_recovery_slots(self)
-            if regained:
-                class_features.spend(self, 'arcane_recovery')
-                for key, amount in regained.items():
-                    self.current_spell_slots[key] = self.current_spell_slots.get(key, 0) + amount
-                notes.append('Arkane Erholung: ' + ', '.join(f'{n}× Grad {k}' for k, n in sorted(regained.items())))
+        for key, label, slots in (('arcane_recovery', 'Arkane Erholung', class_features.arcane_recovery_slots),
+                                  ('natural_recovery', 'Natürliche Erholung', class_features.natural_recovery_slots)):
+            if class_features.resource_left(self, key):
+                regained = slots(self)
+                if regained:
+                    class_features.spend(self, key)
+                    for slot, amount in regained.items():
+                        self.current_spell_slots[slot] = self.current_spell_slots.get(slot, 0) + amount
+                    notes.append(f'{label}: ' + ', '.join(f'{n}× Grad {k}' for k, n in sorted(regained.items())))
         return notes
 
     def update_features(self):
-        class_features = CLASS_DATA.get(self.char_class, {}).get('features', {})
-        class_names = {f['name'] for features in class_features.values() for f in features}
-        self.features = [dict(f) for f in self.features if f.get('name') not in class_names
-                         and not f.get('name', '').startswith('Kampfstil:')]
-        for lvl in range(1, self.level + 1):
-            if lvl in class_features:
-                self.features.extend(dict(f) for f in class_features[lvl])
-        if self.fighting_style:
-            from core.class_features import STYLE_NAMES
-            self.features.append({
-                'name': f'Kampfstil: {STYLE_NAMES.get(self.fighting_style, self.fighting_style)}',
-                'desc': FIGHTING_STYLE_DATA.get(self.fighting_style, '')
-            })
+        """Merkmale aller Klassen (bei Mehrfachklassen je nach Klassenstufe), der Unterklassen, Kampfstile und
+        Talente. Eigene Einträge (Volk, Hintergrund, Notizen) bleiben erhalten."""
+        from core import class_features as cf
+        from core import progression, subclasses
+        progression.auto_subclasses(self)
+        managed = set()
+        for data in CLASS_DATA.values():
+            for features in (data.get('features') or {}).values():
+                managed.update(f.get('name') for f in features)
+        for options in subclasses.SUBCLASSES.values():
+            for sub in options.values():
+                for features in sub['features'].values():
+                    managed.update(f['name'] for f in features)
+        prefixes = ('Kampfstil:', 'Talent:', 'Unterklasse:', 'Metamagie:', 'Invokation:', 'Paktgeschenk:',
+                    'Expertise:', 'Beute des Jägers:', 'Verteidigungstaktik:', 'Mehrfachangriff:',
+                    'Überlegene Verteidigung:', 'Drachenvorfahr:', 'Land des Zirkels:', 'Teuflische Zähigkeit:')
+        self.features = [dict(f) for f in self.features if f.get('name') not in managed
+                         and not f.get('name', '').startswith(prefixes)]
+        seen = set()
+
+        def add(entry):
+            key = (entry.get('name'), entry.get('desc'))
+            if key not in seen:
+                seen.add(key)
+                self.features.append(dict(entry))
+
+        for cls, lvl in cf.class_levels(self).items():
+            sub = cf.subclass(self, cls)
+            if sub:
+                add({'name': f'Unterklasse: {progression.subclass_name(cls, sub)}',
+                     'desc': subclasses.SUBCLASSES.get(cls, {}).get(sub, {}).get('desc', '')})
+            for level in range(1, lvl + 1):
+                for entry in progression.base_features(cls, level):
+                    add(entry)
+                if sub:
+                    for entry in progression.subclass_features(cls, sub, level):
+                        add(entry)
+        for style in cf.styles(self):
+            add({'name': f'Kampfstil: {cf.STYLE_NAMES.get(style, style)}', 'desc': FIGHTING_STYLE_DATA.get(style, '')})
+        for key in getattr(self, 'feats', None) or []:
+            if key in subclasses.FEATS:
+                name, _need, text = subclasses.FEATS[key]
+                add({'name': f'Talent: {name}', 'desc': text})
+        for label, key, table in (('Metamagie', 'metamagic', subclasses.METAMAGIC),
+                                  ('Invokation', 'invocations', subclasses.INVOCATIONS)):
+            for value in cf.choice(self, key, []) or []:
+                if value in table:
+                    entry = table[value]
+                    add({'name': f'{label}: {entry[0]}', 'desc': entry[-1]})
+        singles = (('Paktgeschenk', 'pact', subclasses.PACT_BOONS), ('Beute des Jägers', 'hunter_prey',
+                   subclasses.HUNTER_PREY), ('Verteidigungstaktik', 'hunter_defense', subclasses.HUNTER_DEFENSE),
+                   ('Mehrfachangriff', 'hunter_multi', subclasses.HUNTER_MULTI),
+                   ('Überlegene Verteidigung', 'hunter_superior', subclasses.HUNTER_SUPERIOR))
+        for label, key, table in singles:
+            value = cf.choice(self, key, '')
+            if value in table:
+                add({'name': f'{label}: {table[value][0]}', 'desc': table[value][1]})
+        if cf.choice(self, 'dragon', '') in subclasses.DRAGONS:
+            dragon = cf.choice(self, 'dragon')
+            add({'name': f'Drachenvorfahr: {dragon}', 'desc': f'Schadensart {subclasses.DRAGONS[dragon]}.'})
+        if cf.choice(self, 'land', '') in subclasses.LANDS:
+            add({'name': f"Land des Zirkels: {cf.choice(self, 'land')}", 'desc': 'Bestimmt deine Zirkelzauber.'})
+        if cf.choice(self, 'fiend_resist', ''):
+            add({'name': f"Teuflische Zähigkeit: {cf.choice(self, 'fiend_resist')}", 'desc': 'Resistenz.'})
+        skills = sorted(cf.expertise(self))
+        if skills:
+            add({'name': 'Expertise: ' + ', '.join(skills), 'desc': 'Doppelte Übung auf diese Fertigkeiten.'})
+        if isinstance(getattr(self, 'spells', None), dict):
+            progression.grant_subclass_spells(self)
 
     def prepare_spellbook(self):
         """Ensures the spells dictionary exists."""
@@ -201,10 +290,16 @@ class Character:
             self.spells = {}
 
     def level_up(self, choices):
-        """Validates first, then levels up. Raises ValueError without changing anything."""
+        """Validates first, then levels up. Raises ValueError without changing anything.
+
+        choices: 'class' (Klasse des Aufstiegs, Standard die erste Klasse), 'ability_increase', 'hp_roll',
+        Zauberwahlen sowie die Wahlen aus core.progression (Unterklasse, Kampfstil, Talent …)."""
+        from core import class_features as cf
+        from core import progression
         data = self._validate_level_up(choices)
         old_level = self.level
         old_mod = (self.abilities['Konstitution'] - 10) // 2
+        old_bonus = cf.hp_bonus(self)
 
         for ability in data['increases']:
             self.base_abilities[ability] += 1
@@ -212,13 +307,11 @@ class Character:
         new_mod = (self.abilities['Konstitution'] - 10) // 2
         retro = (new_mod - old_mod) * old_level
 
+        if data['class'] != cf.class_of(self):
+            extra = dict(getattr(self, 'multiclass', None) or {})
+            extra[data['class']] = extra.get(data['class'], 0) + 1
+            self.multiclass = extra
         self.level = old_level + 1
-        gain = max(1, data['hp_roll'] + new_mod) + retro
-        self.max_hit_points = max(1, self.max_hit_points + gain)
-        self.hit_points = min(self.max_hit_points, max(0, self.hit_points + gain))
-        self.max_hit_dice = self.level
-        self.hit_dice = min(self.max_hit_dice, self.hit_dice + 1)
-
         spells = data['known']
         for cantrip in data['cantrips']:
             spells.setdefault(0, []).append(cantrip)
@@ -230,13 +323,31 @@ class Character:
                     lst.remove(data['rep_old'])
             spells.setdefault(SPELL_DATA[data['rep_new']]['level'], []).append(data['rep_new'])
         self.spells = spells
+        progression.apply_choices(self, data['class'], data['picked'])  # nach den Zaubern: Geheimnisse u. Ä.
+        gain = max(1, data['hp_roll'] + new_mod) + retro + (cf.hp_bonus(self) - old_bonus)
+        self.max_hit_points = max(1, self.max_hit_points + gain)
+        self.hit_points = min(self.max_hit_points, max(0, self.hit_points + gain))
+        self.max_hit_dice = self.level
+        self.hit_dice = min(self.max_hit_dice, self.hit_dice + 1)
 
         self.collect_proficiencies_and_languages()
+        self.update_race_bonuses_and_speed()
         self.update_features()
         self._sync_spell_slots(grant_new=True)
         self.calculate_initiative()
         self.calculate_armor_class()
-        return {'hp_gain': gain}
+        return {'hp_gain': gain, 'class': data['class']}
+
+    def apply_pending_choices(self, choices):
+        """Holt offene Wahlen früherer Stufen nach (core.progression.pending_choices). ValueError ohne Änderung."""
+        from core import progression
+        picked = progression.check_pending(self, choices)
+        progression.apply_choices(self, None, picked)
+        self.collect_proficiencies_and_languages()
+        self.update_features()
+        self.calculate_initiative()
+        self.calculate_armor_class()
+        return picked
 
     def normalize_spells(self):
         """Converts spell dictionary keys to integers for compatibility."""
@@ -270,7 +381,10 @@ class Character:
         self.spells = normalized_spells
 
     def calculate_initiative(self):
-        self.initiative = (self.abilities["Geschicklichkeit"] - 10) // 2
+        """Geschicklichkeit; Alleskönner oder Bemerkenswerter Athlet geben die halbe Übung dazu."""
+        from core import class_features as cf
+        half = max(cf.athlete_bonus(self), self.get_proficiency_bonus() // 2 if cf.jack_of_all_trades(self) else 0)
+        self.initiative = (self.abilities["Geschicklichkeit"] - 10) // 2 + half
 
     def get_proficiency_bonus(self):
         return (self.level - 1) // 4 + 2
@@ -332,6 +446,11 @@ class Character:
             'used_resources': dict(getattr(self, 'used_resources', None) or {}),
             'concentration': dict(getattr(self, 'concentration', None) or {}),
             'inspiration': bool(getattr(self, 'inspiration', False)),
+            'subclasses': dict(getattr(self, 'subclasses', None) or {}),
+            'class_choices': copy.deepcopy(getattr(self, 'class_choices', None) or {}),
+            'feats': list(getattr(self, 'feats', None) or []),
+            'multiclass': dict(getattr(self, 'multiclass', None) or {}),
+            'wild_shape': dict(self.wild_shape) if isinstance(getattr(self, 'wild_shape', None), dict) else None,
         }
 
     @classmethod
@@ -351,7 +470,8 @@ class Character:
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
             'death_saves', 'appearance', 'temp_hp', 'active_effects', 'conditions', 'experience',
-            'used_resources', 'concentration', 'inspiration',
+            'used_resources', 'concentration', 'inspiration', 'subclasses', 'class_choices', 'feats', 'multiclass',
+            'wild_shape',
         ]
         for key in fields:
             if key in data:
@@ -392,7 +512,13 @@ class Character:
             self.hit_points = max(0, self.hit_points + delta)
         self.hit_points = min(self.hit_points, self.max_hit_points)
         self.collect_proficiencies_and_languages()
-        self.update_features()
+        from core import class_features as cf
+        bonus = cf.hp_bonus(self)
+        self.update_features()  # setzt fehlende Unterklassen (alte Spielstände)
+        bonus = cf.hp_bonus(self) - bonus  # Drakonische Widerstandskraft kommt dazu
+        if bonus:
+            self.max_hit_points += bonus
+            self.hit_points = min(self.max_hit_points, self.hit_points + bonus)
         self.prepare_spellbook()
         self.max_hit_dice = self.level
         self.hit_dice = max(0, min(self.hit_dice, self.max_hit_dice))
@@ -401,9 +527,8 @@ class Character:
         self.calculate_armor_class()
     def _sync_spell_slots(self, grant_new=False):
         """Updates max slots to the current level without refilling used slots."""
-        progression = CLASS_DATA.get(self.char_class, {}).get('progression', {})
-        raw = progression.get(self.level, {}).get('spell_slots', {})
-        new_max = {str(k): v for k, v in raw.items()}
+        from core import progression
+        new_max = progression.spell_slots(self)
         old_max = {str(k): v for k, v in (self.max_spell_slots or {}).items()}
         cur = {str(k): v for k, v in (self.current_spell_slots or {}).items()}
         result = {}
@@ -430,18 +555,26 @@ class Character:
         return result
     def _validate_level_up(self, choices):
         """Validates all level-up choices without mutating the character."""
+        from core import class_features as cf
+        from core import progression
         if not isinstance(choices, dict):
             raise ValueError('Ungültige Auswahl für den Stufenaufstieg.')
         if self.level >= 20:
             raise ValueError('Maximalstufe 20 ist bereits erreicht.')
-        new_level = self.level + 1
-        class_data = CLASS_DATA.get(self.char_class, {})
-        hit_die = class_data.get('hit_die', 8)
+        cls = choices.get('class') or cf.class_of(self)
+        if not isinstance(cls, str):
+            raise ValueError('Ungültige Klasse.')
+        problem = progression.multiclass_problem(self, cls)
+        if problem:
+            raise ValueError(problem)
+        class_level = cf.level_in(self, cls) + 1
+        hit_die = progression.hit_die_of(cls)
+        picked = progression.check_choices(self, cls, class_level, choices)
 
         increases = list(choices.get('ability_increase') or [])
         if len(increases) not in (0, 2):
             raise ValueError('Es müssen genau 2 Attributspunkte verteilt werden.')
-        eligible = any('Attributswerterhöhung' in f.get('name', '') for f in class_data.get('features', {}).get(new_level, []))
+        eligible = progression.is_asi(cls, class_level) and not picked.get('feat')
         if bool(increases) != eligible:
             raise ValueError('Attributsauswahl passt nicht zu dieser Stufe.')
         for ability in set(increases):
@@ -469,36 +602,22 @@ class Character:
         elif rep_old in none_vals or rep_new in none_vals:
             raise ValueError('Zauberwechsel benötigt alten und neuen Zauber.')
 
-        progression = class_data.get('progression', {})
-        old_prog = progression.get(self.level, {})
-        new_prog = progression.get(new_level, {})
+        learning = progression.spell_learning(self, cls)
         if new_cantrips or new_spells or rep_old:
-            if not new_prog:
+            if not learning['max_level'] and not learning['cantrips']:
                 raise ValueError('Diese Klasse lernt auf dieser Stufe keine Zauber.')
-            cantrip_limit = new_prog.get('cantrips_known', 0) - old_prog.get('cantrips_known', 0)
-            spell_limit = new_prog.get('spells_known', 0) - old_prog.get('spells_known', 0)
-            if self.char_class in ('Kleriker', 'Druide'):
-                spell_limit = 1
-            elif self.char_class == 'Paladin':
-                cha = (self.abilities['Charisma'] - 10) // 2
-                spell_limit = max(0, (cha + new_level // 2) - (cha + self.level // 2))
-                if new_level == 2:
-                    spell_limit = cha + 1
-            max_level = 0
-            for lvl, n in new_prog.get('spell_slots', {}).items():
-                if n > 0:
-                    max_level = max(max_level, int(lvl))
-            spell_list = class_data.get('spell_list', {})
+            max_level = learning['max_level']
+            spell_list = learning['list']
 
             def names_at(level):
-                return spell_list.get(level) or spell_list.get(str(level)) or []
+                return spell_list.get(level) or []
 
-            if len(new_cantrips) != len(set(new_cantrips)) or len(new_cantrips) > max(0, cantrip_limit):
+            if len(new_cantrips) != len(set(new_cantrips)) or len(new_cantrips) > learning['cantrips']:
                 raise ValueError('Zu viele Zaubertricks gewählt.')
             for c in new_cantrips:
                 if c not in names_at(0) or c in known_cantrips:
                     raise ValueError(f'Zaubertrick nicht erlaubt: {c}')
-            if len(new_spells) != len(set(new_spells)) or len(new_spells) > max(0, spell_limit):
+            if len(new_spells) != len(set(new_spells)) or len(new_spells) > learning['spells']:
                 raise ValueError('Zu viele Zauber gewählt.')
 
             def check_new(name):
@@ -511,7 +630,7 @@ class Character:
                 if s in known:
                     raise ValueError(f'Zauber bereits bekannt: {s}')
             if rep_old:
-                if self.char_class != 'Barde':
+                if not learning['replace']:
                     raise ValueError('Diese Klasse darf keine Zauber tauschen.')
                 if rep_old not in known:
                     raise ValueError(f'Zauber nicht bekannt: {rep_old}')
@@ -519,5 +638,5 @@ class Character:
                 if rep_new == rep_old or rep_new in known or rep_new in new_spells:
                     raise ValueError(f'Ungültiger Ersatzzauber: {rep_new}')
 
-        return {'increases': increases, 'hp_roll': roll, 'cantrips': new_cantrips,
-                'spells': new_spells, 'rep_old': rep_old, 'rep_new': rep_new, 'known': spells}
+        return {'increases': increases, 'hp_roll': roll, 'cantrips': new_cantrips, 'class': cls,
+                'picked': picked, 'spells': new_spells, 'rep_old': rep_old, 'rep_new': rep_new, 'known': spells}

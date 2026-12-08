@@ -218,7 +218,45 @@ def validate_character(data):
     if not isinstance(inspiration, bool):
         raise ValidationError('inspiration must be bool')
     out['inspiration'] = inspiration
+    out.update(_class_build(g, level))
+    shape = g('wild_shape', None)
+    out['wild_shape'] = None
+    if isinstance(shape, dict) and shape.get('beast'):
+        top = _int(shape.get('max_hp', 1), 1, 1000, 'wild_shape max_hp')
+        out['wild_shape'] = {'beast': _str(shape['beast'], 'wild_shape beast', 1, 60), 'max_hp': top,
+                             'hp': _int(shape.get('hp', top), 1, top, 'wild_shape hp')}
     return out
+
+
+CHOICE_LISTS = ('styles', 'expertise', 'lore_skills', 'metamagic', 'invocations', 'mc_skills', 'secrets',
+                'tome_cantrips', 'land_cantrip')
+CHOICE_TEXTS = ('dragon', 'land', 'pact', 'hunter_prey', 'hunter_defense', 'hunter_multi', 'hunter_superior',
+                'fiend_resist')
+
+
+def _class_build(g, level):
+    """Unterklassen, Wahlen beim Aufstieg, Talente und Mehrfachklassen (core/progression.py)."""
+    from core import subclasses
+    subs = {}
+    for cls, key in _dict(g('subclasses', {}), 'subclasses').items():
+        if isinstance(cls, str) and isinstance(key, str) and key in subclasses.SUBCLASSES.get(cls, {}):
+            subs[cls] = key
+    choices = {}
+    raw = _dict(g('class_choices', {}), 'class_choices')
+    for key in CHOICE_LISTS:
+        if key in raw:
+            choices[key] = list(dict.fromkeys(_slist(raw[key], 'class_choices.' + key, 40, 80)))
+    for key in CHOICE_TEXTS:
+        if key in raw and raw[key] not in (None, ''):
+            choices[key] = _str(raw[key], 'class_choices.' + key, 1, 40)
+    feats = [f for f in _slist(g('feats', []), 'feats', 20, 40) if f in subclasses.FEATS]
+    multi = {}
+    for cls, lvl in _dict(g('multiclass', {}), 'multiclass').items():
+        if isinstance(cls, str) and 0 < len(cls) <= 40:
+            multi[cls] = _int(lvl, 1, 19, 'multiclass.' + cls)
+    if sum(multi.values()) >= level:
+        raise ValidationError('multiclass levels exceed character level')
+    return {'subclasses': subs, 'class_choices': choices, 'feats': list(dict.fromkeys(feats)), 'multiclass': multi}
 
 
 def _active_effects(value):
@@ -234,12 +272,14 @@ def _active_effects(value):
         if 'set' in e:
             item['set'] = {a: _int(v, 1, 30, 'effect set') for a, v in _dict(e['set'], 'effect set').items()
                            if a in ABILITIES}
-        for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12)):
+        for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12), ('bonus', 1, 10)):
             if key in e:
                 item[key] = _int(e[key], lo, hi, 'effect ' + key)
         from core.class_features import MARKERS
         if e.get('feature') in MARKERS:
             item['feature'] = e['feature']
+            if e.get('frenzy') is True:
+                item['frenzy'] = True
         out.append(item)
     return out
 

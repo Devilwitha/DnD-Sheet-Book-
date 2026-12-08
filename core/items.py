@@ -257,17 +257,21 @@ def _race_key(character):
 
 
 def resistances(character):
+    from core import class_features
     found = set(RACE_RESIST.get(_race_key(character), ()))
     found.update(SUBRACE_RESIST.get(str(getattr(character, 'race', '') or ''), ()))
     for effects in active_effects(character):
         found.update(t for t in effects.get('resist', []) if t in DAMAGE_TYPES)
+    found.update(t for t in class_features.damage_resistances(character) if t in DAMAGE_TYPES)
     return found
 
 
 def immunities(character):
+    from core import class_features
     found = set()
     for effects in active_effects(character):
         found.update(t for t in effects.get('immune', []) if t in DAMAGE_TYPES)
+    found.update(t for t in class_features.damage_immunities(character) if t in DAMAGE_TYPES)
     return found
 
 
@@ -311,6 +315,10 @@ def weapon_proficient(character, info):
     weapon = info.get('weapon')
     if not weapon:
         return True
+    from core import class_features
+    if class_features.pact(character) == 'blade' and not weapon.get('ranged') and \
+            'Geschosse' not in (weapon.get('properties') or []):
+        return True  # Pakt der Klinge: geübt mit der Paktwaffe
     profs = _proficiency_entries(character)
     if weapon['category'] == 'einfach' and 'Einfache Waffen' in profs:
         return True
@@ -348,6 +356,11 @@ def _legacy_gear(character):
 
 def armor_class(character):
     """(RK, Aufschlüsselung) nach Rüstung, Schild, Gegenständen und Klassenmerkmalen."""
+    from core import class_features
+    beast = class_features.beast_data(character)
+    if beast is not None:  # Tiergestalt: RK des Tiers
+        ac = int(beast.get('ac', 10) or 10)
+        return ac, [f"Tiergestalt {class_features.wild_shape(character)['beast']} {ac}"]
     dex = _mod(character, 'Geschicklichkeit')
     parts = []
     _ai, armor_entry = equipped(character, 'ruestung')
@@ -365,24 +378,33 @@ def armor_class(character):
             ac += bonus
             parts.append(f'magisch +{bonus}')
     else:
+        from core import class_features
         base = 10
         robe = max((e.get('unarmored_base', 0) for e in active_effects(character)), default=0)
+        natural = class_features.natural_armor(character)  # Drachenblut, Rüstung der Schatten: 13 + GE
+        ability = class_features.unarmored_defense(character) or (
+            'Konstitution' if cls in ('Barbar', 'Barbarian') else 'Weisheit' if cls in ('Mönch', 'Monk') else None)
+        if ability == 'Konstitution' and legacy_armor:
+            ability = None
+        elif ability == 'Weisheit' and (shield_entry or legacy_armor or legacy_shield):
+            ability = None
+        defense = _mod(character, ability) if ability else 0
         if robe:
             base = robe
+        if natural and natural > base + defense:  # verschiedene RK-Berechnungen zählen nicht zusammen
+            base, ability = natural, None
         ac = base + dex
         parts.append(f'ohne Rüstung {base} + GE {dex}')
-        if cls in ('Barbar', 'Barbarian') and not legacy_armor:
-            ac += _mod(character, 'Konstitution')
-            parts.append(f"Ungerüstete Verteidigung + KO {_mod(character, 'Konstitution')}")
-        elif cls in ('Mönch', 'Monk') and not shield_entry and not legacy_armor and not legacy_shield:
-            ac += _mod(character, 'Weisheit')
-            parts.append(f"Ungerüstete Verteidigung + WE {_mod(character, 'Weisheit')}")
+        if ability:
+            ac += defense
+            parts.append(f"Ungerüstete Verteidigung + {'KO' if ability == 'Konstitution' else 'WE'} {defense}")
     if shield_entry:
         info = resolve(shield_entry)
         bonus = 2 + (info['effects'].get('bonus', 0) if (not info['attune'] or shield_entry.get('attuned')) else 0)
         ac += bonus
         parts.append(f'Schild +{bonus}')
-    if armor_entry and getattr(character, 'fighting_style', None) == 'Defense':
+    from core.class_features import styles as _styles
+    if armor_entry and 'Defense' in _styles(character):
         ac += 1
         parts.append('Kampfstil Verteidigung +1')
     extra = total(character, 'ac')
@@ -587,8 +609,12 @@ def attune_requirement(character, info):
     if not need:
         return None
     cls = getattr(character, 'char_class', '')
+    from core import class_features
+    owned = set(class_features.class_levels(character)) | {cls}
+    if class_features.has_sub(character, class_features.ROGUE, 'thief', 13):
+        return None  # Dieb 13: Magische Gegenstände nutzen
     if 'spellcaster' in need:
-        return None if cls in SPELLCASTERS else 'nur für Zauberwirkende'
+        return None if owned & set(SPELLCASTERS) else 'nur für Zauberwirkende'
     if 'dwarf' in need:
         return None if _race_key(character) == 'Zwerg' else 'nur für Zwerge'
     if 'good alignment' in need:
@@ -596,7 +622,7 @@ def attune_requirement(character, info):
     if 'evil alignment' in need:
         return None if 'böse' in str(getattr(character, 'alignment', '')).casefold() else 'nur für böse Gesinnung'
     allowed = [de for en, de in CLASS_KEYWORDS.items() if en in need]
-    if allowed and cls not in allowed:
+    if allowed and not owned & set(allowed):
         return 'nur für ' + ', '.join(allowed)
     return None
 
@@ -620,8 +646,10 @@ def attune(character, index):
 
 
 # -- Verbrauchen -----------------------------------------------------------------
-def roll(expression, rng=random, mod=0):
-    """Würfelausdruck wie „2d4+2“, „1d8+MOD“ oder „10“."""
+def roll(expression, rng=random, mod=0, reroll_low=0):
+    """Würfelausdruck wie „2d4+2“, „1d8+MOD“ oder „10“.
+
+    ``reroll_low``: so viele Würfel unter dem Durchschnitt werden einmal neu gewürfelt (Verstärkter Zauber)."""
     text = str(expression).replace(' ', '').replace('W', 'd').upper().replace('D', 'd')
     total_value = 0
     for sign, part in re.findall(r'([+-]?)([^+-]+)', text):
@@ -634,7 +662,12 @@ def roll(expression, rng=random, mod=0):
             count, sides = int(match.group(1)), int(match.group(2))
             if not (1 <= count <= 100 and 1 <= sides <= 100):
                 raise ValueError('Ungültiger Würfelausdruck.')
-            total_value += factor * sum(rng.randint(1, sides) for _ in range(count))
+            dice = [rng.randint(1, sides) for _ in range(count)]
+            for index in sorted(range(count), key=lambda i: dice[i])[:max(0, reroll_low)]:
+                if dice[index] < (sides + 1) / 2:
+                    dice[index] = rng.randint(1, sides)
+                    reroll_low -= 1
+            total_value += factor * sum(dice)
         elif part.isdigit() and len(part) <= 5:
             total_value += factor * int(part)
         else:

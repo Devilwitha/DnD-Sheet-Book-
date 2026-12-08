@@ -1,3 +1,29 @@
+0.23.0-local.1 (08.12.2026)
+- Unterklassen: Jede Klasse hat ihre Unterklasse aus den freien Grundregeln (SRD). Ihre Merkmale wirken im Spiel:
+  - Barbar, Pfad des Berserkers: Kampfrausch mit Raserei (jeden Zug ein Bonusangriff, danach eine Stufe Erschöpfung), Kopfloser Kampfrausch gegen Bezauberung und Furcht, Einschüchternde Präsenz.
+  - Barde, Kollegium des Wissens: drei zusätzliche Übungen, Schneidende Worte gegen gegnerische Angriffe, zusätzliche magische Geheimnisse.
+  - Kleriker, Domäne des Lebens: schwere Rüstung, Domänenzauber, mehr Heilung (Jünger des Lebens), Leben bewahren, Gesegneter Heiler und Göttlicher Treffer.
+  - Druide, Zirkel des Landes: Land mit Zirkelzaubern wählen, zusätzlicher Zaubertrick, Natürliche Erholung, später Giftimmunität.
+  - Kämpfer, Champion: kritische Treffer ab 19 (ab Stufe 15 ab 18), Bemerkenswerter Athlet, zweiter Kampfstil, Überlebender.
+  - Mönch, Weg der offenen Hand: Treffer des Schlaghagels werfen um, stoßen weg oder nehmen die Reaktion; Ganzheit des Körpers.
+  - Paladin, Eid der Hingabe: Heilige Waffe, Unheilige vertreiben, Aura der Hingabe gegen Bezauberung, Eid-Zauber.
+  - Waldläufer, Jäger: Beute (z. B. Kolossjäger, Hordenbrecher), Verteidigungstaktik, Wirbelangriff oder Salve, Überlegene Verteidigung.
+  - Schurke, Dieb: unter anderem magische Gegenstände ohne Einstimmungsvoraussetzung ab Stufe 13.
+  - Hexenmeister (Zauberer), Drachenblut: natürliche Rüstung 13 + GE, 1 TP mehr je Stufe, Drachenvorfahr mit Schadensart, Elementare Affinität.
+  - Paktmagier, Der Unhold: temporäre TP beim Besiegen eines Gegners, erweiterte Zauberliste, Glück des Dunklen, Teuflische Zähigkeit, Durch die Hölle schleudern.
+  - Magier, Hervorrufung: Zauber formen schont Verbündete, Mächtiger Zaubertrick, Verstärkte Hervorrufung.
+- Neuer Stufenaufstieg: Oben wählt man die Klasse, auch eine neue (Mehrfachklassen). Darunter stehen alle Wahlen der Stufe zum Antippen, z. B. Unterklasse, Kampfstil, Expertise, Land, Drachenvorfahr, Metamagie, Paktgeschenk, Schreckensinvokationen. Fehlt eine Wahl, sagt die App welche. Statt der Attributserhöhung kann man das Talent Ringer nehmen.
+- Mehrfachklassen nach den Regeln: Beide Klassen brauchen 13 in ihren Hauptattributen. Die neue Klasse bringt ihre Übungen und Trefferwürfel mit. Zauberplätze kommen aus der Tabelle für Mehrfachklassen, Paktmagie zählt extra. Zusätzlicher Angriff zählt nicht doppelt.
+- Klassenwahlen im Charakterbogen: Oben bei den Fähigkeiten zeigt der Knopf "Klassenwahlen" alle bisherigen Wahlen. Fehlt etwas, z. B. bei älteren Spielständen oder der Expertise des Schurken auf Stufe 1, steht dort "offen – jetzt wählen". Im Netzwerkspiel prüft die Spielleitung die Wahl und überträgt den neuen Stand. Gibt es nur eine Unterklasse, trägt die App sie selbst ein.
+- Metamagie beim Zaubern: Im Zauberfenster stehen die bekannten Metamagie-Optionen mit ihren Kosten in Zauberpunkten:
+  - Beschleunigt: als Bonusaktion. Doppelt: nach dem ersten ein zweites Ziel antippen.
+  - Vorsichtig: Verbündete in der Fläche schaffen den Rettungswurf. Erhöht: das Ziel hat Nachteil auf den Rettungswurf.
+  - Verstärkt: niedrige Schadenswürfel werden neu gewürfelt. Entfernt: doppelte Reichweite. Verlängert: doppelte Dauer. Subtil: ohne Gesten und Worte.
+- Tiergestalt des Druiden ab Stufe 2: Unter "Fähigkeit" wählt man ein Tier mit seinen Werten. Bis Stufe 3 gehen Tiere bis HG 1/4 ohne Flug und Schwimmen, ab Stufe 4 bis HG 1/2 ohne Flug, ab Stufe 8 bis HG 1. Die Figur nutzt TP, RK, Bewegung und Angriffe des Tiers. Schaden trifft zuerst die TP des Tiers, der Rest geht auf die eigene Gestalt. In Tiergestalt kann man nicht zaubern. Zurück geht es per Bonusaktion, bei 0 TP des Tiers oder mit einer langen Rast.
+- Packen und Stoßen: Jeder Held kann statt eines Angriffs packen (Athletik gegen Athletik oder Akrobatik, das Ziel kann sich nicht mehr bewegen) oder stoßen (umwerfen oder 1,5 m wegstoßen). Mit dem Talent Ringer hat man Vorteil gegen das gepackte Ziel.
+- Schreckensinvokationen wirken: Quälende Explosion, Schaurige Lanze, Abstoßende Explosion, Rüstung der Schatten, Betörender Einfluss, Durstige Klinge und Lebenstrinker. Mit dem Pakt der Klinge ist die Waffe magisch, mit dem Pakt des Buchs gibt es drei Zaubertricks.
+- Unermüdlicher Kampfrausch: Ein Barbar ab Stufe 11 bleibt im Kampfrausch mit einem Rettungswurf bei 1 TP stehen.
+
 0.22.0-local.1 (08.12.2026)
 - Klassenmerkmale im Kampf: Auf der Karte gibt es neben "Zauber" den Knopf "Fähigkeit", für Spieler in ihrer App und für die Spielleitung bei ihren eigenen Helden. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie viele Einsätze übrig sind und warum ein Eintrag gerade gesperrt ist.
   - Kämpfer: Zusätzlicher Angriff (ab Stufe 5 zwei, ab 11 drei, ab 20 vier Angriffe je Aktion), Zweite Luft, Aktionsschub und Unbeugsam (ein misslungener Rettungswurf wird wiederholt).

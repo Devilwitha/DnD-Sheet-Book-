@@ -164,7 +164,7 @@ def test_healing_word_is_a_bonus_action_and_heals_an_ally_at_range():
     friend.hit_points = 1
     gm = session((cleric, (0, 0)), (friend, (5, 5)), (goblin(), (7, 11)))
     result = gm.cast_spell_action(cleric.name, 'Heilendes Wort', 1, (5, 5), rng=FixedRng(4))
-    assert result['success'] and friend.hit_points == 1 + 4 + 3
+    assert result['success'] and friend.hit_points == 1 + 4 + 3 + 3  # Jünger des Lebens (Lebensdomäne): 2 + Grad
     assert gm.turn_action_state['attacks_left'] == 1 and gm.turn_action_state['bonus_used'] is True
     cleric.current_spell_slots['1'] = 1
     assert 'Bonusaktion' in gm.cast_spell_action(cleric.name, 'Heilendes Wort', 1, (5, 5))['reason']

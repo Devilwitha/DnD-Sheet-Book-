@@ -13,6 +13,16 @@ from utils.visibility import line_of_sight
 MAX_FIGURES = 400
 
 
+
+def spell_payload(choice, pos):
+    """CAST_SPELL-Nachricht: Zauber, Grad, Ziel; Metamagie und beim Doppelten Zauber das zweite Ziel."""
+    payload = {'spell': choice['name'], 'level': choice['level'], 'pos': list(choice.get('first') or pos)}
+    if choice.get('metamagic'):
+        payload['metamagic'] = choice['metamagic']
+    if choice.get('first'):
+        payload['twin'] = list(pos)
+    return payload
+
 class PlayerMapScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -379,7 +389,12 @@ class PlayerMapScreen(Screen):
             self.action_mode = 'inspect'
         elif self.action_mode == 'spell' and getattr(self, '_spell_choice', None):
             choice = self._spell_choice
-            self._send('CAST_SPELL', {'spell': choice['name'], 'level': choice['level'], 'pos': [row, col]})
+            if choice.get('metamagic') == 'twinned' and 'first' not in choice:
+                choice['first'] = [row, col]
+                self._feedback = 'Doppelter Zauber: jetzt das zweite Ziel antippen.'
+                self.update_ui()
+                return
+            self._send('CAST_SPELL', spell_payload(choice, [row, col]))
             self.action_mode = 'inspect'
         elif self.action_mode == 'feature' and getattr(self, '_feature_choice', None):
             choice = self._feature_choice
@@ -474,7 +489,19 @@ class PlayerMapScreen(Screen):
                 row.add_widget(button)
                 widgets.setdefault('smite', []).append(button)
             content.add_widget(row)
+        state = self.turn_action_state or {}
+        if offered.get('open_hand') and state.get('attacks_left', 0) <= 0 and state.get('flurry_left', 0) > 0:
+            from core.subclasses import OPEN_HAND
+            row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
+            row.add_widget(Label(text='Offene Hand', size_hint_x=0.3))
+            for kind, label in OPEN_HAND.items():
+                button = ToggleButton(text=label, group=f'hand-{id(content)}')
+                button.hand = kind
+                row.add_widget(button)
+                widgets.setdefault('open_hand', []).append(button)
+            content.add_widget(row)
         for key, text in (('stun', 'Lähmschlag (1 Ki)'), ('reckless', 'Rücksichtsloser Angriff'),
+                          ('hurl', 'Durch die Hölle schleudern (10W10)'),
                           ('inspiration', 'Inspiration einsetzen (Vorteil)')):
             if offered.get(key):
                 button = ToggleButton(text=text, size_hint_y=None, height=dp(48))
@@ -491,7 +518,10 @@ class PlayerMapScreen(Screen):
             for button in widgets.get('smite', []):
                 if button.state == 'down':
                     out['smite'] = button.smite
-            for key in ('stun', 'reckless', 'inspiration'):
+            for button in widgets.get('open_hand', []):
+                if button.state == 'down':
+                    out['open_hand'] = button.hand
+            for key in ('stun', 'reckless', 'hurl', 'inspiration'):
                 if key in widgets and widgets[key].state == 'down':
                     out[key] = True
             return out
@@ -562,7 +592,7 @@ class PlayerMapScreen(Screen):
                 self.select_action('spell')
             else:
                 pos = self.my_position()
-                self._send('CAST_SPELL', {'spell': choice['name'], 'level': choice['level'], 'pos': list(pos)})
+                self._send('CAST_SPELL', spell_payload(choice, list(pos)))
         return open_spell_picker(self.app.character, picked)
 
     def _update_spell_button(self, active, down):

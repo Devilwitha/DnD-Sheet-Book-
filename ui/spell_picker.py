@@ -5,6 +5,7 @@ from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.togglebutton import ToggleButton
 
 from core import spells
 from utils.helpers import create_styled_popup
@@ -23,8 +24,43 @@ def _wrap(label):
     return label
 
 
+def metamagic_options(character):
+    """[(Schlüssel, Beschriftung)] der bekannten Metamagie, wenn noch Zauberpunkte da sind."""
+    from core import class_features as cf
+    from core.subclasses import METAMAGIC
+    known = [k for k in (cf.choice(character, 'metamagic', []) or []) if k in METAMAGIC]
+    if not known or cf.resource_left(character, 'sorcery') <= 0:
+        return []
+    return [(k, f"{METAMAGIC[k][0]} ({METAMAGIC[k][1] or 'Grad'})") for k in known]
+
+
+def _metamagic_row(character, popup):
+    """Knöpfe „Keine“ und je eine Metamagie; die Wahl steht in ``popup.metamagic``."""
+    from core import class_features as cf
+    options = metamagic_options(character)
+    popup.metamagic = None
+    popup.metamagic_buttons = []
+    if not options:
+        return None
+    box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(4))
+    box.bind(minimum_height=box.setter('height'))
+    box.add_widget(_wrap(Label(text=f"[b]Metamagie[/b] · {cf.resource_left(character, 'sorcery')} Zauberpunkte",
+                               markup=True, size_hint_y=None, halign='left')))
+    grid = GridLayout(cols=2, spacing=dp(4), size_hint_y=None, row_default_height=dp(44), row_force_default=True)
+    grid.bind(minimum_height=grid.setter('height'))
+    for key, text in [(None, 'Keine')] + options:
+        button = ToggleButton(text=text, group='metamagic', state='down' if key is None else 'normal',
+                              allow_no_selection=False)
+        button.metamagic = key
+        button.bind(on_release=lambda b: setattr(popup, 'metamagic', b.metamagic if b.state == 'down' else None))
+        popup.metamagic_buttons.append(button)
+        grid.add_widget(button)
+    box.add_widget(grid)
+    return box
+
+
 def open_spell_picker(character, on_pick, title='Zauber wirken'):
-    """on_pick({'name': Zauber, 'level': Zauberplatz-Grad (0 bei Zaubertricks)})."""
+    """on_pick({'name': Zauber, 'level': Zauberplatz-Grad (0 bei Zaubertricks), 'metamagic': Schlüssel oder None})."""
     entries = spells.castable(character)
     box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(4))
     grid = GridLayout(cols=1, spacing=dp(10), size_hint_y=None)
@@ -40,7 +76,11 @@ def open_spell_picker(character, on_pick, title='Zauber wirken'):
 
     def choose(name, level, *_):
         popup.dismiss()
-        on_pick({'name': name, 'level': level})
+        on_pick({'name': name, 'level': level, 'metamagic': getattr(popup, 'metamagic', None)})
+
+    meta = _metamagic_row(character, popup) if entries else None
+    if meta is not None:
+        grid.add_widget(meta)
 
     if not entries:
         grid.add_widget(_wrap(Label(text='Keine Kampfzauber bekannt.\n' + HINT, size_hint_y=None, halign='center')))

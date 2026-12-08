@@ -35,8 +35,8 @@ def plan_rest(heroes, kind, dice=None):
     import random
     from core import class_features
     changes, notes = [], []
-    singer = max((class_features.song_die(class_features.level_of(h)) for h in heroes
-                  if class_features.class_of(h) == class_features.BARD and h.hit_points > 0), default=0)
+    singer = max((class_features.song_die(class_features.level_in(h, class_features.BARD)) for h in heroes
+                  if class_features.level_in(h, class_features.BARD) and h.hit_points > 0), default=0)
     for hero in heroes:
         if kind == 'long':
             changed, message = apply_character_action(hero, 'long_rest', {})
