@@ -695,6 +695,179 @@ def render(look, race=''):
     return _CACHE[key]
 
 
+# --------------------------------------------------------------------------
+# Lebendiges Gesicht: Mimik und Verletzungen je nach Lebenspunkten
+
+MOODS = ('idle', 'blink', 'pain', 'heal', 'attack')
+BLOOD = _c('b3121c')
+BLOOD_DARK = _c('6e0a10')
+BRUISE = _c('6a3a7a')
+HEAL_GLOW = _c('6fe08c')
+HEAL_CORE = _c('eaffea')
+_PALE = (172, 176, 166)
+_GREY = (150, 158, 170)
+_SKIN_TONES = (1.0, 0.84, 0.88, 0.82, 0.78, 0.72, 0.7, 0.6, 0.55, 0.5)
+# Wunden je Stufe (kommen zu denen der leichteren Stufen dazu); nur auf Haut gemalt.
+_WOUNDS = (
+    (),
+    (('blood', 20, 15), ('blood', 21, 16)),
+    (('blood', 11, 11), ('blood', 11, 12), ('blood', 11, 13), ('drip', 11, 14), ('bruise', 18, 15),
+     ('bruise', 19, 15)),
+    (('blood', 15, 17), ('drip', 16, 19), ('blood', 20, 17), ('blood', 21, 17), ('drip', 11, 15)),
+    (('blood', 14, 10), ('blood', 15, 10), ('blood', 16, 11), ('drip', 17, 12), ('drip', 14, 19), ('drip', 14, 20),
+     ('blood', 10, 16), ('blood', 22, 14)),
+)
+_SPARKLES = (((5, 9), (26, 15)), ((7, 18), (25, 7)))
+_FACE_CACHE = {}
+
+
+def health_stage(ratio):
+    """Verletzungsstufe aus dem Anteil der Lebenspunkte: 0 (unverletzt) bis 4; 5 bei 0 Lebenspunkten."""
+    try:
+        ratio = float(ratio)
+    except (TypeError, ValueError):
+        return 0
+    if ratio <= 0:
+        return 5
+    for stage, limit in enumerate((0.8, 0.6, 0.4, 0.2)):
+        if ratio >= limit:
+            return stage
+    return 4
+
+
+def render_face(look, race='', mood='idle', stage=0, glance=0, frame=0):
+    """Wie render(), aber mit Mimik (MOODS), Verletzungsstufe (health_stage), Blickrichtung (-1, 0, 1)
+    und Bildnummer (0/1) für kleine Bewegungen. Ohne Mimik und Verletzung gleich render()."""
+    profile = race_profile(race)
+    look = normalize(look, race)
+    mood = mood if mood in MOODS else 'idle'
+    try:
+        stage, glance, frame = max(0, min(5, int(stage))), max(-1, min(1, int(glance))), int(frame) % 2
+    except (TypeError, ValueError):
+        stage, glance, frame = 0, 0, 0
+    base = ('char', race_key(race), tuple(sorted(look.items())))
+    key = base + (mood, stage, glance, frame)
+    if key not in _FACE_CACHE:
+        if len(_FACE_CACHE) > 512:
+            _FACE_CACHE.clear()
+        cv = _humanoid(look, profile, _seed_random(base), outline=False)
+        _animate_face(cv, look, profile, mood, stage, glance, frame)
+        cv.outline()
+        _FACE_CACHE[key] = cv.rows()
+    return _FACE_CACHE[key]
+
+
+def _animate_face(cv, look, profile, mood, stage, glance, frame):
+    palette = profile['skins']
+    skin = _c(palette[look.get('skin', 0) % len(palette)])
+    cx, cy, rx, ry = _HEADS[profile.get('head', 'normal')]
+    snout = bool(profile.get('snout'))
+    eye_y = 13 if snout else 14
+    eye = _c(look['eyes'])
+    brow = _shade(_c(look['hair_color']), 0.8) if not profile.get('no_hair') else _shade(skin, 0.55)
+    tones = {_shade(skin, f) for f in _SKIN_TONES}
+    skin_px = {(x, y) for y in range(SIZE) for x in range(SIZE) if cv.get(x, y) in tones}
+    pale_to = _GREY if stage == 5 else _PALE
+    pale = (0.0, 0.0, 0.0, 0.14, 0.28, 0.5)[stage]
+
+    def pallid(color):
+        return _mix(color, pale_to, pale) if pale else color
+
+    def bare(x, y):
+        """Haut an dieser Stelle im unveränderten Bild (nicht Haar, Bart, Augenklappe …)."""
+        return (x, y) in skin_px
+
+    def skin_at(x, y):
+        return pallid(_shade(skin, 0.84) if (x + 0.5 - cx) / rx > 0.5 else skin)
+
+    # Wunden und Blässe
+    wounded = set()
+    for level in range(1, min(stage, 4) + 1):
+        for kind, x, y in _WOUNDS[level]:
+            if bare(x, y):
+                color = BLOOD if kind == 'blood' else BLOOD_DARK if kind == 'drip' else _mix(cv.get(x, y), BRUISE, 0.55)
+                cv.put(x, y, color)
+                wounded.add((x, y))
+    if pale:
+        for x, y in skin_px - wounded:
+            cv.put(x, y, pallid(cv.get(x, y)))
+
+    # Augen
+    eyes = [pair for pair in (((12, eye_y), (13, eye_y)), ((18, eye_y), (19, eye_y)))
+            if all(cv.get(x, y) in (WHITE, eye) for x, y in pair)]
+    lid = _shade(pallid(skin), 0.45)
+    white = _mix(WHITE, (226, 120, 120), 0.45) if stage == 4 else WHITE
+    if mood in ('blink', 'pain') or stage == 5:
+        for pair in eyes:
+            for x, y in pair:
+                cv.put(x, y, lid)
+        if mood == 'pain':
+            for x, y in ((11, eye_y - 1), (20, eye_y - 1)):
+                if bare(x, y):
+                    cv.put(x, y, _shade(pallid(skin), 0.7))
+    elif not profile.get('glow'):
+        for (lx, ly), (rx_, _ry) in eyes:
+            pupil_right = glance > 0 or (glance == 0 and lx == 12)
+            cv.put(lx, ly, white if pupil_right else eye)
+            cv.put(rx_, ly, eye if pupil_right else white)
+
+    # Augenbrauen: besorgt (Schmerz) oder zornig (Angriff)
+    moved = {'pain': (12, 19), 'attack': (13, 18)}.get(mood, ()) if stage < 5 else ()
+    for x in moved:
+        if cv.get(x, eye_y - 2) == brow and bare(x, eye_y - 1):
+            cv.put(x, eye_y - 2, skin_at(x, eye_y - 2))
+            cv.put(x, eye_y - 1, brow)
+
+    # Mund
+    dark = BLOOD_DARK if stage >= 3 else DARK
+    if snout:
+        line = pallid(_shade(skin, 0.5))
+        if mood == 'pain':
+            for x in range(14, 18):
+                if bare(x, 20):
+                    cv.put(x, 20, dark)
+        elif mood == 'attack':
+            for x in range(14, 18):
+                if bare(x, 20):
+                    cv.put(x, 20, WHITE)
+        elif mood == 'heal':
+            for x in (12, 19):
+                if bare(x, 18):
+                    cv.put(x, 18, line)
+    else:
+        lip = _mix(_shade(skin, 0.72), (150, 40, 50), 0.45)
+        mouth = [(x, 18) for x in range(14, 18)]
+        if all(cv.get(x, y) == lip for x, y in mouth):
+            if mood == 'pain':
+                for x, y in mouth:
+                    cv.put(x, y, dark)
+                for x in (15, 16):
+                    if bare(x, 19):
+                        cv.put(x, 19, dark)
+            elif mood == 'attack':
+                for x, y in mouth:
+                    cv.put(x, y, WHITE)
+                for x in (13, 18):
+                    if bare(x, 18):
+                        cv.put(x, 18, dark)
+            elif mood == 'heal':
+                for x in (13, 18):
+                    if bare(x, 17):
+                        cv.put(x, 17, lip)
+            elif stage >= 3:
+                for x in (13, 18):
+                    if bare(x, 19):
+                        cv.put(x, 19, lip)
+
+    # Heilung: grüne Funken um den Kopf
+    if mood == 'heal':
+        for sx, sy in _SPARKLES[frame]:
+            for x, y, color in ((sx, sy, HEAL_CORE), (sx - 1, sy, HEAL_GLOW), (sx + 1, sy, HEAL_GLOW),
+                                (sx, sy - 1, HEAL_GLOW), (sx, sy + 1, HEAL_GLOW)):
+                if cv.get(x, y) is None:
+                    cv.put(x, y, color)
+
+
 def enemy_profile_key(name):
     base = str(name or '').split('#')[0].strip().casefold()
     base = _ENEMY_ALIASES.get(base, base)

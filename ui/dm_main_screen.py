@@ -622,6 +622,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                     t += widget.animate_move(event['name'], event['path'])
                 self.feed(f"{event['name']} bewegt sich {steps} Feld{'er' if steps != 1 else ''}.")
             elif kind == 'attack':
+                self._face_react(event['attacker'], 'attack')
                 self._attack_effect(event['pos'], event['result'], delay=t)
                 self.feed(self._attack_line(event['attacker'], event['target'], event['result']))
                 t += 0.5
@@ -633,6 +634,13 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             else:
                 self.feed(event.get('reason', ''))
         return t
+
+    def _face_react(self, name, kind):
+        """Mimik im Bild der Figurenkarte, wenn sie gerade diese Figur zeigt."""
+        ids = getattr(self, 'ids', None)
+        card = ids.get('figure_card') if hasattr(ids, 'get') else None
+        if card is not None and hasattr(card, 'react'):
+            card.react(name, kind)
 
     @staticmethod
     def _attack_line(attacker, target, result):
@@ -1496,6 +1504,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return result
         self._spell_choice = None
         self.action_mode = 'inspect'
+        self._face_react(name, 'attack')
         self._ability_effect(result)
         self.feed(result.get('text', ''))
         self.map_feedback(result.get('text', ''))
@@ -1635,6 +1644,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.log_message(f"{'Angriff' if rules else 'DM-Angriff'}: {attacker.name} greift {target_name} an.")
         self.map_feedback(attack_result_text(attacker.name, target_name, result))
         if result.get('success'):
+            self._face_react(attacker.name, 'attack')
             self._attack_effect(target_pos, result)
             if hasattr(self, '_feed_lines'):
                 self.feed(self._attack_line(attacker.name, target_name, result))
@@ -2282,6 +2292,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             twin = self._parse_pos(payload.get('twin')) if payload.get('twin') is not None else None
             result = self.game_manager.cast_spell_action(actor, spell, level, pos, metamagic=meta, twin_pos=twin)
             if result.get('success'):
+                self._face_react(actor, 'attack')
                 self._ability_effect(result)
                 self.feed(result.get('text', ''))
                 self.update_ui()

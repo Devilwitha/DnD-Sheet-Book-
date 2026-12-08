@@ -318,8 +318,10 @@
             rounded_rectangle: theme.edge(self.x, self.y, self.width, self.height, theme.card_radius(theme.palette.revision))
             width: 1
     AvatarView:
+        id: avatar
         size_hint_x: None
         width: self.height
+        live: True
         look: root.look
         race: root.race
         ring_color: theme.accent(1, theme.palette.revision)

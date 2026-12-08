@@ -1,3 +1,13 @@
+0.24.0-local.1 (08.12.2026)
+- Lebendiges Charakterbild: Das Bild auf dem Abenteurerausweis und auf der Figurenkarte der Karte bewegt sich. Die Figur schaut sich um, blinzelt und atmet. Es ist das eigene Pixelbild aus dem Aussehen des Charakters.
+  - Je weniger Lebenspunkte, desto mitgenommener das Gesicht: erst ein Kratzer, dann Platzwunde und Veilchen, später mehr Blut, blasse Haut und gerötete Augen. Schwer verletzt atmet die Figur schneller und blickt sich nervös um.
+  - Bei 0 TP sind die Augen geschlossen und die Haut ist grau; die Figur liegt still.
+  - Schaden: Das Gesicht verzieht sich vor Schmerz, das Bild wackelt und blitzt rot auf.
+  - Heilung: Die Figur lächelt, grüne Funken leuchten um den Kopf.
+  - Angriff und Zauber: zornige Augenbrauen, gefletschte Zähne, das Bild rückt kurz nach vorn.
+  - Das gilt für Spieler (eigene Figurenkarte und Ausweis) und für die Spielleitung (Figurenkarte der gewählten Figur). Gegner wackeln bei Treffern und rücken beim Angriff vor.
+- Der Android-Build versucht es bei Netzwerkaussetzern (z. B. "429 Too Many Requests" von Maven Central) jetzt dreimal mit wachsender Wartezeit.
+
 0.23.0-local.1 (08.12.2026)
 - Unterklassen: Jede Klasse hat ihre Unterklasse aus den freien Grundregeln (SRD). Ihre Merkmale wirken im Spiel:
   - Barbar, Pfad des Berserkers: Kampfrausch mit Raserei (jeden Zug ein Bonusangriff, danach eine Stufe Erschöpfung), Kopfloser Kampfrausch gegen Bezauberung und Furcht, Einschüchternde Präsenz.

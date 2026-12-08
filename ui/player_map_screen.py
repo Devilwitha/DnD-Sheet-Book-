@@ -412,12 +412,21 @@ class PlayerMapScreen(Screen):
             self.show_action_result('Nicht verbunden. Bitte erneut der Sitzung beitreten.')
             return
         self._pending = request_id
+        if kind in ('PLAYER_ATTACK', 'CAST_SPELL'):
+            self._face_react('attack')
         def expire(_):
             if self._pending == request_id:
                 self.show_action_result('Keine Bestätigung vom DM. Bitte den aktuellen Spielstand prüfen, bevor du die Aktion erneut ausführst.', request_id)
         Clock.schedule_once(expire, 15)
         self._feedback = 'Warte auf die Spielleitung …'
         self.update_ui()
+
+    def _face_react(self, kind):
+        """Mimik im eigenen Bild der Figurenkarte (z. B. 'attack' beim Angreifen und Zaubern)."""
+        ids = getattr(self, 'ids', None)
+        card = ids.get('my_figure_card') if hasattr(ids, 'get') else None
+        if card is not None and hasattr(card, 'react'):
+            card.react(getattr(getattr(self.app, 'character', None), 'name', None), kind)
 
     def show_action_result(self, message, request_id=None):
         if request_id and self._pending and request_id != self._pending:

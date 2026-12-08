@@ -2,7 +2,12 @@
 
 Die Pixel kommen aus core/appearance.py. Texturen werden mit ``nearest``-Filter
 vergrößert, damit die Sprites in jeder Größe scharf bleiben.
+
+Mit ``live=True`` bewegt sich das Bild (ui/face_motion.py): Blick, Blinzeln,
+Atmen, Verletzungen je nach Lebenspunkten und Mimik bei Schmerz, Heilung und
+Angriff.
 """
+from kivy.clock import Clock
 from kivy.graphics import Color, Ellipse, Line, Rectangle, RoundedRectangle
 from kivy.graphics.texture import Texture
 from kivy.metrics import dp
@@ -12,6 +17,7 @@ from kivy.uix.widget import Widget
 
 from core import appearance
 from ui import theme
+from ui.face_motion import FaceMotion
 
 _TEXTURES = {}
 
@@ -19,7 +25,7 @@ _TEXTURES = {}
 def _texture(key, rows_factory):
     texture = _TEXTURES.get(key)
     if texture is None:
-        if len(_TEXTURES) > 256:
+        if len(_TEXTURES) > 512:
             _TEXTURES.clear()
         rows = rows_factory()
         texture = Texture.create(size=(appearance.SIZE, appearance.SIZE), colorfmt='rgba')
@@ -40,6 +46,13 @@ def character_texture(look, race):
     look = appearance.normalize(look, race)
     key = ('char', appearance.race_key(race), tuple(sorted(look.items())))
     return _texture(key, lambda: appearance.render(look, race))
+
+
+def face_texture(look, race, mood='idle', stage=0, glance=0, frame=0):
+    """Lebendiges Gesicht: Mimik, Verletzungsstufe, Blickrichtung, Bildnummer (siehe appearance.render_face)."""
+    look = appearance.normalize(look, race)
+    key = ('face', appearance.race_key(race), tuple(sorted(look.items())), mood, stage, glance, frame)
+    return _texture(key, lambda: appearance.render_face(look, race, mood, stage, glance, frame))
 
 
 def enemy_texture(name):
@@ -65,13 +78,56 @@ class AvatarView(Widget):
     ring_color = ColorProperty([0, 0, 0, 0])
     backdrop = BooleanProperty(True)
     revision = NumericProperty(0)
+    live = BooleanProperty(False)
+    TICK = 0.1
 
     def __init__(self, **kwargs):
+        self.motion = FaceMotion()
+        self._state = self.motion.frame()
+        self._clock = None
         super().__init__(**kwargs)
         self.bind(pos=self._redraw, size=self._redraw, look=self._redraw, race=self._redraw, enemy=self._redraw,
-                  shape=self._redraw, ring_color=self._redraw, backdrop=self._redraw)
+                  shape=self._redraw, ring_color=self._redraw, backdrop=self._redraw, live=self._live_changed)
         theme.palette.bind(revision=self._redraw)
+        self._live_changed()
+
+    def _live_changed(self, *_):
+        if self.live and self._clock is None:
+            self._clock = Clock.schedule_interval(self._tick, self.TICK)
+        elif not self.live and self._clock is not None:
+            self._clock.cancel()
+            self._clock = None
         self._redraw()
+
+    def _tick(self, dt):
+        state = self.motion.step(min(dt, 0.5))
+        if self.get_root_window() is None:
+            return  # nicht sichtbar (anderer Bildschirm): weiterzählen, aber nicht zeichnen
+        if state != self._state:
+            self._state = state
+            self._redraw()
+
+    def show_health(self, ratio, identity='', hits=None):
+        """Lebenspunkte (Anteil 0–1, None = unbekannt) zeigen; bei derselben Figur mit Schmerz oder Heilung."""
+        self.motion.health(ratio, identity, hits)
+        self._state = self.motion.frame()
+        self._redraw()
+
+    def react(self, kind):
+        """Kurze Mimik: 'pain', 'heal' oder 'attack'."""
+        if not self.live:
+            return
+        self.motion.react(kind)
+        self._state = self.motion.frame()
+        self._redraw()
+
+    def _sprite(self):
+        if self.enemy:
+            return enemy_texture(self.enemy)
+        if self.live:
+            st = self._state
+            return face_texture(self.look or {}, self.race, st['mood'], st['stage'], st['glance'], st['frame'])
+        return character_texture(self.look or {}, self.race)
 
     def _redraw(self, *_):
         self.canvas.clear()
@@ -81,7 +137,7 @@ class AvatarView(Widget):
         # Mitte aus x/y/Größe rechnen: center_x/center_y sind gecacht und hinken bei Größenänderungen nach.
         cx, cy = self.x + self.width / 2.0, self.y + self.height / 2.0
         x, y = cx - side / 2.0, cy - side / 2.0
-        texture = enemy_texture(self.enemy) if self.enemy else character_texture(self.look or {}, self.race)
+        texture = self._sprite()
         radius = side / 2.0 if self.shape == 'circle' else min(side * 0.18, dp(18))
         with self.canvas:
             if self.backdrop:
@@ -96,9 +152,14 @@ class AvatarView(Widget):
                 else:
                     RoundedRectangle(pos=(x + side * 0.06, y + side * 0.06), size=(side * 0.88, side * 0.88),
                                      radius=[radius * 0.8])
-            Color(1, 1, 1, 1)
             pad = side * 0.06
-            Rectangle(texture=texture, pos=(x + pad, y + pad), size=(side - 2 * pad, side - 2 * pad))
+            inner = side - 2 * pad
+            st = self._state if self.live else {}
+            unit = inner / float(appearance.SIZE)
+            grown = inner * st.get('zoom', 1.0)
+            Color(*(st.get('tint') or (1, 1, 1)), 1)
+            Rectangle(texture=texture, size=(grown, grown),
+                      pos=(cx - grown / 2.0 + st.get('shake', 0) * unit, cy - grown / 2.0 + st.get('bob', 0) * unit))
             if self.ring_color[3] > 0:
                 Color(*self.ring_color)
                 if self.shape == 'circle':
@@ -135,4 +196,7 @@ class CharacterIdCard(BoxLayout):
         self.subtitle = ' · '.join(part for part in (race or c.race, c.char_class, f'Stufe {c.level}') if part)
         hp, max_hp = getattr(c, 'hit_points', 0), max(1, getattr(c, 'max_hit_points', 0) or 1)
         self.hp_ratio = max(0.0, min(1.0, hp / float(max_hp)))
+        avatar = self.ids.get('avatar') if hasattr(self.ids, 'get') else None
+        if avatar is not None:
+            avatar.show_health(self.hp_ratio, getattr(c, 'character_id', '') or c.name)
         self.detail = f'TP {hp}/{getattr(c, "max_hit_points", 0)}   ·   RK {getattr(c, "armor_class", 10)}'

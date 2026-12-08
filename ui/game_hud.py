@@ -113,7 +113,8 @@ class FigureCard(_Card):
         kwargs.setdefault('padding', (dp(8), dp(6)))
         kwargs.setdefault('spacing', dp(10))
         super().__init__(**kwargs)
-        self.avatar = AvatarView(size_hint=(None, 1), width=dp(76))
+        self.avatar = AvatarView(size_hint=(None, 1), width=dp(76), live=True)
+        self.shown_name = None
         self.add_widget(self.avatar)
         column = BoxLayout(orientation='vertical', spacing=dp(3))
         self.title = Label(font_size='17sp', bold=True, halign='left', valign='middle', shorten=True,
@@ -133,6 +134,7 @@ class FigureCard(_Card):
     def show(self, name, info, turn_state=None, active=False):
         info = info or {}
         self.set_colors(edge=theme.GOLD if active else None)
+        self.shown_name = str(name) if name else None
         if not name:
             self.avatar.opacity = 0
             self.title.text = 'Keine Figur gewählt'
@@ -147,6 +149,7 @@ class FigureCard(_Card):
         self.title.text = str(name)
         self.subtitle.text = info.get('kind') or ('Spielfigur' if info.get('side') == 'player' else 'Kartenfigur')
         ratio = hp_ratio(info)
+        self.avatar.show_health(ratio, str(name), info.get('hits'))
         self.hp.opacity = 0 if ratio is None else 1
         self.hp.ratio = ratio or 0
         if info.get('max_hp'):
@@ -166,6 +169,11 @@ class FigureCard(_Card):
         if states:
             parts.append('[color=f5b942][b]' + ', '.join(states).replace('[', '(').replace(']', ')') + '[/b][/color]')
         self.stats.text = '   '.join(parts)
+
+    def react(self, name, kind):
+        """Mimik im Bild ('attack', 'pain', 'heal'), wenn die Karte gerade diese Figur zeigt."""
+        if name and name == self.shown_name:
+            self.avatar.react(kind)
 
 
 def race_label(race):

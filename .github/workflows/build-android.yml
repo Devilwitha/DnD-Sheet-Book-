@@ -136,14 +136,22 @@ jobs:
           buildozer -v android clean 2>&1 | tee -a buildozer.log
 
           # 3. Den eigentlichen Build-Prozess starten (debug oder signiertes release).
-          # Ein zweiter Versuch fängt kurze Aussetzer ab (Download "Network is unreachable", Gradle);
+          # Weitere Versuche fangen Aussetzer ab (Download "Network is unreachable", Gradle, Maven Central
+          # "429 Too Many Requests"); die Wartezeit wächst, damit eine Drosselung abklingen kann.
           # python-for-android setzt dabei auf dem bereits Gebauten auf.
-          if ! buildozer -v android ${{ steps.signing.outputs.mode }} 2>&1 | tee -a buildozer.log; then
-            echo "::warning title=Android-Build::Erster Versuch fehlgeschlagen, zweiter Versuch in 30 Sekunden."
-            echo "===== ZWEITER VERSUCH =====" >> buildozer.log
-            sleep 30
-            buildozer -v android ${{ steps.signing.outputs.mode }} 2>&1 | tee -a buildozer.log
-          fi
+          ok=0
+          for wait in 0 60 180; do
+            if [ "$wait" -gt 0 ]; then
+              echo "::warning title=Android-Build::Versuch fehlgeschlagen, neuer Versuch in $wait Sekunden."
+              echo "===== NEUER VERSUCH nach $wait Sekunden =====" >> buildozer.log
+              sleep "$wait"
+            fi
+            if buildozer -v android ${{ steps.signing.outputs.mode }} 2>&1 | tee -a buildozer.log; then
+              ok=1
+              break
+            fi
+          done
+          [ "$ok" = 1 ]
 
       # Bei einem Fehler die letzten Fehlerzeilen als Annotationen ausgeben. Sie
       # stehen auf der Übersichtsseite des Laufs und sind auch ohne Admin-Rechte
