@@ -143,7 +143,7 @@
                                 height: dp(100)
                             GridLayout:
                                 id: hp_buttons
-                                cols: 4
+                                cols: 5
                                 spacing: dp(4)
                                 size_hint_y: None
                                 height: dp(40)
@@ -163,6 +163,11 @@
                                     text: '+5 TP'
                                     font_size: '14sp'
                                     on_release: root.adjust_hp(5)
+                                Button:
+                                    text: 'Betrag'
+                                    font_size: '14sp'
+                                    bold: True
+                                    on_release: root.edit_selected_hp()
                             Spinner:
                                 id: actor_selector
                                 text: 'Figur wählen'
@@ -433,6 +438,18 @@
                             halign: 'center'
                             valign: 'middle'
                             on_press: root.roll_initiative_for_all()
+                            size_hint_y: None
+                            height: dp(48)
+                        Button:
+                            text: 'Würfeln'
+                            font_size: '16sp'
+                            on_press: root.show_dm_dice()
+                            size_hint_y: None
+                            height: dp(48)
+                        Button:
+                            text: 'Gruppenrast'
+                            font_size: '16sp'
+                            on_press: root.open_group_rest()
                             size_hint_y: None
                             height: dp(48)
                         Button:

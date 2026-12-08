@@ -14,6 +14,7 @@ TOOLS = (('select', 'Auswahl'), ('asset', 'Assets'), ('hand', 'Hand'), ('brush',
          ('items', 'Gegenstände'), ('template', 'Vorlagen'))
 TOOL_TITLES = dict(TOOLS)
 from utils.map_document import LAYER_NAMES, LEVELS
+from ui.map_editor_drawing import NONE_CHOICE
 ROW_H = dp(44)
 
 
@@ -150,7 +151,7 @@ class EditorPanel:
         self._tile_parts = {'walls': [tile_type, shape], 'enemies': []}
         for id_, title in (('player_spinner', 'Held platzieren (Mitspieler und eigene)'), ('enemy_spinner', 'Gegner platzieren'),
                            ('furniture_spinner', 'Möbel platzieren (blockieren)')):
-            tile_widgets += [head(title), spin('None', ['None'], lambda v, k=id_: self.choose_placement(k, v), id_)]
+            tile_widgets += [head(title), spin(NONE_CHOICE, [NONE_CHOICE], lambda v, k=id_: self.choose_placement(k, v), id_)]
             if id_ == 'player_spinner':
                 self._tile_parts['heroes'] = tile_widgets[-2:]
             if id_ == 'enemy_spinner':

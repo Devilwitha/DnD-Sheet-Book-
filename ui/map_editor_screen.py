@@ -17,6 +17,7 @@ from kivy.app import App
 from kivy.uix.checkbox import CheckBox
 from utils.formats import decode_map, encode_map
 from utils.storage import read_json, atomic_write_json, safe_save_path
+from ui.map_editor_drawing import NONE_CHOICE, is_none_choice
 
 class LegacyMapEditorScreen(Screen):
     """Screen for creating and editing maps."""
@@ -72,7 +73,7 @@ class LegacyMapEditorScreen(Screen):
 
     def populate_spinners(self):
         enemy_names = self.custom_enemy_list or list(ENEMY_DATA.keys())
-        self.ids.enemy_spinner.values = ["None"] + sorted(enemy_names)
+        self.ids.enemy_spinner.values = [NONE_CHOICE] + sorted(enemy_names)
 
         player_names = []
         # Online Spieler
@@ -93,10 +94,10 @@ class LegacyMapEditorScreen(Screen):
                     player_names.append(name)
         except Exception as e:
             print(f"[WARN] Could not get offline player list: {e}")
-        self.ids.player_spinner.values = ["None"] + sorted(player_names)
+        self.ids.player_spinner.values = [NONE_CHOICE] + sorted(player_names)
 
         from utils.map_templates import ITEMS
-        self.ids.furniture_spinner.values = ["None"] + [label for _key, label, _g, _b, _h in ITEMS]
+        self.ids.furniture_spinner.values = [NONE_CHOICE] + [label for _key, label, _g, _b, _h in ITEMS]
 
     def create_grid(self):
         try:
@@ -105,7 +106,7 @@ class LegacyMapEditorScreen(Screen):
             if not (1 <= rows <= 100 and 1 <= cols <= 100):
                 raise ValueError('Kartengröße muss zwischen 1 und 100 liegen.')
         except ValueError:
-            create_styled_popup(title="Error", content=Label(text="Invalid number of rows/cols."), size_hint=(0.5, 0.3)).open()
+            create_styled_popup(title="Fehler", content=Label(text="Ungültige Zahl für Zeilen oder Spalten."), size_hint=(0.5, 0.3)).open()
             return
         self.map_data = {'rows': rows, 'cols': cols, 'tiles': {}}
         for r in range(rows):
@@ -143,11 +144,11 @@ class LegacyMapEditorScreen(Screen):
             tile_data = self.map_data['tiles'].get((row, col))
             if not tile_data: return
 
-            object_to_place, is_enemy = (player_to_place, False) if player_to_place != "None" else (enemy_to_place, True) if enemy_to_place != "None" else (None, False)
+            object_to_place, is_enemy = (player_to_place, False) if not is_none_choice(player_to_place) else (enemy_to_place, True) if not is_none_choice(enemy_to_place) else (None, False)
 
-            self.ids.enemy_spinner.text = "None"
-            self.ids.player_spinner.text = "None"
-            self.ids.furniture_spinner.text = "None"
+            self.ids.enemy_spinner.text = NONE_CHOICE
+            self.ids.player_spinner.text = NONE_CHOICE
+            self.ids.furniture_spinner.text = NONE_CHOICE
 
             if object_to_place:
                 if is_enemy:
@@ -173,7 +174,7 @@ class LegacyMapEditorScreen(Screen):
                     tile_data['object'] = object_to_place
                     if tile_data.get('furniture') and tile_data['furniture'].get('type') != 'start':
                         tile_data['furniture'] = None
-            elif furniture_to_place != "None":
+            elif not is_none_choice(furniture_to_place):
                 from utils.map_templates import item_key
                 tile_data['object'], tile_data['furniture'] = None, {'type': item_key(furniture_to_place), 'is_mimic': self.ids.mimic_checkbox.active}
             else:
@@ -243,23 +244,23 @@ class LegacyMapEditorScreen(Screen):
             self.current_map_filename = filename
             return True
         except Exception as e:
-            create_styled_popup(title="Error", content=Label(text=f"Error saving map:\n{e}"), size_hint=(0.6, 0.4)).open()
+            create_styled_popup(title="Fehler", content=Label(text=f"Karte konnte nicht gespeichert werden:\n{e}"), size_hint=(0.6, 0.4)).open()
             return False
 
     def save_map(self):
         if self.current_map_filename:
             if self.do_save(self.current_map_filename):
-                create_styled_popup(title="Gespeichert", content=Label(text=f"Map '{self.current_map_filename}' gespeichert."), size_hint=(0.6, 0.4)).open()
+                create_styled_popup(title="Gespeichert", content=Label(text=f"Karte '{self.current_map_filename}' gespeichert."), size_hint=(0.6, 0.4)).open()
         else:
             self.save_map_as_popup()
 
     def save_map_as_popup(self):
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)
         filename_input = TextInput(hint_text="map_name", multiline=False)
-        save_btn = Button(text="Save")
+        save_btn = Button(text="Speichern")
         content.add_widget(filename_input)
         content.add_widget(save_btn)
-        popup = create_styled_popup(title="Save Map As...", content=content, size_hint=(0.7, 0.4))
+        popup = create_styled_popup(title="Karte speichern unter …", content=content, size_hint=(0.7, 0.4))
         def save_action(instance):
             filename = filename_input.text.strip()
             if filename and self.do_save(filename):
@@ -279,7 +280,7 @@ class LegacyMapEditorScreen(Screen):
             grid.add_widget(btn)
         scroll.add_widget(grid)
         content.add_widget(scroll)
-        self.load_popup = create_styled_popup(title="Load Map", content=content, size_hint=(0.8, 0.8))
+        self.load_popup = create_styled_popup(title="Karte laden", content=content, size_hint=(0.8, 0.8))
         self.load_popup.open()
 
     def do_load_map(self, filename, instance):
@@ -291,7 +292,7 @@ class LegacyMapEditorScreen(Screen):
             self.current_map_filename = filename
             if hasattr(self, 'load_popup'): self.load_popup.dismiss()
         except Exception as e:
-            create_styled_popup(title="Load Error", content=Label(text=f"Error loading map:\n{e}"), size_hint=(0.7, 0.5)).open()
+            create_styled_popup(title="Ladefehler", content=Label(text=f"Karte konnte nicht geladen werden:\n{e}"), size_hint=(0.7, 0.5)).open()
 
     def load_enemy_list_popup(self):
         content = BoxLayout(orientation='vertical', spacing=10)
@@ -305,7 +306,7 @@ class LegacyMapEditorScreen(Screen):
             grid.add_widget(btn)
         scroll.add_widget(grid)
         content.add_widget(scroll)
-        self.enemy_list_popup = create_styled_popup(title="Load Enemy List", content=content, size_hint=(0.8, 0.8))
+        self.enemy_list_popup = create_styled_popup(title="Gegnerliste laden", content=content, size_hint=(0.8, 0.8))
         self.enemy_list_popup.open()
 
     def do_load_enemy_list(self, filename, instance):
@@ -317,7 +318,7 @@ class LegacyMapEditorScreen(Screen):
             self.populate_spinners()
             self.enemy_list_popup.dismiss()
         except Exception as e:
-            create_styled_popup(title="Load Error", content=Label(text=f"Error loading enemy list:\n{e}"), size_hint=(0.7, 0.5)).open()
+            create_styled_popup(title="Ladefehler", content=Label(text=f"Gegnerliste konnte nicht geladen werden:\n{e}"), size_hint=(0.7, 0.5)).open()
 
     def reset_enemy_list(self):
         self.custom_enemy_list = None
@@ -345,7 +346,7 @@ class LegacyMapEditorScreen(Screen):
             texture_size=lambda *x: label.setter('height')(label, label.texture_size[1])
         )
         content.add_widget(label)
-        create_styled_popup(title="Map Editor Info", content=content, size_hint=(0.8, 0.8)).open()
+        create_styled_popup(title="Karteneditor: Hilfe", content=content, size_hint=(0.8, 0.8)).open()
 
     def show_tile_context_menu(self, row, col):
         tile_data = self.map_data['tiles'].get((row, col))

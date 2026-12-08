@@ -14,7 +14,7 @@ from kivy.uix.spinner import Spinner
 from kivy.uix.scrollview import ScrollView
 
 from ui.map_canvas import EditorCanvas  # Register for KV.
-from ui.map_editor_drawing import DrawingTools
+from ui.map_editor_drawing import DrawingTools, NONE_CHOICE, is_none_choice
 from ui.map_editor_panel import EditorPanel
 from ui.map_asset_tools import AssetAndRegionTools
 from ui.map_cartography import CartographyTools
@@ -125,8 +125,8 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         super().populate_spinners()
         if self.purpose != 'session':
             names = self.party_names()  # eigene Charaktere und Mitspieler des Spielabends
-            self.ids.player_spinner.values = ['None'] + sorted(set(names)) if self.purpose == 'preparation' else ['None']
-        self.ids.player_spinner.text = 'None'
+            self.ids.player_spinner.values = [NONE_CHOICE] + sorted(set(names)) if self.purpose == 'preparation' else [NONE_CHOICE]
+        self.ids.player_spinner.text = NONE_CHOICE
         self.ids.player_spinner.disabled = self.purpose == 'library'
 
     def map_with_characters(self):
@@ -619,7 +619,7 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
     def choose_tile_type(self):
         for key in ('player_spinner', 'enemy_spinner', 'furniture_spinner'):
             if hasattr(self.ids, key):
-                getattr(self.ids, key).text = 'None'
+                getattr(self.ids, key).text = NONE_CHOICE
         if hasattr(self.ids, 'mimic_checkbox'):
             self.ids.mimic_checkbox.active = False
         shape = self.ids.get('tile_shape_spinner') if hasattr(self.ids, 'get') else None
@@ -630,11 +630,11 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         self.set_tool('tile')
 
     def choose_placement(self, key, value):
-        if value.strip().lower() in ('', 'none', 'keine', 'kein'):
+        if is_none_choice(value):
             return
         for other in ('player_spinner', 'enemy_spinner', 'furniture_spinner'):
             if key != other:
-                getattr(self.ids, other).text = 'None'
+                getattr(self.ids, other).text = NONE_CHOICE
         self.set_tool('tile')
 
     def set_color(self, value):

@@ -395,4 +395,4 @@ class LevelUpScreen(Screen):
         new_con = self.character.abilities['Konstitution'] + self.ability_scores_to_increase.get('Konstitution', 0)
         new_mod = (new_con - 10) // 2
         gain = max(1, self.hp_roll + new_mod) + (new_mod - old_mod) * self.character.level
-        self.hp_label.text = f'HP-Erhöhung: +{gain} (Wurf {self.hp_roll})'
+        self.hp_label.text = f'TP-Zuwachs: +{gain} (Wurf {self.hp_roll})'

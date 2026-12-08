@@ -12,6 +12,37 @@ def state_token(character):
     return hashlib.sha256(data.encode('utf-8')).hexdigest()
 
 
+def apply_hp_amount(character, kind, amount):
+    """Schaden (temporäre TP zuerst), Heilung oder temporäre TP als Betrag; ändert character, liefert die Meldung."""
+    from core import combat
+    if type(amount) is not int or amount < 1:
+        raise ValueError('Bitte eine positive ganze Zahl eingeben.')
+    name = character.name
+    if kind == 'damage':
+        out = combat.apply_damage(character, amount)
+        message = f'{name}: {amount} Schaden'
+        if out['absorbed']:
+            message += f" ({out['absorbed']} davon fangen temporäre TP ab)"
+        message += f', jetzt {character.hit_points} TP.'
+        if out.get('death_status') == 'dead':
+            message += ' Drei Fehlschläge: tot.'
+        elif out.get('death_status'):
+            message += ' Schaden bei 0 TP zählt als Fehlschlag beim Todesrettungswurf.'
+        return message
+    if kind == 'heal':
+        healed = combat.heal(character, amount)
+        if not healed:
+            raise ValueError('Die Trefferpunkte sind bereits voll.')
+        return f'{name}: +{healed} TP, jetzt {character.hit_points} TP.'
+    if kind == 'temp':
+        current = int(getattr(character, 'temp_hp', 0) or 0)
+        if amount <= current:
+            raise ValueError(f'Temporäre TP addieren sich nicht: {name} hat schon {current}.')
+        character.temp_hp = amount
+        return f'{name}: {amount} temporäre TP.'
+    raise ValueError('Unbekannte Aktion.')
+
+
 def apply_character_action(character, action, args):
     """Validate intent against the host's data; caller commits only on success."""
     if not isinstance(args, dict):
@@ -66,7 +97,7 @@ def apply_character_action(character, action, args):
         item['quantity'] = item.get('quantity', 1) - 1
         if not item['quantity']:
             changed.inventory.pop(index)
-        message = f"{changed.name} benutzt {item['name']}: +{changed.hit_points - before} HP."
+        message = f"{changed.name} benutzt {item['name']}: +{changed.hit_points - before} TP."
     elif action == 'cast_spell':
         name = args.get('spell')
         if not isinstance(name, str) or name not in {s for spells in changed.spells.values() for s in spells}:
@@ -85,7 +116,7 @@ def apply_character_action(character, action, args):
         if type(count) is not int or not 1 <= count <= changed.hit_dice:
             raise ValueError('Nicht genug Trefferwürfel für diese Rast.')
         healed = changed.short_rest(count)
-        message = f'{changed.name} macht eine kurze Rast: +{healed} HP, {count} Trefferwürfel verbraucht.'
+        message = f'{changed.name} macht eine kurze Rast: +{healed} TP, {count} Trefferwürfel verbraucht.'
     elif action == 'long_rest':
         changed.long_rest()
         message = f'{changed.name} macht eine lange Rast.'

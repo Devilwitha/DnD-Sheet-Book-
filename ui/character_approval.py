@@ -50,7 +50,7 @@ def ask_dm(title, text, accept, reject, accept_text='Zulassen'):
 def character_summary(character):
     c = character
     return (f'{c.name}\n{c.race} · {c.char_class} · Stufe {c.level}\n'
-            f'HP {c.hit_points}/{c.max_hit_points} · Rüstungsklasse {c.armor_class}\n'
+            f'TP {c.hit_points}/{c.max_hit_points} · Rüstungsklasse {c.armor_class}\n'
             + ', '.join(f'{k}: {v}' for k, v in c.abilities.items())
             + f'\nWaffe: {c.equipped_weapon}\nInventar: '
             + ', '.join(f"{i['name']} ×{i.get('quantity', 1)}" for i in c.inventory)

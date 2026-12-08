@@ -1,3 +1,13 @@
+0.18.0-local.1 (08.12.2026)
+- Beträge eintippen statt oft auf +/- zu drücken:
+  - Im Charakterbogen öffnet ein Tipp auf die Trefferpunkte ein Feld mit "Schaden", "Heilen" und "Temporäre TP". Schaden zieht zuerst temporäre TP ab. Schaden bei 0 TP zählt als Fehlschlag beim Todesrettungswurf. Temporäre TP addieren sich nicht.
+  - Ein Tipp auf eine Münzzahl öffnet "Ausgeben", "Dazu" und "Setzen". Wer mehr ausgeben will, als da ist, bekommt einen Hinweis. Unter den Münzen steht der Gesamtwert in Gold.
+  - Die Spielleitung hat neben -5/-1/+1/+5 TP den Knopf "Betrag" für die gewählte Figur, für Helden wie für Gegner.
+- Würfeln für die Spielleitung: Unter "Leitung" gibt es "Würfeln" mit allen Würfeln, Vorteil und Nachteil. Ein Wurf ist verdeckt und steht nur im Journal. Mit "Den Spielern zeigen" erscheint er bei allen Spielern als Meldung.
+- Gruppenrast: Unter "Leitung" rastet die ganze Gruppe auf einmal. Bei der langen Rast erhalten alle Helden ihre TP und Zauberplätze zurück. Bei der kurzen Rast legt man je Held fest, wie viele Trefferwürfel er ausgibt. Die Spieler erhalten eine Meldung.
+- Alles auf Deutsch: TP statt HP und RK statt AC in Gegnerlisten, Vorbereitung, Stufenaufstieg und Freigabe. Die Würfe im Spielerbogen heißen ST, GE, KO, IN, WE und CH. Lade- und Speichermeldungen im Karteneditor sind übersetzt, ebenso "Schließen" und "Abbrechen" in den Systemeinstellungen. Die Auswahllisten im Karteneditor beginnen mit "Keine" statt "None".
+- Fehlt einem älteren Charakter eine Münzart, öffnet der Charakterbogen trotzdem.
+
 0.17.2-local.1 (08.12.2026)
 - Enthält die Verbesserungen beim Beitreten aus 0.16.3 (siehe unten) zusätzlich zu allen Neuerungen aus 0.17.0 und 0.17.1.
 

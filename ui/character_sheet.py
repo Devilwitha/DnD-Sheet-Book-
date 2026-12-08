@@ -112,7 +112,7 @@ class CharacterSheet(Screen):
         self.update_mode_buttons()
 
 
-        self.ids.hp_label.text = f"HP: {self.character.hit_points} / {self.character.max_hit_points}"
+        self.ids.hp_label.text = self.hp_text()
         self.update_death_box()
 
         self._rendering_weapon = True
@@ -127,10 +127,13 @@ class CharacterSheet(Screen):
         self.update_weapon_info()
 
         self.ids.currency_box.clear_widgets()
-        from core.loot import COIN_LABELS, CURRENCIES
+        from core.loot import COIN_LABELS, CURRENCIES, purse_total_text
         for curr in CURRENCIES:
             self.ids.currency_box.add_widget(Label(text=f"{COIN_LABELS[curr]}:"))
-            self.currency_labels[curr] = Label(text=str(self.character.currency[curr]))
+            # Antippen: Betrag eingeben (dazu, ausgeben, setzen) statt vieler +/-.
+            self.currency_labels[curr] = Button(text=str(self.character.currency.get(curr, 0)),
+                                                on_release=partial(self.edit_currency_amount, curr))
+            apply_styles_to_widget(self.currency_labels[curr])
             self.ids.currency_box.add_widget(self.currency_labels[curr])
             btn_box = BoxLayout()
 
@@ -143,6 +146,10 @@ class CharacterSheet(Screen):
             btn_box.add_widget(minus_btn)
             btn_box.add_widget(plus_btn)
             self.ids.currency_box.add_widget(btn_box)
+        self.ids.currency_box.add_widget(Label(text='Gesamtwert:'))
+        self.currency_total = Label(text=purse_total_text(self.character.currency))
+        self.ids.currency_box.add_widget(self.currency_total)
+        self.ids.currency_box.add_widget(Label(text=''))
 
         self.ids.features_layout.clear_widgets()
         for feature in self.character.features:
@@ -185,10 +192,36 @@ class CharacterSheet(Screen):
             return
         self.character.hit_points += amount
         self.character.hit_points = max(0, min(self.character.hit_points, self.character.max_hit_points))
-        self.ids.hp_label.text = f"HP: {self.character.hit_points} / {self.character.max_hit_points}"
+        self.after_hp_change()
+
+    def hp_text(self):
+        ch = self.character
+        temp = int(getattr(ch, 'temp_hp', 0) or 0)
+        return f"TP: {ch.hit_points} / {ch.max_hit_points}" + (f" (+{temp} temporär)" if temp else '')
+
+    def after_hp_change(self):
+        self.ids.hp_label.text = self.hp_text()
         self.update_death_box()
         self.refresh_id_card()
         self.sync_character()
+
+    def edit_hp_amount(self):
+        """Schaden, Heilung oder temporäre TP als Betrag eingeben statt vieler Taps."""
+        if not self.character or not self.allow_dm_edit():
+            return
+        from ui.amount_dialog import ask_amount
+        from core.character_actions import apply_hp_amount
+
+        def chosen(kind, amount):
+            try:
+                message = apply_hp_amount(self.character, kind, amount)
+            except ValueError as exc:
+                return str(exc)
+            self.after_hp_change()
+            self.roll_history.appendleft(message)
+            return None
+        ask_amount('Trefferpunkte', f"{self.character.name}: {self.hp_text()}",
+                   [('Schaden', 'damage'), ('Heilen', 'heal'), ('Temporäre TP', 'temp')], chosen)
 
     def refresh_id_card(self):
         card = self.ids.get('id_card')
@@ -235,17 +268,40 @@ class CharacterSheet(Screen):
 
     def allow_dm_edit(self):
         if self.is_client():
-            self.show_popup('DM-Spielstand', 'Während der Sitzung verwaltet der DM Stufe, HP, Geld und Inventar. Spieleraktionen werden vom Host bestätigt.')
+            self.show_popup('DM-Spielstand', 'Während der Sitzung verwaltet der DM Stufe, TP, Geld und Inventar. Spieleraktionen werden vom Host bestätigt.')
             return False
         return True
 
     def change_currency(self, currency, amount, instance):
         if not self.allow_dm_edit():
             return
-        self.character.currency[currency] += amount
-        self.character.currency[currency] = max(0, self.character.currency[currency])
-        self.currency_labels[currency].text = str(self.character.currency[currency])
+        self.character.currency[currency] = max(0, int(self.character.currency.get(currency, 0) or 0) + amount)
+        self.after_currency_change(currency)
+
+    def after_currency_change(self, currency):
+        from core.loot import purse_total_text
+        self.currency_labels[currency].text = str(self.character.currency.get(currency, 0))
+        total = getattr(self, 'currency_total', None)
+        if total is not None:
+            total.text = purse_total_text(self.character.currency)
         self.sync_character()
+
+    def edit_currency_amount(self, currency, *_):
+        if not self.character or not self.allow_dm_edit():
+            return
+        from ui.amount_dialog import ask_amount
+        from core.loot import COIN_LABELS, change_coins
+
+        def chosen(mode, amount):
+            try:
+                change_coins(self.character.currency, currency, amount, mode)
+            except ValueError as exc:
+                return str(exc)
+            self.after_currency_change(currency)
+            return None
+        label = COIN_LABELS[currency]
+        ask_amount(label, f"{self.character.name}: {self.character.currency.get(currency, 0)} {label}",
+                   [('Ausgeben', 'remove'), ('Dazu', 'add'), ('Setzen', 'set')], chosen, quick=(1, 10, 50, 100))
 
     def update_inventory_display(self):
         """Inventar mit Symbolen, Regelzeile und Knöpfen für Anlegen, Einstimmen und Benutzen."""
@@ -405,7 +461,7 @@ class CharacterSheet(Screen):
                 dice_type = healing_info['dice']
                 total_healed = sum(random.randint(1, dice_type) for _ in range(num_dice))
                 self.character.hit_points = min(self.character.max_hit_points, self.character.hit_points + total_healed)
-                self.show_popup("Gegenstand benutzt", f"{total_healed} HP wiederhergestellt mit {item['name']}.")
+                self.show_popup("Gegenstand benutzt", f"{total_healed} TP wiederhergestellt mit {item['name']}.")
                 self.adjust_item_quantity(item_index, -1, None) # This will sync
                 self.update_sheet()
 
@@ -413,7 +469,7 @@ class CharacterSheet(Screen):
         self.ids.equipment_layout.clear_widgets()
         for item_name, ac_bonus in self.character.equipment.items():
             item_row = BoxLayout(size_hint_y=None, height=dp(48), spacing=10)
-            item_row.add_widget(Label(text=f"{item_name} (AC: +{ac_bonus})", halign='left', valign='middle'))
+            item_row.add_widget(Label(text=f"{item_name} (RK +{ac_bonus})", halign='left', valign='middle'))
             remove_btn = Button(text="-", disabled=self.is_client(), size_hint_x=0.2)
             remove_btn.bind(on_press=partial(self.remove_equipment, item_name))
             item_row.add_widget(remove_btn)
@@ -433,7 +489,7 @@ class CharacterSheet(Screen):
             return
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)
         name_input = TextInput(hint_text="Ausrüstungsname", multiline=False)
-        ac_input = TextInput(hint_text="AC Bonus", multiline=False)
+        ac_input = TextInput(hint_text="Bonus auf die Rüstungsklasse (RK)", multiline=False)
         content.add_widget(name_input)
         content.add_widget(ac_input)
         add_btn = Button(text="Hinzufügen")
@@ -452,7 +508,7 @@ class CharacterSheet(Screen):
                 else:
                     self.show_popup("Fehler", "Bitte einen Namen eingeben.")
             except ValueError:
-                self.show_popup("Fehler", "AC Bonus muss eine Zahl sein.")
+                self.show_popup("Fehler", "Der RK-Bonus muss eine Zahl sein.")
         add_btn.bind(on_press=add_action)
         apply_styles_to_widget(content)
         popup.open()
@@ -770,96 +826,13 @@ class CharacterSheet(Screen):
         create_styled_popup(title='Fertigkeiten', content=scroll, size_hint=(0.85, 0.9)).open()
 
     def show_dice_roller(self):
-        """Freier Würfeldialog: Würfelart, Anzahl, Bonus, Vorteil/Nachteil und Verlauf."""
-        content = BoxLayout(orientation='vertical', spacing=dp(6), padding=dp(8))
-        selected = {'sides': 20}
-        dice_buttons = {}
-        mode_buttons = {}
+        """Freier Würfeldialog (ui/dice_dialog.py); im Netzwerkspiel sieht der DM den Wurf."""
+        from ui.dice_dialog import open_dice_roller
 
-        def refresh():
-            for sides, btn in dice_buttons.items():
-                btn.text = f'[b][u]W{sides}[/u][/b]' if sides == selected['sides'] else f'W{sides}'
-            for mode, btn in mode_buttons.items():
-                label = rules.MODE_LABELS[mode]
-                btn.text = f'[b][u]{label}[/u][/b]' if mode == self.roll_mode else label
-
-        def choose_die(sides, *_):
-            selected['sides'] = sides
-            refresh()
-
-        def choose_mode(mode, *_):
-            self.set_roll_mode(mode)
-            refresh()
-
-        dice_grid = GridLayout(cols=4, size_hint_y=None, height=dp(96), spacing=dp(4))
-        for sides in rules.DICE_SIDES:
-            btn = Button(markup=True)
-            btn.bind(on_press=partial(choose_die, sides))
-            dice_buttons[sides] = btn
-            dice_grid.add_widget(btn)
-        content.add_widget(dice_grid)
-
-        numbers = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        count_input = TextInput(text='1', input_filter='int', multiline=False)
-        bonus_input = TextInput(text='0', input_filter='int', multiline=False)
-        numbers.add_widget(Label(text='Anzahl'))
-        numbers.add_widget(count_input)
-        numbers.add_widget(Label(text='Bonus'))
-        numbers.add_widget(bonus_input)
-        content.add_widget(numbers)
-
-        modes = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(4))
-        for mode in (rules.NORMAL, rules.ADVANTAGE, rules.DISADVANTAGE):
-            btn = Button(markup=True)
-            btn.bind(on_press=partial(choose_mode, mode))
-            mode_buttons[mode] = btn
-            modes.add_widget(btn)
-        content.add_widget(modes)
-
-        result_label = Label(text='Vorteil/Nachteil gilt für einen einzelnen W20.', size_hint_y=None,
-                             height=dp(64), halign='center', valign='middle')
-        result_label.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)))
-        content.add_widget(result_label)
-
-        roll_btn = Button(text='Würfeln', size_hint_y=None, height=dp(48))
-        content.add_widget(roll_btn)
-
-        history_label = Label(text='', size_hint_y=None, halign='left', valign='top')
-        history_label.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)),
-                           texture_size=lambda inst, ts: setattr(inst, 'height', ts[1]))
-        history = ScrollView()
-        history.add_widget(history_label)
-        content.add_widget(Label(text='Letzte Würfe', size_hint_y=None, height=dp(26)))
-        content.add_widget(history)
-
-        def show_history():
-            history_label.text = '\n'.join(self.roll_history) or '–'
-
-        def do_roll(*_):
-            try:
-                count = int(count_input.text or 1)
-                bonus = int(bonus_input.text or 0)
-                if not 1 <= count <= 100 or abs(bonus) > 1000:
-                    raise ValueError
-            except ValueError:
-                result_label.text = 'Anzahl 1 bis 100, Bonus -1000 bis 1000.'
-                return
-            result = rules.roll_dice(count, selected['sides'], bonus, self.roll_mode)
-            result_label.text = result['text']
-            self.roll_history.appendleft(f"{result['label']}: {result['total']}")
-            show_history()
+        def report(result, _shared):
             if self.is_client():
-                try:
-                    App.get_running_app().network_manager.send_to_dm(
-                        'LOG', f"würfelt {result['text'].replace(chr(10), ' ')}")
-                except Exception:
-                    pass
-
-        roll_btn.bind(on_press=do_roll)
-        refresh()
-        show_history()
-        apply_styles_to_widget(content)
-        create_styled_popup(title='Würfeln', content=content, size_hint=(0.9, 0.95)).open()
+                App.get_running_app().network_manager.send_to_dm('LOG', f"würfelt {result['text'].replace(chr(10), ' ')}")
+        open_dice_roller(self.roll_history, lambda: self.roll_mode, self.set_roll_mode, report)
 
     def roll_d20(self):
         result = rules.check(0, self.roll_mode)
@@ -871,9 +844,9 @@ class CharacterSheet(Screen):
 
     def show_rest_popup(self):
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        long_rest_btn = Button(text="Grosse Rast")
+        long_rest_btn = Button(text="Lange Rast")
         content.add_widget(long_rest_btn)
-        short_rest_btn = Button(text="Kleine Rast")
+        short_rest_btn = Button(text="Kurze Rast")
         content.add_widget(short_rest_btn)
         popup = create_styled_popup(title="Rasten", content=content, size_hint=(0.6, 0.4))
         long_rest_btn.bind(on_press=lambda x: (self.do_long_rest(), popup.dismiss()))
@@ -887,7 +860,7 @@ class CharacterSheet(Screen):
             return
         self.character.long_rest()
         self.update_sheet()
-        self.show_popup("Grosse Rast", "Du bist vollständig ausgeruht. HP und Zauberplätze wurden wiederhergestellt.")
+        self.show_popup("Lange Rast", "Du bist vollständig ausgeruht. TP und Zauberplätze wurden wiederhergestellt.")
         self.sync_character()
 
     def go_back(self):
@@ -909,7 +882,7 @@ class CharacterSheet(Screen):
             content.add_widget(dice_input)
             heal_btn = Button(text="Heilen")
             content.add_widget(heal_btn)
-            popup = create_styled_popup(title="Kleine Rast", content=content, size_hint=(0.8, 0.5))
+            popup = create_styled_popup(title="Kurze Rast", content=content, size_hint=(0.8, 0.5))
             def heal_action(instance, p):
                 try:
                     dice_to_spend = int(dice_input.text)
@@ -920,7 +893,7 @@ class CharacterSheet(Screen):
                             return
                         healed_amount = self.character.short_rest(dice_to_spend)
                         self.update_sheet()
-                        self.show_popup("Heilung", f"Du hast {healed_amount} HP wiederhergestellt.")
+                        self.show_popup("Heilung", f"Du hast {healed_amount} TP wiederhergestellt.")
                         self.sync_character()
                         p.dismiss()
                     else:

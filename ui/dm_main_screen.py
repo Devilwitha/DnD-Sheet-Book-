@@ -34,10 +34,10 @@ from ui.character_approval import ask_dm, character_summary
 
 class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen):
     def add_offline_player_popup(self):
-        # Popup für neuen Offline-Spieler mit AC, Angriffsbonus, Übungsbonus, Schaden
+        # Popup für neuen Offline-Spieler mit RK, Angriffsbonus, Übungsbonus, Schaden
         content = BoxLayout(orientation='vertical', spacing=10, padding=10)
         name_input = TextInput(hint_text="Name", multiline=False)
-        ac_input = TextInput(hint_text="Rüstungsklasse (AC)", multiline=False, input_filter='int')
+        ac_input = TextInput(hint_text="Rüstungsklasse (RK)", multiline=False, input_filter='int')
         attack_bonus_input = TextInput(hint_text="Angriffsbonus", multiline=False, input_filter='int')
         proficiency_input = TextInput(hint_text="Übungsbonus", multiline=False, input_filter='int')
         damage_input = TextInput(hint_text="Schaden (z.B. 2d4)", multiline=False)
@@ -138,6 +138,10 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.pending_intro = None
         self._auto_event = None
         self._feed_lines = []
+        from collections import deque
+        from core import rules
+        self.dm_roll_history = deque(maxlen=12)
+        self.dm_roll_mode = rules.NORMAL
         self.init_archive()
 
     def on_pre_enter(self, *args):
@@ -703,9 +707,9 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         if widget is not None:
             widget.focus_tile(self.game_manager.find_object_pos(name))
 
-    def adjust_hp(self, delta):
+    def adjust_hp(self, delta, name=None):
         gm = self.game_manager
-        name = self.dm_selected_attacker
+        name = name or self.dm_selected_attacker
         figure = gm.get_character_or_enemy_by_name(name) if name else None
         if figure is None:
             self.map_feedback('Zuerst eine Figur mit Kampfwerten wählen.')
@@ -740,6 +744,116 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.broadcast_game_state()
         if result == 'VICTORY':
             self.announce_victory()
+
+    def edit_selected_hp(self):
+        """Schaden, Heilung oder temporäre TP der gewählten Figur als Betrag eintippen."""
+        gm = self.game_manager
+        name = self.dm_selected_attacker
+        figure = gm.get_character_or_enemy_by_name(name) if name else None
+        if figure is None:
+            self.map_feedback('Zuerst eine Figur mit Kampfwerten wählen.')
+            return None
+        from ui.amount_dialog import ask_amount
+        if isinstance(figure, Character):
+            temp = int(getattr(figure, 'temp_hp', 0) or 0)
+            info = f'{name}: {figure.hit_points} / {figure.max_hit_points} TP' + (f' (+{temp} temporär)' if temp else '')
+            actions = [('Schaden', 'damage'), ('Heilen', 'heal'), ('Temporäre TP', 'temp')]
+        else:
+            info = f"{name}: {max(figure.hp, 0)} / {getattr(figure, 'max_hp', figure.hp)} TP"
+            actions = [('Schaden', 'damage'), ('Heilen', 'heal')]
+        return ask_amount(f'TP ändern: {name}', info, actions,
+                          lambda kind, amount: self.change_hp_by_amount(name, kind, amount))
+
+    def change_hp_by_amount(self, name, kind, amount):
+        """Betragsänderung ausführen; liefert einen Fehlertext für das Popup oder None."""
+        from core.character_actions import apply_hp_amount
+        gm = self.game_manager
+        figure = gm.get_character_or_enemy_by_name(name)
+        if figure is None:
+            return f'{name} ist nicht mehr in der Sitzung.'
+        if not isinstance(figure, Character):
+            if kind not in ('damage', 'heal'):
+                return 'Gegner haben keine temporären TP.'
+            if kind == 'heal' and figure.hp >= getattr(figure, 'max_hp', figure.hp):
+                return 'Die Lebenspunkte sind bereits voll.'
+            self.adjust_hp(amount if kind == 'heal' else -amount, name=name)
+            return None
+        changed = copy.deepcopy(figure)
+        before = figure.hit_points
+        try:
+            message = apply_hp_amount(changed, kind, amount)
+            self.commit_character(changed, f'DM: {message}')
+        except ValueError as exc:
+            return str(exc)
+        change = changed.hit_points - before
+        pos = gm.find_object_pos(name)
+        widget = self._map_widget()
+        if widget is not None and pos is not None and change:
+            from ui import theme
+            widget.float_text(pos, f'{change:+d}', theme.SUCCESS if change > 0 else theme.DANGER)
+        self.feed(message)
+        self.broadcast_map_data()
+        return None
+
+    def show_dm_dice(self):
+        """Würfel des DM: verdeckt (nur Journal) oder den Spielern als Meldung gezeigt."""
+        from ui.dice_dialog import open_dice_roller
+        from core import rules
+
+        def set_mode(mode):
+            self.dm_roll_mode = mode if mode in rules.MODE_LABELS else rules.NORMAL
+
+        def report(result, shared):
+            text = result['text'].replace('\n', ' ')
+            if shared:
+                self.log_message(f'DM würfelt offen: {text}')
+                self.feed(f"DM würfelt {result['label']}: {result['total']}")
+                self.share_with_players('Wurf des DM', f"Der DM würfelt {result['label']}: {result['total']}")
+            else:
+                self.log_message(f'DM würfelt verdeckt: {text}')
+
+        return open_dice_roller(self.dm_roll_history, lambda: self.dm_roll_mode, set_mode, report,
+                                title='Würfeln (DM)', share_label='Den Spielern zeigen',
+                                shared_note='(den Spielern gezeigt)')
+
+    def share_with_players(self, title, message):
+        """Kurze Meldung als Popup an alle bestätigten Spieler (ältere Apps zeigen sie mit Titel „!“)."""
+        nm = self.network_manager
+        with nm.lock:
+            addrs = [addr for addr, info in nm.clients.items() if info.get('approved', True)]
+        for addr in addrs:
+            nm.send_message(addr, 'TRIGGER_MESSAGE', {'message': message, 'title': title})
+
+    def open_group_rest(self):
+        """Lange oder kurze Rast für alle Helden der Sitzung."""
+        from ui.group_rest_dialog import open_group_rest
+        heroes = self.game_manager.all_characters()
+        if not heroes:
+            create_styled_popup(title='Gruppenrast', content=Label(text='Noch keine Helden in der Sitzung.'),
+                                size_hint=(0.7, 0.3)).open()
+            return None
+        return open_group_rest(heroes, self.group_rest)
+
+    def group_rest(self, kind, dice=None):
+        """Rast ausführen; liefert einen Fehlertext oder None."""
+        from ui.group_rest_dialog import plan_rest
+        changes, notes = plan_rest(self.game_manager.all_characters(), kind, dice)
+        if not changes:
+            return '\n'.join(notes) or 'Niemand rastet: stelle mindestens einen Trefferwürfel ein.'
+        for changed, message in changes:
+            try:
+                self.commit_character(changed, f'Gruppenrast: {message}')
+            except ValueError as exc:
+                notes.append(f'{changed.name}: {exc}')
+        title = 'Lange Rast' if kind == 'long' else 'Kurze Rast'
+        self.feed(f'{title} für die Gruppe ({len(changes)} Helden).')
+        self.broadcast_map_data()
+        kind_text = 'lange' if kind == 'long' else 'kurze'
+        self.share_with_players(title, f'Die Gruppe macht eine {kind_text} Rast. Deine Werte sind aktualisiert.')
+        if notes:
+            create_styled_popup(title=title, content=Label(text='\n'.join(notes), halign='center'),
+                                size_hint=(0.8, 0.4)).open()
+        return None
 
     def refresh_hud(self):
         ids = getattr(self, 'ids', None)
@@ -887,8 +1001,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def show_enemy_stats(self, enemy, instance):
         content = BoxLayout(orientation='vertical', spacing=5, padding=10)
         content.add_widget(Label(text=f"Name: {enemy.name}"))
-        content.add_widget(Label(text=f"HP: {enemy.hp}"))
-        content.add_widget(Label(text=f"AC: {enemy.armor_class}"))
+        content.add_widget(Label(text=f"TP: {enemy.hp}"))
+        content.add_widget(Label(text=f"RK: {enemy.armor_class}"))
         attacks_str = ", ".join([f"{a['name']} ({a['damage']})" for a in enemy.attacks])
         content.add_widget(Label(text=f"Angriffe: {attacks_str}"))
         create_styled_popup(title="Gegner-Statistiken", content=content, size_hint=(0.6, 0.5)).open()
@@ -912,7 +1026,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             if 'offline_players' in loaded:
                 offline = [Character.from_dict(p) for p in loaded['offline_players'] if isinstance(p, dict)]
         except Exception as e:
-            create_styled_popup(title='Load Error', content=Label(text=f'Error loading map:\n{e}'), size_hint=(0.7, 0.5)).open()
+            create_styled_popup(title='Ladefehler', content=Label(text=f'Karte konnte nicht geladen werden:\n{e}'), size_hint=(0.7, 0.5)).open()
             return
         self.game_manager.map_data = loaded
         if enemies is not None:
@@ -1312,7 +1426,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return p.name if hasattr(p, 'name') else str(p)
         for char in sorted(list(self.game_manager.online_players.values()) + list(self.game_manager.disconnected_players.values()), key=get_name):
             if hasattr(char, 'name'):
-                text = f"{char.name}  {char.hit_points}/{char.max_hit_points} HP"
+                text = f"{char.name}  {char.hit_points}/{char.max_hit_points} TP"
                 if char.name in self.game_manager.disconnected_players:
                     text += ' · getrennt (DM steuerbar)'
                 btn = Button(text=text, size_hint_y=None, height=dp(48))
@@ -1574,7 +1688,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         saves_dir = get_user_saves_dir("maps")
         map_files = [f for f in os.listdir(saves_dir) if f.endswith('.json')]
         if not map_files:
-            create_styled_popup(title="No Maps", content=Label(text="No saved maps found to edit."), size_hint=(0.6, 0.4)).open()
+            create_styled_popup(title="Keine Karten", content=Label(text="Es gibt noch keine gespeicherte Karte zum Bearbeiten."), size_hint=(0.6, 0.4)).open()
             return
         for filename in map_files:
             btn = Button(text=self.map_display_name(filename), size_hint_y=None, height=dp(48))
@@ -1583,7 +1697,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         scroll_view = ScrollView()
         scroll_view.add_widget(scroll_content)
         content.add_widget(scroll_view)
-        self.edit_map_popup = create_styled_popup(title="Select Map to Edit", content=content, size_hint=(0.8, 0.8))
+        self.edit_map_popup = create_styled_popup(title="Karte zum Bearbeiten wählen", content=content, size_hint=(0.8, 0.8))
         self.edit_map_popup.open()
 
     @staticmethod
@@ -1600,7 +1714,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             path = safe_save_path(get_user_saves_dir('maps'), filename)
             loaded_data = decode_map(read_json(path))
         except Exception as e:
-            create_styled_popup(title='Load Error', content=Label(text=f'Error loading map for editing:\n{e}'), size_hint=(0.7, 0.5)).open()
+            create_styled_popup(title='Ladefehler', content=Label(text=f'Karte konnte nicht zum Bearbeiten geladen werden:\n{e}'), size_hint=(0.7, 0.5)).open()
             return
         if hasattr(self, 'edit_map_popup'):
             self.edit_map_popup.dismiss()

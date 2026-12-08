@@ -5,6 +5,13 @@ from utils import map_document as md
 
 TOOLS = ('brush', 'land', 'line', 'rect', 'ellipse', 'eraser', 'label', 'symbol', 'select', 'pin', 'tile', 'hand', 'settings', 'asset', 'region', 'items', 'template')
 _NONE = ('', 'none', 'keine', 'keiner', 'kein', '-', '--', 'nichts', 'leer')
+NONE_CHOICE = 'Keine'  # erster Eintrag der Auswahllisten (Gegner, Spieler, Gegenstand)
+
+
+def is_none_choice(text):
+    """True für „Keine“ und ältere Schreibweisen wie 'None' oder ein leeres Feld."""
+    return str(text or '').strip().lower() in _NONE
+
 _PAINT = ('floor', 'wall', 'door', 'boden', 'wand', 'tuer', 'tür')
 _KIND = {'brush': 'stroke', 'land': 'polygon', 'line': 'stroke', 'rect': 'rect', 'ellipse': 'ellipse', 'symbol': 'symbol'}
 

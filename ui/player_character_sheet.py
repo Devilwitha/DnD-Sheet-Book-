@@ -46,7 +46,7 @@ class PlayerCharacterSheet(Screen):
         self.ids.alignment_label.text = f"Gesinnung: {self.character.alignment}" if self.character.alignment else ''
         if 'id_card' in self.ids:
             self.ids.id_card.refresh(self.character)
-        self.ids.hp_label.text = f"HP: {self.character.hit_points} / {self.character.max_hit_points}"
+        self.ids.hp_label.text = f"TP: {self.character.hit_points} / {self.character.max_hit_points}"
         self.ids.weapon_label.text = f"Waffe: {self.character.equipped_weapon}"
 
         self.ids.stats_box.clear_widgets()
@@ -144,7 +144,7 @@ class PlayerCharacterSheet(Screen):
         total = roll + modifier
         result_text = f"Wurf: {roll} + {modifier} ({ability_name}) = {total}"
         self.send_log_to_dm(f"führt einen {ability_name}-Wurf aus: {result_text}")
-        create_styled_popup(title=f"{ability_name} Wurf", content=Label(text=result_text), size_hint=(0.5, 0.3)).open()
+        create_styled_popup(title=f"{ability_name}-Wurf", content=Label(text=result_text), size_hint=(0.5, 0.3)).open()
 
     def roll_damage(self):
         from core import rules  # Finesse und Schadensmodifikator wie im DM-Spiel

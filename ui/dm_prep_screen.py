@@ -39,7 +39,7 @@ class DMPrepScreen(Screen):
         enemy_list_widget = self.ids.enemy_list_view
         enemy_list_widget.clear_widgets()
         for enemy in self.enemy_list:
-            enemy_list_widget.add_widget(Label(text=f'{enemy.name} (HP: {enemy.hp}, AC: {enemy.armor_class})', size_hint_y=None, height=dp(48)))
+            enemy_list_widget.add_widget(Label(text=f'{enemy.name} (TP: {enemy.hp}, RK: {enemy.armor_class})', size_hint_y=None, height=dp(48)))
 
     def add_enemy_popup(self):
         """Gegner aus der Monsterliste (SRD 5.1) wählen oder einen eigenen anlegen."""
@@ -59,8 +59,8 @@ class DMPrepScreen(Screen):
     def add_custom_enemy_popup(self):
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)
         name_input = TextInput(hint_text='Name')
-        hp_input = TextInput(hint_text='HP', input_filter='int')
-        ac_input = TextInput(hint_text='AC', input_filter='int')
+        hp_input = TextInput(hint_text='Trefferpunkte (TP)', input_filter='int')
+        ac_input = TextInput(hint_text='Rüstungsklasse (RK)', input_filter='int')
         initiative_input = TextInput(hint_text='Initiative Bonus', input_filter='int')
         attacks_input = TextInput(hint_text='Angriffe (z.B. Biss:1d6+2, Klaue:1d4)')
         notes_input = TextInput(hint_text='Notizen')
@@ -73,7 +73,7 @@ class DMPrepScreen(Screen):
         def save_action(instance):
             name = name_input.text.strip()
             if not name or not hp_input.text.strip() or not ac_input.text.strip():
-                self._show_error('Name, HP und AC sind erforderlich.')
+                self._show_error('Name, TP und RK sind erforderlich.')
                 return
             try:
                 hp = int(hp_input.text)

@@ -3,6 +3,8 @@ from kivy.metrics import dp
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 
+from ui.map_editor_drawing import NONE_CHOICE
+
 from utils.map_templates import (CONTAINERS, GROUPS, ITEMS, TEMPLATES, apply_template, item_blocks, item_label,
                                  template, template_size)
 
@@ -120,7 +122,7 @@ class PlacementTools:
             spinner = self.ids.get('enemy_spinner') if hasattr(self.ids, 'get') else None
             if spinner is None:
                 return
-            spinner.text = 'None'
+            spinner.text = NONE_CHOICE
             spinner.text = name
             self.status = f'„{name}“ gewählt – ein Feld antippen, um den Gegner zu platzieren.'
         return open_enemy_picker(chosen, data, title='Gegner platzieren')

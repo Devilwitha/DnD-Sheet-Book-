@@ -110,8 +110,10 @@
                                 text: "-"
                                 on_press: root.change_hp(-1)
                                 disabled: root.client_mode
-                            Label:
+                            Button:
                                 id: hp_label
+                                bold: True
+                                on_release: root.edit_hp_amount()
                             Button:
                                 text: "+"
                                 on_press: root.change_hp(1)

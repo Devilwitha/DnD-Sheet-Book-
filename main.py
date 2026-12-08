@@ -234,7 +234,8 @@ class DnDApp(App):
                 ps.map_data = map_data
                 ps.ids.view_map_button.disabled = False
         elif msg_type == 'TRIGGER_MESSAGE':
-            self._popup('!', (payload or {}).get('message', '...'), (0.7, 0.5))
+            payload = payload if isinstance(payload, dict) else {}
+            self._popup(str(payload.get('title') or '!'), payload.get('message', '...'), (0.7, 0.5))
         elif msg_type == 'GAME_STATE_UPDATE':
             payload = payload or {}
             if sm.has_screen('player_sheet'):

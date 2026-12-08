@@ -8,6 +8,7 @@ from kivy.properties import BooleanProperty, ListProperty
 
 from ui.map_editor_panel import TOOLS
 from ui.map_editor_placement import ERASE
+from ui.map_editor_drawing import is_none_choice
 
 SIMPLE_TOOLS = (('rooms', 'Räume'), ('walls', 'Wände & Türen'), ('items', 'Gegenstände'),
                 ('enemies', 'Gegner'), ('heroes', 'Helden'), ('start', 'Startfelder'), ('erase', 'Entfernen'),
@@ -126,19 +127,19 @@ class SimpleEditorMode:
     def _enemy_picked(self):
         spinner = self.ids.get('enemy_spinner') if hasattr(self.ids, 'get') else None
         text = str(getattr(spinner, 'text', '')).strip()
-        return text if text.lower() not in ('', 'none') else ''
+        return '' if is_none_choice(text) else text
 
     def _hero_picked(self):
         spinner = self.ids.get('player_spinner') if hasattr(self.ids, 'get') else None
         text = str(getattr(spinner, 'text', '')).strip()
-        return text if text.lower() not in ('', 'none') else ''
+        return '' if is_none_choice(text) else text
 
     def hero_choices(self):
         """Helden, die auf diese Karte dürfen (Auswahlliste): Mitspieler und eigene Charaktere."""
         spinner = self.ids.get('player_spinner') if hasattr(self.ids, 'get') else None
         if spinner is None or getattr(self, 'purpose', '') == 'library':  # freie Bibliothek: keine Gruppe
             return []
-        return [v for v in getattr(spinner, 'values', []) if str(v).strip().lower() not in ('', 'none')]
+        return [v for v in getattr(spinner, 'values', []) if not is_none_choice(v)]
 
     def _unplaced_hero(self):
         placed = {t.get('object') for t in (self.map_data.get('tiles') or {}).values() if isinstance(t, dict)}

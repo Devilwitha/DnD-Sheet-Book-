@@ -10,6 +10,9 @@ from core.items import add_to_inventory, new_entry, normalize_entry
 
 CURRENCIES = ('KP', 'SP', 'EP', 'GM', 'PP')
 COIN_LABELS = {'KP': 'Kupfer', 'SP': 'Silber', 'EP': 'Elektrum', 'GM': 'Gold', 'PP': 'Platin'}
+# Wert in Kupfer (Spielerhandbuch): 10 Kupfer = 1 Silber, 5 Silber = 1 Elektrum, 10 Silber = 1 Gold, 1 Platin = 10 Gold.
+COPPER_VALUE = {'KP': 1, 'SP': 10, 'EP': 50, 'GM': 100, 'PP': 1000}
+MAX_COINS = 10 ** 9
 COIN_CARRIERS = ('humanoid', 'giant', 'fiend')
 LOOT_PILE = 'loot'
 MAX_ITEMS = 50
@@ -73,6 +76,36 @@ def describe(contents):
     parts = [e['name'] + (f" ×{e['quantity']}" if e.get('quantity', 1) > 1 else '') for e in contents.get('items', [])]
     coins = [f'{v} {COIN_LABELS.get(k, k)}' for k, v in (contents.get('coins') or {}).items() if v]
     return ', '.join(parts + coins) or 'nichts'
+
+
+def purse_total_text(currency):
+    """Gesamtwert eines Geldbeutels in Gold, z. B. '12,34 Gold'."""
+    copper = sum(COPPER_VALUE[c] * int((currency or {}).get(c, 0) or 0) for c in CURRENCIES)
+    gold = f'{copper / 100:.2f}'.rstrip('0').rstrip('.')
+    return gold.replace('.', ',') + ' Gold'
+
+
+def change_coins(currency, coin, amount, mode):
+    """Münzen dazutun ('add'), ausgeben ('remove') oder setzen ('set'); ändert currency und liefert den neuen Stand."""
+    if coin not in CURRENCIES:
+        raise ValueError('Unbekannte Münze.')
+    if type(amount) is not int or amount < 0:
+        raise ValueError('Bitte eine positive ganze Zahl eingeben.')
+    have = int(currency.get(coin, 0) or 0)
+    if mode == 'add':
+        new = have + amount
+    elif mode == 'remove':
+        if amount > have:
+            raise ValueError(f'Nicht genug {COIN_LABELS[coin]}: vorhanden sind {have}.')
+        new = have - amount
+    elif mode == 'set':
+        new = amount
+    else:
+        raise ValueError('Unbekannte Aktion.')
+    if new > MAX_COINS:
+        raise ValueError('So viele Münzen passen nicht in den Geldbeutel.')
+    currency[coin] = new
+    return new
 
 
 def _dice(rng, count, sides):
