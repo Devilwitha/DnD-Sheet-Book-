@@ -1,3 +1,6 @@
+0.17.2-local.1 (08.12.2026)
+- Enthält die Verbesserungen beim Beitreten aus 0.16.3 (siehe unten) zusätzlich zu allen Neuerungen aus 0.17.0 und 0.17.1.
+
 0.17.1-local.1 (08.12.2026)
 - Spieleransicht der Karte auf dem Handy: Die Heldenkarte lag über dem unteren Teil der Karte und verdeckte den Zoomknopf "1:1". Der untere Bereich ist jetzt genau so hoch wie sein Inhalt. "Zug beenden" und "Charakterbogen" stehen nebeneinander, dadurch bekommt die Karte mehr Platz.
 
@@ -10,6 +13,10 @@
 - Wird eine Karte aus der Kartenwerkstatt gewählt, legt der Editor vorher keine leere "Neue Kampfkarte" mehr in der Kartenliste ab.
 - Währungen sind ausgeschrieben: Kupfer, Silber, Elektrum, Gold und Platin statt KP, SP, EP, GM und PP. Das gilt im Charakterbogen, bei Preisen ("15 Gold"), bei gefundener Beute und im Inhalt von Truhen. Gespeicherte Charaktere bleiben unverändert gültig.
 - Inhalt von Truhen auf dem Handy: Die Münzfelder sind breit genug, zwei Münzen stehen je Zeile.
+
+0.16.3-local.1 (08.12.2026)
+- Spieler beitreten: Lief auf demselben Gerät noch eine eigene DM-Sitzung, schlug jeder Beitritt mit der allgemeinen Meldung "Die Verbindung zum DM konnte nicht aufgebaut werden" fehl. Jetzt sagt die App klar, dass zuerst die eigene DM-Sitzung beendet werden muss, und die eigene Sitzung erscheint nicht mehr in der Liste "Verfügbare DMs".
+- Richtige Adresse zuerst: Hat der DM-PC zusätzliche virtuelle Netzwerke (z. B. VirtualBox 192.168.56.1), stand diese Adresse vorne in Liste und QR-Code. Der DM meldet jetzt zuerst die Adresse seiner Internetverbindung, und das Handy probiert zuerst Adressen aus seinem eigenen WLAN.
 
 0.16.2-local.1 (08.12.2026)
 - Sitzungsarchiv auf dem Handy: Unter "Spielstände" schob sich die Kopfzeile in den Titel und der Hinweistext lag über der Auswahl. Unter "Notizen" war nur ein schmaler leerer Balken zu sehen. Jetzt bleiben Kopfzeile und Reiter oben stehen und alles darunter lässt sich scrollen. Der gewählte Reiter ist hervorgehoben.

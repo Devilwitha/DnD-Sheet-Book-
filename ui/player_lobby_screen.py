@@ -15,7 +15,7 @@ from zeroconf import ServiceBrowser, Zeroconf
 from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup
 from utils.storage import CharacterRepository
 from utils.pairing import normalize_code, valid_code16hex
-from utils.network_setup import lan_address, MAX_ADDRESSES, connection_help
+from utils.network_setup import lan_address, MAX_ADDRESSES, connection_help, order_candidates, BUSY_HELP
 from core.network_manager import PROTOCOL
 
 try:
@@ -138,6 +138,21 @@ class PlayerLobbyScreen(Screen):
 
     def on_enter(self, *args):
         self.start_discovery()
+        if self._hosting():
+            self.ids.status_label.text = ('Auf diesem Gerät läuft noch deine DM-Sitzung. '
+                                          'Zum Beitreten zuerst unter „DM Spiel“ beenden.')
+
+    def _hosting(self):
+        nm = getattr(self, 'network_manager', None)
+        return bool(getattr(nm, 'running', False) and getattr(nm, 'mode', None) == 'dm')
+
+    def _is_own_dm(self, entry):
+        """Eigene DM-Sitzung dieses Geräts (gleicher Port, eigene Adresse) nicht als Ziel anbieten."""
+        nm = getattr(self, 'network_manager', None)
+        if not self._hosting() or entry.get('port') != getattr(nm, 'port', None):
+            return False
+        own = set(getattr(nm, 'local_addresses', None) or ()) | {'127.0.0.1'}
+        return bool(own & set(entry.get('addresses', ())))
 
     # ---------- discovery ----------
     def start_discovery(self):
@@ -216,8 +231,11 @@ class PlayerLobbyScreen(Screen):
         box.clear_widgets()
         for key in sorted(self.entries):
             e = self.entries[key]
-            extra = ' (+%d)' % (len(e['addresses']) - 1) if len(e['addresses']) > 1 else ''
-            btn = Button(text='%s - %s:%d%s' % (e['display'], e['addresses'][0], e['port'], extra),
+            if self._is_own_dm(e):
+                continue
+            addresses = order_candidates(e['addresses'])
+            extra = ' (+%d)' % (len(addresses) - 1) if len(addresses) > 1 else ''
+            btn = Button(text='%s - %s:%d%s' % (e['display'], addresses[0], e['port'], extra),
                          size_hint_y=None, height=dp(48))
             if key == self.selected_key:
                 btn.background_color = (0.2, 0.7, 0.3, 1)
@@ -280,6 +298,9 @@ class PlayerLobbyScreen(Screen):
         if not self.selected_char_file:
             self.show_error_popup('Fehler', 'Bitte wähle zuerst einen Charakter aus.')
             return
+        if self._hosting():
+            self.show_error_popup('Verbindung zum DM', BUSY_HELP)
+            return
         try:
             manual = parse_endpoint(self.ids.manual_input.text)
         except ValueError as e:
@@ -297,6 +318,7 @@ class PlayerLobbyScreen(Screen):
         else:
             self.show_error_popup('Fehler', 'Bitte wähle einen DM aus oder gib IP:Port ein.')
             return
+        addresses = order_candidates(addresses)
         code = normalize_code(self.ids.join_code_input.text)
         if not valid_code16hex(code):
             self.show_error_popup('Fehler', 'Gib den 16-stelligen Beitrittscode vom DM ein (0–9 und A–F).')
@@ -376,6 +398,7 @@ class PlayerLobbyScreen(Screen):
         except ValueError as error:
             self.show_error_popup('QR-Code ungültig', str(error))
             return False
+        hosts = order_candidates(hosts)
         self._qr_candidates = (hosts, port)
         self.ids.manual_input.text = f'{hosts[0]}:{port}'
         self.ids.join_code_input.text = code
