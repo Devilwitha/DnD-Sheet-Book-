@@ -1,3 +1,6 @@
+0.17.1-local.1 (08.12.2026)
+- Spieleransicht der Karte auf dem Handy: Die Heldenkarte lag über dem unteren Teil der Karte und verdeckte den Zoomknopf "1:1". Der untere Bereich ist jetzt genau so hoch wie sein Inhalt. "Zug beenden" und "Charakterbogen" stehen nebeneinander, dadurch bekommt die Karte mehr Platz.
+
 0.17.0-local.1 (08.12.2026)
 - "Spiel als DM leiten" (bisher "Schnellstart als DM") öffnet zuerst eine Auswahl, statt sofort eine leere Sitzung zu starten:
   - Vorbereitete Spielabende aller Kampagnen lassen sich direkt hosten, inklusive Karte, Gegnern und Notizen. "Bearbeiten" öffnet stattdessen die Vorbereitung.

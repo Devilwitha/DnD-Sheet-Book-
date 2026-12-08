@@ -84,7 +84,8 @@
                 size_hint_x: (None if root.width > root.height * 1.15 else 1)
                 width: min(dp(340), root.width * 0.4)
                 size_hint_y: (1 if root.width > root.height * 1.15 else None)
-                height: dp(100) + action_hint.height + dp(106) + dp(48) + dp(18)
+                # Hochformat: so hoch wie alle Elemente samt Abständen, sonst schieben sie sich über die Karte.
+                height: my_figure_card.height + action_hint.height + action_grid.height + bottom_row.height + self.spacing * 4
 
                 FigureCard:
                     id: my_figure_card
@@ -106,6 +107,7 @@
                             size: self.size
                             radius: [dp(10)]
                 GridLayout:
+                    id: action_grid
                     cols: 2
                     spacing: dp(6)
                     size_hint_y: None
@@ -126,18 +128,20 @@
                         id: interact_button
                         text: 'Benutzen'
                         on_release: root.interact()
-                Button:
-                    id: end_turn_button
-                    text: 'Zug beenden'
-                    bold: True
+                Widget:
+                BoxLayout:
+                    id: bottom_row
                     size_hint_y: None
                     height: dp(50)
-                    on_release: root.end_turn()
-                Widget:
-                Button:
-                    text: 'Zurück zum Charakterbogen'
-                    text_size: self.width - dp(8), None
-                    halign: 'center'
-                    size_hint_y: None
-                    height: dp(48)
-                    on_release: root.go_back()
+                    spacing: dp(6)
+                    Button:
+                        id: end_turn_button
+                        text: 'Zug beenden'
+                        bold: True
+                        on_release: root.end_turn()
+                    Button:
+                        id: back_button
+                        text: 'Charakterbogen'
+                        text_size: self.width - dp(8), None
+                        halign: 'center'
+                        on_release: root.go_back()
