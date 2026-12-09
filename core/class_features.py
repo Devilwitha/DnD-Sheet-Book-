@@ -60,7 +60,11 @@ HIDDEN_RESOURCES = ('relentless',)  # Zähler, keine Einsätze
 # Markierungen in active_effects (siehe utils/formats.py)
 RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY = 'rage', 'dodge', 'reckless', 'bardic', 'sacred', 'affinity'
 BLESSED, SHIELD_OF_FAITH = 'blessed', 'shield_of_faith'  # Verstärkungen aus Zaubern (SPELL_BUFFS)
-MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH)
+MAGE_ARMOR, BLUR, MIRROR, HEROISM, HASTE = 'mage_armor', 'blur', 'mirror_image', 'heroism', 'haste'
+MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, INVISIBILITY = 'magic_weapon', 'divine_favor', 'hunters_mark', 'invisibility'
+SHIELD_SPELL = 'shield_spell'  # Schild: Reaktion, +5 RK bis zum eigenen nächsten Zug
+MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
+           HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL)
 FONT_COST = {1: 2, 2: 3, 3: 5, 4: 6, 5: 7}  # Flexibles Wirken: Zauberpunkte je Zauberplatz
 PHYSICAL = ('Wucht', 'Stich', 'Hieb')
 
@@ -637,13 +641,49 @@ def remove_effect(figure, marker):
 # Verstärkungen aus Zaubern (core/spells.py, kind 'buff'): Marker -> (Name, Kurzregel). Sie enden mit der
 # Konzentration des Zaubernden (Einträge tragen 'spell' und 'by').
 SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
-               SHIELD_OF_FAITH: ('Schild des Glaubens', '+2 RK')}
+               SHIELD_OF_FAITH: ('Schild des Glaubens', '+2 RK'),
+               MAGE_ARMOR: ('Magierrüstung', 'RK 13 + GE ohne Rüstung'),
+               BLUR: ('Verschwimmen', 'Angriffe gegen dich haben Nachteil'),
+               MIRROR: ('Spiegelbild', 'drei Trugbilder lenken Angriffe ab'),
+               HEROISM: ('Heldenmut', 'immun gegen Verängstigt, temporäre TP zu Beginn jedes Zugs'),
+               HASTE: ('Hast', 'doppelte Bewegung, +2 RK, Vorteil bei GE-Rettungswürfen, eine zusätzliche Aktion'),
+               MAGIC_WEAPON: ('Magische Waffe', 'Waffenangriffe +1 auf Angriff und Schaden, magisch'),
+               DIVINE_FAVOR: ('Göttliche Gunst', '+1W4 gleißender Schaden mit Waffen'),
+               HUNTERS_MARK: ('Zeichen des Jägers', '+1W6 Schaden mit Waffen gegen das markierte Ziel'),
+               INVISIBILITY: ('Unsichtbarkeit', 'unsichtbar, bis das Ziel angreift oder zaubert')}
+MIRROR_IMAGES = 3
+MIRROR_NEEDS = {3: 6, 2: 8, 1: 11}  # Spiegelbild: W20-Wurf, ab dem ein Angriff ein Trugbild trifft
 
 
-def add_spell_buff(figure, marker, spell, caster, rounds):
-    """Verstärkung setzen. Schild des Glaubens zählt bei Helden über die RK-Berechnung (Feld 'ac')."""
-    extra = {'ac': 2} if marker == SHIELD_OF_FAITH else {}
+def buff_problem(figure, marker):
+    """Grund, warum die Verstärkung bei dieser Figur nicht wirkt, oder ''."""
+    from core import items
+    if marker == MAGE_ARMOR:
+        if not is_hero(figure):
+            return 'keine Wirkung'
+        if items.equipped(figure, 'ruestung')[1] is not None:
+            return 'keine Wirkung (trägt Rüstung)'
+    if marker == MAGIC_WEAPON and not is_hero(figure):
+        return 'keine Wirkung'
+    return ''
+
+
+def add_spell_buff(figure, marker, spell, caster, rounds, **extra):
+    """Verstärkung setzen. RK-Boni (Schild des Glaubens, Hast) und Magierrüstung zählen bei Helden über die
+    RK-Berechnung (Felder 'ac' und 'unarmored_base'). Unsichtbarkeit ist ein Zustand, der mit der Konzentration
+    endet."""
+    if marker == INVISIBILITY:
+        conditions.add_from_spell(figure, 'invisible', int(rounds), spell, by=caster)
+        return None
+    if marker in (SHIELD_OF_FAITH, HASTE):
+        extra['ac'] = 2
+    elif marker == MAGE_ARMOR:
+        extra['unarmored_base'] = 13
+    elif marker == MIRROR:
+        extra['images'] = MIRROR_IMAGES
     entry = add_effect(figure, SPELL_BUFFS[marker][0], marker, rounds, spell=spell, by=caster, **extra)
+    if marker == HEROISM:
+        conditions.remove(figure, 'frightened')
     if is_hero(figure) and hasattr(figure, 'refresh_item_effects'):
         figure.refresh_item_effects()
     return entry
@@ -655,8 +695,20 @@ def bless_die(figure, rng=random):
 
 
 def spell_ac_bonus(figure):
-    """RK-Bonus aus Zaubern für Gegner und NPCs (Schild des Glaubens +2); Helden haben ihn schon in der RK."""
-    return 2 if not is_hero(figure) and effect(figure, SHIELD_OF_FAITH) is not None else 0
+    """RK-Bonus aus Zaubern für Gegner und NPCs (Schild des Glaubens, Hast je +2); Helden haben ihn schon in der RK."""
+    if is_hero(figure):
+        return 0
+    return sum(2 for marker in (SHIELD_OF_FAITH, HASTE) if effect(figure, marker) is not None)
+
+
+def hasted(figure):
+    return effect(figure, HASTE) is not None
+
+
+def marked_target(figure):
+    """Zeichen des Jägers: Name des markierten Ziels oder ''."""
+    entry = effect(figure, HUNTERS_MARK)
+    return str(entry.get('target', '') or '') if entry else ''
 
 
 def end_spell_buffs(figure, spell, caster):
@@ -685,12 +737,14 @@ def dodging(figure):
 
 
 def start_of_turn(figure):
-    """Ausweichen und Rücksichtsloser Angriff gelten bis zum Beginn des nächsten eigenen Zugs."""
+    """Ausweichen, Rücksichtsloser Angriff und Schild gelten bis zum Beginn des nächsten eigenen Zugs."""
     ended = []
-    for marker in (DODGE, RECKLESS):
+    for marker in (DODGE, RECKLESS, SHIELD_SPELL):
         entry = effect(figure, marker)
         if entry and remove_effect(figure, marker):
             ended.append(entry.get('name', ''))
+            if marker == SHIELD_SPELL and hasattr(figure, 'refresh_item_effects'):
+                figure.refresh_item_effects()
     return ended
 
 
@@ -736,6 +790,8 @@ def save_advantage(figure, ability, against=(), magical=False):
             return 'Gefahrensinn'
         if dodging(figure):
             return 'Ausweichen'
+        if hasted(figure):
+            return 'Hast'
     if ability == 'Stärke' and raging(figure):
         return 'Kampfrausch'
     if 'frightened' in (against or ()) and has_sub(figure, RANGER, 'hunter', 7) \
@@ -1101,8 +1157,21 @@ def actions(figure):
     out.append(_entry('dodge', 'Ausweichen', ACTION,
                       'Bis zum nächsten Zug: Angriffe gegen dich mit Nachteil, Vorteil auf Geschicklichkeits-'
                       'Rettungswürfe.'))
+    if hasted(figure):
+        for option, (label, text) in enumerate((
+                ('Angriff', 'Ein Waffenangriff zusätzlich (nach den Angriffen deiner Aktion).'),
+                ('Spurt', 'Noch einmal deine (verdoppelte) Bewegung.'),
+                ('Rückzug', 'Deine Bewegung löst in diesem Zug keine Gelegenheitsangriffe aus.'))):
+            out.append(_entry('haste_action', f'Hast: {label}', FREE, f'Zusätzliche Aktion durch Hast. {text}',
+                              option=option))
+    mark = effect(figure, HUNTERS_MARK)
+    if mark is not None:
+        out.append(_entry('move_mark', 'Zeichen des Jägers versetzen', BONUS,
+                          'Ist das markierte Ziel gefallen, markierst du eine andere Kreatur (ohne Zauberplatz).',
+                          target='foe'))
     if wild_shape(figure):
-        out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge')]
+        out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge',
+                                              'haste_action')]
     return out
 
 

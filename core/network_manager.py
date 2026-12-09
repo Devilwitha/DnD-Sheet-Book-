@@ -17,8 +17,8 @@ from utils import pairing, wire
 from utils.wire import get_local_ipv4s
 
 log = logging.getLogger('dnd.local.network')
-# 9: class names Zauberer/Hexenmeister (8: item catalog, item actions and enemy factions).
-PROTOCOL = 9  # host and clients must use the same version.
+# 10: spell effects (slowed, haste, mirror image …); 9: class names Zauberer/Hexenmeister.
+PROTOCOL = 10  # host and clients must use the same version.
 MAX_CLIENTS = 16
 QUEUE_SIZE = 256
 MAX_QUEUE_BYTES = 32 * 1024 * 1024  # per-connection outbound budget (>= 8 MiB background must fit)

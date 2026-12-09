@@ -135,3 +135,68 @@ class ReactionRules:
                 and cf.choice(target, 'hunter_defense') == 'escape'):
             return 'Der Horde entkommen'
         return ''
+
+    # -- Zauber, die bei Angriffen wirken (Schild, Spiegelbild, Magische Waffe) -------------------
+    def shield_reaction(self, target, total, armor):
+        """Schild (Reaktion): Trifft ein Angriff den Helden nur knapp (Gesamtwurf unter RK + 5), wirkt er Schild mit
+        dem niedrigsten freien Zauberplatz. Liefert den RK-Bonus (5) oder 0."""
+        from core import spells
+        if (not isinstance(target, Character) or target.hit_points <= 0 or not conditions.can_act(target)
+                or self.reaction_used(target) or cf.wild_shape(target)):
+            return 0
+        if not armor <= total < armor + 5:
+            return 0
+        level = spells.shield_slot(target)
+        if level is None:
+            return 0
+        try:
+            source = spells.pay(target, spells.SHIELD_SPELL, level)
+        except ValueError:
+            return 0
+        self.use_reaction(target)
+        cf.add_effect(target, spells.SHIELD_SPELL, cf.SHIELD_SPELL, 2, ac=5)
+        target.refresh_item_effects()
+        self.logger(f"{target.name} wirkt Schild als Reaktion ({source or f'Grad {level}'}): "
+                    '+5 RK bis zum Beginn des nächsten eigenen Zugs.')
+        return 5
+
+    @staticmethod
+    def mirror_decoy(target, rng=random):
+        """Spiegelbild: W20 gegen die Zahl der Trugbilder. Trifft der Angriff ein Trugbild, liefert das seine RK
+        (10 + GE-Modifikator), sonst None."""
+        entry = cf.effect(target, cf.MIRROR)
+        images = int((entry or {}).get('images', 0) or 0)
+        if not images:
+            return None
+        if rng.randint(1, 20) < cf.MIRROR_NEEDS.get(images, 21):
+            return None
+        dex = (getattr(target, 'abilities', None) or {}).get('Geschicklichkeit', 10)
+        return 10 + (int(dex) - 10) // 2
+
+    @staticmethod
+    def mirror_hit(target):
+        """Ein Trugbild wird getroffen und verschwindet. Liefert die Notiz."""
+        entry = cf.effect(target, cf.MIRROR)
+        left = max(0, int((entry or {}).get('images', 1) or 1) - 1)
+        if left:
+            entry['images'] = left
+            return f'trifft ein Trugbild, es verschwindet (noch {left})'
+        cf.remove_effect(target, cf.MIRROR)
+        return 'trifft das letzte Trugbild, Spiegelbild endet'
+
+    @staticmethod
+    def spell_weapon(attacker, info, skip=False):
+        """Magische Waffe: +Bonus auf Angriff und Schaden mit der Hauptwaffe, der Angriff zählt als magisch."""
+        entry = cf.effect(attacker, cf.MAGIC_WEAPON) if isinstance(attacker, Character) else None
+        if (entry is None or skip or cf.wild_shape(attacker) or info.get('offhand')
+                or info.get('name') == 'Unbewaffneter Schlag'):
+            return info
+        bonus = int(entry.get('bonus', 1) or 1)
+        info = dict(info)
+        try:
+            info['to_hit'] = int(info.get('to_hit', 0) or 0) + bonus
+            info['damage_modifier'] = int(info.get('damage_modifier', 0) or 0) + bonus
+        except (TypeError, ValueError):
+            return info
+        info.update(magical=True, magic_weapon=bonus)
+        return info

@@ -283,7 +283,9 @@ CHAPTERS = [
                   'eigenen Würfelergebnisse eintragen. Optionen wie Göttlicher Schlag, Rücksichtsloser Angriff oder '
                   'Inspiration erscheinen im selben Fenster, sobald dein Held sie hat.',
                   '**Zauber**: Zauber und Grad wählen, dann das Ziel antippen. Bei Segen und Schild des Glaubens tippst '
-                  'du einen Verbündeten an; Segen nimmt bis zu drei, die diesem Feld am nächsten stehen.',
+                  'du einen Verbündeten an; Segen nimmt bis zu drei, die diesem Feld am nächsten stehen. Zauber nur auf '
+                  'dich selbst (Verschwimmen, Spiegelbild, Göttliche Gunst, Falsches Leben) brauchen kein Ziel, bei '
+                  '**Nebelschritt** tippst du das freie Feld an, auf das du dich teleportierst.',
                   '**Fähigkeit**: Klassenmerkmale. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie oft es '
                   'noch geht und warum ein Eintrag gesperrt ist.',
                   '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen.',
@@ -332,6 +334,11 @@ CHAPTERS = [
                   '(Dreiviertel) auf RK und Geschicklichkeitsrettungswürfe.',
                   'Kampfstil Schutz: Ein Held mit Schild legt per Reaktion Nachteil auf Angriffe gegen Verbündete '
                   'neben sich.',
+                  'Zauber mit Kartenwirkung, z. B. Magierrüstung, Hast (doppelte Bewegung, +2 RK, unter '
+                  '**Fähigkeit** eine zusätzliche Aktion; endet Hast, setzt das Ziel einen Zug aus), Verlangsamen, '
+                  'Unsichtbarkeit (endet beim Angreifen oder Zaubern), Spiegelbild, Heldenmut, Magische Waffe und '
+                  'Zeichen des Jägers. **Schild** wirkt die App von selbst als Reaktion, wenn ein Angriff nur knapp '
+                  'trifft und noch ein Zauberplatz frei ist.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

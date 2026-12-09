@@ -29,6 +29,8 @@ CONDITIONS = {
                          'Nachteil. Aufstehen kostet die halbe Bewegung.'),
     'restrained': ('Festgesetzt', 'Bewegungsrate 0. Eigene Angriffe haben Nachteil, Angriffe gegen die Figur Vorteil. '
                                   'Nachteil bei Rettungswürfen auf Geschicklichkeit.'),
+    'slowed': ('Verlangsamt', 'Halbe Bewegung, −2 auf RK und Geschicklichkeits-Rettungswürfe, keine Reaktionen. '
+                              'Nur ein Angriff pro Zug und Aktion oder Bonusaktion, nicht beides.'),
     'stunned': ('Betäubt', 'Kampfunfähig und bewegungslos. Angriffe gegen die Figur haben Vorteil. '
                            'Rettungswürfe auf Stärke und Geschicklichkeit misslingen.'),
     'unconscious': ('Bewusstlos', 'Kampfunfähig, liegend und bemerkt nichts. Angriffe gegen die Figur haben Vorteil, '
@@ -245,12 +247,30 @@ def can_act(figure):
 
 
 def speed_factor(figure):
-    """1, 0.5 oder 0: Faktor auf die Bewegung dieses Zuges (ohne Aufstehen aus dem Liegen)."""
+    """1, 0.5, 0.25 oder 0: Faktor auf die Bewegung dieses Zuges (ohne Aufstehen aus dem Liegen).
+    Erschöpfung ab Stufe 2 und Verlangsamt halbieren jeweils."""
     keys = active_keys(figure)
     level = exhaustion(figure)
     if keys & set(_NO_MOVE) or level >= 5:
         return 0
-    return 0.5 if level >= 2 else 1
+    factor = 0.5 if level >= 2 else 1
+    return factor * 0.5 if 'slowed' in keys else factor
+
+
+SLOWED_PENALTY = 2  # Verlangsamen: −2 auf RK und Geschicklichkeits-Rettungswürfe
+
+
+def ac_penalty(figure):
+    return SLOWED_PENALTY if 'slowed' in active_keys(figure) else 0
+
+
+def save_penalty(figure, ability):
+    return SLOWED_PENALTY if ability == 'Geschicklichkeit' and 'slowed' in active_keys(figure) else 0
+
+
+def _marker(figure, key):
+    """Wirkung auf Zeit (active_effects, siehe core/class_features.py) mit dieser Markierung?"""
+    return any(isinstance(e, dict) and e.get('feature') == key for e in getattr(figure, 'active_effects', None) or [])
 
 
 def fear_source(figure):
@@ -291,6 +311,8 @@ def attack_mode(attacker, target, distance=None, sees=None):
             adv.append(f'{name(key)} ({target.name})')
     if 'invisible' in theirs and 'outlined' not in theirs:  # Feenfeuer verrät Unsichtbare
         dis.append(f'Unsichtbar ({target.name})')
+    if _marker(target, 'blur'):
+        dis.append(f'Verschwimmen ({target.name})')
     if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)
         (adv if distance <= 1 else dis).append(f'Liegend ({target.name})')
     return adv, dis

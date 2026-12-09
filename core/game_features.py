@@ -29,7 +29,7 @@ class FeatureRules:
     def can_attack_now(self):
         state = self.turn_action_state or {}
         return (state.get('attacks_left', 0) > 0 or state.get('bonus_attacks', 0) > 0
-                or state.get('horde_attacks', 0) > 0)
+                or state.get('horde_attacks', 0) > 0 or state.get('haste_attacks', 0) > 0)
 
     def spend_action(self):
         """Aktion verbraucht; ein offener Aktionsschub gibt sofort eine neue."""
@@ -60,12 +60,34 @@ class FeatureRules:
             return 'Kein Angriff mehr übrig (Packen und Stoßen ersetzen einen Angriff).'
         if timing == cf.BONUS and self.turn_action_state.get('bonus_used'):
             return 'Die Bonusaktion ist in diesem Zug schon verbraucht.'
+        return self.slowed_problem(actor, timing)
+
+    def slowed_problem(self, actor, timing):
+        """Verlangsamt: Aktion oder Bonusaktion, nicht beides."""
+        state = self.turn_action_state or {}
+        if not conditions.has(actor, 'slowed'):
+            return ''
+        if timing in (cf.ACTION, cf.ATTACK) and state.get('bonus_used'):
+            return 'Verlangsamt: Du hast schon eine Bonusaktion genutzt (Aktion oder Bonusaktion, nicht beides).'
+        if timing == cf.BONUS and (state.get('action_used') or state.get('attacked')):
+            return 'Verlangsamt: Du hast schon deine Aktion genutzt (Aktion oder Bonusaktion, nicht beides).'
         return ''
 
     # -- Reaktionen ---------------------------------------------------------------------------
     def reaction_used(self, figure):
-        """Reaktion verbraucht oder (überrascht) noch nicht verfügbar."""
-        return figure.name in getattr(self, 'reactions', {}) or figure.name in getattr(self, 'surprised', ())
+        """Reaktion verbraucht, (überrascht) noch nicht verfügbar oder durch Verlangsamen gesperrt."""
+        return (figure.name in getattr(self, 'reactions', {}) or figure.name in getattr(self, 'surprised', ())
+                or conditions.has(figure, 'slowed'))
+
+    def reveal(self, figure):
+        """Unsichtbarkeit (Zauber) endet, wenn die Figur angreift oder zaubert. True, wenn sie unsichtbar war."""
+        before = conditions.entries(figure)
+        kept = [e for e in before if not (e['key'] == 'invisible' and e.get('spell') == 'Unsichtbarkeit')]
+        if len(kept) == len(before):
+            return False
+        figure.conditions = kept
+        self.logger(f'{figure.name} wird sichtbar (Unsichtbarkeit endet).')
+        return True
 
     def use_reaction(self, figure):
         if not hasattr(self, 'reactions'):
@@ -78,6 +100,11 @@ class FeatureRules:
         getattr(self, 'reactions', {}).pop(getattr(actor, 'name', None), None)
         if isinstance(actor, Character):
             cf.start_of_turn(actor)
+            hero = cf.effect(actor, cf.HEROISM)
+            temp = int((hero or {}).get('temp', 0) or 0)
+            if temp > int(getattr(actor, 'temp_hp', 0) or 0) and actor.hit_points > 0:
+                actor.temp_hp = temp
+                self.logger(f'{actor.name}: Heldenmut, {temp} temporäre TP.')
             if (actor.concentration or {}).get('spell') and (actor.hit_points <= 0 or not conditions.can_act(actor)):
                 self.end_concentration(actor, 'kampfunfähig')
             if cf.has_sub(actor, cf.FIGHTER, 'champion', 18) and 0 < actor.hit_points <= actor.max_hit_points // 2:
@@ -89,6 +116,8 @@ class FeatureRules:
         """Grund, warum ein Zustand bei dieser Figur nicht wirkt, sonst ''."""
         if not isinstance(figure, Character):
             return ''
+        if key == 'frightened' and cf.effect(figure, cf.HEROISM) is not None:
+            return 'Heldenmut'
         if key in cf.condition_immunities(figure):
             return 'Kopfloser Kampfrausch' if key in ('charmed', 'frightened') else 'Schutz der Natur'
         if key == 'charmed':
@@ -146,7 +175,12 @@ class FeatureRules:
         ended = []
         for figure in self.all_figures():
             names = conditions.end_concentration(figure, conc['spell'], caster.name)
-            names += cf.end_spell_buffs(figure, conc['spell'], caster.name)
+            buffs = cf.end_spell_buffs(figure, conc['spell'], caster.name)
+            names += buffs
+            if cf.SPELL_BUFFS[cf.HASTE][0] in buffs and self.alive(figure):  # Lethargie nach Hast
+                own_turn = self.get_current_turn_info()['name'] == figure.name
+                conditions.add_from_spell(figure, 'incapacitated', 2 if own_turn else 1, 'Hast')
+                names.append('Lethargie: setzt den nächsten Zug aus')
             if names:
                 ended.append(f"{figure.name}: {', '.join(names)}")
         text = f"{caster.name} verliert die Konzentration auf {conc['spell']} ({reason})."
@@ -337,6 +371,10 @@ class FeatureRules:
             attacker.current_spell_slots[key] = max(0, attacker.current_spell_slots.get(key, 0) - 1)
             dice = cf.smite_dice(level, combat.creature_type(target) in ('undead', 'fiend'))
             total += extra(dice, 8, 'Gleißend', f'Göttlicher Schlag (Grad {level}) {dice}W8', True)
+        if cf.effect(attacker, cf.DIVINE_FAVOR) is not None:
+            total += extra(1, 4, 'Gleißend', 'Göttliche Gunst 1W4', True)
+        if cf.marked_target(attacker) and cf.marked_target(attacker) == target.name:
+            total += extra(1, 6, info.get('type', ''), 'Zeichen des Jägers 1W6', bool(info.get('magical')))
         own_turn = self.get_current_turn_info()['name'] == attacker.name
         state = self.turn_action_state if own_turn else {}
         if (cf.has_sub(attacker, cf.RANGER, 'hunter', 3) and cf.choice(attacker, 'hunter_prey') == 'colossus'
@@ -578,6 +616,37 @@ class FeatureRules:
 
     def _feature_dash(self, actor, entry, option, pos, dm_override, rng):
         return self._dash(actor, 'Spurt', dm_override)
+
+    def _feature_haste_action(self, actor, entry, option, pos, dm_override, rng):
+        """Hast: eine zusätzliche, eingeschränkte Aktion pro Zug (Angriff mit einer Waffe, Spurt, Rückzug)."""
+        state = self.turn_action_state if self._ruled(dm_override) else {}
+        if state.get('haste_used'):
+            return self._fail('Die zusätzliche Aktion durch Hast ist in diesem Zug schon verbraucht.')
+        if option == 0:
+            result = {'success': True, 'text': f'{actor.name}: Hast – ein zusätzlicher Waffenangriff.'}
+            if state is self.turn_action_state:
+                state['haste_attacks'] = 1
+        elif option == 1:
+            result = self._dash(actor, 'Hast – Spurt', dm_override)
+        else:
+            result = self._disengage(actor, 'Hast', dm_override)
+        if result.get('success') and state is self.turn_action_state:
+            state['haste_used'] = True
+        return result
+
+    def _feature_move_mark(self, actor, entry, option, pos, dm_override, rng):
+        """Zeichen des Jägers auf eine neue Kreatur, wenn das alte Ziel gefallen ist."""
+        mark = cf.effect(actor, cf.HUNTERS_MARK)
+        old = self.get_character_or_enemy_by_name(cf.marked_target(actor))
+        if mark is None:
+            return self._fail('Kein Zeichen des Jägers aktiv.')
+        if old is not None and self.alive(old) and self.find_object_pos(old.name) is not None:
+            return self._fail(f'{old.name} ist noch markiert. Erst wenn das Ziel fällt, wandert das Zeichen.')
+        outcome = self._mark_target(actor, {'range': 18}, pos)
+        if not outcome.get('success'):
+            return outcome
+        mark['target'] = outcome['results'][0]['name']
+        return dict(outcome, text=f"{actor.name}: Zeichen des Jägers – {outcome['results'][0]['note']}.")
 
     def _feature_cunning_dash(self, actor, entry, option, pos, dm_override, rng):
         return self._dash(actor, 'Spurt als Bonusaktion', dm_override)

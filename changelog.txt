@@ -1,3 +1,18 @@
+0.32.0-local.1 (09.12.2026)
+- Weitere Zauber wirken direkt auf der Karte (Zauberfenster in der Sitzung):
+  - Schild: Die App wirkt ihn von selbst als Reaktion, wenn ein Angriff deinen Helden nur knapp trifft (Gesamtwurf unter RK + 5) und noch ein Zauberplatz frei ist. Dann verfehlt der Angriff, und +5 RK gelten bis zum Beginn deines nächsten Zugs. Gegen klare Treffer und kritische Treffer verschwendet die App keinen Platz.
+  - Magierrüstung: RK 13 + GE für 8 Stunden, nur ohne Rüstung.
+  - Falsches Leben: 1W4+4 temporäre TP (+5 je höherem Grad).
+  - Nebelschritt: Bonusaktion, freies Feld in Sicht bis 9 m antippen. Teleportieren löst keine Gelegenheitsangriffe aus.
+  - Unsichtbarkeit: Ein Verbündeter in Berührungsreichweite wird unsichtbar, bis er angreift oder zaubert (Konzentration).
+  - Verschwimmen: Angriffe gegen dich haben Nachteil. Spiegelbild: Drei Trugbilder; vor jedem Angriff entscheidet ein W20, ob ein Trugbild getroffen wird. Ein getroffenes Trugbild verschwindet, Schaden gibt es dann keinen.
+  - Hast: doppelte Bewegung, +2 RK, Vorteil bei Geschicklichkeitsrettungswürfen und unter „Fähigkeit“ eine zusätzliche Aktion (ein Waffenangriff, Spurt oder Rückzug). Endet Hast, setzt das Ziel seinen nächsten Zug aus.
+  - Verlangsamen: Bis zu sechs Gegner im Würfel (Weisheitsrettungswurf, neuer Wurf am Zugende) sind „Verlangsamt“: halbe Bewegung, −2 auf RK und Geschicklichkeitsrettungswürfe, keine Reaktionen, nur ein Angriff pro Zug, Aktion oder Bonusaktion.
+  - Göttliche Gunst (+1W4 gleißend auf Waffentreffer), Heldenmut (immun gegen Verängstigt, temporäre TP zu Beginn jedes Zugs), Magische Waffe (+1, ab Grad 4 +2, ab Grad 6 +3) und Zeichen des Jägers (+1W6 gegen das markierte Ziel; fällt es, versetzt du das Zeichen unter „Fähigkeit“ als Bonusaktion).
+- Das Zauberfenster zeigt jetzt bei jedem Zauber, ob er Konzentration braucht.
+- Neuer Zustand „Verlangsamt“, den die Spielleitung auch von Hand setzen kann.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.31.0-local.1 (09.12.2026)
 - Gelegenheitsangriffe: Wer die Nahkampfreichweite eines Gegners verlässt, wird einmal angegriffen. Das kostet den Angreifer seine Reaktion bis zu seinem nächsten Zug. Die App würfelt für Helden und Gegner, auch wenn die Gegner-KI läuft. Fällt die Figur dabei auf 0 TP oder wird besiegt, endet ihre Bewegung auf dem Feld. Reichweitenwaffen wie die Hellebarde reichen 3 m; wer nur einen Bogen hält, schlägt mit der Faust zu.
   - Neue Aktion „Rückzug“: Danach löst die Bewegung in diesem Zug keine Gelegenheitsangriffe aus. Schurken ab Stufe 2 können das als Bonusaktion (Gewandtes Handeln), Mönche mit Schritt des Windes.

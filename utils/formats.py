@@ -301,7 +301,8 @@ def _active_effects(value):
         if 'set' in e:
             item['set'] = {a: _int(v, 1, 30, 'effect set') for a, v in _dict(e['set'], 'effect set').items()
                            if a in ABILITIES}
-        for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12), ('bonus', 1, 10)):
+        for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12), ('bonus', 1, 10),
+                            ('unarmored_base', 10, 20), ('images', 1, 3), ('temp', 0, 30)):
             if key in e:
                 item[key] = _int(e[key], lo, hi, 'effect ' + key)
         from core.class_features import MARKERS
@@ -309,7 +310,7 @@ def _active_effects(value):
             item['feature'] = e['feature']
             if e.get('frenzy') is True:
                 item['frenzy'] = True
-            for key, size in (('spell', 60), ('by', 120)):  # Verstärkung aus einem Zauber: endet mit der Konzentration
+            for key, size in (('spell', 60), ('by', 120), ('target', 120)):  # Zauber: endet mit der Konzentration
                 if isinstance(e.get(key), str) and 0 < len(e[key]) <= size:
                     item[key] = e[key]
         out.append(item)

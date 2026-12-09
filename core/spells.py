@@ -15,6 +15,11 @@ area {'shape', 'size'}. Dazu:
   kind sleep    Schlaf: pool TP-Würfel, die Kreaturen in der Fläche mit den wenigsten TP schlafen zuerst ein
   kind buff     Verstärkung der eigenen Seite (buff = Wirkung aus core.class_features.SPELL_BUFFS), targets Anzahl
                 (upcast_targets mehr je höherem Grad): die Verbündeten, die dem Zielfeld am nächsten stehen
+  kind temp     temporäre TP (temp, upcast je Grad)
+  kind teleport Teleport auf ein freies Feld in Sicht (Nebelschritt), löst keine Gelegenheitsangriffe aus
+  kind mark     markiert eine gegnerische Kreatur (Zeichen des Jägers: buff auf dem Zaubernden mit dem Ziel)
+  self          wirkt nur auf den Zaubernden (kein Zielfeld)
+  max_targets   höchstens so viele Kreaturen in der Fläche, die nächsten zur Mitte (Verlangsamen)
   no_cover      Deckung hilft nicht beim Rettungswurf (Heilige Flamme)
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
@@ -70,6 +75,14 @@ EFFECTS = {
               'note': 'die Verbündeten, die dem Zielfeld am nächsten stehen'},
     'Schild des Glaubens': {'kind': 'buff', 'buff': 'shield_of_faith', 'range': 12, 'targets': 1, 'bonus': True,
                             'rounds': 100},
+    'Magierrüstung': {'kind': 'buff', 'buff': 'mage_armor', 'range': 1, 'targets': 1, 'rounds': 4800,
+                      'note': 'nur ohne Rüstung, 8 Stunden'},
+    'Falsches Leben': {'kind': 'temp', 'temp': '1d4+4', 'upcast': '5', 'self': True},
+    'Göttliche Gunst': {'kind': 'buff', 'buff': 'divine_favor', 'self': True, 'bonus': True, 'rounds': MINUTE},
+    'Heldenmut': {'kind': 'buff', 'buff': 'heroism', 'range': 1, 'targets': 1, 'upcast_targets': 1, 'rounds': MINUTE,
+                  'note': 'temporäre TP in Höhe deines Zauberattributs'},
+    'Zeichen des Jägers': {'kind': 'mark', 'buff': 'hunters_mark', 'range': 18, 'bonus': True, 'rounds': 600,
+                           'note': 'fällt das Ziel, versetzt du das Zeichen als Bonusaktion (Fähigkeiten)'},
     'Verstricken': {'kind': 'save', 'save': 'Stärke', 'range': 18, 'area': {'shape': 'wuerfel', 'size': 4},
                     'conditions': ('restrained',), 'rounds': MINUTE, 'repeat': True,
                     'note': 'Befreien als Stärke-Rettungswurf am Zugende'},
@@ -91,6 +104,15 @@ EFFECTS = {
     'Netz': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 12, 'area': {'shape': 'wuerfel', 'size': 4},
              'conditions': ('restrained',), 'rounds': MINUTE, 'repeat': True,
              'note': 'Befreien als Rettungswurf am Zugende'},
+    'Nebelschritt': {'kind': 'teleport', 'range': 6, 'bonus': True,
+                     'note': 'Zielfeld antippen: frei und in Sicht, ohne Gelegenheitsangriffe'},
+    'Unsichtbarkeit': {'kind': 'buff', 'buff': 'invisibility', 'range': 1, 'targets': 1, 'upcast_targets': 1,
+                       'rounds': 600, 'note': 'endet für ein Ziel, sobald es angreift oder zaubert'},
+    'Verschwimmen': {'kind': 'buff', 'buff': 'blur', 'self': True, 'rounds': MINUTE},
+    'Spiegelbild': {'kind': 'buff', 'buff': 'mirror_image', 'self': True, 'rounds': MINUTE,
+                    'note': 'ein getroffenes Trugbild verschwindet (RK 10 + GE)'},
+    'Magische Waffe': {'kind': 'buff', 'buff': 'magic_weapon', 'range': 1, 'targets': 1, 'bonus': True,
+                       'rounds': 600, 'note': '+2 ab Grad 4, +3 ab Grad 6'},
     'Geisterwaffe': {'kind': 'attack', 'damage': '1d8+MOD', 'type': 'Energie', 'range': 12, 'bonus': True,
                      'upcast': '1d8', 'upcast_every': 2, 'note': 'ein Angriff beim Wirken'},
     # -- Grad 3 --
@@ -98,6 +120,10 @@ EFFECTS = {
                   'area': {'shape': 'kugel', 'size': 4}, 'range': 30, 'upcast': '1d6'},
     'Blitz': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '8d6', 'type': 'Blitz',
               'area': {'shape': 'linie', 'size': 20}, 'upcast': '1d6'},
+    'Hast': {'kind': 'buff', 'buff': 'haste', 'range': 6, 'targets': 1, 'rounds': MINUTE,
+             'note': 'endet Hast, setzt das Ziel einen Zug aus'},
+    'Verlangsamen': {'kind': 'save', 'save': 'Weisheit', 'range': 24, 'area': {'shape': 'wuerfel', 'size': 8},
+                     'side': 'foes', 'max_targets': 6, 'conditions': ('slowed',), 'rounds': MINUTE, 'repeat': True},
     'Vampirische Berührung': {'kind': 'attack', 'damage': '3d6', 'type': 'Nekrotisch', 'range': 1, 'upcast': '1d6',
                               'drain': True},
     'Geisterwächter': {'kind': 'save', 'save': 'Weisheit', 'half': True, 'damage': '3d8', 'type': 'Gleißend',
@@ -126,9 +152,12 @@ EFFECTS = {
 CONCENTRATION = frozenset({
     'Abscheuliches Lachen', 'Verstricken', 'Mondstrahl', 'Flammende Kugel', 'Person festhalten', 'Netz',
     'Geisterwächter', 'Furcht', 'Hypnotisches Muster', 'Monster festhalten', 'Segen', 'Schild des Glaubens',
-    'Hexenmal', 'Hexenfluch', 'Fluch', 'Unsichtbarkeit', 'Hast', 'Verlangsamen', 'Fliegen', 'Verschwimmen',
-    'Feenfeuer',
+    'Fluch', 'Unsichtbarkeit', 'Hast', 'Verlangsamen', 'Fliegen', 'Verschwimmen', 'Feenfeuer', 'Göttliche Gunst',
+    'Heldenmut', 'Zeichen des Jägers', 'Magische Waffe',
 })
+# Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
+REACTION_SPELLS = ('Schild',)
+SHIELD_SPELL = 'Schild'
 
 RACE_ABILITY = {'Elf (Hochelf)': 'Intelligenz', 'Tiefling': 'Charisma', 'Elf (Dunkelelf)': 'Charisma'}
 SHAPES = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis'}
@@ -286,6 +315,10 @@ def build(character, name, slot_level):
             action['pool'] = _add(effect['pool'], effect.get('upcast'), slot_level - level)
         if effect.get('kind') == 'buff':
             action['targets'] = int(effect.get('targets', 1)) + int(effect.get('upcast_targets', 0)) * (slot_level - level)
+        if effect.get('kind') == 'temp':
+            action['temp'] = _add(effect['temp'], effect.get('upcast'), slot_level - level)
+        if effect.get('buff') == 'magic_weapon':
+            action['weapon_bonus'] = 1 + (slot_level >= 4) + (slot_level >= 6)
     if effect.get('conditions') and 'damage' not in action:
         action['damage'] = '0'
     return action
@@ -314,7 +347,17 @@ def summary(character, name, slot_level=None):
     elif kind == 'buff':
         from core.class_features import SPELL_BUFFS
         count = action.get('targets', 1)
-        parts.append(f"{SPELL_BUFFS[effect['buff']][1]} für {'1 Verbündeten' if count == 1 else f'bis zu {count} Verbündete'}")
+        rule = SPELL_BUFFS[effect['buff']][1]
+        if action.get('weapon_bonus', 1) > 1:
+            rule = rule.replace('+1', f"+{action['weapon_bonus']}")
+        who = '1 Verbündeten' if count == 1 else f'bis zu {count} Verbündete'
+        parts.append(rule if effect.get('self') else f'{rule} für {who}')  # „nur du selbst“ folgt unten
+    elif kind == 'temp':
+        parts.append(f"{_pretty(action['temp'], 0)} temporäre TP für dich")
+    elif kind == 'teleport':
+        parts.append(f"Teleport bis {effect.get('range', 6)} Felder")
+    elif kind == 'mark':
+        parts.append('+1W6 Schaden mit Waffen gegen das markierte Ziel')
     dice = action.get('damage')
     if dice and dice != '0':
         text = _pretty(dice, action.get('mod', 0))
@@ -335,8 +378,14 @@ def summary(character, name, slot_level=None):
     area = effect.get('area') or {}
     if area.get('shape') in SHAPES:
         parts.append(f"{SHAPES[area['shape']]} {area.get('size', 1)} Felder")
-    if area.get('shape') not in ('kegel', 'linie', 'aura'):
+    if effect.get('max_targets'):
+        parts.append(f"bis zu {effect['max_targets']} Kreaturen")
+    if effect.get('self'):
+        parts.append('nur du selbst')
+    elif area.get('shape') not in ('kegel', 'linie', 'aura') and kind != 'teleport':
         parts.append('Berührung' if effect.get('range', 1) <= 1 else f"Reichweite {effect.get('range', 1)} Felder")
+    if name in CONCENTRATION:
+        parts.append('Konzentration')
     if effect.get('side') == 'foes':
         parts.append('nur Gegner')
     elif effect.get('side') == 'allies':
@@ -365,4 +414,13 @@ def _pretty(dice, mod):
 
 
 def needs_target(name):
-    return (EFFECTS.get(name, {}).get('area') or {}).get('shape') != 'aura'
+    effect = EFFECTS.get(name, {})
+    return not effect.get('self') and (effect.get('area') or {}).get('shape') != 'aura'
+
+
+def shield_slot(character):
+    """Schild (Reaktion): niedrigster freier Grad, wenn der Charakter den Zauber kennt, sonst None."""
+    if SHIELD_SPELL not in known(character):
+        return None
+    levels = [lv for lv in free_slot_levels(character, SHIELD_SPELL) if lv]
+    return min(levels) if levels else None

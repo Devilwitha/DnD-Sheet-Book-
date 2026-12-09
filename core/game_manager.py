@@ -115,7 +115,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             if actor:
                 incapacitated = (isinstance(actor, Character) and actor.hit_points <= 0) or not conditions.can_act(actor)
                 surprised = name in getattr(self, 'surprised', ())
-                movement = self.movement_tiles(actor)
+                movement = self.movement_tiles(actor) * (2 if class_features.hasted(actor) else 1)
                 if not incapacitated and conditions.stand_up(actor):
                     movement //= 2
                     self.logger(f'{name} steht auf (kostet die halbe Bewegung).')
@@ -123,6 +123,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 per = actor.actions_per_turn
                 if isinstance(actor, Character):
                     per = max(int(per or 1), class_features.attacks_per_action(actor))
+                if conditions.has(actor, 'slowed'):
+                    per = 1  # Verlangsamen: nur ein Angriff pro Zug
                 blocked = incapacitated or surprised
                 self.turn_action_state = {
                     'movement_left': 0 if blocked else movement,
@@ -292,11 +294,13 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         wird waffenlos zugeschlagen. ``profile`` gibt die Angriffswerte vor (Gelegenheitsangriff, Zweitwaffe);
         ``opportunity`` markiert einen Gelegenheitsangriff (core/game_reactions.py)."""
         state = self.turn_action_state
-        bonus_strike = horde_strike = False
+        bonus_strike = horde_strike = haste_strike = False
         if not dm_override and attacker_name != self.get_current_turn_info()['name']:
             return {'success': False, 'reason': 'Cannot attack out of turn.'}
         if not dm_override and state.get('attacks_left', 0) <= 0:
-            if state.get('bonus_attacks', 0) > 0:
+            if state.get('haste_attacks', 0) > 0:
+                haste_strike = True  # Hast: ein zusätzlicher Waffenangriff
+            elif state.get('bonus_attacks', 0) > 0:
                 bonus_strike = True
             elif state.get('horde_attacks', 0) > 0:
                 horde_strike = True
@@ -312,6 +316,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return {'success': False, 'reason': 'Cannot attack self.'}
         if not dm_override and not conditions.can_act(attacker):
             return {'success': False, 'reason': f"{attacker.name} kann nicht handeln ({', '.join(conditions.labels(attacker, False))})."}
+        if not dm_override and not bonus_strike and not opportunity:
+            slowed = self.slowed_problem(attacker, class_features.ATTACK)
+            if slowed:
+                return {'success': False, 'reason': slowed}
 
         def ok(v, lo, hi):
             return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
@@ -339,6 +347,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             attack_info = self.offhand_profile(attacker)
         else:
             attack_info = self._select_attack(attacker, attack_name)
+        attack_info = self.spell_weapon(attacker, attack_info, unarmed_bonus)
         if bonus_strike and not unarmed_bonus and not attack_info.get('melee', True):
             return {'success': False, 'reason': 'Raserei: Der Bonusangriff geht nur mit einer Nahkampfwaffe.'}
         opts = {}
@@ -412,6 +421,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             if mode != conditions.NORMAL and (natural_roll is not None or attack_roll is not None):
                 detail += ' – bitte beim eigenen Wurf berücksichtigen'
         target_ac = combat.armor_class(target)  # mit Schild des Glaubens bei Gegnern
+        decoy = self.mirror_decoy(target, rng)  # Spiegelbild: der Angriff zielt auf ein Trugbild
+        if decoy is not None:
+            target_ac = decoy
+            detail += f' | zielt auf ein Trugbild (RK {decoy})'
         if distance is not None:
             from utils.cover import cover_bonus, describe as cover_text
             shelter = cover_bonus(self.map_data, pa, pb)
@@ -419,7 +432,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 target_ac += shelter
                 detail += f' | {cover_text(shelter)} RK'
         own_turn = self.get_current_turn_info()['name'] == attacker_name
-        if (isinstance(target, Character) and own_turn and target_name in state.get('hit_list', ())
+        if (decoy is None and isinstance(target, Character) and own_turn and target_name in state.get('hit_list', ())
                 and class_features.has_sub(target, class_features.RANGER, 'hunter', 7)
                 and class_features.choice(target, 'hunter_defense') == 'multiattack'):
             target_ac += 4
@@ -437,6 +450,11 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             final_roll = self.cutting_words(attacker, target, final_roll, target_ac, notes, rng)
             if final_roll != before:
                 detail += f' | {notes[-1]} = {final_roll}'
+        if decoy is None and not (die is not None and die >= crit_at):
+            shield = self.shield_reaction(target, final_roll, target_ac)  # Schild: +5 RK als Reaktion
+            if shield:
+                target_ac += shield
+                detail += f' | {target.name} wirkt Schild: RK {target_ac}'
         self.logger(f"{'Gelegenheitsangriff: ' if opportunity else ''}{attacker.name} greift {target.name} an: {detail}")
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
                    'attack_total': final_roll, 'roll_detail': detail, 'attack_name': attack_info.get('name')}
@@ -444,6 +462,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             outcome['opportunity'] = True
         auto_hit = die is not None and die >= crit_at
         hit_roll = auto_hit or (die != 1 and final_roll >= target_ac)
+        if decoy is not None:  # Trugbild: getroffen verschwindet es, Schaden gibt es nie
+            outcome['decoy'] = True
+            outcome['notes'] = [self.mirror_hit(target) if hit_roll else 'verfehlt das Trugbild']
+            hit_roll = auto_hit = False
         critical = (auto_hit or (hit_roll and conditions.auto_critical(target, distance))) and \
             not (isinstance(target, Character) and items.has_flag(target, 'crit_immune'))
         outcome['critical'] = critical
@@ -465,6 +487,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                     return {'success': False, 'reason': 'Ungültiger Schadensausdruck. Bitte Angriff beim DM prüfen.'}
             if attack_info.get('style'):
                 notes.append(f"Kampfstil {attack_info['style']}")
+            if attack_info.get('magic_weapon'):
+                notes.append(f"Magische Waffe +{attack_info['magic_weapon']}")
             if attack_info.get('rage'):
                 notes.append(f"Kampfrausch +{attack_info['rage']}")
             damage += self.feature_damage(attacker, target, attack_info, opts, mode, critical, notes, rng)
@@ -521,9 +545,14 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                     outcome['combat_result'] = self.handle_character_death(target.name)
                     outcome['defeated'] = True
         else:
-            self.logger(f"MISS! {attacker.name}'s attack on {target.name} failed.")
+            self.logger(f"MISS! {attacker.name}'s attack on {target.name} failed."
+                        + (f" ({outcome['notes'][0]})" if decoy is not None else ''))
+        self.reveal(attacker)  # Unsichtbarkeit endet nach dem Angriff
         if not dm_override:
-            if bonus_strike:
+            if haste_strike:
+                state['haste_attacks'] = 0
+                state['attacked'] = True
+            elif bonus_strike:
                 state['bonus_attacks'] = max(0, state.get('bonus_attacks', 0) - 1)
                 if unarmed_bonus and state.get('flurry_left', 0) > 0:
                     state['flurry_left'] -= 1

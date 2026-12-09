@@ -93,6 +93,9 @@ class AbilityRules:
         if side in ('foes', 'allies') and actor is not None:
             targets = [(f, p) for f, p in targets
                        if (self.is_opponent(actor, f) if side == 'foes' else self.side_of(f) == self.side_of(actor))]
+        if ability.get('max_targets'):  # Verlangsamen: die Kreaturen, die der Mitte am nächsten stehen
+            targets = sorted(targets, key=lambda t: (chebyshev(t[1], target_pos), t[0].name))
+            targets = targets[:int(ability['max_targets'])]
         if ability.get('protect') and actor is not None:
             allies = [f.name for f, _p in targets if f is not actor and self.side_of(f) == self.side_of(actor)]
             ability = dict(ability, protected=allies[:int(ability['protect'])])
@@ -158,6 +161,8 @@ class AbilityRules:
             return outcome
         if index < len(actor.inventory) and actor.inventory[index].get('name') == entry['name']:
             items.spend(actor, index, action)
+        if action.get('kind') in ('attack', 'save', 'auto'):
+            self.reveal(actor)  # ein Angriff beendet Unsichtbarkeit
         if not dm_override and self.initiative_order:
             self.spend_action()
         return outcome
@@ -201,6 +206,9 @@ class AbilityRules:
                 return {'success': False, 'reason': 'Die Bonusaktion ist in diesem Zug schon verbraucht.'}
             if not bonus and not self.action_ready():
                 return {'success': False, 'reason': 'Keine Aktion mehr übrig.'}
+            slowed = self.slowed_problem(actor, cf.BONUS if bonus else cf.ACTION)
+            if slowed:
+                return {'success': False, 'reason': slowed}
         try:
             action = spells.build(actor, spell_name, slot_level)
         except ValueError as exc:
@@ -213,7 +221,9 @@ class AbilityRules:
                 origin = self.find_object_pos(actor_name)
                 if not combat.in_range(origin, tuple(twin_pos), action):
                     return {'success': False, 'reason': 'Doppelter Zauber: zweites Ziel außer Reichweite.'}
-        if not spells.needs_target(spell_name) or target_pos is None:
+        if effect.get('self'):
+            target_pos = self.find_object_pos(actor_name)
+        elif not spells.needs_target(spell_name) or target_pos is None:
             target_pos = target_pos if target_pos is not None else self.find_object_pos(actor_name)
         title = spell_name + (f' (Grad {slot_level})' if level and slot_level > level else '')
         if meta:
@@ -222,10 +232,17 @@ class AbilityRules:
         aims = [target_pos] + ([tuple(twin_pos)] if meta == 'twinned' else [])
         outcome, results, defeated, victory, missed = None, [], [], False, ''
         beams = max(1, action.pop('beams', 1))
-        special = effect.get('kind') in ('sleep', 'buff')
-        if special:  # Schlaf und Verstärkungen: eigene Zielwahl, kein Wurf gegen die Ziele
-            outcome = self._special_spell_targets(actor, spell_name, effect, action, target_pos, rounds, rng,
-                                                  twin_pos if meta == 'twinned' else None)
+        special = effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark')
+        if special:  # Schlaf, Verstärkungen, Teleport …: eigene Zielwahl, kein Wurf gegen die Ziele
+            if effect['kind'] == 'teleport':
+                outcome = self._teleport_spell(actor, action, target_pos)
+            elif effect['kind'] == 'temp':
+                outcome = self._temp_spell(actor, action, rng)
+            elif effect['kind'] == 'mark':
+                outcome = self._mark_target(actor, action, target_pos)
+            else:
+                outcome = self._special_spell_targets(actor, spell_name, effect, action, target_pos, rounds, rng,
+                                                      twin_pos if meta == 'twinned' else None)
             if not outcome.get('success'):
                 return outcome
             results = outcome['results']
@@ -246,13 +263,21 @@ class AbilityRules:
             results += step['results']
             defeated += step['defeated']
             victory = victory or step.get('combat_result') == 'VICTORY'
+        self.reveal(actor)  # wer zaubert, wird sichtbar (Unsichtbarkeit), noch vor einer neuen Unsichtbarkeit
         if spell_name in spells.CONCENTRATION:  # vor den Zuständen: ein alter Konzentrationszauber endet zuerst
             self.start_concentration(actor, spell_name, rounds or spells.MINUTE * (2 if meta == 'extended' else 1))
         if effect.get('kind') == 'buff':  # nach dem Konzentrationsbeginn, sonst endet die neue Wirkung gleich wieder
+            extra = {'heroism': {'temp': max(0, int(action.get('mod', 0) or 0))},
+                     'magic_weapon': {'bonus': int(action.get('weapon_bonus', 1))}}.get(effect['buff'], {})
+            # eine Runde länger als die Konzentration: deren Ende räumt auf (Lethargie nach Hast)
+            lasting = (rounds or spells.MINUTE) + (1 if spell_name in spells.CONCENTRATION else 0)
             for entry in results:
                 figure = self.get_character_or_enemy_by_name(entry['name'])
-                if figure is not None:
-                    cf.add_spell_buff(figure, effect['buff'], spell_name, actor_name, rounds or spells.MINUTE)
+                if figure is not None and not str(entry.get('note', '')).startswith('keine Wirkung'):
+                    cf.add_spell_buff(figure, effect['buff'], spell_name, actor_name, lasting, **extra)
+        if effect.get('kind') == 'mark':
+            cf.add_spell_buff(actor, effect['buff'], spell_name, actor_name, (rounds or spells.MINUTE) + 1,
+                              target=results[0]['name'])
         applied = []
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -320,7 +345,8 @@ class AbilityRules:
         if key == 'twinned':
             cost = max(1, slot_level or 0)
             if area != 'ziel' or int(effect.get('beams', 1)) > 1 or effect.get('cantrip_beams') \
-                    or spell_name == 'Magisches Geschoss' or int(effect.get('targets', 1)) > 1:
+                    or spell_name == 'Magisches Geschoss' or int(effect.get('targets', 1)) > 1 \
+                    or effect.get('self') or kind in ('temp', 'teleport', 'mark'):
                 return None, 0, f'{name} geht nur mit Zaubern, die genau eine Kreatur treffen.'
             if not isinstance(twin_pos, (tuple, list)) or len(twin_pos) != 2 or target_pos is None \
                     or tuple(twin_pos) == tuple(target_pos):
@@ -332,7 +358,8 @@ class AbilityRules:
             'careful': '' if kind == 'save' and area != 'ziel' else 'nur bei Flächenzaubern mit Rettungswurf',
             'heightened': '' if kind == 'save' else 'nur bei Zaubern mit Rettungswurf',
             'empowered': '' if effect.get('damage') else 'nur bei Zaubern mit Schaden',
-            'distant': '' if area not in ('kegel', 'linie', 'aura') else 'nur bei Zaubern mit Reichweite',
+            'distant': '' if area not in ('kegel', 'linie', 'aura') and not effect.get('self') and kind != 'temp'
+                       else 'nur bei Zaubern mit Reichweite',
             'extended': '' if effect.get('rounds') or spell_name in spells.CONCENTRATION
                         else 'nur bei Zaubern mit Wirkungsdauer',
         }.get(key, '')
@@ -394,8 +421,11 @@ class AbilityRules:
     @staticmethod
     def _spell_text(actor_name, title, results, effect, drained):
         if effect.get('kind') == 'buff':
-            names = ', '.join(r['name'] for r in results)
+            names = ', '.join(r['name'] + (f" ({r['note']})" if str(r.get('note', '')).startswith('keine Wirkung')
+                                           else '') for r in results)
             return f"{actor_name} – {title}: {names} ({cf.SPELL_BUFFS[effect['buff']][1]})."
+        if effect.get('kind') in ('temp', 'teleport', 'mark'):
+            return f"{actor_name} – {title}: {results[0]['note']}."
         if effect.get('kind') == 'sleep':
             parts = [f"{r['name']}: {r['note']}" for r in results]
             return f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
@@ -435,7 +465,10 @@ class AbilityRules:
         if not line_of_sight(md, origin, target_pos):
             return {'success': False, 'reason': 'No line of sight.'}
         results, tiles = [], [target_pos]
-        if effect['kind'] == 'buff':
+        if effect['kind'] == 'buff' and effect.get('self'):
+            name = cf.SPELL_BUFFS[effect['buff']][0]
+            results.append({'name': actor.name, 'pos': origin, 'damage': 0, 'healed': 0, 'note': name})
+        elif effect['kind'] == 'buff':
             reach = int(action.get('range', 1) or 1)
             allies = []
             for figure in self.all_figures():
@@ -455,7 +488,8 @@ class AbilityRules:
                                                         'Verbündeter in Reichweite.'}
                 chosen += twin
             for _d, _n, figure, pos in chosen:
-                results.append({'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': name})
+                note = cf.buff_problem(figure, effect['buff']) or name
+                results.append({'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': note})
                 tiles.append(pos)
         else:
             tiles = self._area_in_sight(origin, target_pos, action.get('area') or {'shape': 'kugel', 'size': 4})
@@ -489,6 +523,79 @@ class AbilityRules:
         if effect['kind'] == 'sleep':
             out['pool'] = pool
         return out
+
+    def _spell_result(self, actor, results, tiles, target_pos):
+        return {'success': True, 'name': '', 'actor': actor.name, 'results': results,
+                'tiles': sorted(set(tiles)), 'origin': self.find_object_pos(actor.name), 'target': target_pos,
+                'defeated': [], 'combat_result': None, 'damage_type': ''}
+
+    def _teleport_spell(self, actor, action, target_pos):
+        """Nebelschritt: auf ein freies, sichtbares Feld in Reichweite (keine Gelegenheitsangriffe)."""
+        from utils.map_templates import tile_blocks
+        md = self.map_data or {}
+        tiles = md.get('tiles') or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2 or tuple(target_pos) not in tiles:
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        target_pos = tuple(target_pos)
+        tile = tiles[target_pos]
+        if target_pos == origin:
+            return {'success': False, 'reason': 'Bitte ein anderes Feld antippen.'}
+        if tile.get('type') == 'Wall' or tile.get('object') or tile_blocks(tile):
+            return {'success': False, 'reason': 'Das Zielfeld ist nicht frei.'}
+        if chebyshev(origin, target_pos) > int(action.get('range', 6) or 6):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'Das Zielfeld ist nicht zu sehen.'}
+        tiles[origin]['object'] = None
+        tile['object'] = actor.name
+        note = f'teleportiert sich {chebyshev(origin, target_pos) * 1.5:g} m weit'
+        self.logger(f'{actor.name} moved from {origin} to {target_pos}.')
+        trap = self._spring_trap(actor.name, target_pos, tile)
+        if trap:
+            note += f", Falle: {trap['damage']} Schaden"
+        out = self._spell_result(actor, [{'name': actor.name, 'pos': target_pos, 'damage': 0, 'healed': 0,
+                                          'note': note}], [origin, target_pos], target_pos)
+        out['origin'] = origin
+        return out
+
+    def _temp_spell(self, actor, action, rng):
+        """Falsches Leben: temporäre TP (zählen nicht zusammen, der höhere Wert gilt)."""
+        pos = self.find_object_pos(actor.name)
+        amount = max(0, combat.roll(action.get('temp', '1d4+4'), rng))
+        before = int(getattr(actor, 'temp_hp', 0) or 0)
+        if amount > before:
+            actor.temp_hp = amount
+            note = f'{amount} temporäre TP'
+        else:
+            note = f'{amount} temporäre TP – keine Wirkung, du hast schon {before}'
+        return self._spell_result(actor, [{'name': actor.name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': note}],
+                                  [pos] if pos else [], pos)
+
+    def _mark_target(self, actor, action, target_pos):
+        """Zeichen des Jägers: eine gegnerische Kreatur in Reichweite und Sicht markieren."""
+        md = self.map_data or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2:
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        target_pos = tuple(target_pos)
+        here = [f for f, _p in self.figures_at([target_pos]) if self.alive(f)]
+        if not here:
+            return {'success': False, 'reason': 'Auf dem Zielfeld steht keine Figur.'}
+        target = here[0]
+        if not self.is_opponent(actor, target):
+            return {'success': False, 'reason': 'Bitte eine gegnerische Kreatur markieren.'}
+        if chebyshev(origin, target_pos) > int(action.get('range', 18) or 18):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        return self._spell_result(actor, [{'name': target.name, 'pos': target_pos, 'damage': 0, 'healed': 0,
+                                           'note': f'{target.name} ist markiert (+1W6 Schaden mit Waffen)'}],
+                                  [target_pos], target_pos)
 
     def _self_item_action(self, actor, index, entry, action, dm_override):
         """Wirkung auf die eigene Figur (z. B. Stiefel der Schnelligkeit, Bonusaktion): keine Aktion verbraucht."""

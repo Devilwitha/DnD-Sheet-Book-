@@ -23,9 +23,11 @@ def hp_of(figure):
 
 
 def armor_class(figure):
-    """Rüstungsklasse im Kampf: bei Gegnern und NPCs mit Schild des Glaubens (Helden haben ihn schon in der RK)."""
-    from core import class_features
-    return int(getattr(figure, 'armor_class', 10) or 10) + class_features.spell_ac_bonus(figure)
+    """Rüstungsklasse im Kampf: bei Gegnern und NPCs mit Schild des Glaubens und Hast (Helden haben das schon in
+    der RK), bei allen −2 durch Verlangsamen."""
+    from core import class_features, conditions
+    return (int(getattr(figure, 'armor_class', 10) or 10) + class_features.spell_ac_bonus(figure)
+            - conditions.ac_penalty(figure))
 
 
 def creature_type(figure):
@@ -147,13 +149,16 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
 
     die = throw()
     blessed = class_features.bless_die(figure, rng)
-    bonus = int(bonus or 0) + blessed
+    slowed = conditions.save_penalty(figure, ability)  # Verlangsamen
+    bonus = int(bonus or 0) + blessed - slowed
     total = die + save_bonus(figure, ability) + bonus
     success = total >= dc and effect != 'fail'
     note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ', '.join(
         [r for r in reasons if r != 'Magieresistenz'] + lucky)
     if blessed and effect != 'fail':
         note = ', '.join(n for n in (note, f'Segen +{blessed}') if n)
+    if slowed and effect != 'fail':
+        note = ', '.join(n for n in (note, f'Verlangsamt −{slowed}') if n)
     if effect == 'fail':
         return {'success': False, 'total': total, 'die': die, 'advantage': advantage, 'note': note}
     if not success and is_hero(figure) and class_features.use_indomitable(figure):

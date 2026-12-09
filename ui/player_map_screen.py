@@ -279,6 +279,7 @@ class PlayerMapScreen(Screen):
             attacks = state.get('attacks_left', 0)
             status = (f"Dein Zug | Bewegung: {state.get('movement_left', 0)} Felder | Angriffe: {attacks}"
                       + (f" + {state['bonus_attacks']} Bonus" if state.get('bonus_attacks') else '')
+                      + (' + 1 Hast' if state.get('haste_attacks') else '')
                       + (' | Bonusaktion verbraucht' if state.get('bonus_used') else ''))
         else:
             status = f'Am Zug: {self.current_turn_name}'
@@ -318,9 +319,10 @@ class PlayerMapScreen(Screen):
         self.ids.action_hint.text = self._feedback or instructions.get(self.action_mode, '')
 
     def can_attack(self):
-        """Angriff möglich: Angriffe der Aktion oder Bonusschläge (Kampfkünste, Schlaghagel) übrig."""
+        """Angriff möglich: Angriffe der Aktion, Bonusschläge (Kampfkünste, Schlaghagel) oder der Angriff durch Hast."""
         state = self.turn_action_state or {}
-        return state.get('attacks_left', 0) > 0 or state.get('bonus_attacks', 0) > 0
+        return (state.get('attacks_left', 0) > 0 or state.get('bonus_attacks', 0) > 0
+                or state.get('horde_attacks', 0) > 0 or state.get('haste_attacks', 0) > 0)
 
     def attack_targets(self, pos):
         """Gegnerfiguren in Reichweite (Reichweite prüft der DM verbindlich; hier nur Anzeige)."""
