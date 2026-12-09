@@ -722,6 +722,15 @@ class CharacterSheet(Screen):
             grid.add_widget(Label(
                 text=f"Zauber-SG {spell_dc} · Zauberangriff {rules.signed(rules.spell_attack_bonus(self.character))} ({ability})",
                 size_hint_y=None, height=dp(40)))
+        from core import race_traits
+        race_names = race_traits.race_spell_names(self.character)
+        race_ability = race_traits.spell_ability(self.character)
+        if race_names and race_ability:
+            mod = rules.ability_modifier(self.character, race_ability)
+            prof = rules.proficiency_bonus(self.character.level)
+            grid.add_widget(Label(
+                text=f"Zauber aus dem Volk: SG {8 + prof + mod} · Zauberangriff {rules.signed(prof + mod)} ({race_ability})",
+                size_hint_y=None, height=dp(40)))
         if not self.character.spells:
             grid.add_widget(Label(text="Dieser Charakter kann nicht zaubern.", size_hint_y=None, height=dp(48)))
         else:
@@ -735,7 +744,8 @@ class CharacterSheet(Screen):
                     level_name += f" ({current_slots}/{max_slots})"
                 grid.add_widget(Label(text=level_name, font_size='18sp', size_hint_y=None, height=dp(48)))
                 for spell_name in sorted(spell_list):
-                    btn = Button(text=spell_name, size_hint_y=None, height=dp(48))
+                    label = spell_name + (' · Volk' if spell_name in race_names else '')
+                    btn = Button(text=label, size_hint_y=None, height=dp(48))
                     btn.bind(on_press=partial(self.show_spell_details_popup, spell_name))
                     grid.add_widget(btn)
         content.add_widget(grid)
@@ -771,15 +781,16 @@ class CharacterSheet(Screen):
             App.get_running_app().request_character_action('cast_spell', spell=spell_name)
             spell_details_popup.dismiss()
             return
-        spell_level_str = str(spell_level)
-        if self.character.current_spell_slots.get(spell_level_str, 0) > 0:
-            self.character.current_spell_slots[spell_level_str] -= 1
-            self.show_popup("Zauber gewirkt", f"Du hast '{spell_name}' gewirkt.")
-            self.sync_character()
-            spell_details_popup.dismiss()
-            self.show_spells_popup()
-        else:
+        from core import spells
+        try:
+            note = spells.pay(self.character, spell_name)  # Zauber aus dem Volk oder Zauberplatz
+        except ValueError:
             self.show_popup("Keine Zauberplätze", f"Keine Zauberplätze für Level {spell_level} mehr übrig.")
+            return
+        self.show_popup("Zauber gewirkt", f"Du hast '{spell_name}' gewirkt" + (f" ({note})." if note else "."))
+        self.sync_character()
+        spell_details_popup.dismiss()
+        self.show_spells_popup()
 
     def class_choice_lines(self):
         """Übersicht: Klassen mit Unterklasse, Kampfstile, weitere Wahlen und Talente."""

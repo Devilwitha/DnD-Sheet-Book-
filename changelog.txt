@@ -1,3 +1,16 @@
+0.28.0-local.1 (09.12.2026)
+- Volksmerkmale werden jetzt gerechnet und stehen mit „Volk:“ auf dem Charakterbogen:
+  - Hügelzwerge: Zwergische Zähigkeit, +1 maximale TP je Stufe. Ältere Spielstände bekommen die fehlenden TP beim Laden einmal dazu.
+  - Zwerge und robuste Halblinge: Vorteil bei Rettungswürfen gegen Gift (auch gegen Giftschaden), dazu wie bisher Resistenz.
+  - Halblinge: Glückspilz würfelt eine gewürfelte 1 einmal neu – bei Angriffen, Rettungswürfen, Todesrettungswürfen, Initiative und Packen. Tapfer: Vorteil gegen Verängstigung.
+  - Elfen und Halbelfen: Feenblut, Vorteil bei Rettungswürfen gegen Bezauberung; Schlaf wirkt nicht.
+  - Gnome: Vorteil bei Rettungswürfen auf Intelligenz, Weisheit und Charisma gegen Magie.
+  - Halborks: Unerbittliche Ausdauer hält sie einmal pro langer Rast bei 1 TP; Wilde Angriffe würfeln bei kritischen Nahkampftreffern einen Waffenwürfel mehr.
+  - Drachenblütige wählen ihre Abstammung unter „Klassenwahlen“. Sie bestimmt die Resistenz und die Odemwaffe: Linie oder Kegel als Aktion auf der Karte, Rettungswurf für halben Schaden, einmal bis zur nächsten Rast.
+- Zauber aus dem Volk: Tieflinge (Thaumaturgie, ab Stufe 3 Höllischer Tadel, ab 5 Dunkelheit), Dunkelelfen (Tanzende Lichter, Feenfeuer, Dunkelheit) und Waldgnome (Kleine Illusion) bekommen ihre Zauber automatisch, Hochelfen wählen einen Zaubertrick der Magier. Zauber mit Grad wirken sie einmal pro langer Rast ohne Zauberplatz, mit dem Attribut ihres Volks. Im Zauberbuch sind sie mit „Volk“ markiert.
+- Feenfeuer wirkt auf der Karte: Wer den Geschicklichkeitsrettungswurf nicht schafft, leuchtet. Angriffe gegen ihn haben Vorteil, und Unsichtbarkeit hilft ihm nicht.
+- Gifttränke berücksichtigen jetzt Resistenz und Vorteil gegen Gift.
+
 0.27.0-local.1 (09.12.2026)
 - Neue Zauber mit Wirkung auf der Karte:
   - Schlaf: Die Kreaturen in der Kugel mit den wenigsten TP schlafen zuerst ein, solange die gewürfelten TP reichen (höherer Grad: mehr Würfel). Schlafende sind bewusstlos und liegen; Schaden weckt sie, sie bleiben aber liegen. Elfen, Untote, Konstrukte und wer nicht bezaubert werden kann, bleiben wach. Wie in den Regeln trifft Schlaf auch Verbündete in der Kugel.

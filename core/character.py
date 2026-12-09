@@ -50,6 +50,7 @@ class Character:
         self.active_effects = []  # Tränke u. Ä. auf Zeit (core/items.py)
         self.conditions = []  # Zustände wie Vergiftet oder Liegend (core/conditions.py)
         self.experience = 0  # Erfahrungspunkte (core/experience.py)
+        self.race_hp = 0  # TP aus dem Volk (Zwergische Zähigkeit), schon in max_hit_points enthalten
         self.used_resources = {}  # verbrauchte Klassenressourcen wie Ki oder Kampfrausch (core/class_features.py)
         self.concentration = {}  # {'spell', 'rounds'} während ein Konzentrationszauber wirkt
         self.inspiration = False  # Inspiration vom DM: Vorteil auf einen Angriff
@@ -118,6 +119,7 @@ class Character:
         con_modifier = (self.abilities["Konstitution"] - 10) // 2
         self.max_hit_points = hit_die + con_modifier + class_features.hp_bonus(self)
         self.hit_points = self.max_hit_points
+        self.race_hp = 0  # sync_race (über update_features) rechnet die TP aus dem Volk dazu
 
     def feature_proficiencies(self):
         """Übungen aus Unterklassen, Mehrfachklassen und Wahlen beim Aufstieg."""
@@ -283,6 +285,26 @@ class Character:
             add({'name': 'Expertise: ' + ', '.join(skills), 'desc': 'Doppelte Übung auf diese Fertigkeiten.'})
         if isinstance(getattr(self, 'spells', None), dict):
             progression.grant_subclass_spells(self)
+        self.sync_race()
+
+    def sync_race(self):
+        """Volksmerkmale nachziehen (core/race_traits.py): TP der Zwergischen Zähigkeit, Zauber aus dem Volk und
+        die Einträge „Volk: …“ auf dem Bogen. Mehrfach aufrufbar; ältere Spielstände bekommen fehlende TP dazu."""
+        from core import conditions, race_traits
+        if self.max_hit_points > 0:
+            want = race_traits.hp_bonus(self)
+            try:
+                have = int(getattr(self, 'race_hp', 0) or 0)
+            except (TypeError, ValueError):
+                have = 0
+            if want != have:
+                self.max_hit_points = max(1, self.max_hit_points + want - have)
+                self.hit_points = max(0, min(self.max_hit_points, self.hit_points + max(0, want - have)))
+                conditions.cap_hit_points(self)
+            self.race_hp = want
+        race_traits.grant_spells(self)
+        self.features = [dict(f) for f in (self.features or []) if not str(f.get('name', '')).startswith('Volk:')]
+        self.features += race_traits.features(self)
 
     def prepare_spellbook(self):
         """Ensures the spells dictionary exists."""
@@ -445,6 +467,7 @@ class Character:
             'active_effects': copy.deepcopy(getattr(self, 'active_effects', None) or []),
             'conditions': copy.deepcopy(getattr(self, 'conditions', None) or []),
             'experience': int(getattr(self, 'experience', 0) or 0),
+            'race_hp': int(getattr(self, 'race_hp', 0) or 0),
             'used_resources': dict(getattr(self, 'used_resources', None) or {}),
             'concentration': dict(getattr(self, 'concentration', None) or {}),
             'inspiration': bool(getattr(self, 'inspiration', False)),
@@ -471,7 +494,7 @@ class Character:
             'ideals', 'bonds', 'flaws', 'features', 'proficiencies', 'languages', 'spells',
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
-            'death_saves', 'appearance', 'temp_hp', 'active_effects', 'conditions', 'experience',
+            'death_saves', 'appearance', 'temp_hp', 'active_effects', 'conditions', 'experience', 'race_hp',
             'used_resources', 'concentration', 'inspiration', 'subclasses', 'class_choices', 'feats', 'multiclass',
             'wild_shape',
         ]
@@ -484,6 +507,8 @@ class Character:
         char.initialization_complete = bool(data.get('initialization_complete')) or data.get('max_hit_points', 0) > 0
         if 'abilities' not in data:
             char.update_race_bonuses_and_speed()
+        if char.initialization_complete:
+            char.sync_race()  # ältere Spielstände: Volksmerkmale nachtragen
         return char
     def _death_save_state(self):
         from core.rules import death_save_state  # lazy import avoids import cycle

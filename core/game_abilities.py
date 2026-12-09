@@ -5,7 +5,7 @@ Mixin für core.game_manager.GameManager (reine Logik, ohne Kivy).
 import random
 
 from core import class_features as cf
-from core import combat, items, loot
+from core import combat, items, loot, race_traits
 from core.character import Character
 from core.enemy import ALLY, FOE, NEUTRAL, Enemy
 from utils.map_actions import chebyshev
@@ -284,8 +284,9 @@ class AbilityRules:
         if effect.get('drain'):
             drained = combat.heal(actor, sum(r.get('damage', 0) for r in results) // 2)
         if level:
-            key = str(slot_level)
-            actor.current_spell_slots[key] = actor.current_spell_slots.get(key, 0) - 1
+            from_race = spells.pay(actor, spell_name, slot_level)  # Zauber aus dem Volk oder Zauberplatz
+            if from_race:
+                title += f' ({from_race})'
         if cost:
             cf.spend(actor, 'sorcery', cost)
         if ruled:
@@ -460,9 +461,8 @@ class AbilityRules:
             for figure, pos in self.figures_at(tiles):
                 if not self.alive(figure) or conditions.has(figure, 'unconscious'):
                     continue
-                race = str(getattr(figure, 'race', '') or '')
-                if (combat.creature_type(figure) in (action.get('not_vs') or ()) or race.startswith('Elf')
-                        or race == 'Halbelf' or self.condition_blocked(figure, 'charmed')):
+                if (combat.creature_type(figure) in (action.get('not_vs') or ()) or race_traits.ignores_magic_sleep(figure)
+                        or self.condition_blocked(figure, 'charmed')):
                     results.append({'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0,
                                     'note': 'keine Wirkung'})
                     continue
@@ -589,7 +589,10 @@ class AbilityRules:
         from core import conditions
         released = []
         for spell, (ability, dc) in conditions.repeat_saves(actor).items():
-            save = combat.roll_save(actor, ability, dc, magical=True, bonus=self.save_modifiers(actor, ability))
+            against = tuple(e.get('key') for e in getattr(actor, 'conditions', None) or []
+                            if isinstance(e, dict) and e.get('spell') == spell)
+            save = combat.roll_save(actor, ability, dc, magical=True, bonus=self.save_modifiers(actor, ability),
+                                    against=against)
             if save['success']:
                 names = conditions.end_spell(actor, spell)
                 released += names

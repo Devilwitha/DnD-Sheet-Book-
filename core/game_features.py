@@ -6,7 +6,7 @@ core/class_features.py; hier werden sie mit Karte, Zugstatus und Protokoll verbu
 import random
 
 from core import class_features as cf
-from core import combat, conditions
+from core import combat, conditions, race_traits
 from core.character import Character
 from utils.map_actions import chebyshev
 from utils.visibility import line_of_sight
@@ -189,6 +189,8 @@ class FeatureRules:
                 figure.death_saves = {'successes': 0, 'failures': 0}
                 self.logger(f"{figure.name}: Unermüdlicher Kampfrausch – bleibt mit 1 TP stehen "
                             f"(Rettungswurf {save['total']} gegen SG {dc}).")
+        if race_traits.endure(figure):
+            self.logger(f'{figure.name}: Unerbittliche Ausdauer – bleibt mit 1 TP stehen.')
         if figure.hit_points <= 0:
             note = cf.end_rage(figure)
             if note:
@@ -805,6 +807,22 @@ class FeatureRules:
                 targets.append(enemy)
         return self._multi_attack(actor, targets, 'Salve', rng)
 
+    def _feature_breath(self, actor, entry, option, pos, dm_override, rng):
+        """Odemwaffe der Drachenblütigen: Linie oder Kegel vom eigenen Feld, Rettungswurf für halben Schaden."""
+        info = race_traits.breath(actor)
+        if info is None:
+            return self._fail('Erst die Drachenabstammung wählen (Klassenwahlen im Charakterbogen).')
+        if pos is None:
+            return self._fail('Richtung antippen: ein Feld neben oder vor der Figur.')
+        if cf.resource_left(actor, 'breath') <= 0:
+            return self._fail('Die Odemwaffe ist bis zur nächsten Rast verbraucht.')
+        ability = {'kind': 'save', 'save': info['save'], 'dc': info['dc'], 'damage': info['damage'],
+                   'type': info['type'], 'half': True, 'area': info['area']}
+        outcome = self._resolve_ability(actor.name, ability, pos, info['name'], rng, log=False)
+        if outcome.get('success'):
+            cf.spend(actor, 'breath')
+        return outcome
+
     def _feature_wild_shape(self, actor, entry, option, pos, dm_override, rng):
         choices = {index: name for index, name, _data in cf.wild_shape_beasts(actor)}
         if option not in choices:
@@ -831,8 +849,8 @@ class FeatureRules:
         return max(combat.save_bonus(figure, abilities[s]) for s in skills)
 
     def _contest(self, actor, target, rng):
-        mine = rng.randint(1, 20) + self._check_bonus(actor, ('Athletik',))
-        theirs = rng.randint(1, 20) + self._check_bonus(target, ('Athletik', 'Akrobatik'))
+        mine = race_traits.luck(actor, rng.randint(1, 20), rng)[0] + self._check_bonus(actor, ('Athletik',))
+        theirs = race_traits.luck(target, rng.randint(1, 20), rng)[0] + self._check_bonus(target, ('Athletik', 'Akrobatik'))
         return mine >= theirs, f'Athletik {mine} gegen {theirs}'
 
     def _feature_grapple(self, actor, entry, option, pos, dm_override, rng):

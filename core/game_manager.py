@@ -53,8 +53,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         if players is None:
             players = list(self.online_players.values()) + list(self.disconnected_players.values())
             players += getattr(self, 'offline_players', [])
+        from core import race_traits
         for char in players:
-            roll = random.randint(1, 20) + int(getattr(char, 'initiative', 0) or 0)
+            roll = race_traits.luck(char, random.randint(1, 20))[0] + int(getattr(char, 'initiative', 0) or 0)
             self.initiative_order.append((roll, char.name))
         for enemy in self.enemies:
             roll = random.randint(1, 20) + int(getattr(enemy, 'initiative', 0) or 0)
@@ -339,12 +340,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                 bonus = int(attack_info.get('to_hit', 0) or 0)
             except (TypeError, ValueError):
                 bonus = 0
-            die = rng.randint(1, 20) if natural_roll is None else natural_roll
-            if natural_roll is None and mode != conditions.NORMAL:
-                second = rng.randint(1, 20)
-                die = max(die, second) if mode == conditions.ADVANTAGE else min(die, second)
+            again = False
+            if natural_roll is None:
+                from core import race_traits
+                die, again = race_traits.d20(attacker, rng, mode)  # Glückspilz: eine 1 neu würfeln
+            else:
+                die = natural_roll
             final_roll = die + bonus
             detail = f'W20: {die} | Angriffsbonus: {bonus:+d} | Gesamt: {final_roll}'
+            if again:
+                detail += ' | Glückspilz: 1 neu gewürfelt'
             blessed = class_features.bless_die(attacker, rng)
             if blessed:
                 final_roll += blessed
@@ -694,7 +699,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         """Late entrants go at the end without rerolling the current actor or restoring spent actions."""
         if self.get_current_turn_info()['name'] is not None and not any(
                 name == character.name for _, name in self.initiative_order):
-            roll = random.randint(1, 20) + int(getattr(character, 'initiative', 0) or 0)
+            from core import race_traits
+            roll = race_traits.luck(character, random.randint(1, 20))[0] + int(getattr(character, 'initiative', 0) or 0)
             self.initiative_order.append((roll, character.name))
     def _pack_tactics(self, attacker, target):
         """Rudeltaktik: Vorteil, wenn ein kampffähiger Verbündeter neben dem Ziel steht."""
@@ -736,7 +742,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             notes.append(f"+{amount} {extra.get('type') or dtype or 'Schaden'}" + (f' ({note})' if note else ''))
         rider = attack_info.get('rider')
         if isinstance(rider, dict):
-            save = combat.roll_save(target, rider.get('save', 'Konstitution'), int(rider.get('dc', 10)), rng)
+            save = combat.roll_save(target, rider.get('save', 'Konstitution'), int(rider.get('dc', 10)), rng,
+                                    against=('poisoned',) if rider.get('type') == 'Gift' else ())
             amount = items.roll(rider.get('damage', '0'), rng)
             if save['success']:
                 amount = amount // 2 if rider.get('half') else 0

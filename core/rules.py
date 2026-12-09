@@ -332,7 +332,11 @@ def death_save(character, roll=None, rng=random):
         raise ValueError(f'{character.name} ist bereits stabil.')
     if status == 'dead':
         raise ValueError(f'{character.name} ist tot.')
-    roll = rng.randint(1, 20) if roll is None else int(roll)
+    lucky = False
+    if roll is None:
+        from core import race_traits
+        roll, lucky = race_traits.luck(character, rng.randint(1, 20), rng)  # Glückspilz: eine 1 neu würfeln
+    roll = int(roll)
     if not 1 <= roll <= 20:
         raise ValueError('Ungültiger Wurf.')
     state = death_save_state(character)
@@ -354,6 +358,8 @@ def death_save(character, roll=None, rng=random):
         message = 'Fehlschlag.'
     character.death_saves = state
     status = death_status(character)
+    if lucky:
+        message = 'Glückspilz: die 1 wird neu gewürfelt. ' + message
     if status == 'stable':
         message += ' Drei Erfolge: stabil.'
     elif status == 'dead':

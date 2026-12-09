@@ -320,7 +320,8 @@ CHOICE_TITLES = {'subclass': 'Unterklasse', 'style': 'Kampfstil', 'expertise': '
                  'hunter_defense': 'Verteidigungstaktik', 'hunter_multi': 'Mehrfachangriff',
                  'hunter_superior': 'Überlegene Verteidigung', 'pact': 'Paktgeschenk',
                  'tome_cantrips': 'Zaubertricks des Buchs', 'invocations': 'Invokationen',
-                 'fiend_resist': 'Teuflische Zähigkeit', 'feat': 'Talent'}
+                 'fiend_resist': 'Teuflische Zähigkeit', 'feat': 'Talent',
+                 'race_dragon': 'Drachenabstammung', 'race_cantrip': 'Zaubertrick des Hochelfen'}
 
 
 def choice_label(key, value):

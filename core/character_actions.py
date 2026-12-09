@@ -107,12 +107,9 @@ def apply_character_action(character, action, args):
         level = SPELL_DATA.get(name, {}).get('level')
         if type(level) is not int:
             raise ValueError('Unbekannter Zaubergrad.')
-        if level > 0:
-            key = str(level)
-            if changed.current_spell_slots.get(key, 0) <= 0:
-                raise ValueError('Keine Zauberplätze auf diesem Grad verfügbar.')
-            changed.current_spell_slots[key] -= 1
-        message = f'{changed.name} wirkt {name}.'
+        from core import spells
+        note = spells.pay(changed, name)  # Zauber aus dem Volk oder Zauberplatz
+        message = f'{changed.name} wirkt {name}' + (f' ({note}).' if note else '.')
     elif action == 'short_rest':
         count = args.get('dice', 1)
         if type(count) is not int or not 0 <= count <= changed.hit_dice:

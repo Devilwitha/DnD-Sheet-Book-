@@ -54,6 +54,8 @@ EFFECTS = {
                         'note': 'Vorteil für den nächsten Angriff nicht berechnet'},
     'Abscheuliches Lachen': {'kind': 'save', 'save': 'Weisheit', 'range': 6, 'repeat': True,
                              'conditions': ('prone', 'incapacitated'), 'rounds': MINUTE},
+    'Feenfeuer': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 18, 'area': {'shape': 'wuerfel', 'size': 4},
+                  'conditions': ('outlined',), 'rounds': MINUTE},
     'Person bezaubern': {'kind': 'save', 'save': 'Weisheit', 'range': 6, 'only_vs': ('humanoid',),
                          'conditions': ('charmed',), 'rounds': 0},
     'Schlaf': {'kind': 'sleep', 'pool': '5d8', 'upcast': '2d8', 'range': 18, 'area': {'shape': 'kugel', 'size': 4},
@@ -123,6 +125,7 @@ CONCENTRATION = frozenset({
     'Abscheuliches Lachen', 'Verstricken', 'Mondstrahl', 'Flammende Kugel', 'Person festhalten', 'Netz',
     'Geisterwächter', 'Furcht', 'Hypnotisches Muster', 'Monster festhalten', 'Segen', 'Schild des Glaubens',
     'Hexenmal', 'Hexenfluch', 'Fluch', 'Unsichtbarkeit', 'Hast', 'Verlangsamen', 'Fliegen', 'Verschwimmen',
+    'Feenfeuer',
 })
 
 RACE_ABILITY = {'Elf (Hochelf)': 'Intelligenz', 'Tiefling': 'Charisma', 'Elf (Dunkelelf)': 'Charisma'}
@@ -141,6 +144,9 @@ def known(character):
 
 
 def casting_ability(character, spell=None):
+    from core import race_traits
+    if spell and spell in race_traits.race_spell_names(character) and race_traits.spell_ability(character):
+        return race_traits.spell_ability(character)  # Zauber aus dem Volk: Attribut des Volks
     return spellcasting_ability(character, spell) or RACE_ABILITY.get(getattr(character, 'race', ''), 'Charisma')
 
 
@@ -162,15 +168,51 @@ def free_slot_levels(character, spell):
         return []
     if level == 0:
         return [0]
-    out = []
+    out = set()
     for key, count in (getattr(character, 'current_spell_slots', None) or {}).items():
         try:
             slot = int(key)
         except (TypeError, ValueError):
             continue
         if slot >= level and type(count) is int and count > 0:
-            out.append(slot)
+            out.add(slot)
+    race_key = race_cast(character, spell)
+    if race_key:
+        from core import race_traits
+        out.add(race_traits.race_spell_entry(character, spell)[0])
     return sorted(out)
+
+
+def race_cast(character, spell, slot_level=None):
+    """Zauber aus dem Volk, einmal pro langer Rast ohne Zauberplatz: Ressourcen-Schlüssel oder ''."""
+    from core import class_features as cf
+    from core import race_traits
+    entry = race_traits.race_spell_entry(character, spell)
+    if not entry or not entry[0] or not entry[1]:
+        return ''
+    if slot_level is not None and slot_level != entry[0]:
+        return ''
+    return entry[1] if cf.resource_left(character, entry[1]) > 0 else ''
+
+
+def pay(character, spell, slot_level=None):
+    """Verbraucht den Zauber aus dem Volk (wenn frei und der Grad passt) oder einen Zauberplatz.
+    ValueError, wenn nichts frei ist. Liefert eine Notiz für die Meldung."""
+    from core import class_features as cf
+    level = spell_level(spell)
+    if not level:
+        return ''
+    key = race_cast(character, spell, slot_level)
+    if key:
+        cf.spend(character, key)
+        return 'aus dem Volk, ohne Zauberplatz'
+    slot = str(slot_level if slot_level is not None else level)
+    slots = getattr(character, 'current_spell_slots', None) or {}
+    if not isinstance(slots.get(slot), int) or slots[slot] <= 0:
+        raise ValueError('Keine Zauberplätze auf diesem Grad verfügbar.')
+    slots[slot] -= 1
+    character.current_spell_slots = slots
+    return ''
 
 
 def castable(character):

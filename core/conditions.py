@@ -33,6 +33,7 @@ CONDITIONS = {
                            'Rettungswürfe auf Stärke und Geschicklichkeit misslingen.'),
     'unconscious': ('Bewusstlos', 'Kampfunfähig, liegend und bemerkt nichts. Angriffe gegen die Figur haben Vorteil, '
                                   'Treffer aus bis zu 1,5 m sind kritisch.'),
+    'outlined': ('Umrissen', 'Feenfeuer: leuchtet. Angriffe gegen die Figur haben Vorteil, Unsichtbarkeit hilft ihr nicht.'),
 }
 EXHAUSTION = 'exhaustion'
 EXHAUSTION_NAME = 'Erschöpfung'
@@ -53,7 +54,7 @@ _IMPLIES = {'paralyzed': ('incapacitated',), 'petrified': ('incapacitated',), 's
             'unconscious': ('incapacitated', 'prone')}
 _NO_MOVE = ('grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious')
 _ATTACKER_DIS = ('blinded', 'frightened', 'poisoned', 'prone', 'restrained')
-_TARGET_ADV = ('blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious')
+_TARGET_ADV = ('blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious', 'outlined')
 _AUTO_CRIT = ('paralyzed', 'unconscious')
 _FAIL_STR_DEX = ('paralyzed', 'petrified', 'stunned', 'unconscious')
 
@@ -288,7 +289,7 @@ def attack_mode(attacker, target, distance=None, sees=None):
     for key in _TARGET_ADV:
         if key in theirs:
             adv.append(f'{name(key)} ({target.name})')
-    if 'invisible' in theirs:
+    if 'invisible' in theirs and 'outlined' not in theirs:  # Feenfeuer verrät Unsichtbare
         dis.append(f'Unsichtbar ({target.name})')
     if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)
         (adv if distance <= 1 else dis).append(f'Liegend ({target.name})')

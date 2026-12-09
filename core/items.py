@@ -261,6 +261,8 @@ def resistances(character):
     from core import class_features
     found = set(RACE_RESIST.get(_race_key(character), ()))
     found.update(SUBRACE_RESIST.get(str(getattr(character, 'race', '') or ''), ()))
+    from core import race_traits
+    found.update(race_traits.resistances(character))  # Drachenabstammung
     for effects in active_effects(character):
         found.update(t for t in effects.get('resist', []) if t in DAMAGE_TYPES)
     found.update(t for t in class_features.damage_resistances(character) if t in DAMAGE_TYPES)
@@ -719,13 +721,15 @@ def use(character, index, rng=random):
         character.base_abilities[ability] = min(30, base + int(amount))
         parts.append(f'{ability} +{character.base_abilities[ability] - base}')
     if effects.get('poison'):
-        from core.rules import saving_throw_bonus
-        save = rng.randint(1, 20) + saving_throw_bonus(character, 'Konstitution')
+        from core import combat
+        result = combat.roll_save(character, 'Konstitution', 13, rng, against=('poisoned',))
         damage = roll(effects['poison'], rng)
-        if save >= 13:
+        if result['success']:
             damage //= 2
+        damage, _note = combat.adjust_damage(character, damage, 'Gift')
         character.hit_points = max(0, character.hit_points - damage)
-        parts.append(f'Gift! {damage} Schaden (Rettungswurf {save} gegen SG 13)')
+        extra = f", {result['note']}" if result.get('note') else ''
+        parts.append(f"Gift! {damage} Schaden (Rettungswurf {result['total']} gegen SG 13{extra})")
     uses = effects.get('uses')
     if uses:
         entry['charges'] = entry.get('charges', uses) - 1

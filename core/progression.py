@@ -638,6 +638,10 @@ def pending_choices(character):
             _total(sc.INVOCATION_COUNT, warlock))
     if cf.has_sub(character, WARLOCK, 'fiend', 10):
         owe('fiend_resist', 'Teuflische Zähigkeit', [(t, t, 'Resistenz') for t in sc.FIEND_RESIST], 1)
+    # Volk: Drachenabstammung, Zaubertrick des Hochelfen (core/race_traits.py)
+    from core import race_traits
+    for key, title, options in race_traits.pending(character, spell_list(WIZARD).get(0, [])):
+        owe(key, title, options, 1)
     return specs
 
 

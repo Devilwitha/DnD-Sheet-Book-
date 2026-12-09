@@ -130,18 +130,19 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
     reasons = []
     if magical and (getattr(figure, 'traits', None) or {}).get('magic_resistance'):
         reasons.append('Magieresistenz')
-    feature = class_features.save_advantage(figure, ability, against)
+    feature = class_features.save_advantage(figure, ability, against, magical)
     if feature:
         reasons.append(feature)
     advantage = bool(reasons)
     worse = effect == 'disadvantage' or disadvantage  # Zustand oder Erhöhter Zauber
+    lucky = []
 
     def throw():
-        die = rng.randint(1, 20)
-        if advantage and not worse:
-            die = max(die, rng.randint(1, 20))
-        elif worse and not advantage:
-            die = min(die, rng.randint(1, 20))
+        from core import race_traits
+        mode = 'advantage' if advantage and not worse else 'disadvantage' if worse and not advantage else 'normal'
+        die, again = race_traits.d20(figure, rng, mode)  # Glückspilz: eine 1 neu würfeln
+        if again:
+            lucky.append(race_traits.LUCK_NOTE)
         return die
 
     die = throw()
@@ -149,7 +150,8 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
     bonus = int(bonus or 0) + blessed
     total = die + save_bonus(figure, ability) + bonus
     success = total >= dc and effect != 'fail'
-    note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ', '.join(r for r in reasons if r != 'Magieresistenz')
+    note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ', '.join(
+        [r for r in reasons if r != 'Magieresistenz'] + lucky)
     if blessed and effect != 'fail':
         note = ', '.join(n for n in (note, f'Segen +{blessed}') if n)
     if effect == 'fail':
@@ -179,6 +181,14 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
             figure.legendary_left = left - 1
             success, note = True, 'legendäre Resistenz'
     return {'success': success, 'total': total, 'die': die, 'advantage': advantage, 'note': note}
+
+
+def _against(ability):
+    """Zustände, die ein Rettungswurf abwehrt; Giftschaden zählt als Gift (Zwergische Unverwüstlichkeit)."""
+    out = tuple(ability.get('against') or ())
+    if ability.get('type') == 'Gift' and 'poisoned' not in out:
+        out += ('poisoned',)
+    return out
 
 
 # -- Flächen ------------------------------------------------------------------------
@@ -282,10 +292,8 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             distance = _cheb(origin, pos) if origin is not None and pos is not None else None
             adv, dis = conditions.attack_mode(actor, figure, distance, sees) if actor is not None else ([], [])
             mode = conditions.combine(adv, dis)
-            die = rng.randint(1, 20)
-            if mode != conditions.NORMAL:
-                second = rng.randint(1, 20)
-                die = max(die, second) if mode == conditions.ADVANTAGE else min(die, second)
+            from core import race_traits
+            die, again = race_traits.d20(actor, rng, mode)  # Glückspilz: eine 1 neu würfeln
             bonus = int(ability.get('to_hit', attack_bonus) or 0)
             blessed = class_features.bless_die(actor, rng) if actor is not None else 0
             total = die + bonus + blessed
@@ -295,6 +303,8 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             entry['roll'] = f'W20 {die} {bonus:+d}' + (f' +{blessed} Segen' if blessed else '') +                 f' = {total} gegen RK {ac}'
             if mode != conditions.NORMAL:
                 entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
+            if again:
+                entry['roll'] += f' ({race_traits.LUCK_NOTE})'
         elif kind == 'save' and figure.name in (ability.get('protected') or ()):
             entry['saved'] = True
             if ability.get('protect_mode') == 'careful':  # Vorsichtiger Zauber: geschafft, sonst wie gewohnt
@@ -308,7 +318,7 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             extra = save_mods(figure, save_ability) if save_mods else 0
             heightened = figure.name == ability.get('heightened')
             save = roll_save(figure, save_ability, int(ability.get('dc', 10)), rng, magical=spell or magical,
-                             bonus=extra, against=tuple(ability.get('against') or ()), disadvantage=heightened)
+                             bonus=extra, against=_against(ability), disadvantage=heightened)
             if heightened:
                 save['note'] = ', '.join(n for n in (save['note'], 'Nachteil: Erhöhter Zauber') if n)
             entry['saved'] = save['success']

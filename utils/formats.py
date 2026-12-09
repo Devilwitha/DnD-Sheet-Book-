@@ -205,6 +205,7 @@ def validate_character(data):
     from core.conditions import normalize as normalize_conditions
     out['conditions'] = normalize_conditions(_list(g('conditions', []), 'conditions', 40))
     out['experience'] = _int(g('experience', 0), 0, 10 ** 7, 'experience')
+    out['race_hp'] = _int(g('race_hp', 0), 0, 40, 'race_hp')  # TP aus dem Volk, schon im Maximum enthalten
     from core.class_features import RESOURCES
     used = _dict(g('used_resources', {}), 'used_resources')
     out['used_resources'] = {k: _int(x, 0, 1000, 'used_resources.' + k) for k, x in used.items() if k in RESOURCES}
@@ -231,7 +232,7 @@ def validate_character(data):
 CHOICE_LISTS = ('styles', 'expertise', 'lore_skills', 'metamagic', 'invocations', 'mc_skills', 'secrets',
                 'tome_cantrips', 'land_cantrip')
 CHOICE_TEXTS = ('dragon', 'land', 'pact', 'hunter_prey', 'hunter_defense', 'hunter_multi', 'hunter_superior',
-                'fiend_resist')
+                'fiend_resist', 'race_dragon', 'race_cantrip')
 
 
 def _class_build(g, level):

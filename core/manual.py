@@ -91,7 +91,8 @@ CHAPTERS = [
               'Zauberwirkern die Startzauber und zuletzt die **Startausrüstung**. Nimm das Paket der Klasse '
               '(Rüstung und Waffe werden gleich angelegt) oder stattdessen Gold zum Selbstkaufen.'),
         ('tip', 'Manche Klassen haben schon auf Stufe 1 Wahlen, z. B. den Kampfstil des Kämpfers oder die Expertise des '
-                'Schurken. Was noch offen ist, zeigt der Charakterbogen unter **Klassenwahlen**.'),
+                'Schurken. Auch manche Völker wählen etwas: Drachenblütige ihre Abstammung, Hochelfen einen Zaubertrick. '
+                'Was noch offen ist, zeigt der Charakterbogen unter **Klassenwahlen**.'),
     ]},
     {'title': 'Der Charakterbogen', 'blocks': [
         ('p', 'Der Charakterbogen öffnet sich nach der Erstellung und über **Charakter › Charakter laden**. Oben steht '
@@ -112,6 +113,20 @@ CHAPTERS = [
         ('p', 'Unter **Fähigkeiten** stehen alle Merkmale von Volk, Klasse und Unterklasse. Ganz oben ist der Knopf '
               '**Klassenwahlen**: Er zeigt Unterklasse, Kampfstil, Expertise, Metamagie, Invokationen und andere '
               'Wahlen. Steht dort „offen – jetzt wählen“, fehlt noch etwas – etwa bei älteren Spielständen.'),
+        ('h', 'Volksmerkmale'),
+        ('p', 'Die Merkmale deines Volks stehen mit „Volk:“ unter den Fähigkeiten. Was die App ausrechnet, steht dabei:'),
+        ('list', ['**Hügelzwerge**: +1 maximale TP je Stufe. **Zwerge** und **robuste Halblinge**: Vorteil bei '
+                  'Rettungswürfen gegen Gift und Resistenz gegen Giftschaden.',
+                  '**Halblinge**: Glückspilz würfelt eine gewürfelte 1 einmal neu (Angriff, Rettungswurf, '
+                  'Todesrettungswurf, Initiative). Tapfer gibt Vorteil gegen Verängstigung.',
+                  '**Elfen** und **Halbelfen**: Vorteil gegen Bezauberung, der Zauber Schlaf wirkt nicht. **Gnome**: '
+                  'Vorteil bei Rettungswürfen auf Intelligenz, Weisheit und Charisma gegen Magie.',
+                  '**Halborks**: einmal pro langer Rast bei 0 TP mit 1 TP stehen bleiben; kritische Nahkampftreffer '
+                  'würfeln einen Waffenwürfel mehr.',
+                  '**Drachenblütige**: Die Abstammung bestimmt Resistenz und Odemwaffe. Die Odemwaffe steht als Aktion '
+                  'unter **Fähigkeit** auf der Karte und kommt nach jeder Rast zurück.',
+                  '**Tieflinge**, **Dunkelelfen**, **Waldgnome** und **Hochelfen** bekommen ihre Zauber aus dem Volk '
+                  'automatisch (mit „Volk“ markiert). Zauber mit Grad wirken sie einmal pro langer Rast ohne Zauberplatz.']),
         ('h', 'Inventar, Ausrüstung und Währung'),
         ('list', ['**Gegenstand aus Katalog** fügt Waffen, Rüstungen, Tränke und magische Gegenstände mit ihren Regeln hinzu.',
                   '**Eigener Gegenstand** legt etwas Freies an.',
@@ -292,6 +307,8 @@ CHAPTERS = [
         ('list', ['Angriffe mit Übungsbonus, Attribut, Waffe, magischen Boni, Kampfstil und Vorteil/Nachteil; kritische '
                   'Treffer verdoppeln die Schadenswürfel.',
                   'Rettungswürfe, Konzentration (Rettungswurf bei Schaden), Resistenzen und Immunitäten.',
+                  'Volksmerkmale wie Glückspilz, Feenblut, Zwergische Zähigkeit, Unerbittliche Ausdauer und die '
+                  'Odemwaffe der Drachenblütigen.',
                   'Zustände mit ihren Folgen, z. B. liegend (Nahkampf mit Vorteil), vergiftet, gelähmt, verängstigt '
                   '(nur solange die Quelle zu sehen ist) und Erschöpfung (ab Stufe 4 halbe maximale TP).',
                   'Zauberplätze, auch für Mehrfachklassen, und Paktmagie, die nach kurzer Rast zurückkommt.',

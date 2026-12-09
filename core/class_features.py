@@ -48,7 +48,13 @@ RESOURCES = {  # Schlüssel: (Anzeige, Erholung)
     'hurl': ('Durch die Hölle schleudern', LONG),
     'relentless': ('Unermüdlicher Kampfrausch (Versuche)', SHORT),
     'wild_shape': ('Tiergestalt', SHORT),
+    # Volksmerkmale (core/race_traits.py)
+    'breath': ('Odemwaffe', SHORT),
+    'orc_endurance': ('Unerbittliche Ausdauer', LONG),
+    'race_spell_3': ('Volkszauber ab Stufe 3', LONG),
+    'race_spell_5': ('Volkszauber ab Stufe 5', LONG),
 }
+RACE_RESOURCES = ('breath', 'orc_endurance', 'race_spell_3', 'race_spell_5')
 HIDDEN_RESOURCES = ('relentless',)  # Zähler, keine Einsätze
 # Markierungen in active_effects (siehe utils/formats.py)
 RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY = 'rage', 'dodge', 'reckless', 'bardic', 'sacred', 'affinity'
@@ -318,7 +324,8 @@ def natural_armor(figure):
 
 
 def hp_bonus(figure):
-    """Zusätzliche maximale TP aus Merkmalen: Drakonische Widerstandskraft (+1 je Zaubererstufe)."""
+    """Zusätzliche maximale TP aus Merkmalen: Drakonische Widerstandskraft (+1 je Zaubererstufe).
+    Zwergische Zähigkeit (Volk) zählt Character.sync_race getrennt mit."""
     return level_in(figure, SORCERER) if has_sub(figure, SORCERER, 'draconic') else 0
 
 
@@ -350,6 +357,9 @@ def condition_immunities(figure):
 def resource_max(figure, key):
     if not is_hero(figure):
         return 0
+    if key in RACE_RESOURCES:
+        from core import race_traits
+        return race_traits.resource_max(figure, key)
     lv = class_levels(figure)
     fighter, barbarian, monk = lv.get(FIGHTER, 0), lv.get(BARBARIAN, 0), lv.get(MONK, 0)
     if key == 'second_wind':
@@ -565,6 +575,9 @@ def resource_lines(figure):
         if key in HIDDEN_RESOURCES:
             continue
         maximum = resource_max(figure, key)
+        if key in RACE_RESOURCES and maximum:
+            from core import race_traits
+            label = race_traits.resource_label(figure, key) or label
         if maximum and maximum < 99:
             out.append((label, resource_left(figure, key), maximum))
         elif maximum:
@@ -707,10 +720,15 @@ def relentless_dc(figure):
 
 
 # -- Rettungswürfe --------------------------------------------------------------------------
-def save_advantage(figure, ability, against=()):
-    """Grund für Vorteil auf diesen Rettungswurf oder ''. ``against``: Zustände, die der Wurf abwehrt."""
+def save_advantage(figure, ability, against=(), magical=False):
+    """Grund für Vorteil auf diesen Rettungswurf oder ''. ``against``: Zustände, die der Wurf abwehrt;
+    ``magical``: Zauber oder andere Magie (Gnomische Gerissenheit)."""
     if not is_hero(figure):
         return ''
+    from core import race_traits
+    kin = race_traits.save_advantage(figure, ability, against, magical)
+    if kin:
+        return kin
     keys = conditions.active_keys(figure)
     if ability == 'Geschicklichkeit':
         if level_in(figure, BARBARIAN) >= 2 and not keys & {'blinded', 'deafened', 'incapacitated'}:
@@ -818,6 +836,10 @@ def adjust_profile(figure, profile):
     if level_in(figure, PALADIN) >= 11 and not ranged:
         profile['extra'] = list(profile.get('extra') or []) + [{'dice': '1d8', 'type': 'Gleißend'}]
     brutal = brutal_dice(figure)
+    from core import race_traits
+    if race_traits.savage(figure) and not ranged and not unarmed:
+        brutal += 1  # Wilde Angriffe (Halbork)
+        profile['savage'] = True
     if brutal and not ranged:
         profile['brutal'] = brutal
     sacred = effect(figure, SACRED)
@@ -1040,6 +1062,13 @@ def actions(figure):
             out.append(_entry('wild_shape', 'Tiergestalt', ACTION,
                               f'Verwandlung in ein Tier (bis HG {wild_shape_limit_text(druid)}): eigene TP, RK, '
                               'Bewegung und Angriffe des Tiers. Kein Zaubern in Tiergestalt.', cost=cost))
+    from core import race_traits
+    breath = race_traits.breath(figure)
+    if breath:
+        out.append(_entry('breath', breath['name'], ACTION,
+                          f"{breath['area_text']}: {breath['damage'].replace('d', 'W')} {breath['type']}, Rettungswurf auf "
+                          f"{breath['save']} gegen SG {breath['dc']}, bei Erfolg halber Schaden.", target='tile',
+                          cost=f"{resource_left(figure, 'breath')}/1 bis zur Rast"))
     out.append(_entry('grapple', 'Packen', ATTACK,
                       'Statt eines Angriffs: Athletik gegen Athletik oder Akrobatik des Ziels. Gelingt es, ist das '
                       'Ziel gepackt (Bewegung 0).', target='foe'))
