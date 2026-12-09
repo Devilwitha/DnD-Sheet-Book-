@@ -1278,6 +1278,14 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             player_map['cartography_scale'] = copy.deepcopy(md['cartography_scale'])
         if md.get('look'):
             player_map['look'] = md['look']  # Steinboden oder Pergament wie bei der Spielleitung
+        from core import zones as zone_data
+        shown = []
+        for zone in zone_data.map_zones(md):  # Zauberflächen, soweit die Helden die Felder kennen
+            cells = [list(c) for c in sorted(zone_data.zone_tiles(md, zone)) if c in explored]
+            if cells:
+                shown.append(dict(zone, tiles=cells))
+        if shown:
+            player_map['zones'] = shown
         for tile in player_map['tiles'].values():
             furn = tile.get('furniture')
             if isinstance(furn, dict):
@@ -1359,6 +1367,12 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         from core import light
         if gm.map_data and light.ambient(gm.map_data) != light.BRIGHT_AMBIENT and not self.in_map_setup():
             self.ids.dm_map_status.text += f' · Licht: {light.AMBIENT_LABELS[light.ambient(gm.map_data)]}'
+        from core import zones
+        active = zones.map_zones(gm.map_data) if gm.map_data and not self.in_map_setup() else []
+        if active:  # Wolken, Geisterwächter, Mondstrahl …
+            self.ids.dm_map_status.text += ' · ' + ', '.join(zones.label(z) for z in active[:3]) + (
+                ' …' if len(active) > 3 else '')
+        feature_target = (getattr(self, '_feature_choice', None) or {}).get('target')
         item_name = (getattr(self, '_item_choice', None) or {}).get('name', 'Gegenstand')
         hint = {'inspect': 'Figur antippen, um sie auszuwählen. Gold: am Zug. Akzentfarbe: Auswahl.',
                 'move': 'DM-Bewegung: freies markiertes Feld antippen. Andere Figur = neue Auswahl.',
@@ -1369,12 +1383,16 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 'spell': f"{(getattr(self, '_spell_choice', None) or {}).get('name', 'Zauber')}: Ziel antippen "
                          '(Kegel und Linie: Richtung).',
                 'feature': f"{(getattr(self, '_feature_choice', None) or {}).get('name', 'Fähigkeit')}: "
-                           'Verbündeten antippen.'}.get(self.action_mode, '')
+                           + {'foe': 'Ziel antippen.', 'tile': 'Feld antippen.'}.get(feature_target,
+                                                                                    'Verbündeten antippen.')
+                }.get(self.action_mode, '')
         if self.action_mode == 'inspect' and figure is not None:
             from core import class_features as cf
             sight = light.senses_text(light.figure_senses(figure))
             lit = cf.effect(figure, cf.LIGHT_ITEM) or cf.effect(figure, cf.LIGHT_SPELL)
-            extra = ', '.join(t for t in (sight, f"trägt {lit['name']}" if lit else '') if t)
+            inside = [z['spell'] for z in zones.zones_at(gm.map_data, position)] if position is not None else []
+            extra = ', '.join(t for t in (sight, f"trägt {lit['name']}" if lit else '',
+                                          f"steht in {', '.join(inside)}" if inside else '') if t)
             if extra:
                 hint += f' {name}: {extra}.'
         if rules and self.action_mode == 'move':
@@ -2393,10 +2411,14 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 if end is not None:
                     self.check_for_trigger(actor, end)
                 self.broadcast_game_state()
-                lines = [attack_result_text(e['attacker'], e['target'], e['result'], show_hp=False) for e in reactions]
+                lines = [attack_result_text(e['attacker'], e['target'], e['result'], show_hp=False) for e in reactions
+                         if e.get('type') == 'attack']
                 message = 'Bewegung ausgeführt.' if not move.get('stopped') else 'Bewegung unterbrochen.'
                 if lines:
                     message += ' Gelegenheitsangriff: ' + ' '.join(lines)
+                zone_lines = [e['reason'] for e in reactions if e.get('type') == 'zone']  # Wolke betreten
+                if zone_lines:
+                    message += ' ' + ' '.join(zone_lines)
                 send(source, 'ACTION_RESULT', {'message': message})
                 self._after_reactions(reactions, delay)
             else:

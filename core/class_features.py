@@ -65,9 +65,10 @@ MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, INVISIBILITY = 'magic_weapon', 'divine
 SHIELD_SPELL = 'shield_spell'  # Schild: Reaktion, +5 RK bis zum eigenen nächsten Zug
 DARKVISION, TRUESIGHT, SEE_INVISIBLE = 'darkvision', 'truesight', 'see_invisible'  # Sicht aus Zaubern
 LIGHT_ITEM, LIGHT_SPELL = 'light_item', 'light_spell'  # Fackel, Laterne, Kerze bzw. Zauber Licht (core/light.py)
+SUSTAIN = 'sustain'  # Zauber, den der Zaubernde in späteren Zügen weiterführt (Mondstrahl, Geisterwaffe …)
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
            HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
-           SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL)
+           SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN)
 FONT_COST = {1: 2, 2: 3, 3: 5, 4: 6, 5: 7}  # Flexibles Wirken: Zauberpunkte je Zauberplatz
 PHYSICAL = ('Wucht', 'Stich', 'Hieb')
 
@@ -632,6 +633,22 @@ def add_effect(figure, name, marker, rounds, **extra):
     return entry
 
 
+def add_sustain(figure, spell, rounds, level, **extra):
+    """Zauber zum Weiterführen merken (neben anderen; ein neues Wirken desselben Zaubers ersetzt den Eintrag).
+    Mit 'by' endet er zusammen mit der Konzentration (end_spell_buffs)."""
+    kept = [e for e in getattr(figure, 'active_effects', None) or []
+            if not (isinstance(e, dict) and e.get('feature') == SUSTAIN and e.get('spell') == spell)]
+    entry = {'name': spell, 'rounds': int(rounds), 'feature': SUSTAIN, 'spell': spell, 'level': int(level)}
+    entry.update({k: v for k, v in extra.items() if v})
+    figure.active_effects = kept + [entry]
+    return entry
+
+
+def sustains(figure):
+    return [e for e in getattr(figure, 'active_effects', None) or []
+            if isinstance(e, dict) and e.get('feature') == SUSTAIN and e.get('spell')]
+
+
 def remove_effect(figure, marker):
     before = list(getattr(figure, 'active_effects', None) or [])
     kept = [e for e in before if not (isinstance(e, dict) and e.get('feature') == marker)]
@@ -1175,6 +1192,15 @@ def actions(figure):
         out.append(_entry('move_mark', 'Zeichen des Jägers versetzen', BONUS,
                           'Ist das markierte Ziel gefallen, markierst du eine andere Kreatur (ohne Zauberplatz).',
                           target='foe'))
+    from core import spells
+    for option, entry in enumerate(sustains(figure)):
+        info = (spells.EFFECTS.get(entry['spell']) or {}).get('sustain') or {}
+        if not info:
+            continue
+        verb = {'move': 'lenken', 'recast': 'erneut wirken'}.get(info.get('mode'), 'weiterführen')
+        out.append(_entry('sustain', f"{entry['spell']}: {verb}", BONUS if info.get('timing') == 'bonus' else ACTION,
+                          spells.sustain_text(entry['spell']), option=option,
+                          target='foe' if entry.get('target') else 'tile'))
     from core import light
     lit = effect(figure, LIGHT_ITEM)
     if lit is not None:

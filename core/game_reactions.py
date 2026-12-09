@@ -107,6 +107,12 @@ class ReactionRules:
                         return i, events  # z. B. gepackt oder festgesetzt
             tiles[path[i]]['object'] = None
             tiles[path[i + 1]]['object'] = name
+            if mover is not None and (self.map_data or {}).get('zones'):  # Wolke betreten (core/zones.py)
+                hit = self.zone_triggers(mover, 'enter', rng or random, pos=path[i + 1])
+                events += hit
+                if hit and (not self.alive(mover) or self.find_object_pos(name) is None
+                            or conditions.speed_factor(mover) == 0):
+                    return i + 1, events
         return len(path) - 1, events
 
     def protection_guard(self, attacker, target):

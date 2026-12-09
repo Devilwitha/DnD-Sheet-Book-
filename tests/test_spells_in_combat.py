@@ -256,8 +256,9 @@ def test_spirit_guardians_spare_allies_around_the_caster():
     gm = session((cleric, (3, 3)), (friend, (3, 4)), (helper, (2, 3)), (gob, (4, 4)))
     hp_before = friend.hit_points
     result = gm.cast_spell_action(cleric.name, 'Geisterwächter', 3, None, rng=FixedRng(2))
-    assert result['success']
-    assert [r['name'] for r in result['results']] == ['Goblin #1']
+    assert result['success'] and result['results'] == [] and gob.hp == 30  # wirkt erst zu Zugbeginn oder beim Betreten
+    for figure in (friend, helper, gob):
+        gm.start_of_turn_effects(figure, rng=FixedRng(2))
     assert friend.hit_points == hp_before and helper.hp == 30 and gob.hp == 30 - 6
 
 

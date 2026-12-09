@@ -35,6 +35,12 @@ area {'shape', 'size'}. Dazu:
   duration      Dauer der Konzentration, wenn sie von rounds (Dauer der Zustände) abweicht
   kind word     kein Wurf: wirkt bei höchstens threshold TP (Machtwort); kill: das Ziel stirbt
   kind sleep    mit pool_condition: dieser Zustand statt Schlaf (Farbenstrahl: Blind)
+  zone          die Fläche bleibt liegen (core/zones.py) und wirkt bei diesen Auslösern: 'start' (Zugbeginn darin),
+                'enter' (erstes Betreten im Zug), 'end' (Zugende darin); anchor: folgt dem Zaubernden
+                (Geisterwächter); instant False: keine Wirkung beim Wirken; held_damage: wer schon festgehalten wird,
+                erleidet den Schaden ohne Rettungswurf (Schwarze Tentakel)
+  sustain       in späteren Zügen weiterführen: {'timing': 'action'|'bonus', 'mode': 'recast'|'move', 'range'};
+                same_target: nur gegen dasselbe Ziel (Metall erhitzen)
   self          wirkt nur auf den Zaubernden (kein Zielfeld)
   max_targets   höchstens so viele Kreaturen in der Fläche, die nächsten zur Mitte (Verlangsamen)
   no_cover      Deckung hilft nicht beim Rettungswurf (Heilige Flamme)
@@ -126,16 +132,21 @@ EFFECTS = {
     'Säurepfeil': {'kind': 'attack', 'damage': '4d4', 'type': 'Säure', 'range': 18, 'upcast': '1d4',
                    'note': 'Nachschaden und halber Schaden bei Fehlschlag nicht berechnet'},
     'Mondstrahl': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '2d10', 'type': 'Gleißend',
-                   'range': 24, 'upcast': '1d10', 'note': 'Schaden nur beim Wirken'},
+                   'range': 24, 'upcast': '1d10', 'area': {'shape': 'kugel', 'size': 1}, 'rounds': MINUTE,
+                   'zone': ('start', 'enter'), 'instant': False,
+                   'sustain': {'timing': 'action', 'mode': 'move', 'range': 12}},
     'Flammende Kugel': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '2d6', 'type': 'Feuer',
-                        'range': 12, 'upcast': '1d6', 'note': 'Schaden nur beim Wirken'},
+                        'range': 12, 'upcast': '1d6', 'area': {'shape': 'kugel', 'size': 1}, 'rounds': MINUTE,
+                        'zone': ('end',), 'instant': False,
+                        'sustain': {'timing': 'bonus', 'mode': 'move', 'range': 6},
+                        'note': 'trifft, wer neben der Kugel seinen Zug beendet oder sie abbekommt'},
     'Person festhalten': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'only_vs': ('humanoid',),
                           'conditions': ('paralyzed',), 'rounds': MINUTE, 'repeat': True},
     'Blindheit/Taubheit': {'kind': 'save', 'save': 'Konstitution', 'range': 6, 'conditions': ('blinded',),
                            'rounds': MINUTE, 'repeat': True},
     'Netz': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 12, 'area': {'shape': 'wuerfel', 'size': 4},
-             'conditions': ('restrained',), 'rounds': MINUTE, 'repeat': True,
-             'note': 'Befreien als Rettungswurf am Zugende'},
+             'conditions': ('restrained',), 'rounds': MINUTE, 'duration': 600, 'repeat': True,
+             'zone': ('start', 'enter'), 'note': 'Befreien als Rettungswurf am Zugende'},
     'Nebelschritt': {'kind': 'teleport', 'range': 6, 'bonus': True,
                      'note': 'Zielfeld antippen: frei und in Sicht, ohne Gelegenheitsangriffe'},
     'Unsichtbarkeit': {'kind': 'buff', 'buff': 'invisibility', 'range': 1, 'targets': 1, 'upcast_targets': 1,
@@ -146,7 +157,8 @@ EFFECTS = {
     'Magische Waffe': {'kind': 'buff', 'buff': 'magic_weapon', 'range': 1, 'targets': 1, 'bonus': True,
                        'rounds': 600, 'note': '+2 ab Grad 4, +3 ab Grad 6'},
     'Geisterwaffe': {'kind': 'attack', 'damage': '1d8+MOD', 'type': 'Energie', 'range': 12, 'bonus': True,
-                     'upcast': '1d8', 'upcast_every': 2, 'note': 'ein Angriff beim Wirken'},
+                     'upcast': '1d8', 'upcast_every': 2, 'rounds': MINUTE,
+                     'sustain': {'timing': 'bonus', 'mode': 'recast'}},
     'Dunkelheit': {'kind': 'darkness', 'radius': 3, 'range': 12, 'rounds': 100,
                    'note': 'Dunkelsicht sieht nicht hindurch, bannt Lichtzauber bis Grad 2'},
     'Ewige Flamme': {'kind': 'light', 'light': (4, 4), 'range': 1, 'rounds': 0,
@@ -154,11 +166,12 @@ EFFECTS = {
     'Dunkelsicht': {'kind': 'buff', 'buff': 'darkvision', 'range': 1, 'targets': 1, 'rounds': 4800},
     'Unsichtbarkeit sehen': {'kind': 'buff', 'buff': 'see_invisible', 'self': True, 'rounds': 600},
     'Windstoß': {'kind': 'save', 'save': 'Stärke', 'area': {'shape': 'linie', 'size': 12}, 'push': 3, 'rounds': MINUTE,
-                 'note': 'Wegstoßen nur beim Wirken'},
+                 'sustain': {'timing': 'bonus', 'mode': 'recast'}},
     'Strahl der Entkräftung': {'kind': 'attack', 'range': 12, 'save': 'Konstitution', 'conditions': ('enfeebled',),
                                'repeat': True, 'rounds': MINUTE},
     'Metall erhitzen': {'kind': 'auto', 'damage': '2d8', 'type': 'Feuer', 'range': 12, 'upcast': '1d8',
-                        'rounds': MINUTE, 'note': 'Schaden nur beim Wirken; Fallenlassen nicht berechnet'},
+                        'rounds': MINUTE, 'sustain': {'timing': 'bonus', 'mode': 'recast'}, 'same_target': True,
+                        'note': 'Fallenlassen nicht berechnet'},
     # -- Grad 3 --
     'Tageslicht': {'kind': 'light', 'light': (12, 12), 'range': 12, 'rounds': 600, 'point': True,
                    'note': 'bannt Dunkelheit bis Grad 3'},
@@ -173,8 +186,9 @@ EFFECTS = {
     'Vampirische Berührung': {'kind': 'attack', 'damage': '3d6', 'type': 'Nekrotisch', 'range': 1, 'upcast': '1d6',
                               'drain': True},
     'Geisterwächter': {'kind': 'save', 'save': 'Weisheit', 'half': True, 'damage': '3d8', 'type': 'Gleißend',
-                       'area': {'shape': 'aura', 'size': 3}, 'side': 'foes', 'upcast': '1d8',
-                       'note': 'Schaden nur beim Wirken'},
+                       'area': {'shape': 'aura', 'size': 3}, 'side': 'foes', 'upcast': '1d8', 'rounds': 100,
+                       'zone': ('start', 'enter'), 'anchor': True, 'instant': False,
+                       'note': 'begleiten dich; halbe Bewegung der Gegner nicht berechnet'},
     'Massen-Heilendes Wort': {'kind': 'heal', 'heal': '1d4+MOD', 'range': 12, 'area': {'shape': 'kugel', 'size': 4},
                               'side': 'allies', 'bonus': True, 'upcast': '1d4'},
     'Furcht': {'kind': 'save', 'save': 'Weisheit', 'area': {'shape': 'kegel', 'size': 6},
@@ -183,14 +197,15 @@ EFFECTS = {
                             'conditions': ('charmed', 'incapacitated'), 'rounds': MINUTE,
                             'note': 'endet nicht automatisch bei Schaden'},
     'Graupelsturm': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 30, 'area': {'shape': 'kugel', 'size': 8},
-                     'conditions': ('prone',), 'rounds': MINUTE,
-                     'note': 'Sturz nur beim Wirken; Glätte und Sicht nicht berechnet'},
+                     'conditions': ('prone',), 'rounds': MINUTE, 'zone': ('start', 'enter'), 'instant': False,
+                     'zone_color': (0.75, 0.85, 0.95, 0.30), 'note': 'Glätte und Sicht nicht berechnet'},
     'Stinkende Wolke': {'kind': 'save', 'save': 'Konstitution', 'range': 18, 'area': {'shape': 'kugel', 'size': 4},
                         'conditions': ('incapacitated',), 'rounds': 1, 'duration': MINUTE,
-                        'not_vs': ('undead', 'construct'), 'note': 'würgt eine Runde lang; nur beim Wirken'},
+                        'not_vs': ('undead', 'construct'), 'zone': ('start',), 'instant': False,
+                        'zone_color': (0.60, 0.70, 0.30, 0.32), 'note': 'würgt eine Runde lang'},
     'Blitz herbeirufen': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '3d10', 'type': 'Blitz',
                           'range': 24, 'area': {'shape': 'kugel', 'size': 1}, 'upcast': '1d10', 'rounds': 100,
-                          'note': 'ein Blitz beim Wirken'},
+                          'sustain': {'timing': 'action', 'mode': 'recast'}},
     # -- Grad 4 und 5 --
     'Verdorren': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '8d8', 'type': 'Nekrotisch',
                   'range': 6, 'upcast': '1d8'},
@@ -208,17 +223,19 @@ EFFECTS = {
                               'upcast': '1d10'},
     'Schwarze Tentakel': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '3d6', 'type': 'Wucht', 'range': 18,
                           'area': {'shape': 'wuerfel', 'size': 4}, 'conditions': ('restrained',), 'repeat': True,
-                          'repeat_save': 'Stärke', 'harm': '3d6', 'harm_type': 'Wucht', 'rounds': MINUTE,
-                          'note': 'befreien mit Stärke-Rettungswurf am Zugende'},
+                          'repeat_save': 'Stärke', 'rounds': MINUTE, 'zone': ('start', 'enter'), 'instant': False,
+                          'held_damage': True,
+                          'note': 'wer festhängt, erleidet zu Beginn seines Zugs 3W6; befreien mit Stärke-Rettungswurf '
+                                  'am Zugende'},
     'Flammenschlag': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '4d6', 'type': 'Feuer',
                       'damage2': '4d6', 'type2': 'Gleißend', 'range': 12, 'area': {'shape': 'kugel', 'size': 2},
                       'upcast': '1d6'},
     'Insektenplage': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '4d10', 'type': 'Stich',
                       'range': 60, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d10', 'rounds': 100,
-                      'note': 'Schaden nur beim Wirken'},
+                      'zone': ('start', 'enter')},
     'Tödliche Wolke': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '5d8', 'type': 'Gift',
                        'range': 24, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d8', 'rounds': 100,
-                       'note': 'Schaden nur beim Wirken'},
+                       'zone': ('start', 'enter'), 'instant': False, 'note': 'die Wolke zieht nicht weiter'},
     'Ansteckung': {'kind': 'attack', 'range': 1, 'save': 'Konstitution', 'conditions': ('poisoned',), 'repeat': True,
                    'need': 3, 'note': 'drei gelungene Rettungswürfe heilen; die Krankheit bestimmt die Spielleitung'},
     # -- Grad 6 --
@@ -234,12 +251,12 @@ EFFECTS = {
                         'range': 30, 'area': {'shape': 'kugel', 'size': 12}, 'upcast': '2d6'},
     'Sonnenstrahl': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '6d8', 'type': 'Gleißend',
                      'area': {'shape': 'linie', 'size': 12}, 'conditions': ('blinded',), 'rounds': 1,
-                     'duration': MINUTE, 'note': 'ein Strahl beim Wirken'},
+                     'duration': MINUTE, 'sustain': {'timing': 'action', 'mode': 'recast'}},
     'Verletzen': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '14d6', 'type': 'Nekrotisch',
                   'range': 12, 'min_hp': True,
                   'note': 'senkt die TP nicht unter 1; geringere maximale TP nicht berechnet'},
     'Augenbiss': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'conditions': ('unconscious',), 'rounds': MINUTE,
-                  'note': 'Schlafen: Schaden weckt; weitere Blicke nicht berechnet'},
+                  'sustain': {'timing': 'action', 'mode': 'recast'}, 'note': 'Schlafen: Schaden weckt'},
     'Fleisch zu Stein': {'kind': 'save', 'save': 'Konstitution', 'range': 12, 'conditions': ('restrained',),
                          'repeat': True, 'need': 3, 'worse': 'petrified', 'rounds': MINUTE,
                          'not_vs': ('construct', 'elemental'),
@@ -270,7 +287,8 @@ EFFECTS = {
                     'range': 30, 'area': {'shape': 'kugel', 'size': 12}, 'conditions': ('blinded',), 'repeat': True,
                     'rounds': MINUTE},
     'Brandwolke': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '10d8', 'type': 'Feuer',
-                   'range': 30, 'area': {'shape': 'kugel', 'size': 4}, 'rounds': MINUTE, 'note': 'Schaden nur beim Wirken'},
+                   'range': 30, 'area': {'shape': 'kugel', 'size': 4}, 'rounds': MINUTE, 'zone': ('enter', 'end'),
+                   'note': 'die Wolke zieht nicht weiter'},
     'Schwachsinn': {'kind': 'save', 'save': 'Intelligenz', 'damage': '4d6', 'type': 'Psychisch', 'always': True,
                     'range': 30, 'conditions': ('feebleminded',),
                     'note': 'neuer Rettungswurf alle 30 Tage (Spielleitung)'},
@@ -539,6 +557,13 @@ def summary(character, name, slot_level=None):
                      f"Rettungswurf am Zugende")
     if effect.get('tiers'):
         parts.append('Wirkung nach den TP des Ziels')
+    if effect.get('zone'):
+        when = {'start': 'zu Zugbeginn darin', 'enter': 'beim Betreten', 'end': 'am Zugende darin'}
+        parts.append(('bleibt liegen' if not effect.get('anchor') else 'begleitet dich') + ' und wirkt '
+                     + ' und '.join(when[t] for t in effect['zone'])
+                     + ('' if effect.get('instant', True) else ' (nicht schon beim Wirken)'))
+    if effect.get('sustain'):
+        parts.append(sustain_text(name))
     if action.get('heal'):
         parts.append('heilt ' + _pretty(action['heal'], action.get('mod', 0)))
     if effect.get('conditions') and tuple(effect['conditions']) == ('prone',):
@@ -576,6 +601,18 @@ def summary(character, name, slot_level=None):
     if effect.get('note'):
         parts.append(effect['note'])
     return ' · '.join(parts)
+
+
+def sustain_text(name):
+    """„Aktion in späteren Zügen: …“ für Zauber, die man weiterführt (Fähigkeiten-Fenster, Zauberfenster)."""
+    effect = EFFECTS.get(name) or {}
+    info = effect.get('sustain') or {}
+    timing = 'Bonusaktion' if info.get('timing') == 'bonus' else 'Aktion'
+    if info.get('mode') == 'move':
+        return f"{timing} in späteren Zügen: Fläche bis {meters(info.get('range', 6))} verschieben"
+    if effect.get('same_target'):
+        return f'{timing} in späteren Zügen: erneut gegen dasselbe Ziel, ohne Zauberplatz'
+    return f'{timing} in späteren Zügen: erneut wirken, ohne Zauberplatz'
 
 
 def meters(tiles):

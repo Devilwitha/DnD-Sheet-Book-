@@ -1,3 +1,16 @@
+0.35.0-local.1 (09.12.2026)
+- Zauberflächen bleiben auf der Karte liegen und sind farbig markiert, bei der Spielleitung und auf den Spielergeräten:
+  - Tödliche Wolke, Insektenplage, Stinkende Wolke, Graupelsturm, Netz und Schwarze Tentakel wirken auf jeden, der seinen Zug darin beginnt oder sie in seinem Zug zum ersten Mal betritt. Brandwolke und Flammende Kugel treffen am Zugende.
+  - Geisterwächter begleiten den Kleriker und treffen Gegner, die ihren Zug in 4,5 m Umkreis beginnen oder hineinlaufen.
+  - Wer beim Laufen in eine Wolke gerät, bekommt das sofort zu spüren; fällt er dabei, endet die Bewegung.
+  - Flächen enden mit der Konzentration oder nach ihrer Dauer. Die Statuszeile der Spielleitung zeigt sie mit den restlichen Runden, beim Ansehen einer Figur steht dabei, in welcher Fläche sie steht.
+- Nach den Regeln wirken Tödliche Wolke, Mondstrahl, Flammende Kugel, Geisterwächter, Stinkende Wolke, Graupelsturm und Schwarze Tentakel nicht schon beim Wirken, sondern erst über die Fläche.
+- Zauber weiterführen (unter „Fähigkeit“, in späteren Zügen, ohne Zauberplatz):
+  - Mondstrahl (Aktion, bis 18 m) und Flammende Kugel (Bonusaktion, bis 9 m) verschieben. Wer danach darin steht, wird getroffen.
+  - Blitz herbeirufen, Sonnenstrahl und Augenbiss erneut als Aktion, Windstoß und Geisterwaffe als Bonusaktion. Metall erhitzen trifft als Bonusaktion dasselbe Ziel noch einmal.
+- Schwarze Tentakel: Wer festhängt, erleidet zu Beginn seines Zugs 3W6 ohne Rettungswurf und befreit sich mit einem Stärkerettungswurf am Zugende.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.34.0-local.1 (09.12.2026)
 - Mächtige Angriffszauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
   - Eissturm (Wucht und Kälte), Flammenschlag (Feuer und Gleißend) und Meteorschwarm (Feuer und Wucht) machen zwei Schadensarten. Resistenzen zählen je Art.

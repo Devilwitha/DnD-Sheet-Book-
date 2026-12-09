@@ -117,6 +117,17 @@ class AbilityRules:
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
                                  spell=bool(ability.get('spell')), origin=origin, save_mods=self.save_modifiers,
                                  sees=sees, cover=shelter, modes=modes)
+        defeated, victory = self._settle(actor, ability, results, rng)
+        text = combat.describe_results(f'{actor_name} – {source_name}', results)
+        if log:
+            self.logger(text)
+        return {'success': True, 'name': source_name, 'actor': actor_name, 'results': results,
+                'tiles': sorted(tiles), 'origin': origin, 'target': target_pos, 'text': text,
+                'defeated': defeated, 'combat_result': 'VICTORY' if victory else None,
+                'damage_type': ability.get('type', '')}
+
+    def _settle(self, actor, ability, results, rng=random):
+        """Nach den Würfen: Folgen des Schadens, Auflösen, Besiegte vom Feld. Liefert (Besiegte, Sieg)."""
         defeated, victory = [], False
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -139,13 +150,7 @@ class AbilityRules:
                 victory = victory or outcome == 'VICTORY'
             elif isinstance(figure, Character) and figure.hit_points <= 0 and (entry.get('damage') or entry.get('killed')):
                 entry['incapacitated'] = True
-        text = combat.describe_results(f'{actor_name} – {source_name}', results)
-        if log:
-            self.logger(text)
-        return {'success': True, 'name': source_name, 'actor': actor_name, 'results': results,
-                'tiles': sorted(tiles), 'origin': origin, 'target': target_pos, 'text': text,
-                'defeated': defeated, 'combat_result': 'VICTORY' if victory else None,
-                'damage_type': ability.get('type', '')}
+        return defeated, victory
 
     def _chain_targets(self, actor_name, first, ability):
         """Kettenblitz: bis zu ability['chain'] weitere Gegner im Umkreis von chain_range Feldern um das erste Ziel,
@@ -275,9 +280,12 @@ class AbilityRules:
         aims = [target_pos] + ([tuple(twin_pos)] if meta == 'twinned' else [])
         outcome, results, defeated, victory, missed = None, [], [], False, ''
         beams = max(1, action.pop('beams', 1))
-        special = effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness')
-        if special:  # Schlaf, Verstärkungen, Teleport …: eigene Zielwahl, kein Wurf gegen die Ziele
-            if effect['kind'] in ('light', 'darkness'):
+        special = (effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness')
+                   or effect.get('instant') is False)
+        if special:  # Schlaf, Verstärkungen, Teleport, Flächen ohne Sofortwirkung: eigene Zielwahl, kein Wurf
+            if effect.get('instant') is False:
+                outcome = self._zone_target(actor, effect, action, target_pos)
+            elif effect['kind'] in ('light', 'darkness'):
                 outcome = self._light_target(actor, effect, action, target_pos)
             elif effect['kind'] == 'teleport':
                 outcome = self._teleport_spell(actor, action, target_pos)
@@ -327,17 +335,17 @@ class AbilityRules:
                               target=results[0]['name'])
         if effect.get('kind') in ('light', 'darkness'):  # nach dem Konzentrationsbeginn (wie Verstärkungen)
             self._place_light(actor, spell_name, effect, outcome, results, max(level, slot_level or 0), rounds)
+        if effect.get('zone') and outcome is not None:  # Wolken, Geisterwächter, Mondstrahl: Fläche bleibt
+            self._place_zone(actor, spell_name, effect, action, outcome, max(level, slot_level or 0), rounds)
+        if effect.get('sustain'):  # in späteren Zügen weiterführen (Fähigkeiten-Fenster)
+            target = results[0]['name'] if effect.get('same_target') and results else None
+            cf.add_sustain(actor, spell_name, (rounds or spells.MINUTE) + 1, max(level, slot_level or 0),
+                           by=actor_name if spell_name in spells.CONCENTRATION else None, target=target,
+                           round=int(getattr(self, 'round_number', 0) or 0) if ruled else None)
         applied, slain, won = self._apply_spell_conditions(actor, spell_name, effect, action, results, rounds)
         defeated += slain
         victory = victory or won
-        if effect.get('push'):  # Windstoß, Donnerwelle: wer den Rettungswurf verfehlt, fliegt weg
-            for entry in results:
-                figure = self.get_character_or_enemy_by_name(entry['name'])
-                if entry.get('saved') is not False or figure is None or figure is actor or not self.alive(figure):
-                    continue
-                moved = self.push_away(actor, figure, int(effect['push']))
-                text = f'{moved * 1.5:g} m weggestoßen'.replace('.', ',') if moved else 'bleibt stehen (kein Platz)'
-                entry['note'] = ', '.join(n for n in (entry.get('note'), text) if n)
+        self._push_targets(actor, effect, results)
         if spell_name == 'Schauriger Strahl' and cf.invocation(actor, 'repelling'):
             for entry in results:
                 figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -369,9 +377,192 @@ class AbilityRules:
         if 'pool' in outcome:
             label = 'TP-Würfel' if effect.get('pool_condition') else 'Schlaf-Würfel'
             text = text[:-1] + f" ({label}: {outcome['pool']} TP)."
+        if effect.get('instant') is False:
+            from core import zones
+            zone = zones.find(self.map_data, spell_name, actor_name)
+            count = len(zones.zone_tiles(self.map_data, zone)) if zone else 0
+            text = f"{actor_name} – {title}: " + (f'die Fläche liegt auf {count} Feldern.' if zone else 'gewirkt.')
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def _push_targets(self, actor, effect, results):
+        """Windstoß, Donnerwelle: wer den Rettungswurf verfehlt, wird vom Zaubernden weggestoßen."""
+        if not effect.get('push'):
+            return
+        for entry in results:
+            figure = self.get_character_or_enemy_by_name(entry['name'])
+            if entry.get('saved') is not False or figure is None or figure is actor or not self.alive(figure):
+                continue
+            moved = self.push_away(actor, figure, int(effect['push']))
+            text = f'{moved * 1.5:g} m weggestoßen'.replace('.', ',') if moved else 'bleibt stehen (kein Platz)'
+            entry['note'] = ', '.join(n for n in (entry.get('note'), text) if n)
+
+    # -- Zauberflächen (core/zones.py) ----------------------------------------------------
+    def _zone_target(self, actor, effect, action, target_pos):
+        """Fläche ohne Wirkung beim Wirken (Tödliche Wolke, Mondstrahl, Geisterwächter): Zielfeld und Felder prüfen."""
+        md = self.map_data or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if effect.get('anchor'):
+            return self._spell_result(actor, [], [], origin)
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2 or tuple(target_pos) not in md.get('tiles', {}):
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        target_pos = tuple(target_pos)
+        if not combat.in_range(origin, target_pos, action):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        area = action.get('area') or {'shape': 'kugel', 'size': 1}
+        if self._needs_sight(area) and not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        return self._spell_result(actor, [], self._area_in_sight(origin, target_pos, area), target_pos)
+
+    def _place_zone(self, actor, spell_name, effect, action, outcome, level, rounds):
+        from core import spells, zones
+        center = outcome.get('target') or self.find_object_pos(actor.name)
+        tiles = [] if effect.get('anchor') else outcome.get('tiles') or []
+        span = int(effect.get('duration', 0) or 0) or rounds or spells.MINUTE
+        zone = zones.add_zone(self.map_data, spell_name, actor.name, center, tiles, rounds=span,
+                              dc=int(action.get('dc', 10) or 10), damage=str(action.get('damage') or ''), level=level)
+        hits = getattr(self, 'zone_hits', None) or set()
+        hits.update((zone['id'], r['name']) for r in outcome.get('results') or [])  # beim Wirken schon getroffen
+        self.zone_hits = hits
+        return zone
+
+    def zone_triggers(self, figure, trigger, rng=random, pos=None):
+        """Zauberflächen am Feld der Figur auslösen ('start', 'enter' oder 'end'). 'start' und 'enter' wirken je
+        Fläche nur einmal pro Zug (self.zone_hits). Liefert Ereignisse {'type': 'zone', ...}."""
+        from core import zones
+        md = self.map_data or {}
+        if figure is None or not md.get('zones') or not self.alive(figure):
+            return []
+        pos = tuple(pos) if pos is not None else self.find_object_pos(figure.name)
+        if pos is None:
+            return []
+        hits = getattr(self, 'zone_hits', None)
+        if hits is None:
+            hits = self.zone_hits = set()
+        events = []
+        for zone in zones.zones_at(md, pos):
+            info = zones.effect(zone['spell']) or {}
+            key = (zone.get('id'), figure.name)
+            if trigger not in info.get('zone', ()) or (trigger != 'end' and key in hits):
+                continue
+            caster = self.get_character_or_enemy_by_name(zone.get('by')) if zone.get('by') else None
+            if caster is None or (info.get('side') == 'foes' and not self.is_opponent(caster, figure)):
+                continue
+            if trigger != 'end':
+                hits.add(key)
+            event = self._zone_strike(caster, zone, info, figure, pos, rng)
+            if event:
+                events.append(event)
+            if not self.alive(figure) or self.find_object_pos(figure.name) is None:
+                break
+        return events
+
+    def _zone_strike(self, caster, zone, info, figure, pos, rng=random):
+        """Eine Kreatur in einer Zauberfläche: Rettungswurf, Schaden, Zustände und ihre Folgen. Liefert ein Ereignis."""
+        from core import conditions
+        spell = zone['spell']
+        held = any(e.get('spell') == spell for e in conditions.entries(figure))
+        if held and not info.get('held_damage'):
+            return None  # Netz: wer schon festhängt, muss nicht noch einmal würfeln
+        keys = ('save', 'half', 'type', 'damage2', 'type2', 'not_vs', 'only_vs', 'always', 'repeat_save', 'need',
+                'worse', 'harm', 'harm_type')
+        ability = {k: info[k] for k in keys if k in info}
+        ability.update(kind='auto' if held else 'save', dc=zone.get('dc', 10), damage=zone.get('damage') or '0',
+                       magical=True, spell=True)
+        results = combat.resolve(caster, ability, [(figure, pos)], rng, spell=True, save_mods=self.save_modifiers)
+        defeated, victory = self._settle(caster, ability, results, rng)
+        if not held and info.get('conditions'):
+            self._apply_spell_conditions(caster, spell, info, ability, results, int(info.get('rounds', 0) or 0))
+        text = self._spell_text(caster.name, spell, results, dict(info, kind='save'), 0)
+        self.logger(text)
+        outcome = 'VICTORY' if victory else ('DEFEATED' if defeated else None)
+        if outcome:
+            self.end_turn_outcome = outcome
+        return {'type': 'zone', 'spell': spell, 'target': figure.name, 'pos': pos, 'reason': text,
+                'result': {'combat_result': outcome, 'damage': results[0].get('damage', 0), 'text': text,
+                           'results': results, 'defeated': defeated}}
+
+    def _feature_sustain(self, actor, entry, option, pos, dm_override, rng):
+        """Zauber weiterführen: Mondstrahl oder Flammende Kugel verschieben, neuer Blitz, Geisterwaffe schlägt zu …"""
+        from core import spells, zones
+        found = cf.sustains(actor)
+        if type(option) is not int or not 0 <= option < len(found):
+            return self._fail('Dieser Zauber wirkt nicht mehr.')
+        held = found[option]
+        spell = held['spell']
+        effect = spells.EFFECTS.get(spell) or {}
+        info = effect.get('sustain') or {}
+        if not info:
+            return self._fail('Diesen Zauber kann man nicht weiterführen.')
+        if self._ruled(dm_override) and held.get('round') == int(getattr(self, 'round_number', 0) or 0):
+            return self._fail(f'{spell} lässt sich erst in einem späteren Zug weiterführen.')
+        if pos is None:
+            return self._fail('Zielfeld antippen.')
+        try:
+            action = spells.build(actor, spell, max(spells.spell_level(spell) or 0, held.get('level', 0)))
+        except ValueError as exc:
+            return self._fail(str(exc))
+        action.pop('beams', None)
+        title = f'{spell} (weitergeführt)'
+        if info.get('mode') == 'move':
+            return self._move_zone_spell(actor, spell, effect, info, action, pos, title, dm_override, rng)
+        if effect.get('same_target'):
+            target = self.get_character_or_enemy_by_name(held.get('target') or '')
+            if target is None or self.find_object_pos(target.name) != tuple(pos):
+                return self._fail(f"{spell} wirkt nur weiter auf {held.get('target') or 'dasselbe Ziel'}.")
+        outcome = self._resolve_ability(actor.name, action, pos, title, rng, log=False)
+        if not outcome.get('success'):
+            return outcome
+        results = outcome['results']
+        _applied, slain, won = self._apply_spell_conditions(actor, spell, effect, action, results,
+                                                            int(effect.get('rounds', 0) or 0))
+        self._push_targets(actor, effect, results)
+        if effect.get('kind') in ('attack', 'save', 'auto'):
+            self.reveal(actor)
+        text = self._spell_text(actor.name, title, results, effect, 0)
+        return dict(outcome, text=text, defeated=outcome['defeated'] + slain,
+                    combat_result='VICTORY' if won or outcome.get('combat_result') == 'VICTORY' else None)
+
+    def _move_zone_spell(self, actor, spell, effect, info, action, pos, title, dm_override, rng):
+        """Mondstrahl, Flammende Kugel: Fläche verschieben; wer danach darin steht, wird einmal getroffen."""
+        from core import zones
+        md = self.map_data or {}
+        zone = zones.find(md, spell, actor.name)
+        if zone is None:
+            return self._fail(f'{spell} liegt nicht mehr auf der Karte.')
+        pos = tuple(pos)
+        tile = (md.get('tiles') or {}).get(pos)
+        if not isinstance(tile, dict) or tile.get('type') == 'Wall':
+            return self._fail('Ungültiges Zielfeld.')
+        reach = int(info.get('range', 6))
+        if not dm_override and chebyshev(tuple(zone['center']), pos) > reach:
+            from core.spells import meters
+            return self._fail(f'{spell} lässt sich höchstens {meters(reach)} weit verschieben.')
+        tiles = self._area_in_sight(pos, pos, action.get('area') or {'shape': 'kugel', 'size': 1})
+        zone = zones.move_zone(md, zone['id'], pos, tiles)
+        hits = getattr(self, 'zone_hits', None)
+        if hits is None:
+            hits = self.zone_hits = set()
+        results, defeated, victory, lines = [], [], False, []
+        for figure, here in sorted(self.figures_at(tiles), key=lambda f: f[0].name):
+            key = (zone['id'], figure.name)
+            if key in hits or not self.alive(figure):
+                continue
+            hits.add(key)
+            event = self._zone_strike(actor, zone, effect, figure, here, rng)
+            if event:
+                results += event['result']['results']
+                defeated += event['result']['defeated']
+                victory = victory or event['result']['combat_result'] == 'VICTORY'
+        self.reveal(actor)
+        names = [r['name'] for r in results]
+        text = f"{actor.name} – {title}: verschoben" + (f", trifft {', '.join(names)}" if names else '') + '.'
+        return {'success': True, 'text': text, 'results': results, 'tiles': sorted(tiles),
+                'target': pos, 'defeated': defeated, 'combat_result': 'VICTORY' if victory else None,
+                'damage_type': effect.get('type', '')}
 
     def _apply_spell_conditions(self, actor, spell_name, effect, action, results, rounds):
         """Zustände bei misslungenem Rettungswurf (bei Angriffen: bei einem Treffer; Machtwort: ohne Wurf).
@@ -899,6 +1090,13 @@ class AbilityRules:
                 lines.append(f'{actor.name}: {name} ist wieder bereit!')
         for line in lines:
             self.logger(line)
+        if actor is not None and self.zone_triggers(actor, 'start', rng):  # Wolken, Geisterwächter …
+            from core import conditions
+            own = self.get_current_turn_info()['name'] == actor.name
+            down = not self.alive(actor) or not conditions.can_act(actor) or (
+                isinstance(actor, Character) and actor.hit_points <= 0)
+            if own and down:
+                self.turn_action_state.update(movement_left=0, attacks_left=0, action_used=True, bonus_used=True)
         return lines
 
     def end_of_turn_effects(self, actor, rng=random):
@@ -908,6 +1106,9 @@ class AbilityRules:
         if actor is None:
             return []
         from core import conditions
+        self.zone_triggers(actor, 'end', rng)  # Brandwolke, Flammende Kugel
+        if not self.alive(actor) or self.find_object_pos(actor.name) is None:
+            return []
         released = []
         for spell, (ability, dc) in conditions.repeat_saves(actor).items():
             against = tuple(e.get('key') for e in getattr(actor, 'conditions', None) or []
@@ -965,6 +1166,8 @@ class AbilityRules:
                 if ended:
                     self.logger(f"{enemy.name}: {', '.join(ended)} endet.")
         ended = light.tick_map_lights(self.map_data)
+        from core import zones
+        ended += zones.tick_zones(self.map_data)
         if ended:
             self.logger(f"Karte: {', '.join(ended)} endet.")
         self.tick_concentration()

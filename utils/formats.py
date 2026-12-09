@@ -303,7 +303,7 @@ def _active_effects(value):
                            if a in ABILITIES}
         for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12), ('bonus', 1, 10),
                             ('unarmored_base', 10, 20), ('images', 1, 3), ('temp', 0, 30), ('bright', 0, 24),
-                            ('dim', 0, 24)):
+                            ('dim', 0, 24), ('level', 0, 9)):
             if key in e:
                 item[key] = _int(e[key], lo, hi, 'effect ' + key)
         from core.class_features import MARKERS
@@ -494,6 +494,9 @@ def decode_map(data):
         out['light'] = d['light']  # Grundlicht: Sonne, hell, dämmrig, dunkel
     if d.get('lights') is not None:
         out['lights'] = light.normalize_lights(d['lights'], rows, cols)  # Zauberlicht und magische Dunkelheit
+    if d.get('zones') is not None:
+        from core import zones
+        out['zones'] = zones.normalize_zones(d['zones'], rows, cols)  # Zauberflächen (Wolken, Geisterwächter …)
     if d.get('fog') is not None:
         out['fog'] = _fog(d['fog'], rows, cols)
     if 'region_context' in d:
@@ -501,7 +504,7 @@ def decode_map(data):
         out['region_context'] = validate_context(d['region_context'], rows, cols)
     cnt = [0]
     for k, v in d.items():
-        if k not in out and k not in ('format', 'version', 'look', 'fog', 'light', 'lights'):
+        if k not in out and k not in ('format', 'version', 'look', 'fog', 'light', 'lights', 'zones'):
             out[_str(k, 'key', 1, 120)] = _prim(v, 0, cnt)
     return out
 

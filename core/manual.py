@@ -357,7 +357,15 @@ CHAPTERS = [
                   'Rettungswurf bis zu einer TP-Grenze, Göttliches Wort nach den TP des Ziels. Phantastischer Mörder, '
                   'Seltsam und Schwarze Tentakel schaden bei jedem misslungenen Rettungswurf am Zugende, Fleisch zu '
                   'Stein versteinert nach drei Fehlschlägen, Auflösen lässt Besiegte zu Staub zerfallen, Windstoß '
-                  'und Donnerwelle stoßen weg. Wolken und Stürme wirken vorerst nur beim Wirken.',
+                  'und Donnerwelle stoßen weg.',
+                  'Zauberflächen bleiben farbig auf der Karte liegen: Tödliche Wolke, Insektenplage, Brandwolke, '
+                  'Stinkende Wolke, Graupelsturm, Netz, Schwarze Tentakel, Mondstrahl, Flammende Kugel und die '
+                  'Geisterwächter, die den Kleriker begleiten. Sie wirken zu Zugbeginn, beim ersten Betreten im Zug '
+                  'oder am Zugende, wie im Zauber beschrieben, und enden mit der Konzentration.',
+                  'Zauber weiterführen: Mondstrahl und Flammende Kugel verschiebst du, Blitz herbeirufen, '
+                  'Sonnenstrahl, Augenbiss, Windstoß und Geisterwaffe wirkst du erneut, Metall erhitzen trifft '
+                  'dasselbe Ziel noch einmal. Das steht in späteren Zügen unter **Fähigkeit** und kostet keinen '
+                  'Zauberplatz.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

@@ -173,8 +173,10 @@ class FeatureRules:
             return []
         caster.concentration = {}
         ended = []
-        from core import light
+        from core import light, zones
         if light.remove_map_lights(self.map_data, conc['spell'], caster.name):  # Dunkelheit, Tanzende Lichter
+            ended.append(f"Karte: {conc['spell']}")
+        elif zones.remove_zones(self.map_data, conc['spell'], caster.name):  # Wolken, Geisterwächter, Mondstrahl
             ended.append(f"Karte: {conc['spell']}")
         for figure in self.all_figures():
             names = conditions.end_concentration(figure, conc['spell'], caster.name)

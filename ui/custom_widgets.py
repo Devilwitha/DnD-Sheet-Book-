@@ -317,6 +317,7 @@ class MapGridWidget(Widget):
                     Line(points=[0, r * bs, cols * bs, r * bs], width=1)
                 for c in range(cols + 1):
                     Line(points=[c * bs, 0, c * bs, rows * bs], width=1)
+            self._draw_zones(rows, cols, bs)
             self._draw_fog(rows, cols, bs)
             self._draw_highlights(rows, bs)
             PopMatrix()
@@ -326,6 +327,33 @@ class MapGridWidget(Widget):
         self._draw_dynamic()
         if self.current_turn_pos is not None or self.target_tiles:
             self._ensure_clock()
+
+    def _draw_zones(self, rows, cols, bs):
+        """Zauberflächen (Wolken, Geisterwächter, Mondstrahl): farbiger Schleier mit Rand; unter dem Nebel."""
+        from core import zones
+        found = zones.map_zones(self.map_data)
+        if not found:
+            return
+        for zone in found:
+            cells = {c for c in zones.zone_tiles(self.map_data, zone) if 0 <= c[0] < rows and 0 <= c[1] < cols}
+            if not cells:
+                continue
+            r, g, b, a = zones.color(zone)
+            Color(r, g, b, a)
+            for row, col in cells:
+                Rectangle(pos=(col * bs, (rows - 1 - row) * bs), size=(bs, bs))
+            Color(r, g, b, min(1.0, a + 0.45))
+            width = max(1.0, bs * 0.03)
+            for row, col in cells:  # Umriss: nur Kanten zu Feldern außerhalb der Fläche
+                x, y = col * bs, (rows - 1 - row) * bs
+                if (row - 1, col) not in cells:
+                    Line(points=[x, y + bs, x + bs, y + bs], width=width)
+                if (row + 1, col) not in cells:
+                    Line(points=[x, y, x + bs, y], width=width)
+                if (row, col - 1) not in cells:
+                    Line(points=[x, y, x, y + bs], width=width)
+                if (row, col + 1) not in cells:
+                    Line(points=[x + bs, y, x + bs, y + bs], width=width)
 
     def _draw_fog(self, rows, cols, bs):
         """Dunkelheit über Feldern außerhalb der Heldensicht, zeilenweise zu Streifen zusammengefasst."""

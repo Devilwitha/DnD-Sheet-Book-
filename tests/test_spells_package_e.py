@@ -185,15 +185,18 @@ def test_the_last_foe_dying_at_its_turn_end_wins_the_fight():
     assert gm.end_turn() is None and gm.end_turn_outcome == 'VICTORY' and not gm.enemies
 
 
-def test_black_tentacles_crush_and_hold_and_crush_again_on_a_failed_escape():
+def test_black_tentacles_grab_at_turn_start_and_crush_whoever_is_still_held():
     mage = wizard(7, 'Schwarze Tentakel')
     gob = goblin('Goblin #1', hp=40, saves={'Geschicklichkeit': -10, 'Stärke': -10})
     gm = session((mage, (0, 0)), (gob, (4, 6)))
     result = gm.cast_spell_action(mage.name, 'Schwarze Tentakel', 4, (4, 6), rng=FixedRng(2))
-    assert result['success'] and gob.hp == 34 and conditions.has(gob, 'restrained')
-    assert 'Goblin #1: Festgesetzt (6 Schaden)' in result['text']
-    gm.end_of_turn_effects(gob, rng=FixedRng(2))
-    assert gob.hp == 28 and conditions.has(gob, 'restrained')
+    assert result['success'] and gob.hp == 40 and 'die Fläche liegt auf 25 Feldern' in result['text']
+    gm.start_of_turn_effects(gob, rng=FixedRng(2))
+    assert gob.hp == 34 and conditions.has(gob, 'restrained')  # 3W6 und festgehalten
+    gm.end_of_turn_effects(gob, rng=FixedRng(2))  # Befreien misslingt (Stärke)
+    gm.zone_hits = set()
+    gm.start_of_turn_effects(gob, rng=FixedRng(2))
+    assert gob.hp == 28 and conditions.has(gob, 'restrained')  # festgehalten: Schaden ohne Rettungswurf
 
 
 def test_flesh_to_stone_petrifies_after_three_failures_and_frees_after_three_successes():
@@ -302,8 +305,9 @@ def test_stinking_cloud_keeps_concentration_for_a_minute_while_retching_lasts_a_
     gob = goblin('Goblin #1', hp=40, saves={'Konstitution': -10})
     gm = session((mage, (0, 0)), (gob, (4, 6)))
     gm.cast_spell_action(mage.name, 'Stinkende Wolke', 3, (4, 6), rng=FixedRng(1))
-    assert not conditions.can_act(gob) and mage.concentration['rounds'] == spells.MINUTE
-    assert [e['rounds'] for e in conditions.entries(gob)] == [1]
+    assert conditions.can_act(gob) and mage.concentration['rounds'] == spells.MINUTE  # wirkt erst zu Zugbeginn
+    gm.start_of_turn_effects(gob, rng=FixedRng(1))
+    assert not conditions.can_act(gob) and [e['rounds'] for e in conditions.entries(gob)] == [1]
 
 
 def test_new_spell_summaries_read_well():

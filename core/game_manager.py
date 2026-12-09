@@ -150,6 +150,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 active = conditions.labels(actor, with_rounds=False)
                 if active:
                     self.logger(f"{name}: {', '.join(active)}" + (' – kann nicht handeln.' if incapacitated else '.'))
+                self.zone_hits = set()  # Zauberflächen wirken je Zug einmal beim Betreten (core/zones.py)
                 self.start_of_turn_features(actor)
                 self.start_of_turn_effects(actor)
                 return self.get_current_turn_info()
