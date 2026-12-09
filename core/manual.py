@@ -397,6 +397,14 @@ CHAPTERS = [
                   'Erfahrungspunkte. Der Glaubenswächter verbrennt Gegner in seiner Nähe, bis er 60 Schaden verteilt '
                   'hat. Arkanes Schwert und Arkane Hand greifen beim Wirken an und danach unter **Fähigkeit** als '
                   'Bonusaktion.',
+                  'Wände und Gelände: Feuerwand, Dornenwand, Klingenschranke, Windwall, Kraftwand, Steinwand, '
+                  'Eiswand, Prismatische Wand, Stachelwuchs und Erdbeben. Eine Wand verläuft quer zur Linie von dir '
+                  'zum angetippten Feld. Feuer-, Dornen- und Klingenwände verletzen, wer hineingeht oder dort seinen '
+                  'Zug beendet oder beginnt; Stachelwuchs verletzt bei jedem Feld, das man sich darin bewegt. Die '
+                  'Windwall lenkt Fernkampfangriffe ab. Kraftwand sperrt den Weg, man sieht aber hindurch; Stein-, '
+                  'Eis- und Prismatische Wand sind echte Mauern. Felder, auf denen Figuren stehen, bleiben frei. '
+                  'Schweben, Schwerkraft umkehren, Elastische Kugel und Kraftkäfig halten Figuren fest; in der Kugel '
+                  'kann niemand angreifen oder angegriffen werden. Im Antimagischen Feld kann niemand zaubern.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

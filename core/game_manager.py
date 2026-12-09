@@ -229,6 +229,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return False, 'Target is a wall.'
         if target.get('object'):
             return False, 'Target is occupied.'
+        if target.get('barrier'):
+            return False, 'Target is blocked by a wall spell.'
         if tile_blocks(target):
             return False, 'Target is blocked by furniture.'
         from_pos = self.find_object_pos(obj_name)
@@ -333,6 +335,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return {'success': False, 'reason': f'{target.name} ist {where}.'}
         if conditions.has(attacker, 'polymorphed'):
             return {'success': False, 'reason': f'{attacker.name} ist verwandelt und kann nicht angreifen.'}
+        if conditions.has(attacker, 'enclosed'):
+            return {'success': False, 'reason': f'{attacker.name} ist in einer Kugel eingeschlossen.'}
         if not dm_override and not conditions.can_act(attacker):
             return {'success': False, 'reason': f"{attacker.name} kann nicht handeln ({', '.join(conditions.labels(attacker, False))})."}
         if not dm_override and not bonus_strike and not opportunity:
@@ -390,6 +394,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 return {'success': False, 'reason': 'Target out of range.'}
             if not dm_override and not line_of_sight(self.map_data, pa, pb):
                 return {'success': False, 'reason': 'No line of sight.'}
+            if (attack_info.get('ranged') or reach > 2) and distance > 1 and self.wind_blocks(pa, pb):
+                return {'success': False, 'reason': 'Die Windwall lenkt das Geschoss ab.'}
         if not dm_override or opportunity:  # Heiligtum: erst ein Weisheitsrettungswurf
             refused = self.sanctuary_check(attacker, target, rng)
             if refused:
@@ -836,6 +842,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             from core import race_traits
             roll = race_traits.luck(character, random.randint(1, 20))[0] + int(getattr(character, 'initiative', 0) or 0)
             self.initiative_order.append((roll, character.name))
+    def wind_blocks(self, a, b):
+        """Kreuzt die Bahn von a nach b eine Windwall? (Fernkampfangriffe mit Waffen verfehlen.)"""
+        from core import zones
+        from core.light import LightField
+        md = self.map_data or {}
+        for zone in zones.map_zones(md):
+            if (zones.effect(zone['spell']) or {}).get('wind') and LightField._crosses(zones.zone_tiles(md, zone), a, b):
+                return True
+        return False
+
     def _pack_tactics(self, attacker, target):
         """Rudeltaktik: Vorteil, wenn ein kampffähiger Verbündeter neben dem Ziel steht."""
         if not (getattr(attacker, 'traits', None) or {}).get('pack_tactics'):
@@ -1021,7 +1037,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return [{'type': 'wait', 'name': name, 'reason': f'{name} ist überrascht und setzt diesen Zug aus.'}]
         if (getattr(actor, 'summon', None) or {}).get('passive'):  # Vertrauter, Phantomross
             return [{'type': 'wait', 'name': name, 'reason': f'{name} hält sich bereit (greift nicht an).'}]
-        for key, why in (('banished', 'ist verbannt'), ('polymorphed', 'ist verwandelt und greift nicht an'),
+        for key, why in (('banished', 'ist verbannt'), ('enclosed', 'ist in einer Kugel eingeschlossen'),
+                         ('polymorphed', 'ist verwandelt und greift nicht an'),
                          ('calmed', 'ist besänftigt und greift nicht an')):
             if conditions.has(actor, key):
                 return [{'type': 'wait', 'name': name, 'reason': f'{name} {why}.'}]

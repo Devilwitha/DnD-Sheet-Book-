@@ -879,7 +879,8 @@ def unreachable(figure):
     Fläche, keine Gelegenheitsangriffe."""
     if (getattr(figure, 'summon', None) or {}).get('untouchable'):
         return True
-    return blinked_away(figure) or 'banished' in conditions.active_keys(figure)
+    keys = conditions.active_keys(figure)
+    return blinked_away(figure) or 'banished' in keys or 'enclosed' in keys  # Elastische Kugel
 
 
 def shillelagh_weapon(name):

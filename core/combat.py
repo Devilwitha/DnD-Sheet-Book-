@@ -9,7 +9,7 @@ import random
 from core import conditions
 from core.items import PHYSICAL, immunities, resistances, roll
 
-SHAPE_LABELS = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis',
+SHAPE_LABELS = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis', 'wand': 'Wand',
                 'ziel': 'Ziel'}
 CONE_HALF_ANGLE = math.degrees(math.atan(0.5))  # Kegel: Breite = Abstand zum Ursprung
 
@@ -291,6 +291,14 @@ def area_tiles(origin, target, area, rows, cols):
                     out.add((r, c))
         if shape == 'aura':
             out.discard(tuple(origin))
+        return out
+    if shape == 'wand':  # Wand: gerade Reihe quer zur Richtung vom Wirkenden, Mitte im Zielfeld
+        horizontal = abs(target[0] - origin[0]) >= abs(target[1] - origin[1])
+        half = (size - 1) // 2
+        for k in range(-half, size - half):
+            r, c = (target[0], target[1] + k) if horizontal else (target[0] + k, target[1])
+            if 0 <= r < rows and 0 <= c < cols:
+                out.add((r, c))
         return out
     dr, dc = target[0] - origin[0], target[1] - origin[1]
     length = math.hypot(dr, dc)

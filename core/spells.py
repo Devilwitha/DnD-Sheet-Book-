@@ -71,6 +71,11 @@ area {'shape', 'size'}. Dazu:
   kind summon   Beschwörung: Kreaturen erscheinen als Verbündete beim Zielfeld (core/summons.py, Auswahl über options)
   zone_pool     die Fläche verschwindet, nachdem sie so viel Schaden verteilt hat (Glaubenswächter)
   slow          als Text: andere Wirkzeit als 10 Minuten (Tote beleben: „1 Minute“)
+  area wand     gerade Wand quer zur Richtung vom Wirkenden, Mitte im Zielfeld (size = Länge in Feldern)
+  barrier       die Felder der Fläche werden gesperrt: True = unsichtbar (Kraftwand), 'opaque' = Mauer (Steinwand)
+  per_step      'enter' wirkt auf jedem Feld, das eine Kreatur darin betritt (Stachelwuchs)
+  wind          Fernkampfangriffe mit Waffen durch die Fläche verfehlen (Windwall)
+  no_magic      wie silence, aber als antimagisches Feld (Antimagisches Feld)
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
@@ -491,6 +496,61 @@ EFFECTS = {
     'Arkane Hand': {'kind': 'attack', 'damage': '4d8', 'type': 'Energie', 'range': 24, 'upcast': '2d8',
                     'rounds': MINUTE, 'sustain': {'timing': 'bonus', 'mode': 'recast'},
                     'note': 'geballte Faust; Kraftvolle, Greifende und Schützende Hand regelt die Spielleitung'},
+    # -- Wände und Gelände --
+    'Stachelwuchs': {'kind': 'auto', 'damage': '2d4', 'type': 'Stich', 'range': 30,
+                     'area': {'shape': 'kugel', 'size': 4}, 'rounds': 100, 'zone': ('enter',), 'per_step': True,
+                     'instant': False, 'zone_color': (0.45, 0.62, 0.28, 0.3),
+                     'note': 'Schaden je Feld, das sich eine Kreatur darin bewegt; schwieriges Gelände nicht berechnet'},
+    'Windwall': {'kind': 'save', 'save': 'Stärke', 'half': True, 'damage': '3d8', 'type': 'Wucht', 'range': 24,
+                 'area': {'shape': 'wand', 'size': 10}, 'rounds': MINUTE, 'zone': ('wind',), 'wind': True,
+                 'zone_color': (0.78, 0.88, 0.98, 0.26),
+                 'note': 'trifft beim Entstehen; Fernkampfangriffe mit Waffen durch die Wand verfehlen'},
+    'Feuerwand': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '5d8', 'type': 'Feuer',
+                  'range': 24, 'upcast': '1d8', 'area': {'shape': 'wand', 'size': 12}, 'rounds': MINUTE,
+                  'zone': ('enter', 'end'), 'zone_color': (1.0, 0.45, 0.1, 0.34),
+                  'note': 'Ringform und die heiße Seite regelt die Spielleitung'},
+    'Klingenschranke': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '6d10', 'type': 'Hieb',
+                        'range': 18, 'area': {'shape': 'wand', 'size': 20}, 'rounds': MINUTE,
+                        'zone': ('enter', 'start'), 'instant': False, 'zone_color': (0.82, 0.82, 0.88, 0.32),
+                        'note': 'Deckung und schwieriges Gelände nicht berechnet'},
+    'Dornenwand': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '7d8', 'type': 'Stich',
+                   'range': 24, 'upcast': '1d8', 'area': {'shape': 'wand', 'size': 12}, 'rounds': MINUTE,
+                   'zone': ('enter', 'end'), 'zone_color': (0.28, 0.5, 0.2, 0.36),
+                   'note': 'trifft beim Entstehen; Sicht und langsames Durchqueren nicht berechnet'},
+    'Kraftwand': {'kind': 'auto', 'range': 24, 'area': {'shape': 'wand', 'size': 20}, 'rounds': 100,
+                  'zone': ('wall',), 'instant': False, 'barrier': True, 'zone_color': (0.6, 0.82, 1.0, 0.24),
+                  'note': 'unsichtbar und unzerstörbar: niemand kommt hindurch; Felder mit Figuren bleiben frei'},
+    'Steinwand': {'kind': 'auto', 'range': 24, 'area': {'shape': 'wand', 'size': 20}, 'rounds': 100,
+                  'zone': ('wall',), 'instant': False, 'barrier': 'opaque', 'zone_color': (0.6, 0.55, 0.5, 0.2),
+                  'note': 'nach 10 Minuten dauerhaft; Felder mit Figuren bleiben frei'},
+    'Eiswand': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '10d6', 'type': 'Kälte',
+                'range': 24, 'upcast': '2d6', 'area': {'shape': 'wand', 'size': 20}, 'rounds': 100, 'zone': ('wall',),
+                'barrier': 'opaque', 'zone_color': (0.7, 0.9, 1.0, 0.24),
+                'note': 'trifft beim Entstehen; Felder mit Figuren bleiben frei; Durchbrechen regelt die Spielleitung'},
+    'Prismatische Wand': {'kind': 'auto', 'range': 12, 'area': {'shape': 'wand', 'size': 18}, 'rounds': 100,
+                          'zone': ('wall',), 'instant': False, 'barrier': 'opaque',
+                          'zone_color': (0.85, 0.5, 0.95, 0.26),
+                          'note': 'Blenden und die sieben Schichten beim Durchqueren regelt die Spielleitung'},
+    'Erdbeben': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 100, 'area': {'shape': 'kugel', 'size': 20},
+                 'conditions': ('prone',), 'rounds': MINUTE, 'zone': ('start',),
+                 'zone_color': (0.55, 0.42, 0.3, 0.22),
+                 'note': 'Risse, Einstürze und Konzentrationswürfe regelt die Spielleitung'},
+    'Schweben': {'kind': 'save', 'save': 'Konstitution', 'range': 12, 'conditions': ('levitated',), 'rounds': 100,
+                 'willing': True, 'note': 'Verbündete schweben ohne Rettungswurf'},
+    'Schwerkraft umkehren': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 20,
+                             'area': {'shape': 'kugel', 'size': 10}, 'conditions': ('levitated',), 'rounds': MINUTE,
+                             'note': 'der Rettungswurf zählt als Festhalten; Fallschaden am Ende regelt die '
+                                     'Spielleitung'},
+    'Elastische Kugel': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 6, 'conditions': ('enclosed',),
+                         'rounds': MINUTE, 'willing': True,
+                         'note': 'ein Verbündeter in der Kugel ist geschützt, kann aber nicht heraus wirken'},
+    'Kraftkäfig': {'kind': 'word', 'range': 20, 'area': {'shape': 'wuerfel', 'size': 2}, 'conditions': ('caged',),
+                   'rounds': 600, 'note': 'Charisma-Rettungswurf nur gegen Teleport hinaus'},
+    'Antimagisches Feld': {'kind': 'auto', 'self': True, 'area': {'shape': 'aura', 'size': 2}, 'rounds': 600,
+                           'zone': ('silence',), 'anchor': True, 'instant': False, 'silence': True, 'no_magic': True,
+                           'zone_color': (0.5, 0.5, 0.6, 0.26),
+                           'note': 'darin kann niemand zaubern; Zauberwirkungen und magische Gegenstände darin regelt '
+                                   'die Spielleitung'},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -509,7 +569,9 @@ CONCENTRATION = frozenset({
     'Verbannung', 'Verwandlung', 'Tier beherrschen', 'Person beherrschen', 'Monster beherrschen', 'Labyrinth',
     'Böses und Gutes bannen', 'Tiere herbeizaubern', 'Niedere Elementare herbeizaubern', 'Waldwesen herbeizaubern',
     'Elementar herbeizaubern', 'Fee herbeizaubern', 'Gegenstände beleben', 'Arkanes Schwert', 'Arkane Hand',
-    'Riesisch Insect', 'Conjure Celestisch',
+    'Riesisch Insect', 'Conjure Celestisch', 'Stachelwuchs', 'Windwall', 'Feuerwand', 'Klingenschranke',
+    'Dornenwand', 'Kraftwand', 'Steinwand', 'Erdbeben', 'Schweben', 'Schwerkraft umkehren', 'Elastische Kugel',
+    'Antimagisches Feld',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild', 'Höllischer Tadel')
@@ -518,7 +580,7 @@ REBUKE_SPELL = 'Höllischer Tadel'  # Reaktion auf Schaden: 2W10 Feuer, GE-Rettu
 REBUKE_RANGE = 12
 
 RACE_ABILITY = {'Elf (Hochelf)': 'Intelligenz', 'Tiefling': 'Charisma', 'Elf (Dunkelelf)': 'Charisma'}
-SHAPES = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis'}
+SHAPES = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis', 'wand': 'Wand'}
 _DICE = re.compile(r'^(\d+)d(\d+)$')
 
 
@@ -790,13 +852,24 @@ def summary(character, name, slot_level=None):
         parts.append('bei misslungenem Rettungswurf verlässt das Ziel den Kampf')
     if effect.get('dominate'):
         parts.append('neuer Rettungswurf bei jedem Schaden; im Kampf mit Vorteil')
+    if effect.get('barrier'):
+        parts.append('sperrt die Felder' + (' wie eine Mauer' if effect['barrier'] == 'opaque' else
+                                            ', man sieht hindurch'))
+    if effect.get('wind'):
+        parts.append('Fernkampfangriffe mit Waffen hindurch verfehlen')
+    if effect.get('per_step'):
+        parts.append('trifft je Feld, das eine Kreatur darin geht')
     if effect.get('silence'):
         parts.append('bleibt liegen: darin kann niemand zaubern')
     elif effect.get('zone'):
         when = {'start': 'zu Zugbeginn darin', 'enter': 'beim Betreten', 'end': 'am Zugende darin'}
-        parts.append(('bleibt liegen' if not effect.get('anchor') else 'begleitet dich') + ' und wirkt '
-                     + ' und '.join(when[t] for t in effect['zone'])
-                     + ('' if effect.get('instant', True) else ' (nicht schon beim Wirken)'))
+        triggers = [when[t] for t in effect['zone'] if t in when]  # Wände: nur 'wall'/'wind', ohne Auslöser
+        if triggers:
+            parts.append(('bleibt liegen' if not effect.get('anchor') else 'begleitet dich') + ' und wirkt '
+                         + ' und '.join(triggers)
+                         + ('' if effect.get('instant', True) else ' (nicht schon beim Wirken)'))
+        else:
+            parts.append('bleibt liegen')
     if effect.get('sustain'):
         parts.append(sustain_text(name))
     if action.get('heal'):

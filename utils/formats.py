@@ -366,6 +366,9 @@ def _tile(t):
            'trigger_message': _opt_str(d.get('trigger_message'), 'trigger_message')}
     if ty == 'Door' and d.get('open') is True:
         out['open'] = True  # offene Tür: man sieht hindurch
+    barrier = d.get('barrier')
+    if type(barrier) is int and 1 <= barrier <= 10 ** 6:
+        out['barrier'] = barrier  # Zauberwand: Nummer der Zauberfläche (core/zones.py)
     style = d.get('style')
     if style is not None:
         # Unbekannte oder nicht zum Feldtyp passende Materialien fallen weg (Darstellung ohne Textur).
@@ -499,9 +502,10 @@ def decode_map(data):
         out['light'] = d['light']  # Grundlicht: Sonne, hell, dämmrig, dunkel
     if d.get('lights') is not None:
         out['lights'] = light.normalize_lights(d['lights'], rows, cols)  # Zauberlicht und magische Dunkelheit
+    from core import zones
     if d.get('zones') is not None:
-        from core import zones
         out['zones'] = zones.normalize_zones(d['zones'], rows, cols)  # Zauberflächen (Wolken, Geisterwächter …)
+    zones.release_orphans(out)  # Zauberwände nur mit ihrer Fläche
     if d.get('fog') is not None:
         out['fog'] = _fog(d['fog'], rows, cols)
     if 'region_context' in d:

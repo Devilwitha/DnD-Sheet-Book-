@@ -58,7 +58,7 @@ class AbilityRules:
         md = self.map_data or {}
         tiles = combat.area_tiles(origin, target_pos, area, md.get('rows', 0), md.get('cols', 0))
         shape = (area or {}).get('shape', 'ziel')
-        center = tuple(target_pos) if shape in ('kugel', 'wuerfel', 'ziel') else tuple(origin)
+        center = tuple(target_pos) if shape in ('kugel', 'wuerfel', 'ziel', 'wand') else tuple(origin)
         return {pos for pos in tiles if line_of_sight(md, center, pos)}
 
     @staticmethod
@@ -120,7 +120,7 @@ class AbilityRules:
             ability = dict(ability, mod=(actor.abilities.get(spellcasting_ability(actor) or 'Weisheit', 10) - 10) // 2)
         sees = (lambda source: self.sees_figure(actor_name, source)) if origin is not None else None
         from utils.cover import cover_bonus
-        source = target_pos if area.get('shape') in ('kugel', 'wuerfel') else origin  # Ursprung der Fläche
+        source = target_pos if area.get('shape') in ('kugel', 'wuerfel', 'wand') else origin  # Ursprung der Fläche
         shelter = (lambda pos: cover_bonus(md, source, pos)) if md.get('tiles') else None
         modes = (lambda figure: self.light_modes(actor, figure)) if md.get('tiles') else None
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
@@ -251,8 +251,13 @@ class AbilityRules:
             return {'success': False, 'reason': 'In Tiergestalt kannst du nicht zaubern (erst ab Druidenstufe 18).'}
         if not dm_override and conditions.has(actor, 'feebleminded'):
             return {'success': False, 'reason': f'{actor_name} ist schwachsinnig und kann keine Zauber wirken.'}
-        if not dm_override and self.silenced(actor):
-            return {'success': False, 'reason': f'{actor_name} steht in der Stille und kann nicht zaubern.'}
+        silent = '' if dm_override else self.silenced(actor)
+        if silent:
+            where = 'in der Stille' if silent == 'Stille' else 'in einem antimagischen Feld'
+            return {'success': False, 'reason': f'{actor_name} steht {where} und kann nicht zaubern.'}
+        if not dm_override and conditions.has(actor, 'enclosed') and not effect.get('self'):
+            return {'success': False, 'reason': f'{actor_name} ist in einer Kugel eingeschlossen: kein Zauber kommt '
+                                                'hinaus.'}
         choices = spells.option_keys(spell_name)
         if not choices:
             option = None
@@ -469,11 +474,19 @@ class AbilityRules:
                     combat_result='VICTORY' if victory else None, conditions=applied)
 
     def silenced(self, figure):
-        """Steht die Figur in einer Stille (Zauberfläche, in der niemand zaubern kann)?"""
+        """Name der Zauberfläche, in der die Figur nicht zaubern kann (Stille, Antimagisches Feld), sonst ''.
+        Wer ein antimagisches Feld um sich trägt, steht selbst mitten darin."""
         from core import zones
         md = self.map_data or {}
         pos = self.find_object_pos(figure.name) if md.get('zones') else None
-        return pos is not None and any((zones.effect(z['spell']) or {}).get('silence') for z in zones.zones_at(md, pos))
+        if pos is None:
+            return ''
+        for zone in zones.map_zones(md):
+            info = zones.effect(zone['spell']) or {}
+            if info.get('no_magic') and info.get('anchor') and zone.get('by') == figure.name:
+                return zone['spell']
+        return next((z['spell'] for z in zones.zones_at(md, pos) if (zones.effect(z['spell']) or {}).get('silence')),
+                    '')
 
     def _calm_allies(self, actor, tiles, results):
         """Gefühle besänftigen: Verbündete in der Fläche verlieren Bezaubert und Verängstigt."""
@@ -726,6 +739,8 @@ class AbilityRules:
         span = int(effect.get('duration', 0) or 0) or rounds or spells.MINUTE
         zone = zones.add_zone(self.map_data, spell_name, actor.name, center, tiles, rounds=span,
                               dc=int(action.get('dc', 10) or 10), damage=str(action.get('damage') or ''), level=level)
+        if effect.get('barrier'):  # Kraftwand, Steinwand, Eiswand: die Felder werden gesperrt
+            zones.raise_wall(self.map_data, zone, effect['barrier'] == 'opaque')
         hits = getattr(self, 'zone_hits', None) or set()
         hits.update((zone['id'], r['name']) for r in outcome.get('results') or [])  # beim Wirken schon getroffen
         self.zone_hits = hits
@@ -748,7 +763,8 @@ class AbilityRules:
         for zone in zones.zones_at(md, pos):
             info = zones.effect(zone['spell']) or {}
             key = (zone.get('id'), figure.name)
-            if trigger not in info.get('zone', ()) or (trigger != 'end' and key in hits):
+            again = trigger == 'enter' and info.get('per_step')  # Stachelwuchs: jedes Feld zählt
+            if trigger not in info.get('zone', ()) or (trigger != 'end' and key in hits and not again):
                 continue
             caster = self.get_character_or_enemy_by_name(zone.get('by')) if zone.get('by') else None
             if caster is None or (info.get('side') == 'foes' and not self.is_opponent(caster, figure)):
@@ -772,8 +788,8 @@ class AbilityRules:
         keys = ('save', 'half', 'type', 'damage2', 'type2', 'not_vs', 'only_vs', 'always', 'repeat_save', 'need',
                 'worse', 'harm', 'harm_type')
         ability = {k: info[k] for k in keys if k in info}
-        ability.update(kind='auto' if held else 'save', dc=zone.get('dc', 10), damage=zone.get('damage') or '0',
-                       magical=True, spell=True)
+        ability.update(kind='auto' if held or not info.get('save') else 'save', dc=zone.get('dc', 10),
+                       damage=zone.get('damage') or '0', magical=True, spell=True)
         results = combat.resolve(caster, ability, [(figure, pos)], rng, spell=True, save_mods=self.save_modifiers)
         defeated, victory = self._settle(caster, ability, results, rng)
         if not held and info.get('conditions'):

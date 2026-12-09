@@ -54,6 +54,9 @@ CONDITIONS = {
     'polymorphed': ('Verwandelt', 'In ein harmloses Tier mit 1 TP verwandelt: keine Angriffe, RK 10. Der erste '
                                   'Schaden beendet die Verwandlung, der Rest trifft die eigentliche Gestalt.'),
     'dominated': ('Beherrscht', 'Kämpft für den Zaubernden. Neuer Weisheitsrettungswurf bei jedem Schaden.'),
+    'levitated': ('Schwebend', 'Schwebt in der Luft: kann sich nicht aus eigener Kraft bewegen.'),
+    'enclosed': ('Eingeschlossen', 'In einer Kugel aus Kraft: nichts kommt hinein oder heraus, keine Bewegung.'),
+    'caged': ('Gefangen', 'In einem Kraftkäfig: kann sich nicht hinausbewegen.'),
 }
 # Zustände, deren Rettungswurf-SG ohne Wurf am Zugende gespeichert wird (Beherrschen: neuer Wurf bei Schaden)
 HOLD_DC = ('dominated',)
@@ -79,7 +82,8 @@ _HARM = re.compile(r'^\d{1,2}d\d{1,3}(\+\d{1,3})?$')
 _IMPLIES = {'paralyzed': ('incapacitated',), 'petrified': ('incapacitated',), 'stunned': ('incapacitated',),
             'banished': ('incapacitated',),
             'unconscious': ('incapacitated', 'prone')}
-_NO_MOVE = ('grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious')
+_NO_MOVE = ('grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious', 'levitated', 'enclosed',
+            'caged')
 _ATTACKER_DIS = ('blinded', 'frightened', 'poisoned', 'prone', 'restrained')
 _TARGET_ADV = ('blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious', 'outlined')
 _AUTO_CRIT = ('paralyzed', 'unconscious')

@@ -82,13 +82,52 @@ def _open(map_data, tiles):
             if not (isinstance(board.get((r, c)), dict) and board[(r, c)].get('type') == 'Wall')][:MAX_TILES]
 
 
+def _release(map_data, gone):
+    """Zauberwände verschwinden mit ihrer Fläche: Steinwand & Co. werden wieder Boden, Kraftwand gibt den Weg frei."""
+    ids = {z.get('id') for z in gone if isinstance(z, dict)}
+    if not ids or not isinstance(map_data, dict):
+        return
+    for tile in (map_data.get('tiles') or {}).values():
+        if isinstance(tile, dict) and tile.get('barrier') in ids:
+            if tile.get('type') == 'Wall':
+                tile['type'] = 'Floor'
+            tile.pop('barrier', None)
+
+
+def release_orphans(map_data):
+    """Wandfelder ohne passende Fläche (verworfener oder gekürzter Spielstand) werden wieder Boden."""
+    ids = {z.get('id') for z in map_zones(map_data)}
+    orphans = {t.get('barrier') for t in ((map_data or {}).get('tiles') or {}).values()
+               if isinstance(t, dict) and t.get('barrier') and t.get('barrier') not in ids}
+    _release(map_data, [{'id': i} for i in orphans])
+
+
+def raise_wall(map_data, zone, opaque=False):
+    """Felder einer Wand sperren (nur freier Boden: Figuren, Gegenstände und Türen bleiben frei). opaque: echte
+    Mauer, die auch die Sicht nimmt (Steinwand, Eiswand). Liefert die Anzahl der gesperrten Felder."""
+    tiles = (map_data or {}).get('tiles') or {}
+    count = 0
+    for cell in zone.get('tiles') or []:
+        tile = tiles.get(tuple(cell))
+        if not isinstance(tile, dict) or tile.get('type') != 'Floor' or tile.get('object') or tile.get('furniture'):
+            continue
+        tile['barrier'] = zone['id']
+        if opaque:
+            tile['type'] = 'Wall'
+        count += 1
+    return count
+
+
 def add_zone(map_data, spell, by, center, tiles, *, rounds=0, dc=10, damage='', level=0):
     """Neue Fläche; eine ältere desselben Zaubers vom selben Zaubernden verschwindet. Liefert den Eintrag."""
+    _release(map_data, [z for z in map_zones(map_data) if z['spell'] == spell and z.get('by') == by])
     kept = [z for z in map_zones(map_data) if not (z['spell'] == spell and z.get('by') == by)]
     zone = {'id': max([z.get('id', 0) for z in map_zones(map_data)] + [0]) + 1, 'spell': spell, 'by': by,
             'center': [int(center[0]), int(center[1])], 'tiles': _open(map_data, tiles),
             'rounds': int(rounds), 'dc': int(dc), 'damage': str(damage or ''), 'level': int(level)}
-    map_data['zones'] = (kept + [zone])[-MAX_ZONES:]
+    every = kept + [zone]
+    _release(map_data, every[:-MAX_ZONES])  # die älteste Fläche weicht, ihre Wand mit ihr
+    map_data['zones'] = every[-MAX_ZONES:]
     return zone
 
 
@@ -99,6 +138,7 @@ def remove_zones(map_data, spell, by=None):
     before = map_zones(map_data)
     kept = [z for z in before if not (z['spell'] == spell and (by is None or z.get('by') == by))]
     if len(kept) != len(before):
+        _release(map_data, [z for z in before if z not in kept])
         map_data['zones'] = kept
     return len(before) - len(kept)
 
@@ -106,6 +146,7 @@ def remove_zones(map_data, spell, by=None):
 def remove_zone_id(map_data, zone_id):
     """Eine Fläche nach ihrer Nummer entfernen (Glaubenswächter nach 60 Schaden)."""
     if isinstance(map_data, dict):
+        _release(map_data, [z for z in map_zones(map_data) if z.get('id') == zone_id])
         map_data['zones'] = [z for z in map_zones(map_data) if z.get('id') != zone_id]
 
 
@@ -114,20 +155,23 @@ def remove_by(map_data, name):
     before = map_zones(map_data)
     gone = [z['spell'] for z in before if z.get('by') == name]
     if gone:
+        _release(map_data, [z for z in before if z.get('by') == name])
         map_data['zones'] = [z for z in before if z.get('by') != name]
     return gone
 
 
 def tick_zones(map_data, rounds=1):
     """Flächen mit Dauer laufen ab. Liefert die Namen der beendeten Zauber."""
-    keep, ended = [], []
+    keep, ended, gone = [], [], []
     for zone in map_zones(map_data):
         if zone.get('rounds'):
             zone = dict(zone, rounds=zone['rounds'] - rounds)
             if zone['rounds'] <= 0:
                 ended.append(zone['spell'])
+                gone.append(zone)
                 continue
         keep.append(zone)
+    _release(map_data, gone)
     if isinstance(map_data, dict) and (ended or map_data.get('zones')):
         map_data['zones'] = keep
     return ended

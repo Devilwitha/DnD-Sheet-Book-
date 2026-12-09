@@ -1,3 +1,20 @@
+0.40.0-local.1 (09.12.2026)
+- Wände und Gelände wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
+  - Neue Flächenform „Wand“: Sie verläuft quer zur Linie von dir zum angetippten Feld.
+  - Feuerwand und Dornenwand treffen beim Entstehen und danach jeden, der hineingeht oder seinen Zug darin beendet. Die Klingenschranke trifft beim Hineingehen und zu Beginn des Zugs.
+  - Stachelwuchs: 2W4 Stich für jedes Feld, das sich eine Kreatur darin bewegt.
+  - Windwall: Stärkerettungswurf beim Entstehen. Fernkampfangriffe durch die Wand verfehlen.
+  - Kraftwand: Niemand kommt hindurch, man sieht aber hindurch.
+  - Steinwand, Eiswand und Prismatische Wand sind echte Mauern, die Sicht und Weg versperren. Die Eiswand trifft beim Entstehen mit Kälte.
+  - Bei allen Wänden bleiben Felder frei, auf denen Figuren stehen. Endet der Zauber, wird die Wand wieder zu Boden.
+  - Erdbeben: Wer in der Fläche den Rettungswurf nicht schafft, liegt am Boden, auch zu Beginn jedes weiteren Zugs.
+  - Schweben und Schwerkraft umkehren: Die Figur schwebt und kann sich nicht bewegen. Verbündete schweben ohne Rettungswurf.
+  - Elastische Kugel: Die Figur ist eingeschlossen. Sie kann nicht angreifen und nicht angegriffen werden, und sie zaubert nur auf sich selbst.
+  - Kraftkäfig: Gegner im Würfel sind ohne Rettungswurf gefangen.
+  - Antimagisches Feld: Um dich herum kann niemand zaubern, auch du nicht.
+- Bewegung auf ein Feld mit magischer Wand meldet jetzt „Eine magische Wand blockiert dieses Feld.“
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.39.0-local.1 (09.12.2026)
 - Beschwörungen wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
   - Tiere herbeizaubern, Niedere Elementare herbeizaubern, Waldwesen herbeizaubern, Elementar herbeizaubern, Fee herbeizaubern, Himmlische herbeizaubern (Couatl oder Pegasus, auf Grad 9 auch ein Einhorn) und Riesige Insekten: Du wählst die Kreatur beim Wirken, zum Beispiel zwei Schreckenswölfe oder acht Wölfe. Auf höherem Grad kommen mehr.

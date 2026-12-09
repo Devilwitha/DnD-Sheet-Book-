@@ -99,6 +99,7 @@ _REASONS = {
     'Target is a wall.': 'Eine Wand blockiert dieses Feld.',
     'Target is occupied.': 'Dieses Feld ist bereits besetzt.',
     'Target is blocked by furniture.': 'Ein Gegenstand blockiert dieses Feld.',
+    'Target is blocked by a wall spell.': 'Eine magische Wand blockiert dieses Feld.',
     'Target not reachable with remaining movement.': 'Dieses Feld ist mit der übrigen Bewegung nicht erreichbar.',
     'No attacks left.': 'Für diesen Zug sind keine Angriffe mehr übrig.',
     'Attacker or target not found.': 'Angreifer oder Ziel ist nicht in der Sitzung vorhanden.',
