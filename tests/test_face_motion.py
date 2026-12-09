@@ -41,12 +41,37 @@ def test_plain_face_equals_sprite_and_every_variant_renders(race):
     assert appearance.render_face(look, race, stage=5) != base
 
 
-def test_glance_and_blink_only_touch_the_eyes():
+def _solid_columns(rows, y):
+    return [x for x in range(appearance.SIZE) if rows[y][x] is not None]
+
+
+def test_glance_turns_the_head_like_doom():
     look = _look(accessory='keins', beard='keiner')
     base = appearance.render(look)
+    eye, white = appearance._c(look['eyes']) + (255,), appearance.WHITE + (255,)
+    lip = base[18][14]
+    _cx, cy, _rx, ry = appearance._HEADS['normal']
+    chin = int(cy + ry)
+    for glance in (-1, 1):
+        face = appearance.render_face(look, glance=glance)
+        changed = _diff(base, face)
+        # nur der Kopf dreht sich (samt Umriss direkt unter dem Kinn), der Körper bleibt
+        assert changed and all(y <= chin + 1 for _x, y in changed)
+        # Umriss des Kopfes einen Pixel, Gesicht zwei Pixel in Blickrichtung
+        assert [x + glance for x in _solid_columns(base, 13)] == _solid_columns(face, 13)
+        assert [face[18][x + 2 * glance] for x in range(14, 18)] == [lip] * 4
     left, right = appearance.render_face(look, glance=-1), appearance.render_face(look, glance=1)
-    assert _diff(base, left) == {(12, 14), (13, 14)}
-    assert _diff(base, right) == {(18, 14), (19, 14)}
+    assert [left[14][x] for x in (10, 11, 16, 17)] == [eye, white, eye, white]  # Pupillen links
+    assert [right[14][x] for x in (14, 15, 20, 21)] == [white, eye, white, eye]  # Pupillen rechts
+    for stage in range(5):
+        for mood in ('idle', 'blink'):
+            assert appearance.render_face(look, 'mensch', mood, stage, -1) != \
+                appearance.render_face(look, 'mensch', mood, stage, 1)
+
+
+def test_blink_only_touches_the_eyes():
+    look = _look(accessory='keins', beard='keiner')
+    base = appearance.render(look)
     blink = appearance.render_face(look, mood='blink')
     assert _diff(base, blink) == {(12, 14), (13, 14), (18, 14), (19, 14)}
     assert blink[14][12] == blink[14][13] == blink[14][18] != appearance.WHITE + (255,)
@@ -88,8 +113,9 @@ def test_eye_patch_stays_put():
     look = _look(accessory='augenklappe', beard='keiner')
     base = appearance.render(look)
     for mood in ('blink', 'pain', 'attack'):
-        face = appearance.render_face(look, mood=mood, glance=-1)
-        assert face[14][12] == base[14][12] == appearance.DARK + (255,)
+        assert appearance.render_face(look, mood=mood)[14][12] == base[14][12] == appearance.DARK + (255,)
+        turned = appearance.render_face(look, mood=mood, glance=-1)
+        assert turned[14][10] == turned[14][11] == appearance.DARK + (255,)  # dreht sich mit dem Gesicht
 
 
 def test_motion_reacts_only_for_the_same_figure():
@@ -129,8 +155,10 @@ def test_motion_frames_shake_tint_zoom_and_blink():
     motion.step(2.0)
     seen = {motion.step(0.05)['mood'] for _ in range(300)}
     assert 'blink' in seen
-    glances = {motion.step(0.1)['glance'] for _ in range(300)}
-    assert glances >= {-1, 0, 1}
+    glances = [motion.step(0.1)['glance'] for _ in range(300)]
+    assert set(glances) >= {-1, 0, 1}
+    turns = sum(a != b for a, b in zip(glances, glances[1:]))
+    assert 20 <= turns <= 45  # wie Doom etwa jede halbe bis knappe Sekunde ein neuer Blick (30 s)
 
 
 def test_unconscious_face_lies_still():

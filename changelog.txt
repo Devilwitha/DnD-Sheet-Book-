@@ -1,3 +1,6 @@
+0.25.1-local.1 (09.12.2026)
+- Lebendiges Charakterbild: Die Figur dreht wie das Gesicht in Doom den ganzen Kopf nach links und rechts, statt nur die Augen zu bewegen. Etwa jede halbe Sekunde schaut sie zufällig nach links, geradeaus oder rechts; schwer verletzt noch hektischer. Wunden, Bart, Augenklappe und Kapuze drehen sich mit.
+
 0.25.0-local.1 (09.12.2026)
 - Handbuch: Unter Optionen › Info und Hilfe öffnet der neue Knopf "Handbuch" eine Anleitung als PDF, mit Bildern vom PC und vom Handy. Sie zeigt, wo man was findet und wie alles funktioniert:
   - Installation und Updates, Charakter erstellen (mit Aussehen), Charakterbogen, Stufenaufstieg und Mehrfachklassen.

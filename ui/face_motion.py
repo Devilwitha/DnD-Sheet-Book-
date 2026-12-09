@@ -1,6 +1,7 @@
 """Bewegung des lebendigen Charakterbilds (Ausweis und Figurenkarte), ohne Kivy.
 
-Das Bild schaut sich um, blinzelt und atmet; je nach Lebenspunkten wird das
+Das Bild dreht wie das Doom-Gesicht den Kopf nach links und rechts, blinzelt und
+atmet; je nach Lebenspunkten wird das
 Gesicht blutiger und blasser (core/appearance.health_stage). Sinken die
 Lebenspunkte, verzieht es das Gesicht vor Schmerz und wackelt rot auf; steigen
 sie, lächelt es mit grünen Funken; beim Angreifen schaut es zornig und rückt
@@ -13,6 +14,7 @@ from core import appearance
 
 DURATION = {'pain': 0.9, 'heal': 1.4, 'attack': 0.8}
 BLINK = 0.15
+GLANCES = (-1, 0, 1)
 PAIN_TINT = (1.0, 0.55, 0.55)
 HEAL_TINT = (0.78, 1.0, 0.8)
 
@@ -24,7 +26,7 @@ class FaceMotion:
         self.mood = None
         self.mood_end = 0.0
         self.glance = 0
-        self.next_glance = self.rng.uniform(1.5, 3.0)
+        self.next_glance = self.rng.uniform(0.5, 0.9)
         self.blink_end = 0.0
         self.next_blink = self.rng.uniform(2.5, 5.0)
         self.ratio = None
@@ -70,9 +72,10 @@ class FaceMotion:
         if self.mood and self.t >= self.mood_end:
             self.mood = None
         if self.t >= self.next_glance:
-            self.glance = self.rng.choice((-1, 1, 0)) if self.glance == 0 else 0
+            # Wie das Doom-Gesicht: alle halbe Sekunde zufällig links, geradeaus oder rechts; schwer verletzt hektischer.
+            self.glance = self.rng.choice(GLANCES)
             nervous = self.stage >= 3
-            self.next_glance = self.t + (self.rng.uniform(0.6, 1.4) if nervous else self.rng.uniform(1.2, 3.0))
+            self.next_glance = self.t + (self.rng.uniform(0.35, 0.55) if nervous else self.rng.uniform(0.5, 0.9))
         if self.t >= self.next_blink:
             self.blink_end = self.t + BLINK
             self.next_blink = self.t + self.rng.uniform(2.5, 5.5)

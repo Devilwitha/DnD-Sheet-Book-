@@ -859,6 +859,9 @@ def _animate_face(cv, look, profile, mood, stage, glance, frame):
                     if bare(x, 19):
                         cv.put(x, 19, lip)
 
+    if glance:
+        _turn_head(cv, (cx, cy, rx, ry), glance)
+
     # Heilung: grüne Funken um den Kopf
     if mood == 'heal':
         for sx, sy in _SPARKLES[frame]:
@@ -866,6 +869,26 @@ def _animate_face(cv, look, profile, mood, stage, glance, frame):
                                 (sx, sy - 1, HEAL_GLOW), (sx, sy + 1, HEAL_GLOW)):
                 if cv.get(x, y) is None:
                     cv.put(x, y, color)
+
+
+def _turn_head(cv, head, glance):
+    """Kopf zur Seite drehen wie beim Doom-Gesicht (glance -1 links, 1 rechts): der ganze Kopf bis zum Kinn
+    rückt einen Pixel in Blickrichtung, das Gesicht darin noch einen; die abgewandte Wange wird breiter."""
+    cx, cy, rx, ry = head
+    upper = [(x, y) for y in range(int(cy + ry) + 1) for x in range(SIZE)]
+    old = {p: cv.get(*p) for p in upper}
+    for x, y in upper:
+        color = old.get((x - glance, y))
+        if color is None:
+            cv.erase(x, y)
+        else:
+            cv.put(x, y, color)
+    inner = {(x, y) for x, y, _dx, _dy in cv.ellipse_pixels(cx + glance, cy, rx - 1, ry - 1)}
+    old = {(x, y): cv.get(x, y) for x, y in inner}
+    for x, y in inner:
+        source = (x - glance, y)
+        if source in old:
+            cv.put(x, y, old[source])
 
 
 def enemy_profile_key(name):

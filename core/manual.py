@@ -275,8 +275,8 @@ CHAPTERS = [
               'ihn sofort zurück.'),
     ]},
     {'title': 'Das lebendige Charakterbild', 'blocks': [
-        ('p', 'Das Bild auf dem Abenteurerausweis und auf der Figurenkarte lebt: Die Figur schaut sich um, blinzelt und '
-              'atmet. Je weniger Lebenspunkte sie hat, desto mitgenommener sieht sie aus.'),
+        ('p', 'Das Bild auf dem Abenteurerausweis und auf der Figurenkarte lebt: Wie das Gesicht in Doom dreht die '
+              'Figur den Kopf nach links und rechts, blinzelt und atmet. Je weniger Lebenspunkte sie hat, desto mitgenommener sieht sie aus.'),
         ('img', 'portrait_strip', 'Zwei Beispielfiguren in allen Zuständen – so ändert sich das Bild im Spiel.'),
         ('list', ['Über 80 % TP: unverletzt. Danach Kratzer, Platzwunde und Veilchen, später mehr Blut, blasse Haut und '
                   'gerötete Augen. Schwer verletzt atmet die Figur schneller und blickt sich nervös um.',
