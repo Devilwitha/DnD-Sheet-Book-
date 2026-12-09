@@ -17,13 +17,14 @@ from utils import pairing, wire
 from utils.wire import get_local_ipv4s
 
 log = logging.getLogger('dnd.local.network')
+# 17: summoned creatures (enemy field 'summon'), zone 'dealt';
 # 16: control spells (fog cloud, banished, polymorphed, dominated, confused …);
 # 15: combat buffs (bane, enlarge/reduce, curse, blink, fly, true strike …);
 # 14: protective spell effects (aid, death ward, warding bond …), spell options;
 # 13: spell zones in map data, sustained spells; 12: new conditions (enfeebled, feebleminded) and repeat-save fields;
 # 11: light and darkness (fog 'dim', light markers); 10: spell effects (slowed, haste, mirror image …);
 # 9: class names Zauberer/Hexenmeister.
-PROTOCOL = 16  # host and clients must use the same version.
+PROTOCOL = 17  # host and clients must use the same version.
 MAX_CLIENTS = 16
 QUEUE_SIZE = 256
 MAX_QUEUE_BYTES = 32 * 1024 * 1024  # per-connection outbound budget (>= 8 MiB background must fit)

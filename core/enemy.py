@@ -33,7 +33,7 @@ ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weis
 SHAPES = ('kugel', 'kegel', 'linie', 'wuerfel', 'aura', 'ziel')
 RULE_FIELDS = ('creature_type', 'faction', 'resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical',
                'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used', 'conditions',
-               'senses', 'active_effects')
+               'senses', 'active_effects', 'summon')
 TRAIT_KEYS = {'magic_resistance': bool, 'pack_tactics': bool, 'magic_weapons': bool, 'undead_fortitude': bool,
               'sunlight_sensitivity': bool, 'devils_sight': bool, 'legendary_resistance': int, 'regeneration': int}
 SENSE_KEYS = ('darkvision', 'blindsight', 'truesight', 'tremorsense')  # Felder à 1,5 m (core/light.py)
@@ -96,6 +96,11 @@ def _rule_fields(raw):
                                if type(v) is int and 0 <= v <= 9}
     if isinstance(raw.get('senses'), dict):
         out['senses'] = {k: v for k, v in raw['senses'].items() if k in SENSE_KEYS and _int(v, 1, 24)}
+    if isinstance(raw.get('summon'), dict):  # beschworene Kreatur (core/summons.py)
+        from core.summons import normalize
+        summon = normalize(raw['summon'])
+        if summon:
+            out['summon'] = summon
     if isinstance(raw.get('active_effects'), list):  # Zauber und Licht auf Zeit (Hast, Fackel …)
         from utils.formats import ValidationError, _active_effects
         try:
@@ -140,6 +145,8 @@ class Enemy:
             self.legendary_left = clean['legendary_left']
         if 'special_used' in clean:
             self.special_used = clean['special_used']
+        if clean.get('summon'):
+            self.summon = clean['summon']
 
     def to_dict(self):
         """Serializes the enemy object to a dictionary."""
@@ -165,7 +172,7 @@ class Enemy:
             value = getattr(self, key, None)
             if value:
                 out[key] = deepcopy(value)
-        for key in ('saves', 'traits', 'senses'):
+        for key in ('saves', 'traits', 'senses', 'summon'):
             value = getattr(self, key, None)
             if value:
                 out[key] = dict(value)

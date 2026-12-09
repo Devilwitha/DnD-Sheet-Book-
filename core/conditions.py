@@ -485,12 +485,24 @@ def long_rest(figure):
     return level
 
 
+def rounds_text(rounds):
+    """Dauer für die Anzeige: bis 10 Runden in Runden, darüber in Minuten oder Stunden (aufgerundet)."""
+    rounds = int(rounds or 0)
+    if rounds <= 10:
+        return f"{rounds} {'Runde' if rounds == 1 else 'Runden'}"
+    minutes = -(-rounds // 10)
+    if minutes < 60:
+        return f'{minutes} Minuten'
+    hours = -(-minutes // 60)
+    return f"{hours} {'Stunde' if hours == 1 else 'Stunden'}"
+
+
 def entry_label(entry, with_rounds=True):
     if entry['key'] == EXHAUSTION:
         return f"{EXHAUSTION_NAME} {entry['level']}"
     rounds = entry.get('rounds', 0)
     if with_rounds and rounds:
-        return f"{name(entry['key'])} ({rounds} {'Runde' if rounds == 1 else 'Runden'})"
+        return f"{name(entry['key'])} ({rounds_text(rounds)})"
     return name(entry['key'])
 
 

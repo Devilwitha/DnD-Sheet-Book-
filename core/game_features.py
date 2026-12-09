@@ -190,6 +190,9 @@ class FeatureRules:
                 names.append('Lethargie: setzt den nächsten Zug aus')
             if names:
                 ended.append(f"{figure.name}: {', '.join(names)}")
+        gone = self.dismiss_summons(caster.name, conc['spell'])  # Tiere herbeizaubern & Co.: verschwinden
+        if gone:
+            ended.append(f"{', '.join(gone)} verschwinden")
         text = f"{caster.name} verliert die Konzentration auf {conc['spell']} ({reason})."
         if ended:
             text += ' Endet bei ' + '; '.join(ended) + '.'

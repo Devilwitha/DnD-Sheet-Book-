@@ -1,3 +1,17 @@
+0.39.0-local.1 (09.12.2026)
+- Beschwörungen wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
+  - Tiere herbeizaubern, Niedere Elementare herbeizaubern, Waldwesen herbeizaubern, Elementar herbeizaubern, Fee herbeizaubern, Himmlische herbeizaubern (Couatl oder Pegasus, auf Grad 9 auch ein Einhorn) und Riesige Insekten: Du wählst die Kreatur beim Wirken, zum Beispiel zwei Schreckenswölfe oder acht Wölfe. Auf höherem Grad kommen mehr.
+  - Die Kreaturen erscheinen als Verbündete auf freien Feldern beim Zielfeld. Sie handeln in der Initiative direkt nach dem Zaubernden, ihre Züge führt die Gegner-KI.
+  - Endet die Konzentration, verschwinden sie. Sie lassen keine Beute fallen und geben keine Erfahrungspunkte.
+  - Tote beleben (je höherem Grad zwei Skelette oder Zombies mehr) und Untote erschaffen (Ghule, ab Grad 8 auch Ghasts oder Grabunholde). Beide dauern eine Minute und gehen deshalb nur außerhalb des Kampfs.
+  - Ross finden, Vertrauten finden und Phantomross: Ein neues Tier ersetzt das alte. Vertraute und Phantomross greifen nicht an.
+  - Treuer Hund: unangreifbarer Wachhund, der Gegner neben sich beißt (4W8 Stich mit deinem Zauberangriff).
+  - Gegenstände beleben: winzige bis riesige Gegenstände mit eigenen Werten, je höherem Grad zwei mehr.
+- Glaubenswächter: Gegner, die sich ihm nähern oder ihren Zug neben ihm beginnen, erleiden 20 gleißenden Schaden (Geschicklichkeitsrettungswurf für die Hälfte). Nach 60 verteiltem Schaden verschwindet er.
+- Arkanes Schwert (3W10 Energie) und Arkane Hand (geballte Faust, 4W8 Energie) greifen beim Wirken an und danach unter „Fähigkeit“ als Bonusaktion.
+- Lange Dauern von Zuständen und Zauberflächen stehen jetzt in Minuten oder Stunden statt in Runden.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.38.0-local.1 (09.12.2026)
 - Kontrollzauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
   - Nebelwolke: Kugel aus dichtem Nebel (6 m, je höherem Grad 6 m mehr). Niemand sieht hinein oder hindurch, auch nicht mit Dunkelsicht oder wahrer Sicht.

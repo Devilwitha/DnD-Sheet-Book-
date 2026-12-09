@@ -875,7 +875,10 @@ def blinked_away(figure):
 
 
 def unreachable(figure):
-    """Blinzeln (Ätherebene) oder verbannt: nicht angreifbar, in keiner Fläche, keine Gelegenheitsangriffe."""
+    """Blinzeln (Ätherebene), verbannt oder unangreifbar beschworen (Treuer Hund): nicht angreifbar, in keiner
+    Fläche, keine Gelegenheitsangriffe."""
+    if (getattr(figure, 'summon', None) or {}).get('untouchable'):
+        return True
     return blinked_away(figure) or 'banished' in conditions.active_keys(figure)
 
 

@@ -905,13 +905,20 @@ def enemy_profile_key(name):
     return None
 
 
+SPRITE_ALIASES = {'treuer hund': 'mastiff', 'gegenstand': 'flying sword'}  # Treuer Hund, Gegenstände beleben
+
+
 def enemy_sprite(name):
     """Sprite für einen Gegner; unbekannte Gegner werden als behelmte Krieger gezeichnet.
 
     Reihenfolge: eigene Profile (Goblin, Ork, …) → SRD-Monster (core/monster_sprites.py) →
     Teilübereinstimmung mit eigenen Profilen (z. B. deutsche Namen) → behelmter Krieger.
+    Beschworene Kreaturen mit eigenen Werten leihen sich ein passendes Bild (SPRITE_ALIASES).
     """
     base = str(name or '').split('#')[0].strip().casefold()
+    base = SPRITE_ALIASES.get(base, base)
+    if base in SPRITE_ALIASES.values():
+        name = base
     if base not in ENEMIES:
         monster_key = ('monster', base)
         if monster_key in _CACHE:

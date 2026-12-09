@@ -261,7 +261,8 @@ class AbilityRules:
         elif option not in choices:
             return {'success': False, 'reason': 'Diese Auswahl gibt es bei dem Zauber nicht.'}
         if effect.get('slow') and self.initiative_order and not dm_override:
-            return {'success': False, 'reason': f'{spell_name} dauert 10 Minuten: nur außerhalb des Kampfs.'}
+            return {'success': False, 'reason': f'{spell_name} dauert {spells.slow_text(spell_name)}: nur außerhalb '
+                                                'des Kampfs.'}
         meta, cost, problem = self._metamagic_check(actor, spell_name, effect, level, slot_level, metamagic,
                                                     target_pos, twin_pos)
         if problem:
@@ -306,7 +307,8 @@ class AbilityRules:
         outcome, results, defeated, victory, missed = None, [], [], False, ''
         beams = max(1, action.pop('beams', 1))
         willing = self._willing_ally(actor, effect, action, target_pos)
-        special = (effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness', 'dispel')
+        special = (effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness', 'dispel',
+                                          'summon')
                    or effect.get('instant') is False or willing is not None)
         if special:  # Schlaf, Verstärkungen, Teleport, Flächen ohne Sofortwirkung: eigene Zielwahl, kein Wurf
             if willing is not None:
@@ -324,6 +326,9 @@ class AbilityRules:
                 outcome = self._teleport_spell(actor, action, target_pos)
             elif effect['kind'] == 'dispel':
                 outcome = self._dispel_target(actor, action, target_pos, max(level, slot_level or 0), rng)
+            elif effect['kind'] == 'summon':
+                outcome = self._summon_target(actor, spell_name, action, option, max(level, slot_level or 0),
+                                              target_pos)
             elif effect['kind'] == 'temp':
                 outcome = self._temp_spell(actor, action, rng)
             elif effect['kind'] == 'mark':
@@ -395,6 +400,8 @@ class AbilityRules:
                               target=results[0]['name'], **later)
         if effect.get('kind') in ('light', 'darkness'):  # nach dem Konzentrationsbeginn (wie Verstärkungen)
             self._place_light(actor, spell_name, effect, outcome, results, max(level, slot_level or 0), rounds)
+        if effect.get('kind') == 'summon':  # nach dem Konzentrationsbeginn: ein alter Zauber räumt seine Kreaturen ab
+            self._place_summons(actor, spell_name, outcome)
         if effect.get('zone') and outcome is not None:  # Wolken, Geisterwächter, Mondstrahl: Fläche bleibt
             self._place_zone(actor, spell_name, effect, action, outcome, max(level, slot_level or 0), rounds)
         if effect.get('sustain'):  # in späteren Zügen weiterführen (Fähigkeiten-Fenster)
@@ -450,6 +457,13 @@ class AbilityRules:
             count = len(zones.zone_tiles(self.map_data, zone)) if zone else 0
             text = f"{actor_name} – {title}: " + (f'die Fläche liegt auf {count} Feldern.' if zone else
                                                   f"{results[0]['note']}." if results else 'gewirkt.')
+        if effect.get('kind') == 'summon':
+            names = ', '.join(r['name'] for r in results)
+            text = f"{actor_name} – {title}: {names} {'erscheint' if len(results) == 1 else 'erscheinen'} als " \
+                   f"{'Verbündeter' if len(results) == 1 else 'Verbündete'}."
+            if outcome.get('short'):
+                text = text[:-1] + f" (für {outcome['short']} weitere ist kein Platz)."
+
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
@@ -532,6 +546,127 @@ class AbilityRules:
         name = figure.name if figure is not None else 'Feld'
         return self._spell_result(actor, [{'name': name, 'pos': target_pos, 'damage': 0, 'healed': 0,
                                            'note': note}], [target_pos], target_pos)
+
+    # -- Beschwörungen ------------------------------------------------------------------
+    def _summon_target(self, actor, spell_name, action, option, slot, target_pos):
+        """Beschwörung: Zielfeld prüfen und freie Felder für die Kreaturen suchen. Erscheinen lässt sie erst
+        _place_summons (nach dem Konzentrationsbeginn)."""
+        from core import spells, summons
+        from utils.enemy_catalog import numbered_name
+        from utils.map_templates import tile_blocks
+        md = self.map_data or {}
+        tiles = md.get('tiles') or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2 or tuple(target_pos) not in tiles:
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        target_pos = tuple(target_pos)
+        if not combat.in_range(origin, target_pos, action):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        try:
+            planned = summons.creatures(spell_name, option, slot, spells.spell_level(spell_name),
+                                        int(action.get('to_hit', 0) or 0))
+        except (ValueError, KeyError) as exc:
+            return {'success': False, 'reason': str(exc)}
+        free = sorted((p for p, t in tiles.items() if not tile_blocks(t) and chebyshev(p, target_pos) <= 3
+                       and line_of_sight(md, target_pos, p)), key=lambda p: (chebyshev(p, target_pos), p))
+        if not free:
+            return {'success': False, 'reason': 'Kein freies Feld für die Beschwörung.'}
+        taken = [f.name for f in self.all_figures()]
+        plan, results = [], []
+        for (base, data), pos in zip(planned, free):
+            name = numbered_name(base, taken)
+            taken.append(name)
+            plan.append((name, data, pos))
+            results.append({'name': name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': 'erscheint'})
+        outcome = self._spell_result(actor, results, [p for _n, _d, p in plan], target_pos)
+        outcome.update(summons=plan, short=len(planned) - len(plan))
+        return outcome
+
+    def _place_summons(self, actor, spell_name, outcome):
+        """Beschworene Kreaturen auf die Karte stellen: Verbündete ohne Beute und Erfahrungspunkte, die in der
+        Initiative direkt nach dem Zaubernden handeln."""
+        from core import summons
+        from core.enemy import enemy_from_data
+        if spell_name in summons.SINGLE:  # Vertrauter, Ross, Hund: ein neuer ersetzt den alten
+            gone = self.dismiss_summons(actor.name, spell_name)
+            if gone:
+                self.logger(f"{', '.join(gone)} verschwindet (neu beschworen).")
+        tiles = (self.map_data or {}).get('tiles') or {}
+        made = []
+        for name, data, pos in (outcome or {}).get('summons') or []:
+            tile = tiles.get(pos)
+            if not isinstance(tile, dict) or tile.get('object'):
+                continue
+            figure = enemy_from_data(name, dict(data, faction=ALLY, loot=[], xp=0, summon={
+                'spell': spell_name, 'by': actor.name, 'passive': spell_name in summons.PASSIVE,
+                'untouchable': spell_name == 'Treuer Hund'}))
+            if spell_name in summons.PASSIVE:  # Vertraute und Phantomross greifen nicht an
+                figure.attacks, figure.specials, figure.routine = [], [], []
+            self.enemies.append(figure)
+            tile['object'] = name
+            made.append(figure)
+        self._join_after(actor, made)
+        return made
+
+    def _join_after(self, actor, figures):
+        """Neue Figuren handeln direkt nach dem Zaubernden (gleicher Initiativewert, hinter seinen anderen
+        Beschwörungen)."""
+        from core import summons
+        order = self.initiative_order
+        if not figures or not order or self.get_current_turn_info()['name'] is None:
+            return
+        index = next((i for i, (_r, n) in enumerate(order) if n == actor.name), None)
+        if index is None:
+            for figure in figures:
+                self.add_to_running_initiative(figure)
+            return
+        roll = order[index][0]
+        spot = index + 1
+        while spot < len(order) and summons.summon_of(
+                self.get_character_or_enemy_by_name(order[spot][1])).get('by') == actor.name:
+            spot += 1
+        for k, figure in enumerate(figures):
+            order.insert(spot + k, (roll, figure.name))
+        if spot <= self.current_turn_index:
+            self.current_turn_index += len(figures)
+
+    def dismiss_summons(self, caster_name, spell):
+        """Beschworene Kreaturen eines Zaubers verschwinden (Konzentration endet). Liefert ihre Namen."""
+        from core import summons
+        gone = [e for e in list(self.enemies) if summons.summon_of(e).get('spell') == spell
+                and summons.summon_of(e).get('by') == caster_name]
+        for figure in gone:
+            self.remove_figure(figure)
+        return [f.name for f in gone]
+
+    def remove_figure(self, figure):
+        """Figur ohne Beute, Erfahrung und Siegprüfung aus Kampf und Karte nehmen."""
+        active = self.get_current_turn_info()['name']
+        if figure in self.enemies:
+            self.enemies.remove(figure)
+        index = next((i for i, (_r, n) in enumerate(self.initiative_order) if n == figure.name), -1)
+        for tile in ((self.map_data or {}).get('tiles') or {}).values():
+            if isinstance(tile, dict) and tile.get('object') == figure.name:
+                tile['object'] = None
+                break
+        if index == -1:
+            return
+        self.initiative_order.pop(index)
+        if index < self.current_turn_index:
+            self.current_turn_index -= 1
+        elif active == figure.name:
+            if self.initiative_order:
+                self.current_turn_index = index % len(self.initiative_order)
+                if self.current_turn_index < index:
+                    self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
+                self.start_next_turn()
+            else:
+                self.current_turn_index = -1
+                self.turn_action_state = {}
 
     def _willing_ally(self, actor, effect, action, target_pos):
         """Vergrößern/Verkleinern: Steht ein Verbündeter (oder der Zaubernde) auf dem Zielfeld, wirkt der Zauber ohne
@@ -644,6 +779,12 @@ class AbilityRules:
         if not held and info.get('conditions'):
             self._apply_spell_conditions(caster, spell, info, ability, results, int(info.get('rounds', 0) or 0))
         text = self._spell_text(caster.name, spell, results, dict(info, kind='save'), 0)
+        if info.get('zone_pool'):  # Glaubenswächter: verschwindet, nachdem er genug Schaden verteilt hat
+            from core import zones
+            zone['dealt'] = int(zone.get('dealt', 0) or 0) + int(results[0].get('damage', 0) or 0)
+            if zone['dealt'] >= int(info['zone_pool']):
+                zones.remove_zone_id(self.map_data, zone.get('id'))
+                text += f" {spell} verschwindet ({zone['dealt']} Schaden verteilt)."
         self.logger(text)
         outcome = 'VICTORY' if victory else ('DEFEATED' if defeated else None)
         if outcome:

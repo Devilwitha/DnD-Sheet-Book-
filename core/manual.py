@@ -387,6 +387,16 @@ CHAPTERS = [
                   'beherrschen (das Ziel kämpft für die Helden und würfelt bei jedem Schaden neu), Labyrinth, '
                   'Böses und Gutes bannen. Ebenenwechsel und Einkerkerung schicken einen Gegner endgültig aus dem '
                   'Kampf.',
+                  'Beschwörungen: Tiere herbeizaubern, Niedere Elementare herbeizaubern, Waldwesen herbeizaubern, '
+                  'Elementar herbeizaubern, Fee herbeizaubern, Himmlische herbeizaubern, Riesige Insekten, '
+                  'Gegenstände beleben, Tote beleben, Untote erschaffen, '
+                  'Ross finden, Vertrauten finden, Phantomross und Treuer Hund. Die Kreatur wählst du beim Wirken, '
+                  'dann tippst du das Zielfeld an. Die Kreaturen erscheinen als Verbündete auf freien Feldern daneben '
+                  'und handeln in der Initiative direkt nach dir; die Gegner-KI führt ihre Züge. Endet die '
+                  'Konzentration, verschwinden sie. Beschworene Kreaturen lassen keine Beute fallen und geben keine '
+                  'Erfahrungspunkte. Der Glaubenswächter verbrennt Gegner in seiner Nähe, bis er 60 Schaden verteilt '
+                  'hat. Arkanes Schwert und Arkane Hand greifen beim Wirken an und danach unter **Fähigkeit** als '
+                  'Bonusaktion.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

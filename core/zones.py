@@ -13,7 +13,7 @@ import re
 MAX_ZONES = 24
 MAX_TILES = 700
 TRIGGERS = ('start', 'enter', 'end')
-_DICE = re.compile(r'^\d{1,2}d\d{1,3}([+-]\d{1,3})?$')
+_DICE = re.compile(r'^(\d{1,2}d\d{1,3}([+-]\d{1,3})?|\d{1,3})$')  # auch fester Schaden (Glaubenswächter: 20)
 # Farbe der Fläche auf der Karte nach Schadensart (sonst nach Zustand)
 COLORS = {
     'Feuer': (0.95, 0.45, 0.12, 0.30), 'Gift': (0.35, 0.75, 0.25, 0.30), 'Gleißend': (1.0, 0.92, 0.45, 0.30),
@@ -59,6 +59,8 @@ def normalize_zone(raw, rows, cols):
         out['damage'] = raw['damage']
     if isinstance(raw.get('by'), str) and 0 < len(raw['by']) <= 120:
         out['by'] = raw['by']
+    if _int(raw.get('dealt'), 1, 100000):  # Glaubenswächter: schon verteilter Schaden
+        out['dealt'] = raw['dealt']
     return out
 
 
@@ -99,6 +101,12 @@ def remove_zones(map_data, spell, by=None):
     if len(kept) != len(before):
         map_data['zones'] = kept
     return len(before) - len(kept)
+
+
+def remove_zone_id(map_data, zone_id):
+    """Eine Fläche nach ihrer Nummer entfernen (Glaubenswächter nach 60 Schaden)."""
+    if isinstance(map_data, dict):
+        map_data['zones'] = [z for z in map_zones(map_data) if z.get('id') != zone_id]
 
 
 def remove_by(map_data, name):
@@ -175,5 +183,6 @@ def color(zone):
 
 
 def label(zone):
+    from core.conditions import rounds_text
     rounds = zone.get('rounds') or 0
-    return zone['spell'] + (f" ({rounds} {'Runde' if rounds == 1 else 'Runden'})" if rounds else '')
+    return zone['spell'] + (f' ({rounds_text(rounds)})' if rounds else '')

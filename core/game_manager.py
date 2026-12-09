@@ -327,7 +327,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         if attacker is target:
             return {'success': False, 'reason': 'Cannot attack self.'}
         if class_features.unreachable(target):
-            where = 'verbannt' if conditions.has(target, 'banished') else 'gerade auf der Ätherebene (Blinzeln)'
+            where = ('verbannt' if conditions.has(target, 'banished') else 'nicht zu verletzen (Treuer Hund)'
+                     if (getattr(target, 'summon', None) or {}).get('untouchable')
+                     else 'gerade auf der Ätherebene (Blinzeln)')
             return {'success': False, 'reason': f'{target.name} ist {where}.'}
         if conditions.has(attacker, 'polymorphed'):
             return {'success': False, 'reason': f'{attacker.name} ist verwandelt und kann nicht angreifen.'}
@@ -1017,6 +1019,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                      'reason': f'{name} hat die Helden noch nicht bemerkt.'}]
         if self.turn_action_state.get('surprised'):
             return [{'type': 'wait', 'name': name, 'reason': f'{name} ist überrascht und setzt diesen Zug aus.'}]
+        if (getattr(actor, 'summon', None) or {}).get('passive'):  # Vertrauter, Phantomross
+            return [{'type': 'wait', 'name': name, 'reason': f'{name} hält sich bereit (greift nicht an).'}]
         for key, why in (('banished', 'ist verbannt'), ('polymorphed', 'ist verwandelt und greift nicht an'),
                          ('calmed', 'ist besänftigt und greift nicht an')):
             if conditions.has(actor, key):

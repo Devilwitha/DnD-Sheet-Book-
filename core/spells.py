@@ -68,11 +68,15 @@ area {'shape', 'size'}. Dazu:
   dominate      Beherrschen: kämpft für den Zaubernden, neuer Rettungswurf bei Schaden; save_adv: Vorteil beim Wurf
   repeat_dc     fester SG für den neuen Wurf am Zugende (Labyrinth: Intelligenz gegen 20)
   calm_allies   Verbündete in der Fläche verlieren Bezaubert und Verängstigt (Gefühle besänftigen)
+  kind summon   Beschwörung: Kreaturen erscheinen als Verbündete beim Zielfeld (core/summons.py, Auswahl über options)
+  zone_pool     die Fläche verschwindet, nachdem sie so viel Schaden verteilt hat (Glaubenswächter)
+  slow          als Text: andere Wirkzeit als 10 Minuten (Tote beleben: „1 Minute“)
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
 import re
 
+from core import summons
 from core.rules import ability_modifier, proficiency_bonus, spellcasting_ability
 
 MINUTE = 10  # Runden
@@ -443,6 +447,50 @@ EFFECTS = {
                      'note': 'die Kreatur ist gebunden und verlässt den Kampf'},
     'Böses und Gutes bannen': {'kind': 'buff', 'buff': 'dispel_evil', 'self': True, 'rounds': MINUTE,
                                'note': 'Bannen durch Berührung regelt die Spielleitung'},
+    # -- Beschwörungen --
+    'Tiere herbeizaubern': {'kind': 'summon', 'range': 12, 'rounds': 600,
+                            'options': summons.options('Tiere herbeizaubern'),
+                            'note': 'Feengeister in Tiergestalt'},
+    'Niedere Elementare herbeizaubern': {'kind': 'summon', 'range': 18, 'rounds': 600,
+                                         'options': summons.options('Niedere Elementare herbeizaubern')},
+    'Waldwesen herbeizaubern': {'kind': 'summon', 'range': 12, 'rounds': 600,
+                                'options': summons.options('Waldwesen herbeizaubern')},
+    'Elementar herbeizaubern': {'kind': 'summon', 'range': 18, 'rounds': 600,
+                                'options': summons.options('Elementar herbeizaubern'),
+                                'note': 'höherer Herausforderungsgrad auf höherem Grad nicht berechnet'},
+    'Fee herbeizaubern': {'kind': 'summon', 'range': 18, 'rounds': 600, 'options': summons.options('Fee herbeizaubern'),
+                          'note': 'höherer Herausforderungsgrad auf höherem Grad nicht berechnet'},
+    'Tote beleben': {'kind': 'summon', 'range': 2, 'slow': '1 Minute', 'options': summons.options('Tote beleben'),
+                     'note': 'gehorchen 24 Stunden; die Leiche oder die Knochen regelt die Spielleitung'},
+    'Untote erschaffen': {'kind': 'summon', 'range': 2, 'slow': '1 Minute',
+                          'options': summons.options('Untote erschaffen'),
+                          'note': 'nur nachts; gehorchen 24 Stunden'},
+    'Ross finden': {'kind': 'summon', 'range': 6, 'slow': '10 Minuten', 'options': summons.options('Ross finden'),
+                    'note': 'ein neues Ross ersetzt das alte; berittener Kampf regelt die Spielleitung'},
+    'Vertrauten finden': {'kind': 'summon', 'range': 2, 'slow': '1 Stunde',
+                          'options': summons.options('Vertrauten finden'),
+                          'note': 'ein neuer Vertrauter ersetzt den alten; die Hilfeaktion regelt die Spielleitung'},
+    'Phantomross': {'kind': 'summon', 'range': 6, 'slow': '1 Minute', 'options': summons.options('Phantomross'),
+                    'note': 'Reittier für eine Stunde'},
+    'Riesisch Insect': {'kind': 'summon', 'range': 6, 'rounds': 100, 'options': summons.options('Riesisch Insect'),
+                        'note': 'die gewöhnlichen Insekten in Reichweite regelt die Spielleitung'},
+    'Conjure Celestisch': {'kind': 'summon', 'range': 18, 'rounds': 600,
+                           'options': summons.options('Conjure Celestisch')},
+    'Treuer Hund': {'kind': 'summon', 'range': 6, 'rounds': 4800,
+                    'note': 'bleibt an seinem Platz; Bellen bei Unsichtbaren regelt die Spielleitung'},
+    'Gegenstände beleben': {'kind': 'summon', 'range': 24, 'rounds': MINUTE,
+                            'options': summons.options('Gegenstände beleben'),
+                            'note': 'zwei Gegenstände mehr je höherem Grad'},
+    'Glaubenswächter': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '20', 'type': 'Gleißend',
+                        'range': 6, 'area': {'shape': 'kugel', 'size': 2}, 'side': 'foes', 'rounds': 4800,
+                        'zone': ('start', 'enter'), 'instant': False, 'zone_pool': 60,
+                        'zone_color': (0.95, 0.85, 0.45, 0.26),
+                        'note': 'verschwindet, nachdem er 60 Schaden verteilt hat'},
+    'Arkanes Schwert': {'kind': 'attack', 'damage': '3d10', 'type': 'Energie', 'range': 12, 'rounds': MINUTE,
+                        'sustain': {'timing': 'bonus', 'mode': 'recast'}},
+    'Arkane Hand': {'kind': 'attack', 'damage': '4d8', 'type': 'Energie', 'range': 24, 'upcast': '2d8',
+                    'rounds': MINUTE, 'sustain': {'timing': 'bonus', 'mode': 'recast'},
+                    'note': 'geballte Faust; Kraftvolle, Greifende und Schützende Hand regelt die Spielleitung'},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -459,7 +507,9 @@ CONCENTRATION = frozenset({
     'Wahrer Schlag', 'Verderben', 'Beschleunigter Rückzug', 'Flammenklinge', 'Vergrößern/Verkleinern',
     'Zeichen des Richtens', 'Mächtige Unsichtbarkeit', 'Nebelwolke', 'Stille', 'Gefühle besänftigen', 'Verwirrung',
     'Verbannung', 'Verwandlung', 'Tier beherrschen', 'Person beherrschen', 'Monster beherrschen', 'Labyrinth',
-    'Böses und Gutes bannen',
+    'Böses und Gutes bannen', 'Tiere herbeizaubern', 'Niedere Elementare herbeizaubern', 'Waldwesen herbeizaubern',
+    'Elementar herbeizaubern', 'Fee herbeizaubern', 'Gegenstände beleben', 'Arkanes Schwert', 'Arkane Hand',
+    'Riesisch Insect', 'Conjure Celestisch',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild', 'Höllischer Tadel')
@@ -714,6 +764,8 @@ def summary(character, name, slot_level=None):
     elif kind == 'dispel':
         parts.append(f'beendet Zauber bis Grad {max(level, slot_level or level)}, höhere mit einem Wurf '
                      '(SG 10 + Grad)')
+    elif kind == 'summon':
+        parts.append(summons.describe(name, slot_level, level, name in CONCENTRATION))
     dice = action.get('damage')
     if dice and dice != '0':
         text = _pretty(dice, action.get('mod', 0))
@@ -756,7 +808,9 @@ def summary(character, name, slot_level=None):
     if effect.get('regen'):
         parts.append('danach 1 TP zu Beginn jedes Zugs (1 Stunde)')
     if effect.get('slow'):
-        parts.append('Wirkzeit 10 Minuten: nur außerhalb des Kampfs')
+        parts.append(f'Wirkzeit {slow_text(name)}: nur außerhalb des Kampfs')
+    if effect.get('zone_pool'):
+        parts.append(f"höchstens {effect['zone_pool']} Schaden insgesamt")
     if effect.get('options'):
         keys = [label.split(':')[0] for _k, label in effect['options']]
         parts.append('Auswahl beim Wirken: ' + (', '.join(keys[:-1]) + ' oder ' + keys[-1] if len(keys) > 1
@@ -864,6 +918,12 @@ def maximize(dice):
 def _pretty(dice, mod):
     text = str(dice).replace('MOD', f'{mod}').replace('+-', '-')
     return text.replace('d', 'W')
+
+
+def slow_text(name):
+    """Wirkzeit eines langsamen Zaubers als Text (Gebet der Heilung: 10 Minuten)."""
+    slow = (EFFECTS.get(name) or {}).get('slow')
+    return slow if isinstance(slow, str) else '10 Minuten'
 
 
 def needs_target(name):

@@ -459,6 +459,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             label = FACTION_LABELS.get(faction, 'Gegner') if side != 'enemy' else 'Gegner'
             if side == 'enemy' and gm.side_of(enemy) == PARTY:  # Beherrschen: kämpft für die Helden
                 side, label = 'ally', 'Beherrscht'
+            if getattr(enemy, 'summon', None):  # Tiere herbeizaubern & Co.
+                label = f"Beschworen ({enemy.summon.get('by', '?')})"
             info = {'side': side, 'enemy': enemy.name, 'kind': label, 'conditions': conditions.labels(enemy),
                     'away': self._away_label(enemy)}
             if public:
