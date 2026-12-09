@@ -70,10 +70,14 @@ CHAPTERS = [
               'Merkmale. Hier gestaltest du auch das **Aussehen** deines Helden.'),
         ('h', 'Das Aussehen'),
         ('img', 'phone_appearance', 'Der Aussehen-Editor mit Vorschau als Ausweisbild und als Spielfigur.'),
-        ('p', 'Jeder Held hat ein eigenes Pixelbild. Du wählst Hautton, Frisur, Haarfarbe, Bart, Augen, Kleidung, '
-              'Zubehör (z. B. Kapuze, Helm, Spitzhut) und ein Merkmal wie Narbe oder Sommersprossen. Typisches für das '
-              'Volk – spitze Ohren, Hörner, Hauer oder Schuppen – kommt automatisch dazu. **Aussehen gestalten** öffnet '
-              'den Editor, **Zufälliges Aussehen** würfelt ein neues aus. Das Bild erscheint auf dem Ausweis, auf der Karte und in der Initiativeleiste.'),
+        ('p', 'Jeder Held hat ein eigenes Charakterbild im 16-Bit-Stil. Du wählst Hautton, Gesichtsform, Augenform '
+              'und -farbe, Augenbrauen, Nase, Mund, Frisur, Haarfarbe, Bart, Kleidung und Kleidungsfarbe, Kopfschmuck '
+              '(z. B. Kapuze, Helm, Krone, Federhut), Gesichts- und Halsschmuck mit Metallfarbe und ein Merkmal wie '
+              'Narbe, Tätowierung oder Kriegsbemalung. Tieflinge wählen auch die Form ihrer Hörner.'),
+        ('p', 'Typisches für das Volk – spitze Ohren, Hörner, Hauer oder Schuppen – kommt automatisch dazu. Der Editor '
+              'zeigt nur, was beim Volk etwas ändert. **Aussehen gestalten** öffnet den Editor, **Zufälliges Aussehen** '
+              'würfelt ein neues aus. Das Bild erscheint auf dem Ausweis, auf der Karte, in der Initiativeleiste und im '
+              'Charakterbogen als PDF.'),
         ('h', 'Schritt 2 – Attribute'),
         ('img', 'phone_creator_2', 'Schritt 2: Punktekauf mit Anzeige der freien Punkte.'),
         ('p', 'Die sechs Attribute (Stärke, Geschicklichkeit, Konstitution, Intelligenz, Weisheit, Charisma) '
@@ -312,7 +316,8 @@ CHAPTERS = [
     ]},
     {'title': 'Das lebendige Charakterbild', 'blocks': [
         ('p', 'Das Bild auf dem Abenteurerausweis und auf der Figurenkarte lebt: Wie das Gesicht in Doom dreht die '
-              'Figur den Kopf nach links und rechts, blinzelt und atmet. Je weniger Lebenspunkte sie hat, desto mitgenommener sieht sie aus.'),
+              'Figur den Kopf nach links und rechts, blinzelt und atmet. Je weniger Lebenspunkte sie hat, desto mitgenommener sieht sie aus. '
+              'Auch menschenähnliche Gegner wie Goblins, Orks oder Banditen haben so ein Bild.'),
         ('img', 'portrait_strip', 'Zwei Beispielfiguren in allen Zuständen – so ändert sich das Bild im Spiel.'),
         ('list', ['Über 80 % TP: unverletzt. Danach Kratzer, Platzwunde und Veilchen, später mehr Blut, blasse Haut und '
                   'gerötete Augen. Schwer verletzt atmet die Figur schneller und blickt sich nervös um.',

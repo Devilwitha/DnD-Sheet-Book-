@@ -1,7 +1,9 @@
-"""Pixel-Sprites als Kivy-Texturen: Figurenansicht und Ausweiskarte für Charaktere.
+"""Charakterbilder als Kivy-Texturen: Figurenansicht und Ausweiskarte für Charaktere.
 
-Die Pixel kommen aus core/appearance.py. Texturen werden mit ``nearest``-Filter
-vergrößert, damit die Sprites in jeder Größe scharf bleiben.
+Die Bilder kommen aus core/appearance.py (256 × 256 im 16-Bit-Stil, Tiere und
+Monster 32 × 32). Vergrößert wird mit ``nearest``-Filter, damit die Pixel scharf
+bleiben; große Bilder werden über Mipmaps sauber verkleinert (Kartenfiguren).
+Das Bildfeld hat wie ein Spiel-Icon einen dunklen, gerasterten Verlauf mit Rahmen.
 
 Mit ``live=True`` bewegt sich das Bild (ui/face_motion.py): Blick, Blinzeln,
 Atmen, Verletzungen je nach Lebenspunkten und Mimik bei Schmerz, Heilung und
@@ -20,19 +22,43 @@ from ui import theme
 from ui.face_motion import FaceMotion
 
 _TEXTURES = {}
+_BACKDROPS = {}
 
 
-def _texture(key, rows_factory):
+def _texture(key, picture_factory):
     texture = _TEXTURES.get(key)
     if texture is None:
-        if len(_TEXTURES) > 512:
+        if len(_TEXTURES) > 160:
             _TEXTURES.clear()
-        rows = rows_factory()
-        texture = Texture.create(size=(appearance.SIZE, appearance.SIZE), colorfmt='rgba')
-        texture.blit_buffer(appearance.to_rgba_bytes(rows), colorfmt='rgba', bufferfmt='ubyte')
+        picture = picture_factory()
+        size = appearance.image_size(picture)
+        large = size > 64
+        texture = Texture.create(size=(size, size), colorfmt='rgba', mipmap=large)
+        texture.blit_buffer(appearance.to_rgba_bytes(picture), colorfmt='rgba', bufferfmt='ubyte')
         texture.mag_filter = 'nearest'
-        texture.min_filter = 'nearest'
+        texture.min_filter = 'linear_mipmap_linear' if large else 'nearest'
         _TEXTURES[key] = texture
+    return texture
+
+
+def backdrop_texture():
+    """Hintergrund des Bildfelds aus den Farben des Designs (dunkler Rand, hellere Mitte, gerastert)."""
+    base = tuple(int(v * 255) for v in theme.color('SURFACE_HIGH')[:3])
+    glow = tuple(int(v * 255) for v in theme.accent()[:3])
+    key = (base, glow)
+    texture = _BACKDROPS.get(key)
+    if texture is None:
+        try:
+            from core.portrait import backdrop
+        except ImportError:
+            return None
+        picture = backdrop(base, glow)
+        texture = Texture.create(size=picture.size, colorfmt='rgba')
+        texture.blit_buffer(appearance.to_rgba_bytes(picture), colorfmt='rgba', bufferfmt='ubyte')
+        texture.mag_filter = texture.min_filter = 'nearest'
+        if len(_BACKDROPS) > 8:
+            _BACKDROPS.clear()
+        _BACKDROPS[key] = texture
     return texture
 
 
@@ -57,7 +83,7 @@ def face_texture(look, race, mood='idle', stage=0, glance=0, frame=0):
 
 def enemy_texture(name):
     base = str(name or '').split('#')[0].strip().casefold()
-    return _texture(('enemy', base), lambda: appearance.enemy_sprite(name))
+    return _texture(('enemy', base), lambda: appearance.enemy_image(name))
 
 
 def texture_for(figure):
@@ -139,8 +165,16 @@ class AvatarView(Widget):
         x, y = cx - side / 2.0, cy - side / 2.0
         texture = self._sprite()
         radius = side / 2.0 if self.shape == 'circle' else min(side * 0.18, dp(18))
+        panel = backdrop_texture() if self.backdrop and self.shape != 'circle' else None
         with self.canvas:
-            if self.backdrop:
+            if panel is not None:
+                Color(1, 1, 1, 1)
+                RoundedRectangle(pos=(x, y), size=(side, side), radius=[radius], texture=panel)
+                Color(*theme.accent(0.5))
+                inset = max(dp(2), side * 0.025)
+                Line(rounded_rectangle=(x + inset, y + inset, side - 2 * inset, side - 2 * inset,
+                                        max(1.0, radius - inset)), width=max(1.0, dp(1.1)))
+            elif self.backdrop:
                 Color(*theme.color('SURFACE_HIGH'))
                 if self.shape == 'circle':
                     Ellipse(pos=(x, y), size=(side, side))

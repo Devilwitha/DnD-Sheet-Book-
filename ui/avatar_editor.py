@@ -1,4 +1,4 @@
-"""Aussehen-Editor: Sprite einer Figur je nach Rasse zusammenstellen."""
+"""Aussehen-Editor: Charakterbild einer Figur je nach Rasse zusammenstellen."""
 from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
@@ -12,17 +12,8 @@ from core import appearance
 from ui import theme
 from ui.avatar import AvatarView
 
-FIELDS = ['skin', 'hair_style', 'hair_color', 'beard', 'eyes', 'outfit', 'outfit_color', 'accessory', 'mark']
-
-
-def visible_fields(race):
-    profile = appearance.race_profile(race)
-    fields = list(FIELDS)
-    if profile.get('no_hair'):
-        fields = [f for f in fields if f not in ('hair_style', 'hair_color')]
-    if profile.get('no_beard'):
-        fields = [f for f in fields if f != 'beard']
-    return fields
+FIELDS = appearance.EDITOR_FIELDS
+visible_fields = appearance.visible_fields
 
 
 def _label(text='', **kwargs):
@@ -124,7 +115,7 @@ class AvatarEditor(BoxLayout):
 
     def _row(self, field):
         row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
-        row.add_widget(_label(appearance.LABELS[field], size_hint_x=None, width=dp(118), halign='left',
+        row.add_widget(_label(appearance.LABELS[field], size_hint_x=None, width=dp(132), halign='left',
                               valign='middle', shorten=True))
         row.add_widget(Button(text='<', size_hint_x=None, width=dp(48),
                               on_release=lambda *_: self.step(field, -1)))

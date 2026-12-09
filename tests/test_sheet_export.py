@@ -46,7 +46,7 @@ def test_sheet_data_matches_the_rules_of_the_app():
     assert data['currency'].startswith('3 ') and 'Gold' in data['currency']
     assert ('Ideale', 'Freiheit') in data['personality']
     assert data['spellcasting'] is None
-    assert len(data['portrait']) == 32 and len(data['portrait'][0]) == 32
+    assert data['portrait'].size == (256, 256)
 
 
 def test_spellcasters_list_slots_spells_and_race_spells():

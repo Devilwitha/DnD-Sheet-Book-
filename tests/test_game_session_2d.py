@@ -258,9 +258,12 @@ def test_every_race_renders_a_full_sprite(race):
     from core import appearance
     look = appearance.default_appearance(race, 'seed')
     assert appearance.normalize(look, race) == look
-    rows = appearance.render(look, race)
+    image = appearance.render(look, race)
+    assert image.size == (appearance.PORTRAIT, appearance.PORTRAIT)
+    assert sum(image.getchannel('A').histogram()[1:]) > 20000
+    assert len(appearance.to_rgba_bytes(image)) == appearance.PORTRAIT * appearance.PORTRAIT * 4
+    rows = appearance.sprite_rows(look, race)  # das kleine Sprite gibt es weiterhin
     assert len(rows) == appearance.SIZE and all(len(r) == appearance.SIZE for r in rows)
-    assert sum(p is not None for r in rows for p in r) > 200
     assert len(appearance.to_rgba_bytes(rows)) == appearance.SIZE * appearance.SIZE * 4
 
 
@@ -273,6 +276,8 @@ def test_appearance_is_deterministic_and_lenient():
     for name in ('Goblin #2', 'Skeleton', 'Wolf', 'Giant Spider', 'Dragon Wyrmling', 'Mimic #1', 'Banditenchef'):
         rows = appearance.enemy_sprite(name)
         assert len(rows) == appearance.SIZE
+        size = appearance.image_size(appearance.enemy_image(name))
+        assert size == (appearance.PORTRAIT if name in ('Goblin #2', 'Banditenchef') else appearance.SIZE), name
 
 
 def test_theme_settings_are_validated():

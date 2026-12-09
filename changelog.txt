@@ -1,3 +1,19 @@
+0.42.0-local.1 (09.12.2026)
+- Neue Charakterbilder: 256 × 256 Pixel im 16-Bit-Stil, fein schattiert, mit Haarsträhnen, Gesichtszügen und einem gerasterten Bildfeld. Du siehst sie auf dem Ausweis, auf der Figurenkarte, in der Initiativeleiste, auf der Karte und im Charakterbogen als PDF.
+- Viel mehr Auswahl im Aussehen-Editor:
+  - Neu wählbar: Gesichtsform, Augenform, Augenbrauen, Nase und Mund.
+  - 17 Frisuren, neu u. a. Seitenscheitel, Pony, Wuschelkopf, Pferdeschwanz, Zwei Zöpfe, Rastas und Haarkranz.
+  - 11 Bärte, neu Vollbart, Geflochten, Gabelbart, Kinnbart, Zwirbelbart und Koteletten.
+  - 10 Kleidungen, neu Abenteurerkleidung mit Lederriemen, Kettenhemd, Wams, Pelzmantel und Priestergewand.
+  - Kopfschmuck, neu Krone, Kopftuch, Hörnerhelm, Federhut, Blumenkranz, Kettenhaube und Brille.
+  - Gesichtsschmuck (Ohrringe, Kreolen, Ohrstecker, Nasenring, Piercings), Halsschmuck (Halskette, Amulett, Perlenkette, Zahnkette, Halsband, Halsreif) und die Metallfarbe dazu (Gold, Silber, Kupfer, Mithril).
+  - Neue Merkmale: Tätowierung, Muttermal, Kriegsnarbe, leuchtende Runen, rote Wangen und Brandnarbe. Dazu mehr Haut-, Haar-, Augen- und Kleidungsfarben.
+  - Tieflinge wählen die Form ihrer Hörner.
+  - Der Editor zeigt nur, was beim Volk etwas ändert. Bei Drachenblütigen gibt es z. B. keine Frisur, keinen Bart und keine Nase.
+- Menschenähnliche Gegner bekommen ebenfalls die neuen Bilder: Goblins, Orks, Grottenschrate, Kobolde, Gnolle, Oger, Trolle, Zombies und Menschen wie Banditen. Tiere und Monster behalten ihre Pixelfiguren.
+- Vorhandene Helden behalten Frisur, Farben, Kleidung und Kopfschmuck. Die neuen Gesichtszüge werden passend ergänzt und lassen sich im Editor ändern. Ein früher gewählter Ohrring steht jetzt unter Gesichtsschmuck.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.41.0-local.1 (09.12.2026)
 - Die letzten Kampfzauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
   - Zeitstopp: Nach „Zug beenden“ bist du gleich noch einmal am Zug, insgesamt 1W4+1 weitere Züge. Die anderen reagieren in dieser Zeit nicht. Greifst du eine andere Kreatur an oder verzauberst sie, endet der Zeitstopp.

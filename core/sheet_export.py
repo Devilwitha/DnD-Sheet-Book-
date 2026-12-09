@@ -10,7 +10,7 @@ nie etwas anderes zeigt als die App.
       'attacks': [(Name, Angriff, Schaden, Hinweis)], 'spellcasting': {...} oder None,
       'resources': [Text], 'conditions': [Text], 'features': [(Name, Beschreibung)],
       'proficiencies': [Text], 'languages': [Text], 'equipment': [(Name, Menge, Regeltext, Status)],
-      'currency': Text, 'personality': [(Bezeichnung, Text)], 'notes': Text, 'portrait': 32 × 32 Pixel oder None,
+      'currency': Text, 'personality': [(Bezeichnung, Text)], 'notes': Text, 'portrait': Charakterbild (PIL, 256 × 256) oder None,
   }
 """
 import re
@@ -199,7 +199,7 @@ def _proficiencies(character):
 
 
 def portrait(character):
-    """Ausweisbild als 32 × 32 Pixel (oberste Zeile zuerst) oder None."""
+    """Ausweisbild (PIL-Bild 256 × 256; ohne Pillow 32 × 32 Pixelzeilen) oder None."""
     try:
         from core.appearance import normalize, render
         return render(normalize(getattr(character, 'appearance', None) or {}, character.race, character.character_id),

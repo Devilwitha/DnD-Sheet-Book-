@@ -35,7 +35,7 @@ def _styles():
 
 
 class Pixels:
-    """Ausweisbild (32 × 32 Pixel) als Flowable, Pixel als kleine Quadrate."""
+    """Ausweisbild als Flowable: ein Bild (PIL) wird eingebettet, Pixelzeilen als kleine Quadrate gemalt."""
 
     def __new__(cls, rows, side):
         from reportlab.platypus import Flowable
@@ -52,6 +52,10 @@ class Pixels:
                 canvas.setFillColor(HexColor(SHADE))
                 canvas.setStrokeColor(HexColor(LINE))
                 canvas.roundRect(0, 0, self.side, self.side, 4, stroke=1, fill=1)
+                if hasattr(self.rows, 'tobytes'):
+                    from reportlab.lib.utils import ImageReader
+                    canvas.drawImage(ImageReader(self.rows), 0, 0, self.side, self.side, mask='auto')
+                    return
                 count = max(1, len(self.rows))
                 cell = self.side / count
                 for y, row in enumerate(self.rows):
@@ -96,7 +100,7 @@ def _header(data, styles, width):
     inner = Table(text, colWidths=[width - side - 12])
     inner.setStyle(TableStyle([('LEFTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 0),
                                ('BOTTOMPADDING', (0, 0), (-1, -1), 1)]))
-    cells = [Pixels(data['portrait'], side) if data['portrait'] else '', inner]
+    cells = [Pixels(data['portrait'], side) if data['portrait'] is not None else '', inner]
     outer = Table([cells], colWidths=[side + 12, width - side - 12])
     outer.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LEFTPADDING', (0, 0), (-1, -1), 0)]))
     return outer

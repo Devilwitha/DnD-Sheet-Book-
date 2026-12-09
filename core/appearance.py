@@ -1,19 +1,27 @@
-"""Aussehen von Figuren als 2D-Pixel-Sprite (32 × 32), je nach Rasse.
+"""Aussehen von Figuren, je nach Rasse: Charakterbilder in 256 × 256 im 16-Bit-Stil.
 
-Ein Aussehen ist ein kleines Wörterbuch mit Auswahlwerten (Hautton, Frisur,
-Haarfarbe, Bart, Augen, Kleidung, Zubehör, Merkmal). Rassentypisches kommt
-automatisch dazu: spitze oder lange Ohren, Hörner, Hauer, Schnauze und Schuppen.
-``render()`` setzt daraus Ebene für Ebene ein Pixelbild zusammen und zieht eine
-dunkle Umrisslinie. Das Modul braucht kein Kivy; die Oberfläche macht aus den
-Pixeln eine Textur (ui/avatar.py).
+Ein Aussehen ist ein kleines Wörterbuch mit Auswahlwerten (Hautton, Gesichtsform,
+Augen, Brauen, Nase, Mund, Frisur, Haarfarbe, Bart, Hörner, Merkmal, Kleidung,
+Kopfschmuck, Schmuck, Metallfarbe). Rassentypisches kommt automatisch dazu: spitze
+oder lange Ohren, Hörner, Hauer, Schnauze und Schuppen. ``render()`` und
+``render_face()`` liefern das Bild (core/portrait.py, Pillow); die Oberfläche macht
+daraus eine Textur (ui/avatar.py). Ohne Pillow gibt es die alten 32 × 32 Pixel.
 
-Gegner bekommen über ``enemy_sprite()`` eigene, aus dem Namen abgeleitete
-Sprites (Goblin, Ork, Skelett, Wolf, Spinne, Mimic …).
+Gegner bekommen über ``enemy_image()`` eigene, aus dem Namen abgeleitete Bilder:
+menschenähnliche (Goblin, Ork, Grottenschrat …) im selben Stil wie Helden, Tiere und
+Monster als 32 × 32-Sprites (``enemy_sprite()``, core/monster_sprites.py).
 """
 import hashlib
 import random
+from collections import OrderedDict
 
-SIZE = 32
+try:
+    from core import portrait as _portrait
+except ImportError:  # pragma: no cover - Pillow fehlt
+    _portrait = None
+
+SIZE = 32  # Monster-Sprites; auch das Raster für kleine Bewegungen im lebendigen Bild
+PORTRAIT = 256
 
 
 def _c(value):
@@ -36,35 +44,85 @@ METAL = _c('a9b2c0')
 BONE = _c('e6e0cf')
 DARK = _c('1f1a24')
 
-SKIN_HUMAN = ['f6d7c3', 'eac0a0', 'd9a47e', 'b97f57', '8d5a3b', '5e3a26']
-SKIN_ELF = ['f8e2d4', 'eccab0', 'd2a07a', 'a8734f', 'c9d3e6', '7d6a8f']
-SKIN_ORC = ['8fa86a', '7a9a5c', '93a184', '6f8a74', 'a3b08f', '6a7d4f']
-SKIN_TIEFLING = ['c8434b', 'a0304a', '8a3f8f', '5b4aa8', 'd06a6a', 'b4b4c8']
+SKIN_HUMAN = ['f6d7c3', 'eac0a0', 'd9a47e', 'b97f57', '8d5a3b', '5e3a26', '3e261a', 'c99a74']
+SKIN_ELF = ['f8e2d4', 'eccab0', 'd2a07a', 'a8734f', 'c9d3e6', '7d6a8f', '9fb3a0', '4a3a5a']
+SKIN_ORC = ['8fa86a', '7a9a5c', '93a184', '6f8a74', 'a3b08f', '6a7d4f', '5a6e48', '9a8a6a']
+SKIN_TIEFLING = ['c8434b', 'a0304a', '8a3f8f', '5b4aa8', 'd06a6a', 'b4b4c8', 'c86a3a', '3a3448']
 SKIN_DRAGON = ['c9a227', 'b7b9c2', 'b06f36', '9c7a3c', 'b5562f', 'c23b2b', '3b6fc2', '3f9a4a', '3a3a44', 'e8ecf2']
 
 HAIR_COLORS = ['1c1714', '4a3222', '7a4b2a', 'b07a3c', 'd9b45a', 'efe0a8', 'a8381f', 'd06a2a',
-               'c8c8d0', 'f2f2f2', '4b6bd6', '7d4bd6', '3fae6b', 'd64b8a']
-EYE_COLORS = ['3b6fc2', '3f8a4a', '6b4226', '2a2a2a', '9a7b3a', '8a8a9a', 'c23b2b', 'f5c542', '7d4bd6']
-OUTFIT_COLORS = ['7a2e2e', '2e4a7a', '2e6a4a', '5a3e7a', '7a5a2e', '4a4a52', 'b08a3e', '2e6e7a', 'c9c9d1']
+               'c8c8d0', 'f2f2f2', '4b6bd6', '7d4bd6', '3fae6b', 'd64b8a', 'e8dcc4', '8a5a3a', '6a6a72', '3a1a4a']
+EYE_COLORS = ['3b6fc2', '3f8a4a', '6b4226', '2a2a2a', '9a7b3a', '8a8a9a', 'c23b2b', 'f5c542', '7d4bd6',
+              '4ad0c0', 'f2f2f2', 'e07a2a']
+OUTFIT_COLORS = ['7a2e2e', '2e4a7a', '2e6a4a', '5a3e7a', '7a5a2e', '4a4a52', 'b08a3e', '2e6e7a', 'c9c9d1',
+                 '1f1f26', 'e6dcc8', '8a2a5a', '4a6a2a', 'c86a2a']
+METAL_COLORS = ['e8b33c', 'c9ced8', 'c87a3e', '9fd0e0']  # Gold, Silber, Kupfer, Mithril
 
 OPTIONS = {
-    'hair_style': ['kurz', 'lang', 'zopf', 'locken', 'irokese', 'dutt', 'glatze'],
-    'beard': ['keiner', 'stoppeln', 'kurz', 'lang', 'schnurrbart'],
-    'outfit': ['tunika', 'leder', 'robe', 'platte', 'umhang'],
-    'accessory': ['keins', 'kapuze', 'stirnreif', 'helm', 'spitzhut', 'augenklappe', 'ohrring'],
-    'mark': ['keine', 'narbe', 'bemalung', 'sommersprossen', 'tattoo'],
+    'hair_style': ['kurz', 'lang', 'zopf', 'locken', 'irokese', 'dutt', 'glatze', 'seitenscheitel', 'pony',
+                   'stachelig', 'wuschel', 'wellig', 'zoepfe', 'pferdeschwanz', 'rastas', 'kahlrand',
+                   'stoppelkopf'],
+    'beard': ['keiner', 'stoppeln', 'kurz', 'lang', 'schnurrbart', 'vollbart', 'geflochten', 'gabel', 'kinnbart',
+              'zwirbel', 'koteletten'],
+    'outfit': ['tunika', 'leder', 'robe', 'platte', 'umhang', 'abenteurer', 'kettenhemd', 'wams', 'pelz',
+               'priester'],
+    'accessory': ['keins', 'kapuze', 'stirnreif', 'helm', 'spitzhut', 'augenklappe', 'krone', 'kopftuch',
+                  'hoernerhelm', 'federhut', 'blumenkranz', 'kettenhaube', 'brille'],
+    'mark': ['keine', 'narbe', 'bemalung', 'sommersprossen', 'tattoo', 'muttermal', 'kriegsnarbe', 'runen',
+             'wangenroete', 'brandnarbe'],
+    'face': ['oval', 'rund', 'kantig', 'schmal', 'herz'],
+    'eye_shape': ['rund', 'mandel', 'schmal', 'gross', 'leuchtend'],
+    'brows': ['normal', 'buschig', 'schmal', 'gewoelbt'],
+    'nose': ['gerade', 'klein', 'breit', 'haken', 'stups', 'knolle'],
+    'mouth': ['neutral', 'laecheln', 'ernst', 'grinsen', 'voll'],
+    'jewelry': ['keins', 'ohrringe', 'kreolen', 'ohrstecker', 'nasenring', 'piercings'],
+    'necklace': ['keine', 'halskette', 'amulett', 'perlenkette', 'zahnkette', 'halsband', 'torques'],
+    'horns': ['geschwungen', 'gerade', 'widder', 'klein'],
 }
-PALETTES = {'hair_color': HAIR_COLORS, 'eyes': EYE_COLORS, 'outfit_color': OUTFIT_COLORS}
+PALETTES = {'hair_color': HAIR_COLORS, 'eyes': EYE_COLORS, 'outfit_color': OUTFIT_COLORS, 'metal': METAL_COLORS}
 
 LABELS = {
-    'skin': 'Hautton', 'hair_style': 'Frisur', 'hair_color': 'Haarfarbe', 'beard': 'Bart', 'eyes': 'Augen',
-    'outfit': 'Kleidung', 'outfit_color': 'Kleidungsfarbe', 'accessory': 'Zubehör', 'mark': 'Merkmal',
+    'skin': 'Hautton', 'hair_style': 'Frisur', 'hair_color': 'Haarfarbe', 'beard': 'Bart', 'eyes': 'Augenfarbe',
+    'outfit': 'Kleidung', 'outfit_color': 'Kleidungsfarbe', 'accessory': 'Kopfschmuck', 'mark': 'Merkmal',
+    'face': 'Gesichtsform', 'eye_shape': 'Augenform', 'brows': 'Augenbrauen', 'nose': 'Nase', 'mouth': 'Mund',
+    'jewelry': 'Gesichtsschmuck', 'necklace': 'Halsschmuck', 'metal': 'Metall', 'horns': 'Hörner',
     'kurz': 'Kurz', 'lang': 'Lang', 'zopf': 'Zopf', 'locken': 'Locken', 'irokese': 'Irokese', 'dutt': 'Dutt',
-    'glatze': 'Glatze', 'keiner': 'Keiner', 'stoppeln': 'Stoppeln', 'schnurrbart': 'Schnurrbart',
+    'glatze': 'Glatze', 'seitenscheitel': 'Seitenscheitel', 'pony': 'Pony', 'stachelig': 'Stachelig',
+    'wuschel': 'Wuschelkopf', 'wellig': 'Wellig lang', 'zoepfe': 'Zwei Zöpfe', 'pferdeschwanz': 'Pferdeschwanz',
+    'rastas': 'Rastas', 'kahlrand': 'Haarkranz', 'stoppelkopf': 'Stoppelkopf',
+    'keiner': 'Keiner', 'stoppeln': 'Stoppeln', 'schnurrbart': 'Schnurrbart', 'vollbart': 'Vollbart',
+    'geflochten': 'Geflochten', 'gabel': 'Gabelbart', 'kinnbart': 'Kinnbart', 'zwirbel': 'Zwirbelbart',
+    'koteletten': 'Koteletten',
     'tunika': 'Tunika', 'leder': 'Lederrüstung', 'robe': 'Robe', 'platte': 'Plattenrüstung', 'umhang': 'Umhang',
+    'abenteurer': 'Abenteurerkleidung', 'kettenhemd': 'Kettenhemd', 'wams': 'Wams', 'pelz': 'Pelzmantel',
+    'priester': 'Priestergewand',
     'keins': 'Nichts', 'kapuze': 'Kapuze', 'stirnreif': 'Stirnreif', 'helm': 'Helm', 'spitzhut': 'Spitzhut',
-    'augenklappe': 'Augenklappe', 'ohrring': 'Ohrringe', 'keine': 'Keines', 'narbe': 'Narbe',
-    'bemalung': 'Kriegsbemalung', 'sommersprossen': 'Sommersprossen', 'tattoo': 'Tätowierung',
+    'augenklappe': 'Augenklappe', 'krone': 'Krone', 'kopftuch': 'Kopftuch', 'hoernerhelm': 'Hörnerhelm',
+    'federhut': 'Federhut', 'blumenkranz': 'Blumenkranz', 'kettenhaube': 'Kettenhaube', 'brille': 'Brille',
+    'ohrring': 'Ohrringe', 'keine': 'Keines', 'narbe': 'Narbe', 'bemalung': 'Kriegsbemalung',
+    'sommersprossen': 'Sommersprossen', 'tattoo': 'Tätowierung', 'muttermal': 'Muttermal',
+    'kriegsnarbe': 'Kriegsnarbe', 'runen': 'Leuchtende Runen', 'wangenroete': 'Rote Wangen',
+    'brandnarbe': 'Brandnarbe',
+    'oval': 'Oval', 'rund': 'Rund', 'kantig': 'Kantig', 'schmal': 'Schmal', 'herz': 'Herzförmig',
+    'mandel': 'Mandelförmig', 'gross': 'Groß', 'leuchtend': 'Leuchtend', 'normal': 'Normal', 'buschig': 'Buschig',
+    'gewoelbt': 'Gewölbt', 'gerade': 'Gerade', 'klein': 'Klein', 'breit': 'Breit', 'haken': 'Hakennase',
+    'stups': 'Stupsnase', 'knolle': 'Knollennase', 'neutral': 'Neutral', 'laecheln': 'Lächeln', 'ernst': 'Ernst',
+    'grinsen': 'Grinsen', 'voll': 'Volle Lippen', 'ohrringe': 'Ohrringe', 'kreolen': 'Kreolen',
+    'ohrstecker': 'Ohrstecker', 'nasenring': 'Nasenring', 'piercings': 'Piercings', 'halskette': 'Halskette',
+    'amulett': 'Amulett', 'perlenkette': 'Perlenkette', 'zahnkette': 'Zahnkette', 'halsband': 'Halsband',
+    'torques': 'Halsreif', 'geschwungen': 'Geschwungen', 'widder': 'Widderhörner',
+}
+# Rassentypische Vorlieben für Zufallsgesichter (der Spieler kann alles ändern)
+_TRAITS = {
+    'elf': {'eye_shape': ['mandel', 'mandel', 'schmal'], 'face': ['schmal', 'herz', 'oval']},
+    'halbelf': {'eye_shape': ['mandel', 'rund']},
+    'zwerg': {'nose': ['breit', 'knolle', 'gerade'], 'brows': ['buschig', 'buschig', 'normal'],
+              'face': ['kantig', 'rund']},
+    'halbling': {'face': ['rund', 'herz'], 'nose': ['stups', 'klein']},
+    'gnom': {'nose': ['knolle', 'knolle', 'stups'], 'eye_shape': ['gross', 'rund']},
+    'halbork': {'brows': ['buschig', 'normal'], 'nose': ['breit', 'gerade'], 'face': ['kantig', 'kantig', 'oval']},
+    'tiefling': {'eye_shape': ['leuchtend', 'leuchtend', 'mandel']},
+    'drachenblütiger': {'eye_shape': ['mandel', 'leuchtend']},
 }
 
 # Rassenprofile: Hautpalette und automatische Merkmale.
@@ -76,30 +134,39 @@ RACES = {
     'halbling': {'label': 'Halbling', 'skins': SKIN_HUMAN, 'ears': 'spitz_klein', 'head': 'rund'},
     'gnom': {'label': 'Gnom', 'skins': SKIN_HUMAN, 'ears': 'spitz', 'head': 'rund', 'nose': 'gross'},
     'halbork': {'label': 'Halbork', 'skins': SKIN_ORC, 'ears': 'spitz', 'head': 'breit', 'tusks': True},
-    'tiefling': {'label': 'Tiefling', 'skins': SKIN_TIEFLING, 'ears': 'spitz', 'horns': 'tiefling', 'glow': True},
+    'tiefling': {'label': 'Tiefling', 'skins': SKIN_TIEFLING, 'ears': 'spitz', 'horns': 'tiefling'},
     'drachenblütiger': {'label': 'Drachenblütiger', 'skins': SKIN_DRAGON, 'ears': None, 'snout': True,
-                        'horns': 'crest', 'scales': True, 'no_hair': True, 'no_beard': True},
+                        'horns': 'crest', 'scales': True, 'no_hair': True, 'no_beard': True, 'slit': True},
 }
 
 # Gegnerprofile (englische Namen aus enemies.json und deutsche Varianten)
 ENEMIES = {
     'goblin': {'skins': ['6f9a3e'], 'ears': 'riesig', 'head': 'klein', 'eyes': 'f5c542', 'outfit': 'leder',
-               'outfit_color': '7a5a2e', 'hair_style': 'glatze'},
+               'outfit_color': '7a5a2e', 'hair_style': 'glatze', 'fangs': True, 'nose': 'haken', 'mouth': 'grinsen',
+               'eye_shape': 'mandel', 'brows': 'schmal', 'face': 'herz'},
     'orc': {'skins': ['7a9a5c'], 'ears': 'spitz', 'head': 'breit', 'tusks': True, 'eyes': 'c23b2b',
-            'outfit': 'leder', 'outfit_color': '4a4a52', 'hair_style': 'irokese', 'hair_color': '1c1714'},
+            'outfit': 'leder', 'outfit_color': '4a4a52', 'hair_style': 'irokese', 'hair_color': '1c1714',
+            'brows': 'buschig', 'nose': 'breit', 'face': 'kantig', 'mouth': 'ernst', 'mark': 'bemalung',
+            'necklace': 'zahnkette'},
     'skeleton': {'kind': 'skeleton'},
     'kobold': {'skins': ['b5562f'], 'ears': None, 'head': 'klein', 'snout': True, 'horns': 'crest',
-               'scales': True, 'no_hair': True, 'eyes': 'f5c542', 'outfit': 'leder', 'outfit_color': '7a5a2e'},
+               'scales': True, 'no_hair': True, 'eyes': 'f5c542', 'outfit': 'leder', 'outfit_color': '7a5a2e',
+               'slit': True, 'eye_shape': 'leuchtend'},
     'zombie': {'skins': ['8a9a7a'], 'ears': 'rund', 'eyes': 'c8c8c0', 'outfit': 'tunika', 'outfit_color': '4a4a52',
-               'hair_style': 'lang', 'hair_color': '2a2620', 'torn': True},
-    'bugbear': {'skins': ['8a5a2e'], 'ears': 'rund', 'head': 'breit', 'eyes': 'f5c542', 'nose': 'gross',
-                'hair_style': 'locken', 'hair_color': '6b4226', 'outfit': 'leder', 'outfit_color': '4a3222'},
+               'hair_style': 'lang', 'hair_color': '2a2620', 'torn': True, 'mark': 'brandnarbe', 'mouth': 'ernst',
+               'eye_shape': 'rund', 'brows': 'schmal', 'face': 'schmal'},
+    'bugbear': {'skins': ['8a5a2e'], 'ears': 'rund', 'head': 'breit', 'eyes': 'f5c542', 'nose': 'knolle',
+                'hair_style': 'locken', 'hair_color': '6b4226', 'outfit': 'pelz', 'outfit_color': '4a3222',
+                'fur': True, 'brows': 'buschig', 'face': 'rund', 'fangs': True, 'eye_shape': 'schmal'},
     'gnoll': {'skins': ['b08a4a'], 'ears': 'wolf', 'snout': True, 'spots': True, 'eyes': 'f5c542', 'no_hair': True,
-              'hair_style': 'irokese', 'hair_color': '3a2a1a', 'outfit': 'leder', 'outfit_color': '5a3e2e'},
+              'hair_style': 'irokese', 'hair_color': '3a2a1a', 'outfit': 'leder', 'outfit_color': '5a3e2e',
+              'necklace': 'zahnkette', 'eye_shape': 'schmal'},
     'ogre': {'skins': ['b8a06a'], 'ears': 'rund', 'head': 'breit', 'tusks': True, 'eyes': '6b4226',
-             'hair_style': 'kurz', 'hair_color': '1c1714', 'outfit': 'leder', 'outfit_color': '7a5a2e'},
-    'troll': {'skins': ['5f8a5a'], 'ears': 'spitz', 'nose': 'lang', 'eyes': 'c23b2b', 'hair_style': 'lang',
-              'hair_color': '2e4a2e', 'outfit': 'tunika', 'outfit_color': '4a3222', 'torn': True},
+             'hair_style': 'kurz', 'hair_color': '1c1714', 'outfit': 'pelz', 'outfit_color': '7a5a2e',
+             'face': 'kantig', 'eye_shape': 'schmal', 'brows': 'buschig', 'nose': 'breit', 'mouth': 'ernst'},
+    'troll': {'skins': ['5f8a5a'], 'ears': 'spitz', 'nose': 'lang', 'eyes': 'c23b2b', 'hair_style': 'rastas',
+              'hair_color': '2e4a2e', 'outfit': 'tunika', 'outfit_color': '4a3222', 'torn': True,
+              'eye_shape': 'schmal', 'brows': 'buschig', 'face': 'schmal', 'mouth': 'grinsen', 'fangs': True},
     'wolf': {'kind': 'wolf', 'fur': '8a8a92', 'eyes': 'f5c542'},
     'dire wolf': {'kind': 'wolf', 'fur': '4a4a52', 'eyes': 'c23b2b'},
     'giant spider': {'kind': 'spider'},
@@ -137,23 +204,61 @@ def default_appearance(race='', seed=''):
     rnd = _seed_random(f'{race_key(race)}|{seed}')
     profile = race_profile(race)
     look = {
-        'skin': rnd.randrange(len(profile['skins'])),
+        # Ältere, kürzere Listen: so bleiben Figuren ohne gespeichertes Aussehen wie bisher.
+        'skin': rnd.randrange(min(len(profile['skins']), 10 if profile.get('scales') else 6)),
         'hair_style': rnd.choice(['kurz', 'lang', 'zopf', 'locken', 'dutt', 'kurz', 'lang']),
         'hair_color': rnd.choice(HAIR_COLORS[:10]),
         'beard': profile.get('beard') or rnd.choice(['keiner', 'keiner', 'keiner', 'stoppeln', 'kurz']),
         'eyes': rnd.choice(EYE_COLORS[:6]),
-        'outfit': rnd.choice(OPTIONS['outfit']),
-        'outfit_color': rnd.choice(OUTFIT_COLORS),
+        'outfit': rnd.choice(OPTIONS['outfit'][:5]),
+        'outfit_color': rnd.choice(OUTFIT_COLORS[:9]),
         'accessory': rnd.choice(['keins', 'keins', 'keins', 'kapuze', 'stirnreif', 'ohrring']),
         'mark': rnd.choice(['keine', 'keine', 'keine', 'sommersprossen', 'narbe']),
     }
-    if profile.get('glow'):
+    if profile.get('horns') == 'tiefling':
         look['eyes'] = rnd.choice(['f5c542', 'c23b2b', '7d4bd6'])
+    # Erst nach den älteren Werten ziehen, damit gespeicherte Figuren ohne Aussehen gleich bleiben.
+    traits = _TRAITS.get(race_key(race), {})
+    look['face'] = rnd.choice(traits.get('face') or OPTIONS['face'])
+    look['eye_shape'] = rnd.choice(traits.get('eye_shape') or ['rund', 'mandel', 'rund', 'schmal', 'gross'])
+    look['brows'] = rnd.choice(traits.get('brows') or ['normal', 'normal', 'buschig', 'schmal', 'gewoelbt'])
+    look['nose'] = rnd.choice(traits.get('nose') or ['gerade', 'gerade', 'klein', 'breit', 'haken', 'stups'])
+    look['mouth'] = rnd.choice(OPTIONS['mouth'])
+    look['jewelry'] = rnd.choice(['keins'] * 4 + ['ohrringe', 'kreolen', 'ohrstecker', 'nasenring'])
+    look['necklace'] = rnd.choice(['keine'] * 4 + ['halskette', 'amulett', 'torques'])
+    look['metal'] = rnd.choice(METAL_COLORS)
+    look['horns'] = rnd.choice(OPTIONS['horns'])
+    return _migrate(look)
+
+
+def _migrate(look):
+    """Ältere Werte auf die heutigen Felder abbilden (Ohrringe waren früher Zubehör)."""
+    if look.get('accessory') == 'ohrring':
+        look['accessory'] = 'keins'
+        if look.get('jewelry') in (None, 'keins'):
+            look['jewelry'] = 'ohrringe'
     return look
 
 
 def random_appearance(race=''):
-    return default_appearance(race, random.random())
+    """Zufallsaussehen aus allen Möglichkeiten (Knopf „Zufällig“)."""
+    rnd = random.Random()
+    look = default_appearance(race, rnd.random())
+    profile = race_profile(race)
+    look['hair_style'] = rnd.choice(OPTIONS['hair_style'])
+    natural = HAIR_COLORS[:10] + HAIR_COLORS[14:]
+    look['hair_color'] = rnd.choice(natural if rnd.random() < 0.8 else HAIR_COLORS)
+    if profile.get('beard') == 'lang':
+        look['beard'] = rnd.choice(['lang', 'vollbart', 'geflochten', 'gabel'])
+    else:
+        look['beard'] = rnd.choice(['keiner'] * 6 + OPTIONS['beard'][1:])
+    look['outfit'] = rnd.choice(OPTIONS['outfit'])
+    look['outfit_color'] = rnd.choice(OUTFIT_COLORS)
+    look['accessory'] = rnd.choice(['keins'] * 6 + OPTIONS['accessory'][1:])
+    look['mark'] = rnd.choice(['keine'] * 6 + OPTIONS['mark'][1:])
+    look['jewelry'] = rnd.choice(['keins'] * 3 + OPTIONS['jewelry'][1:])
+    look['necklace'] = rnd.choice(['keine'] * 3 + OPTIONS['necklace'][1:])
+    return look
 
 
 def normalize(look, race='', seed=''):
@@ -162,6 +267,7 @@ def normalize(look, race='', seed=''):
     if not isinstance(look, dict):
         return base
     out = dict(base)
+    look = _migrate(dict(look))
     skin = look.get('skin')
     if isinstance(skin, int) and not isinstance(skin, bool):
         out['skin'] = max(0, min(skin, 31))
@@ -197,6 +303,25 @@ def value_label(look, key, race=''):
     if key in PALETTES:
         return ''
     return LABELS.get(value, str(value))
+
+
+EDITOR_FIELDS = ['skin', 'face', 'eye_shape', 'eyes', 'brows', 'nose', 'mouth', 'hair_style', 'hair_color', 'beard',
+                 'horns', 'mark', 'outfit', 'outfit_color', 'accessory', 'jewelry', 'necklace', 'metal']
+
+
+def visible_fields(race=''):
+    """Einstellungen, die bei dieser Rasse etwas ändern (z. B. Hörner nur bei Tieflingen)."""
+    profile = race_profile(race)
+    hidden = set()
+    if profile.get('no_hair'):
+        hidden |= {'hair_style', 'hair_color'}
+    if profile.get('no_beard'):
+        hidden.add('beard')
+    if profile.get('snout'):
+        hidden |= {'face', 'brows', 'nose', 'mouth'}
+    if profile.get('horns') != 'tiefling':
+        hidden.add('horns')
+    return [field for field in EDITOR_FIELDS if field not in hidden]
 
 
 def swatch(look, key, race=''):
@@ -430,7 +555,7 @@ def _face(cv, look, profile, skin, head, rnd):
         cv.put(18, 20, WHITE)
     else:
         nose = profile.get('nose')
-        if nose == 'gross':
+        if nose in ('gross', 'knolle'):
             for x, y in ((15, 15), (16, 15), (14, 16), (15, 16), (16, 16), (17, 16), (15, 17), (16, 17)):
                 cv.put(x, y, skin_dark)
             cv.put(15, 15, _mix(skin, (255, 255, 255), 0.3))
@@ -681,13 +806,31 @@ def _mimic():
 # Öffentliche Schnittstelle
 
 _CACHE = {}
+_IMAGES = OrderedDict()
+MOODS = ('idle', 'blink', 'pain', 'heal', 'attack')
 
 
-def render(look, race=''):
-    """32 × 32 Pixel, oberste Zeile zuerst; jedes Pixel (r, g, b, a) oder None (durchsichtig)."""
+def _cached_image(key, factory, limit=48):
+    image = _IMAGES.get(key)
+    if image is None:
+        image = factory()
+        _IMAGES[key] = image
+        while len(_IMAGES) > limit:
+            _IMAGES.popitem(last=False)
+    else:
+        _IMAGES.move_to_end(key)
+    return image
+
+
+def look_key(look, race=''):
+    return ('char', race_key(race), tuple(sorted(look.items())))
+
+
+def sprite_rows(look, race=''):
+    """Kleines Sprite (32 × 32 Pixelzeilen, oberste zuerst; (r, g, b, a) oder None) wie vor den Charakterbildern."""
     profile = race_profile(race)
     look = normalize(look, race)
-    key = ('char', race_key(race), tuple(sorted(look.items())))
+    key = look_key(look, race)
     if key not in _CACHE:
         if len(_CACHE) > 256:
             _CACHE.clear()
@@ -695,30 +838,9 @@ def render(look, race=''):
     return _CACHE[key]
 
 
-# --------------------------------------------------------------------------
-# Lebendiges Gesicht: Mimik und Verletzungen je nach Lebenspunkten
-
-MOODS = ('idle', 'blink', 'pain', 'heal', 'attack')
-BLOOD = _c('b3121c')
-BLOOD_DARK = _c('6e0a10')
-BRUISE = _c('6a3a7a')
-HEAL_GLOW = _c('6fe08c')
-HEAL_CORE = _c('eaffea')
-_PALE = (172, 176, 166)
-_GREY = (150, 158, 170)
-_SKIN_TONES = (1.0, 0.84, 0.88, 0.82, 0.78, 0.72, 0.7, 0.6, 0.55, 0.5)
-# Wunden je Stufe (kommen zu denen der leichteren Stufen dazu); nur auf Haut gemalt.
-_WOUNDS = (
-    (),
-    (('blood', 20, 15), ('blood', 21, 16)),
-    (('blood', 11, 11), ('blood', 11, 12), ('blood', 11, 13), ('drip', 11, 14), ('bruise', 18, 15),
-     ('bruise', 19, 15)),
-    (('blood', 15, 17), ('drip', 16, 19), ('blood', 20, 17), ('blood', 21, 17), ('drip', 11, 15)),
-    (('blood', 14, 10), ('blood', 15, 10), ('blood', 16, 11), ('drip', 17, 12), ('drip', 14, 19), ('drip', 14, 20),
-     ('blood', 10, 16), ('blood', 22, 14)),
-)
-_SPARKLES = (((5, 9), (26, 15)), ((7, 18), (25, 7)))
-_FACE_CACHE = {}
+def render(look, race=''):
+    """Charakterbild 256 × 256 im 16-Bit-Stil (PIL-Bild, RGBA); ohne Pillow das kleine Sprite (sprite_rows)."""
+    return render_face(look, race)
 
 
 def health_stage(ratio):
@@ -737,7 +859,7 @@ def health_stage(ratio):
 
 def render_face(look, race='', mood='idle', stage=0, glance=0, frame=0):
     """Wie render(), aber mit Mimik (MOODS), Verletzungsstufe (health_stage), Blickrichtung (-1, 0, 1)
-    und Bildnummer (0/1) für kleine Bewegungen. Ohne Mimik und Verletzung gleich render()."""
+    und Bildnummer (0/1, Funken beim Heilen). Ohne Mimik und Verletzung gleich render()."""
     profile = race_profile(race)
     look = normalize(look, race)
     mood = mood if mood in MOODS else 'idle'
@@ -745,150 +867,12 @@ def render_face(look, race='', mood='idle', stage=0, glance=0, frame=0):
         stage, glance, frame = max(0, min(5, int(stage))), max(-1, min(1, int(glance))), int(frame) % 2
     except (TypeError, ValueError):
         stage, glance, frame = 0, 0, 0
-    base = ('char', race_key(race), tuple(sorted(look.items())))
-    key = base + (mood, stage, glance, frame)
-    if key not in _FACE_CACHE:
-        if len(_FACE_CACHE) > 512:
-            _FACE_CACHE.clear()
-        cv = _humanoid(look, profile, _seed_random(base), outline=False)
-        _animate_face(cv, look, profile, mood, stage, glance, frame)
-        cv.outline()
-        _FACE_CACHE[key] = cv.rows()
-    return _FACE_CACHE[key]
-
-
-def _animate_face(cv, look, profile, mood, stage, glance, frame):
-    palette = profile['skins']
-    skin = _c(palette[look.get('skin', 0) % len(palette)])
-    cx, cy, rx, ry = _HEADS[profile.get('head', 'normal')]
-    snout = bool(profile.get('snout'))
-    eye_y = 13 if snout else 14
-    eye = _c(look['eyes'])
-    brow = _shade(_c(look['hair_color']), 0.8) if not profile.get('no_hair') else _shade(skin, 0.55)
-    tones = {_shade(skin, f) for f in _SKIN_TONES}
-    skin_px = {(x, y) for y in range(SIZE) for x in range(SIZE) if cv.get(x, y) in tones}
-    pale_to = _GREY if stage == 5 else _PALE
-    pale = (0.0, 0.0, 0.0, 0.14, 0.28, 0.5)[stage]
-
-    def pallid(color):
-        return _mix(color, pale_to, pale) if pale else color
-
-    def bare(x, y):
-        """Haut an dieser Stelle im unveränderten Bild (nicht Haar, Bart, Augenklappe …)."""
-        return (x, y) in skin_px
-
-    def skin_at(x, y):
-        return pallid(_shade(skin, 0.84) if (x + 0.5 - cx) / rx > 0.5 else skin)
-
-    # Wunden und Blässe
-    wounded = set()
-    for level in range(1, min(stage, 4) + 1):
-        for kind, x, y in _WOUNDS[level]:
-            if bare(x, y):
-                color = BLOOD if kind == 'blood' else BLOOD_DARK if kind == 'drip' else _mix(cv.get(x, y), BRUISE, 0.55)
-                cv.put(x, y, color)
-                wounded.add((x, y))
-    if pale:
-        for x, y in skin_px - wounded:
-            cv.put(x, y, pallid(cv.get(x, y)))
-
-    # Augen
-    eyes = [pair for pair in (((12, eye_y), (13, eye_y)), ((18, eye_y), (19, eye_y)))
-            if all(cv.get(x, y) in (WHITE, eye) for x, y in pair)]
-    lid = _shade(pallid(skin), 0.45)
-    white = _mix(WHITE, (226, 120, 120), 0.45) if stage == 4 else WHITE
-    if mood in ('blink', 'pain') or stage == 5:
-        for pair in eyes:
-            for x, y in pair:
-                cv.put(x, y, lid)
-        if mood == 'pain':
-            for x, y in ((11, eye_y - 1), (20, eye_y - 1)):
-                if bare(x, y):
-                    cv.put(x, y, _shade(pallid(skin), 0.7))
-    elif not profile.get('glow'):
-        for (lx, ly), (rx_, _ry) in eyes:
-            pupil_right = glance > 0 or (glance == 0 and lx == 12)
-            cv.put(lx, ly, white if pupil_right else eye)
-            cv.put(rx_, ly, eye if pupil_right else white)
-
-    # Augenbrauen: besorgt (Schmerz) oder zornig (Angriff)
-    moved = {'pain': (12, 19), 'attack': (13, 18)}.get(mood, ()) if stage < 5 else ()
-    for x in moved:
-        if cv.get(x, eye_y - 2) == brow and bare(x, eye_y - 1):
-            cv.put(x, eye_y - 2, skin_at(x, eye_y - 2))
-            cv.put(x, eye_y - 1, brow)
-
-    # Mund
-    dark = BLOOD_DARK if stage >= 3 else DARK
-    if snout:
-        line = pallid(_shade(skin, 0.5))
-        if mood == 'pain':
-            for x in range(14, 18):
-                if bare(x, 20):
-                    cv.put(x, 20, dark)
-        elif mood == 'attack':
-            for x in range(14, 18):
-                if bare(x, 20):
-                    cv.put(x, 20, WHITE)
-        elif mood == 'heal':
-            for x in (12, 19):
-                if bare(x, 18):
-                    cv.put(x, 18, line)
-    else:
-        lip = _mix(_shade(skin, 0.72), (150, 40, 50), 0.45)
-        mouth = [(x, 18) for x in range(14, 18)]
-        if all(cv.get(x, y) == lip for x, y in mouth):
-            if mood == 'pain':
-                for x, y in mouth:
-                    cv.put(x, y, dark)
-                for x in (15, 16):
-                    if bare(x, 19):
-                        cv.put(x, 19, dark)
-            elif mood == 'attack':
-                for x, y in mouth:
-                    cv.put(x, y, WHITE)
-                for x in (13, 18):
-                    if bare(x, 18):
-                        cv.put(x, 18, dark)
-            elif mood == 'heal':
-                for x in (13, 18):
-                    if bare(x, 17):
-                        cv.put(x, 17, lip)
-            elif stage >= 3:
-                for x in (13, 18):
-                    if bare(x, 19):
-                        cv.put(x, 19, lip)
-
-    if glance:
-        _turn_head(cv, (cx, cy, rx, ry), glance)
-
-    # Heilung: grüne Funken um den Kopf
-    if mood == 'heal':
-        for sx, sy in _SPARKLES[frame]:
-            for x, y, color in ((sx, sy, HEAL_CORE), (sx - 1, sy, HEAL_GLOW), (sx + 1, sy, HEAL_GLOW),
-                                (sx, sy - 1, HEAL_GLOW), (sx, sy + 1, HEAL_GLOW)):
-                if cv.get(x, y) is None:
-                    cv.put(x, y, color)
-
-
-def _turn_head(cv, head, glance):
-    """Kopf zur Seite drehen wie beim Doom-Gesicht (glance -1 links, 1 rechts): der ganze Kopf bis zum Kinn
-    rückt einen Pixel in Blickrichtung, das Gesicht darin noch einen; die abgewandte Wange wird breiter."""
-    cx, cy, rx, ry = head
-    upper = [(x, y) for y in range(int(cy + ry) + 1) for x in range(SIZE)]
-    old = {p: cv.get(*p) for p in upper}
-    for x, y in upper:
-        color = old.get((x - glance, y))
-        if color is None:
-            cv.erase(x, y)
-        else:
-            cv.put(x, y, color)
-    inner = {(x, y) for x, y, _dx, _dy in cv.ellipse_pixels(cx + glance, cy, rx - 1, ry - 1)}
-    old = {(x, y): cv.get(x, y) for x, y in inner}
-    for x, y in inner:
-        source = (x - glance, y)
-        if source in old:
-            cv.put(x, y, old[source])
+    if _portrait is None:
+        return sprite_rows(look, race)
+    if mood != 'heal':
+        frame = 0
+    key = look_key(look, race) + (mood, stage, glance, frame)
+    return _cached_image(key, lambda: _portrait.portrait(look, profile, mood, stage, glance, frame))
 
 
 def enemy_profile_key(name):
@@ -908,25 +892,70 @@ def enemy_profile_key(name):
 SPRITE_ALIASES = {'treuer hund': 'mastiff', 'gegenstand': 'flying sword'}  # Treuer Hund, Gegenstände beleben
 
 
+def _monster_rows(base):
+    """Sprite eines SRD-Monsters (core/monster_sprites.py) oder None."""
+    key = ('monster', base)
+    if key not in _CACHE:
+        from core.monster_sprites import monster_sprite
+        _CACHE[key] = monster_sprite(base)
+    return _CACHE[key]
+
+
+def _enemy_look(data, seed):
+    """Aussehen und Profil eines menschenähnlichen Gegners; ohne Profil ein behelmter Krieger."""
+    profile = dict(data) if data else {'skins': SKIN_HUMAN, 'ears': 'rund'}
+    look = default_appearance('mensch', seed)
+    look.update(skin=0 if data else look['skin'], beard='keiner' if data else look['beard'], mark='keine',
+                jewelry='keins', necklace='keine')
+    for field in ('eyes', 'outfit', 'outfit_color', 'hair_style', 'hair_color', 'face', 'eye_shape', 'brows',
+                  'nose', 'mouth', 'mark', 'necklace'):
+        if data and field in data and (field not in OPTIONS or data[field] in OPTIONS[field]):
+            look[field] = data[field]
+    if not data:
+        look.update(accessory='helm', outfit='leder', outfit_color='4a4a52')
+    else:
+        look['accessory'] = 'keins'
+    return look, profile
+
+
+def _enemy_base(name):
+    base = str(name or '').split('#')[0].strip().casefold()
+    base = SPRITE_ALIASES.get(base, base)
+    if base in SPRITE_ALIASES.values():
+        name = base
+    return base, name
+
+
+def enemy_image(name):
+    """Bild eines Gegners: menschenähnliche in 256 × 256 wie Helden, Tiere und Monster als 32 × 32-Sprite.
+
+    Ohne Pillow die Pixelzeilen von enemy_sprite()."""
+    if _portrait is None:
+        return enemy_sprite(name)
+    base, name = _enemy_base(name)
+    if base not in ENEMIES and _monster_rows(base) is not None:
+        return _cached_image(('enemy-img', 'monster', base), lambda: rows_image(_monster_rows(base)), 96)
+    key = enemy_profile_key(name)
+    data = ENEMIES.get(key) if key else None
+    if data and data.get('kind'):
+        return _cached_image(('enemy-img', key), lambda: rows_image(enemy_sprite(name)), 96)
+    seed = key or base
+    look, profile = _enemy_look(data, seed)
+    return _cached_image(('enemy-img', 'humanoid', seed),
+                         lambda: _portrait.portrait(look, profile), 96)
+
+
 def enemy_sprite(name):
-    """Sprite für einen Gegner; unbekannte Gegner werden als behelmte Krieger gezeichnet.
+    """Kleines Sprite (32 × 32) für einen Gegner; unbekannte Gegner werden als behelmte Krieger gezeichnet.
 
     Reihenfolge: eigene Profile (Goblin, Ork, …) → SRD-Monster (core/monster_sprites.py) →
     Teilübereinstimmung mit eigenen Profilen (z. B. deutsche Namen) → behelmter Krieger.
     Beschworene Kreaturen mit eigenen Werten leihen sich ein passendes Bild (SPRITE_ALIASES).
     """
-    base = str(name or '').split('#')[0].strip().casefold()
-    base = SPRITE_ALIASES.get(base, base)
-    if base in SPRITE_ALIASES.values():
-        name = base
+    base, name = _enemy_base(name)
     if base not in ENEMIES:
-        monster_key = ('monster', base)
-        if monster_key in _CACHE:
-            return _CACHE[monster_key]
-        from core.monster_sprites import monster_sprite
-        rows = monster_sprite(base)
+        rows = _monster_rows(base)
         if rows is not None:
-            _CACHE[monster_key] = rows
             return rows
     key = enemy_profile_key(name)
     cache_key = ('enemy', key or str(name).split('#')[0].strip().casefold())
@@ -945,24 +974,34 @@ def enemy_sprite(name):
     elif data and data.get('kind') == 'mimic':
         cv = _mimic()
     else:
-        profile = dict(data) if data else {'skins': SKIN_HUMAN, 'ears': 'rund'}
-        look = default_appearance('mensch', cache_key[1])
-        look.update(skin=0 if data else look['skin'], beard='keiner' if data else look['beard'],
-                    mark='keine')
-        for field in ('eyes', 'outfit', 'outfit_color', 'hair_style', 'hair_color'):
-            if data and field in data:
-                look[field] = data[field]
-        if not data:
-            look.update(accessory='helm', outfit='leder', outfit_color='4a4a52')
-        else:
-            look['accessory'] = 'keins'
+        look, profile = _enemy_look(data, cache_key[1])
         cv = _humanoid(look, profile, rnd)
     _CACHE[cache_key] = cv.rows()
     return _CACHE[cache_key]
 
 
+def rows_image(rows):
+    """Pixelzeilen als PIL-Bild (RGBA)."""
+    from PIL import Image
+    size = len(rows)
+    image = Image.new('RGBA', (size, size))
+    image.putdata([tuple(px) if px is not None else (0, 0, 0, 0) for row in rows for px in row])
+    return image
+
+
+def image_size(picture):
+    """Kantenlänge eines Bildes (PIL) oder von Pixelzeilen."""
+    return picture.size[0] if hasattr(picture, 'size') else len(picture)
+
+
 def to_rgba_bytes(rows, flip=True):
-    """Pixel als RGBA-Bytes; flip=True liefert die unterste Zeile zuerst (für Kivy-Texturen)."""
+    """Pixel als RGBA-Bytes; flip=True liefert die unterste Zeile zuerst (für Kivy-Texturen).
+
+    Nimmt Pixelzeilen oder ein PIL-Bild."""
+    if hasattr(rows, 'tobytes'):
+        from PIL import Image
+        image = rows if rows.mode == 'RGBA' else rows.convert('RGBA')
+        return (image.transpose(Image.Transpose.FLIP_TOP_BOTTOM) if flip else image).tobytes()
     ordered = reversed(rows) if flip else rows
     buf = bytearray()
     for row in ordered:
