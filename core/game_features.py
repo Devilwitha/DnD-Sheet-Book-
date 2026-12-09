@@ -145,6 +145,7 @@ class FeatureRules:
         ended = []
         for figure in self.all_figures():
             names = conditions.end_concentration(figure, conc['spell'], caster.name)
+            names += cf.end_spell_buffs(figure, conc['spell'], caster.name)
             if names:
                 ended.append(f"{figure.name}: {', '.join(names)}")
         text = f"{caster.name} verliert die Konzentration auf {conc['spell']} ({reason})."
@@ -171,8 +172,13 @@ class FeatureRules:
         return False
 
     def after_damage(self, figure, damage, rng=random):
-        """Nach Schaden an einem Helden: Unermüdlicher Kampfrausch, Kampfrausch endet bei 0 TP, Konzentration."""
-        if not isinstance(figure, Character) or damage <= 0:
+        """Nach Schaden: Schlafende wachen auf (alle Figuren); bei Helden außerdem Unermüdlicher Kampfrausch,
+        Kampfrausch endet bei 0 TP, Konzentration."""
+        if damage <= 0:
+            return
+        if conditions.wake(figure) and combat.hp_of(figure) > 0:
+            self.logger(f'{figure.name} wacht durch den Schaden auf.')
+        if not isinstance(figure, Character):
             return
         if figure.hit_points <= 0 and cf.relentless_ready(figure):
             dc = cf.relentless_dc(figure)

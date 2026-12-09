@@ -1,3 +1,13 @@
+0.27.0-local.1 (09.12.2026)
+- Neue Zauber mit Wirkung auf der Karte:
+  - Schlaf: Die Kreaturen in der Kugel mit den wenigsten TP schlafen zuerst ein, solange die gewürfelten TP reichen (höherer Grad: mehr Würfel). Schlafende sind bewusstlos und liegen; Schaden weckt sie, sie bleiben aber liegen. Elfen, Untote, Konstrukte und wer nicht bezaubert werden kann, bleiben wach. Wie in den Regeln trifft Schlaf auch Verbündete in der Kugel.
+  - Befehl („Kriech!“): Misslingt der Weisheitsrettungswurf, wirft sich das Ziel hin und verliert seinen nächsten Zug. Wirkt nicht auf Untote.
+  - Segen: Bis zu drei Verbündete (je höherem Grad einer mehr) bekommen +1W4 auf Angriffe und Rettungswürfe, auch auf Todesrettungswürfe. Gesegnet werden die Verbündeten, die dem angetippten Feld am nächsten stehen.
+  - Schild des Glaubens: +2 RK für einen Verbündeten, als Bonusaktion. Mit dem Doppelten Zauber geht ein zweiter Verbündeter.
+  - Segen und Schild des Glaubens sind Konzentrationszauber: Sie enden, wenn die Konzentration endet, auch durch einen neuen Konzentrationszauber. Auf der Figurenkarte steht, wer gesegnet ist.
+- Behoben: Schild des Glaubens zählte nicht als Konzentrationszauber, weil er in der Liste unter einem falschen Namen stand.
+- Die Zauberbeschreibung zeigt bei kurzen Zuständen die Dauer in Runden statt „bis entfernt“.
+
 0.26.0-local.1 (09.12.2026)
 - Begegnung einschätzen: Die Spielleitung sieht unter „Leitung“ mit dem neuen Knopf, wie gefährlich der laufende Kampf ist (sehr leicht, leicht, mittel, schwer oder tödlich).
   - Gerechnet wird wie im Spielleiterhandbuch: Die EP aller Gegner, die noch kämpfen, zählen mit einem Aufschlag für viele Gegner gegen die Schwellen der Helden je Stufe. Kleine Gruppen unter drei Helden rechnen strenger, große ab sechs milder.

@@ -62,7 +62,8 @@ def session(*figures):
 
 # -- Daten und Werte -------------------------------------------------------------------
 def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
-    kinds = {'attack', 'save', 'auto', 'heal', 'stabilize'}
+    from core.class_features import SPELL_BUFFS
+    kinds = {'attack', 'save', 'auto', 'heal', 'stabilize', 'sleep', 'buff'}
     for name, effect in spells.EFFECTS.items():
         assert name in SPELL_DATA, name
         assert effect['kind'] in kinds, name
@@ -70,7 +71,14 @@ def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
             assert effect['save'] in conditions.SAVE_ABILITIES, name
         for key in effect.get('conditions', ()):
             assert key in conditions.CONDITIONS, name
+        if effect['kind'] == 'buff':
+            assert effect['buff'] in SPELL_BUFFS and effect['targets'] >= 1, name
+            continue
+        if effect['kind'] == 'sleep':
+            assert effect['pool'] and effect['area'], name
+            continue
         assert effect.get('damage') or effect.get('heal') or effect.get('conditions') or effect['kind'] == 'stabilize'
+    assert spells.CONCENTRATION - {'Hexenmal', 'Hexenfluch'} <= set(SPELL_DATA)  # Namen wie in der Zauberliste
 
 
 def test_attack_bonus_and_save_dc_come_from_the_casting_ability():

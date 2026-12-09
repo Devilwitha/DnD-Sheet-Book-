@@ -166,6 +166,19 @@ def end_spell(figure, spell):
     return ended
 
 
+SLEEP_SPELL = 'Schlaf'
+
+
+def wake(figure):
+    """Magischer Schlaf endet (z. B. durch Schaden); die Figur bleibt liegen. True, wenn sie geschlafen hat."""
+    before = entries(figure)
+    kept = [e for e in before if not (e['key'] == 'unconscious' and e.get('spell') == SLEEP_SPELL)]
+    if len(kept) == len(before):
+        return False
+    figure.conditions = kept
+    return True
+
+
 def end_concentration(figure, spell, caster):
     """Zustände, die ``caster`` mit ``spell`` verursacht hat, enden (Konzentration verloren). Liefert die Namen."""
     hit = [e for e in entries(figure) if e.get('spell') == spell and e.get('by') == caster]

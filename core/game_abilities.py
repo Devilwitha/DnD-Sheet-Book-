@@ -109,8 +109,8 @@ class AbilityRules:
         defeated, victory = [], False
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
-            if isinstance(figure, Character) and entry.get('damage'):
-                self.after_damage(figure, entry['damage'], rng)
+            if figure is not None and entry.get('damage'):
+                self.after_damage(figure, entry['damage'], rng)  # Helden: Konzentration u. a.; alle: aufwachen
             if isinstance(figure, Enemy) and figure.hp <= 0:
                 self.on_kill(actor, figure)
                 outcome = self.handle_character_death(figure.name)
@@ -219,7 +219,14 @@ class AbilityRules:
         aims = [target_pos] + ([tuple(twin_pos)] if meta == 'twinned' else [])
         outcome, results, defeated, victory, missed = None, [], [], False, ''
         beams = max(1, action.pop('beams', 1))
-        for aim, beam in [(aim, beam) for aim in aims for beam in range(beams)]:
+        special = effect.get('kind') in ('sleep', 'buff')
+        if special:  # Schlaf und Verstärkungen: eigene Zielwahl, kein Wurf gegen die Ziele
+            outcome = self._special_spell_targets(actor, spell_name, effect, action, target_pos, rounds, rng,
+                                                  twin_pos if meta == 'twinned' else None)
+            if not outcome.get('success'):
+                return outcome
+            results = outcome['results']
+        for aim, beam in ([] if special else [(aim, beam) for aim in aims for beam in range(beams)]):
             step_action = action
             if beam == 0 and aim == target_pos and once and action.get('damage') not in (None, '0'):
                 step_action = dict(action, damage=f"{action['damage']}+{once}")  # nur ein Schadenswurf
@@ -238,6 +245,11 @@ class AbilityRules:
             victory = victory or step.get('combat_result') == 'VICTORY'
         if spell_name in spells.CONCENTRATION:  # vor den Zuständen: ein alter Konzentrationszauber endet zuerst
             self.start_concentration(actor, spell_name, rounds or spells.MINUTE * (2 if meta == 'extended' else 1))
+        if effect.get('kind') == 'buff':  # nach dem Konzentrationsbeginn, sonst endet die neue Wirkung gleich wieder
+            for entry in results:
+                figure = self.get_character_or_enemy_by_name(entry['name'])
+                if figure is not None:
+                    cf.add_spell_buff(figure, effect['buff'], spell_name, actor_name, rounds or spells.MINUTE)
         applied = []
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -282,6 +294,8 @@ class AbilityRules:
             else:
                 self.spend_action()
         text = self._spell_text(actor_name, title, results, effect, drained) + missed
+        if 'pool' in outcome:
+            text = text[:-1] + f" (Schlaf-Würfel: {outcome['pool']} TP)."
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
@@ -302,7 +316,7 @@ class AbilityRules:
         if key == 'twinned':
             cost = max(1, slot_level or 0)
             if area != 'ziel' or int(effect.get('beams', 1)) > 1 or effect.get('cantrip_beams') \
-                    or spell_name == 'Magisches Geschoss':
+                    or spell_name == 'Magisches Geschoss' or int(effect.get('targets', 1)) > 1:
                 return None, 0, f'{name} geht nur mit Zaubern, die genau eine Kreatur treffen.'
             if not isinstance(twin_pos, (tuple, list)) or len(twin_pos) != 2 or target_pos is None \
                     or tuple(twin_pos) == tuple(target_pos):
@@ -375,6 +389,12 @@ class AbilityRules:
 
     @staticmethod
     def _spell_text(actor_name, title, results, effect, drained):
+        if effect.get('kind') == 'buff':
+            names = ', '.join(r['name'] for r in results)
+            return f"{actor_name} – {title}: {names} ({cf.SPELL_BUFFS[effect['buff']][1]})."
+        if effect.get('kind') == 'sleep':
+            parts = [f"{r['name']}: {r['note']}" for r in results]
+            return f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
         if not effect.get('conditions'):
             text = combat.describe_results(f'{actor_name} – {title}', results)
         else:
@@ -390,6 +410,82 @@ class AbilityRules:
         if drained:
             text += f' {actor_name} heilt {drained} TP.'
         return text
+
+    def _special_spell_targets(self, actor, spell_name, effect, action, target_pos, rounds, rng, twin_pos=None):
+        """Ziele von Schlaf und Verstärkungen (Segen, Schild des Glaubens); Schlaf wirkt hier sofort.
+
+        Verstärkungen: die Figuren der eigenen Seite in Reichweite und Sicht des Zaubernden, die dem Zielfeld am
+        nächsten stehen (bis zu action['targets']). Schlaf: TP-Würfel; Kreaturen in der Kugel schlafen nach
+        steigenden TP ein, solange die Summe reicht. Elfen, Untote, Konstrukte und wer nicht bezaubert werden kann,
+        bleiben wach. Liefert ein Ergebnis wie _resolve_ability oder einen Fehler."""
+        from core import conditions
+        md = self.map_data or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2 or tuple(target_pos) not in md.get('tiles', {}):
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        target_pos = tuple(target_pos)
+        if not combat.in_range(origin, target_pos, action):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        results, tiles = [], [target_pos]
+        if effect['kind'] == 'buff':
+            reach = int(action.get('range', 1) or 1)
+            allies = []
+            for figure in self.all_figures():
+                pos = self.find_object_pos(figure.name)
+                if (pos is None or not self.alive(figure) or self.side_of(figure) != self.side_of(actor)
+                        or chebyshev(origin, pos) > reach or not line_of_sight(md, origin, pos)):
+                    continue
+                allies.append((chebyshev(pos, target_pos), figure.name, figure, pos))
+            if not allies:
+                return {'success': False, 'reason': 'Kein Verbündeter in Reichweite.'}
+            name = cf.SPELL_BUFFS[effect['buff']][0]
+            chosen = sorted(allies, key=lambda a: (a[0], a[1]))[:max(1, int(action.get('targets', 1)))]
+            if twin_pos is not None:  # Doppelter Zauber: zweiter Verbündeter genau auf dem zweiten Feld
+                twin = [a for a in allies if a[3] == tuple(twin_pos) and a not in chosen]
+                if not twin:
+                    return {'success': False, 'reason': 'Doppelter Zauber: Auf dem zweiten Feld steht kein '
+                                                        'Verbündeter in Reichweite.'}
+                chosen += twin
+            for _d, _n, figure, pos in chosen:
+                results.append({'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': name})
+                tiles.append(pos)
+        else:
+            tiles = self._area_in_sight(origin, target_pos, action.get('area') or {'shape': 'kugel', 'size': 4})
+            pool = combat.roll(action.get('pool', '5d8'), rng)
+            sleepers = []
+            for figure, pos in self.figures_at(tiles):
+                if not self.alive(figure) or conditions.has(figure, 'unconscious'):
+                    continue
+                race = str(getattr(figure, 'race', '') or '')
+                if (combat.creature_type(figure) in (action.get('not_vs') or ()) or race.startswith('Elf')
+                        or race == 'Halbelf' or self.condition_blocked(figure, 'charmed')):
+                    results.append({'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0,
+                                    'note': 'keine Wirkung'})
+                    continue
+                sleepers.append((combat.hp_of(figure), figure.name, figure, pos))
+            left = pool
+            for hp, _n, figure, pos in sorted(sleepers, key=lambda s: (s[0], s[1])):
+                entry = {'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0}
+                if hp <= left:
+                    left -= hp
+                    conditions.add_from_spell(figure, 'unconscious', rounds or 10, spell_name)
+                    conditions.add(figure, 'prone')
+                    entry['note'] = 'schläft ein'
+                    entry['conditions'] = [conditions.name('unconscious')]
+                else:
+                    left = -1  # wer mehr TP hat, bleibt wach; alle danach auch
+                    entry['note'] = 'bleibt wach'
+                results.append(entry)
+        out = {'success': True, 'name': spell_name, 'actor': actor.name, 'results': results,
+               'tiles': sorted(set(tiles)), 'origin': origin, 'target': target_pos, 'defeated': [],
+               'combat_result': None, 'damage_type': ''}
+        if effect['kind'] == 'sleep':
+            out['pool'] = pool
+        return out
 
     def _self_item_action(self, actor, index, entry, action, dm_override):
         """Wirkung auf die eigene Figur (z. B. Stiefel der Schnelligkeit, Bonusaktion): keine Aktion verbraucht."""

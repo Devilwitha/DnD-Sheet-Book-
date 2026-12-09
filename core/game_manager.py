@@ -236,6 +236,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             self.after_damage(figure, damage)
         elif isinstance(figure, Enemy):
             figure.hp -= damage
+            self.after_damage(figure, damage)
             event['hp'] = figure.hp
             if figure.hp <= 0:
                 event['defeated'] = True
@@ -344,12 +345,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                 die = max(die, second) if mode == conditions.ADVANTAGE else min(die, second)
             final_roll = die + bonus
             detail = f'W20: {die} | Angriffsbonus: {bonus:+d} | Gesamt: {final_roll}'
+            blessed = class_features.bless_die(attacker, rng)
+            if blessed:
+                final_roll += blessed
+                detail += f' | Segen +{blessed} = {final_roll}'
         if adv or dis:
             label = {conditions.ADVANTAGE: 'Vorteil', conditions.DISADVANTAGE: 'Nachteil'}.get(mode, 'Vorteil und Nachteil heben sich auf')
             detail += f" | {label} ({', '.join(adv + dis)})"
             if mode != conditions.NORMAL and (natural_roll is not None or attack_roll is not None):
                 detail += ' – bitte beim eigenen Wurf berücksichtigen'
-        target_ac = target.armor_class
+        target_ac = combat.armor_class(target)  # mit Schild des Glaubens bei Gegnern
         own_turn = self.get_current_turn_info()['name'] == attacker_name
         if (isinstance(target, Character) and own_turn and target_name in state.get('hit_list', ())
                 and class_features.has_sub(target, class_features.RANGER, 'hunter', 7)

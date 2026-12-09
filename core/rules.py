@@ -341,12 +341,14 @@ def death_save(character, roll=None, rng=random):
         character.death_saves = {'successes': 0, 'failures': 0}
         return {'roll': roll, 'successes': 0, 'failures': 0, 'status': 'conscious',
                 'message': 'Natürliche 20: kommt mit 1 TP wieder zu sich!'}
+    from core.class_features import bless_die
+    blessed = bless_die(character, rng) if roll != 1 else 0  # Segen: +1W4, auch auf Todesrettungswürfe
     if roll == 1:
         state['failures'] = min(3, state['failures'] + 2)
         message = 'Natürliche 1: zwei Fehlschläge.'
-    elif roll >= 10:
+    elif roll + blessed >= 10:
         state['successes'] = min(3, state['successes'] + 1)
-        message = 'Erfolg.'
+        message = 'Erfolg.' if roll >= 10 else f'Erfolg dank Segen (+{blessed}).'
     else:
         state['failures'] = min(3, state['failures'] + 1)
         message = 'Fehlschlag.'

@@ -52,7 +52,8 @@ RESOURCES = {  # Schlüssel: (Anzeige, Erholung)
 HIDDEN_RESOURCES = ('relentless',)  # Zähler, keine Einsätze
 # Markierungen in active_effects (siehe utils/formats.py)
 RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY = 'rage', 'dodge', 'reckless', 'bardic', 'sacred', 'affinity'
-MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY)
+BLESSED, SHIELD_OF_FAITH = 'blessed', 'shield_of_faith'  # Verstärkungen aus Zaubern (SPELL_BUFFS)
+MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH)
 FONT_COST = {1: 2, 2: 3, 3: 5, 4: 6, 5: 7}  # Flexibles Wirken: Zauberpunkte je Zauberplatz
 PHYSICAL = ('Wucht', 'Stich', 'Hieb')
 
@@ -617,6 +618,42 @@ def remove_effect(figure, marker):
         figure.active_effects = kept
         return True
     return False
+
+
+# Verstärkungen aus Zaubern (core/spells.py, kind 'buff'): Marker -> (Name, Kurzregel). Sie enden mit der
+# Konzentration des Zaubernden (Einträge tragen 'spell' und 'by').
+SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
+               SHIELD_OF_FAITH: ('Schild des Glaubens', '+2 RK')}
+
+
+def add_spell_buff(figure, marker, spell, caster, rounds):
+    """Verstärkung setzen. Schild des Glaubens zählt bei Helden über die RK-Berechnung (Feld 'ac')."""
+    extra = {'ac': 2} if marker == SHIELD_OF_FAITH else {}
+    entry = add_effect(figure, SPELL_BUFFS[marker][0], marker, rounds, spell=spell, by=caster, **extra)
+    if is_hero(figure) and hasattr(figure, 'refresh_item_effects'):
+        figure.refresh_item_effects()
+    return entry
+
+
+def bless_die(figure, rng=random):
+    """Segen: 1W4 auf einen Angriffs- oder Rettungswurf (0 ohne Segen)."""
+    return rng.randint(1, 4) if effect(figure, BLESSED) is not None else 0
+
+
+def spell_ac_bonus(figure):
+    """RK-Bonus aus Zaubern für Gegner und NPCs (Schild des Glaubens +2); Helden haben ihn schon in der RK."""
+    return 2 if not is_hero(figure) and effect(figure, SHIELD_OF_FAITH) is not None else 0
+
+
+def end_spell_buffs(figure, spell, caster):
+    """Verstärkungen eines Zaubers enden (Konzentration verloren). Liefert ihre Namen."""
+    before = list(getattr(figure, 'active_effects', None) or [])
+    ended = [e for e in before if isinstance(e, dict) and e.get('spell') == spell and e.get('by') == caster]
+    if ended:
+        figure.active_effects = [e for e in before if e not in ended]
+        if is_hero(figure) and hasattr(figure, 'refresh_item_effects'):
+            figure.refresh_item_effects()
+    return [e['name'] for e in ended]
 
 
 def raging(figure):

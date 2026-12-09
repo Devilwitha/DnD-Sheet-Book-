@@ -739,6 +739,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             ceiling = max(conditions.max_hp(figure), before)
             figure.hp = min(ceiling, before + delta) if delta > 0 else before + delta
             change, now = figure.hp - before, figure.hp
+            if change < 0:
+                gm.after_damage(figure, -change)  # weckt Schlafende
             if figure.hp <= 0:
                 result = gm.handle_character_death(name)
         if not change and result is None:

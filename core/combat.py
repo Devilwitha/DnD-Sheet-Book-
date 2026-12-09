@@ -22,6 +22,12 @@ def hp_of(figure):
     return figure.hit_points if is_hero(figure) else getattr(figure, 'hp', 0)
 
 
+def armor_class(figure):
+    """Rüstungsklasse im Kampf: bei Gegnern und NPCs mit Schild des Glaubens (Helden haben ihn schon in der RK)."""
+    from core import class_features
+    return int(getattr(figure, 'armor_class', 10) or 10) + class_features.spell_ac_bonus(figure)
+
+
 def creature_type(figure):
     return 'humanoid' if is_hero(figure) else str(getattr(figure, 'creature_type', '') or '')
 
@@ -139,14 +145,18 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
         return die
 
     die = throw()
-    total = die + save_bonus(figure, ability) + int(bonus or 0)
+    blessed = class_features.bless_die(figure, rng)
+    bonus = int(bonus or 0) + blessed
+    total = die + save_bonus(figure, ability) + bonus
     success = total >= dc and effect != 'fail'
     note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ', '.join(r for r in reasons if r != 'Magieresistenz')
+    if blessed and effect != 'fail':
+        note = ', '.join(n for n in (note, f'Segen +{blessed}') if n)
     if effect == 'fail':
         return {'success': False, 'total': total, 'die': die, 'advantage': advantage, 'note': note}
     if not success and is_hero(figure) and class_features.use_indomitable(figure):
         die = throw()
-        total = die + save_bonus(figure, ability) + int(bonus or 0)
+        total = die + save_bonus(figure, ability) + bonus
         success = total >= dc
         note = ', '.join(n for n in (note, 'Unbezwingbar: neu gewürfelt') if n)
     if not success and is_hero(figure):
@@ -235,15 +245,17 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
     save_mods(figure, attribut) liefert einen Bonus auf Rettungswürfe (Aura des Schutzes).
     sees(Name) -> bool: Sichtlinie des Handelnden zu einer Figur (für „Verängstigt“).
     """
+    from core import class_features
     from core.class_features import evasion
     kind = ability.get('kind', 'auto')
     results = []
     magical = bool(ability.get('magical', True))
     only_vs = ability.get('only_vs')
+    not_vs = ability.get('not_vs') or ()
     mod = int(ability.get('mod', 0) or 0)
     for figure, pos in targets:
         entry = {'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': ''}
-        if only_vs and creature_type(figure) not in only_vs:
+        if (only_vs and creature_type(figure) not in only_vs) or creature_type(figure) in not_vs:
             entry['note'] = 'keine Wirkung'
             results.append(entry)
             continue
@@ -275,11 +287,12 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
                 second = rng.randint(1, 20)
                 die = max(die, second) if mode == conditions.ADVANTAGE else min(die, second)
             bonus = int(ability.get('to_hit', attack_bonus) or 0)
-            total = die + bonus
-            ac = figure.armor_class
+            blessed = class_features.bless_die(actor, rng) if actor is not None else 0
+            total = die + bonus + blessed
+            ac = armor_class(figure)
             hit = die == 20 or (die != 1 and total >= ac)
             critical = die == 20 or (hit and conditions.auto_critical(figure, distance))
-            entry['roll'] = f'W20 {die} {bonus:+d} = {total} gegen RK {ac}'
+            entry['roll'] = f'W20 {die} {bonus:+d}' + (f' +{blessed} Segen' if blessed else '') +                 f' = {total} gegen RK {ac}'
             if mode != conditions.NORMAL:
                 entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
         elif kind == 'save' and figure.name in (ability.get('protected') or ()):

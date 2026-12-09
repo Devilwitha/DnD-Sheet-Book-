@@ -11,6 +11,10 @@ area {'shape', 'size'}. Dazu:
   side          'foes' bzw. 'allies': die Fläche trifft nur Gegner bzw. nur die eigene Seite
   bonus         Bonusaktion statt Aktion
   drain         der Zaubernde heilt die Hälfte des verursachten Schadens
+  not_vs        Kreaturentypen, auf die der Zauber nicht wirkt (z. B. Untote bei Befehl)
+  kind sleep    Schlaf: pool TP-Würfel, die Kreaturen in der Fläche mit den wenigsten TP schlafen zuerst ein
+  kind buff     Verstärkung der eigenen Seite (buff = Wirkung aus core.class_features.SPELL_BUFFS), targets Anzahl
+                (upcast_targets mehr je höherem Grad): die Verbündeten, die dem Zielfeld am nächsten stehen
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
@@ -52,6 +56,16 @@ EFFECTS = {
                              'conditions': ('prone', 'incapacitated'), 'rounds': MINUTE},
     'Person bezaubern': {'kind': 'save', 'save': 'Weisheit', 'range': 6, 'only_vs': ('humanoid',),
                          'conditions': ('charmed',), 'rounds': 0},
+    'Schlaf': {'kind': 'sleep', 'pool': '5d8', 'upcast': '2d8', 'range': 18, 'area': {'shape': 'kugel', 'size': 4},
+               'rounds': MINUTE, 'not_vs': ('undead', 'construct'),
+               'note': 'wer die wenigsten TP hat, schläft zuerst, auch Verbündete in der Kugel; Schaden weckt auf; '
+                       'wirkt nicht auf Elfen, Untote und Konstrukte'},
+    'Befehl': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'conditions': ('prone', 'incapacitated'), 'rounds': 1,
+               'not_vs': ('undead',), 'note': '„Kriech!“: das Ziel wirft sich hin und verliert seinen nächsten Zug'},
+    'Segen': {'kind': 'buff', 'buff': 'blessed', 'range': 6, 'targets': 3, 'upcast_targets': 1, 'rounds': MINUTE,
+              'note': 'die Verbündeten, die dem Zielfeld am nächsten stehen'},
+    'Schild des Glaubens': {'kind': 'buff', 'buff': 'shield_of_faith', 'range': 12, 'targets': 1, 'bonus': True,
+                            'rounds': 100},
     'Verstricken': {'kind': 'save', 'save': 'Stärke', 'range': 18, 'area': {'shape': 'wuerfel', 'size': 4},
                     'conditions': ('restrained',), 'rounds': MINUTE, 'repeat': True,
                     'note': 'Befreien als Stärke-Rettungswurf am Zugende'},
@@ -107,7 +121,7 @@ EFFECTS = {
 # Zauber, die Konzentration erfordern: ein neuer beendet den alten, Schaden erzwingt Rettungswürfe
 CONCENTRATION = frozenset({
     'Abscheuliches Lachen', 'Verstricken', 'Mondstrahl', 'Flammende Kugel', 'Person festhalten', 'Netz',
-    'Geisterwächter', 'Furcht', 'Hypnotisches Muster', 'Monster festhalten', 'Segen', 'Schutzschild des Glaubens',
+    'Geisterwächter', 'Furcht', 'Hypnotisches Muster', 'Monster festhalten', 'Segen', 'Schild des Glaubens',
     'Hexenmal', 'Hexenfluch', 'Fluch', 'Unsichtbarkeit', 'Hast', 'Verlangsamen', 'Fliegen', 'Verschwimmen',
 })
 
@@ -210,7 +224,7 @@ def build(character, name, slot_level):
         raise ValueError('Ungültiger Zaubergrad.')
     bonus, dc, mod = casting_numbers(character, name)
     action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
-                                                           'cantrip_beams')}
+                                                           'cantrip_beams', 'upcast_targets')}
     action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
     if level == 0:
         tier = cantrip_tier(int(getattr(character, 'level', 1) or 1))
@@ -224,6 +238,10 @@ def build(character, name, slot_level):
         if effect.get('upcast') and key in effect:
             action[key] = _add(effect[key], effect['upcast'], steps)
         action['beams'] += int(effect.get('upcast_beams', 0)) * (slot_level - level)
+        if effect.get('kind') == 'sleep':
+            action['pool'] = _add(effect['pool'], effect.get('upcast'), slot_level - level)
+        if effect.get('kind') == 'buff':
+            action['targets'] = int(effect.get('targets', 1)) + int(effect.get('upcast_targets', 0)) * (slot_level - level)
     if effect.get('conditions') and 'damage' not in action:
         action['damage'] = '0'
     return action
@@ -247,6 +265,12 @@ def summary(character, name, slot_level=None):
         parts.append('trifft automatisch')
     elif kind == 'stabilize':
         parts.append('stabilisiert eine sterbende Figur')
+    elif kind == 'sleep':
+        parts.append(f"schläfert Kreaturen mit zusammen {_pretty(action['pool'], 0)} TP ein (1 Minute)")
+    elif kind == 'buff':
+        from core.class_features import SPELL_BUFFS
+        count = action.get('targets', 1)
+        parts.append(f"{SPELL_BUFFS[effect['buff']][1]} für {'1 Verbündeten' if count == 1 else f'bis zu {count} Verbündete'}")
     dice = action.get('damage')
     if dice and dice != '0':
         text = _pretty(dice, action.get('mod', 0))
@@ -256,7 +280,13 @@ def summary(character, name, slot_level=None):
     if effect.get('conditions'):
         from core import conditions
         names = ', '.join(conditions.name(k) for k in effect['conditions'])
-        duration = '1 Minute' if effect.get('rounds') == MINUTE else 'bis entfernt'
+        rounds = int(effect.get('rounds', 0) or 0)
+        if rounds == MINUTE:
+            duration = '1 Minute'
+        elif rounds:
+            duration = f"{rounds} {'Runde' if rounds == 1 else 'Runden'}"
+        else:
+            duration = 'bis entfernt'
         parts.append(f"{names} ({duration}" + (', neuer Rettungswurf je Zug)' if effect.get('repeat') else ')'))
     area = effect.get('area') or {}
     if area.get('shape') in SHAPES:

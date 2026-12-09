@@ -260,7 +260,8 @@ CHAPTERS = [
                   '**Angreifen**: einen rot markierten Gegner antippen. Dann **Angriff automatisch würfeln** oder deine '
                   'eigenen Würfelergebnisse eintragen. Optionen wie Göttlicher Schlag, Rücksichtsloser Angriff oder '
                   'Inspiration erscheinen im selben Fenster, sobald dein Held sie hat.',
-                  '**Zauber**: Zauber und Grad wählen, dann das Ziel antippen.',
+                  '**Zauber**: Zauber und Grad wählen, dann das Ziel antippen. Bei Segen und Schild des Glaubens tippst '
+                  'du einen Verbündeten an; Segen nimmt bis zu drei, die diesem Feld am nächsten stehen.',
                   '**Fähigkeit**: Klassenmerkmale. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie oft es '
                   'noch geht und warum ein Eintrag gesperrt ist.',
                   '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen.',
