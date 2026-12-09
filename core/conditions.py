@@ -46,7 +46,17 @@ CONDITIONS = {
     'enlarged': ('Vergrößert', '+1W4 Schaden mit Waffen, Vorteil bei Stärke-Rettungswürfen.'),
     'reduced': ('Verkleinert', '−1W4 Schaden mit Waffen (mindestens 1), Nachteil bei Stärke-Rettungswürfen.'),
     'cursed': ('Verflucht', 'Fluch: wirkt so, wie der Zaubernde es gewählt hat.'),
+    'calmed': ('Besänftigt', 'Gleichgültig: greift nicht an, bis es angegriffen wird oder Schaden erleidet.'),
+    'confused': ('Verwirrt', 'Keine Reaktionen. Zu Beginn des Zugs ein W10: 1–6 keine Aktion und keine Bewegung, '
+                             '7–8 greift eine zufällige Kreatur daneben an, 9–10 handelt normal.'),
+    'banished': ('Verbannt', 'Auf einer anderen Ebene: kampfunfähig und nicht angreifbar. Kehrt zurück, wenn der '
+                             'Zauber endet.'),
+    'polymorphed': ('Verwandelt', 'In ein harmloses Tier mit 1 TP verwandelt: keine Angriffe, RK 10. Der erste '
+                                  'Schaden beendet die Verwandlung, der Rest trifft die eigentliche Gestalt.'),
+    'dominated': ('Beherrscht', 'Kämpft für den Zaubernden. Neuer Weisheitsrettungswurf bei jedem Schaden.'),
 }
+# Zustände, deren Rettungswurf-SG ohne Wurf am Zugende gespeichert wird (Beherrschen: neuer Wurf bei Schaden)
+HOLD_DC = ('dominated',)
 EXHAUSTION = 'exhaustion'
 EXHAUSTION_NAME = 'Erschöpfung'
 EXHAUSTION_LEVELS = {
@@ -67,6 +77,7 @@ _HARM = re.compile(r'^\d{1,2}d\d{1,3}(\+\d{1,3})?$')
 
 # Zustände, die weitere mit sich bringen
 _IMPLIES = {'paralyzed': ('incapacitated',), 'petrified': ('incapacitated',), 'stunned': ('incapacitated',),
+            'banished': ('incapacitated',),
             'unconscious': ('incapacitated', 'prone')}
 _NO_MOVE = ('grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious')
 _ATTACKER_DIS = ('blinded', 'frightened', 'poisoned', 'prone', 'restrained')
@@ -111,6 +122,8 @@ def normalize(value):
             dc = raw.get('dc')
             if raw.get('save') in SAVE_ABILITIES and type(dc) is int and 1 <= dc <= 30:
                 entry.update(save=raw['save'], dc=dc)
+            elif key in HOLD_DC and type(dc) is int and 1 <= dc <= 30:
+                entry['dc'] = dc
             by = raw.get('by')
             if isinstance(by, str) and 0 < len(by) <= 120:
                 entry['by'] = by  # Zaubernder: endet seine Konzentration, endet auch der Zustand
@@ -188,6 +201,8 @@ def add_from_spell(figure, key, rounds, spell, save=None, dc=None, by=None, **ex
         entry.update({k: v for k, v in extra.items() if k in ('harm', 'harm_type', 'need', 'worse') and v})
     if extra.get('curse'):  # Fluch: gewählte Wirkung
         entry['curse'] = extra['curse']
+    if save is None and key in HOLD_DC and extra.get('hold_dc'):  # Beherrschen: SG für den Wurf bei Schaden
+        entry['dc'] = extra['hold_dc']
     if by:
         entry['by'] = by
     figure.conditions = normalize([e for e in entries(figure) if e['key'] != key] + [entry])
@@ -399,6 +414,11 @@ def attack_mode(attacker, target, distance=None, sees=None):
         from core.combat import creature_type
         if creature_type(attacker) in PROT_EVIL_TYPES:
             dis.append(f'Schutz vor Bösem und Gutem ({target.name})')
+    if _marker(target, 'dispel_evil'):
+        from core.class_features import DISPEL_EVIL_TYPES
+        from core.combat import creature_type
+        if creature_type(attacker) in DISPEL_EVIL_TYPES:
+            dis.append(f'Böses und Gutes bannen ({target.name})')
     if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)
         (adv if distance <= 1 else dis).append(f'Liegend ({target.name})')
     return adv, dis

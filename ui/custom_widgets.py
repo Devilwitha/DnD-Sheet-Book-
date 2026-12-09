@@ -68,7 +68,8 @@ class MapGridWidget(Widget):
         """fog: {'mode': 'player'|'dm', 'visible': Felder, 'explored': Felder, 'dim': Felder, 'dark': Felder}.
         Spieler: Unerkundetes bleibt schwarz, Erkundetes außer Sicht wird abgedunkelt, fremde Figuren außer Sicht
         fehlen. Spielleitung: Felder außerhalb der Heldensicht sind nur leicht abgedunkelt. dim: sichtbar, aber nur
-        schwach (schwaches Licht, Dunkelsicht), etwas dunkler; dark: magische Dunkelheit (nur Spielleitung)."""
+        schwach (schwaches Licht, Dunkelsicht), etwas dunkler; dark: magische Dunkelheit, mist: Nebelwolke (beides nur
+        Spielleitung). Figuren mit 'away' (verbannt, Ätherebene) erscheinen verblasst."""
         if map_data is not self.map_data:
             self._textures = {}
         self.map_data = map_data
@@ -388,6 +389,12 @@ class MapGridWidget(Widget):
             for r, c in dark:
                 if 0 <= r < rows and 0 <= c < cols:
                     Rectangle(pos=(c * bs, (rows - 1 - r) * bs), size=(bs, bs))
+        mist = fog.get('mist') or set()
+        if mist and not player:  # Nebelwolke: grauer Schleier, nur bei der Spielleitung
+            Color(0.62, 0.66, 0.72, 0.42)
+            for r, c in mist:
+                if 0 <= r < rows and 0 <= c < cols:
+                    Rectangle(pos=(c * bs, (rows - 1 - r) * bs), size=(bs, bs))
 
     def _draw_highlights(self, rows, bs):
         soft = self.highlight_style == 'soft'
@@ -494,6 +501,15 @@ class MapGridWidget(Widget):
                 PopMatrix()
             else:
                 tile_render.token_sprite(texture, cx, base_y, d, ts)
+        away = info.get('away')
+        if away:  # verbannt oder auf der Ätherebene: verblasst, mit Kurztext
+            Color(0.06, 0.06, 0.1, 0.62)
+            Ellipse(pos=(cx - d / 2, base_y - d / 2), size=(d, d))
+            if ts >= 22:
+                texture = self._label(str(away), max(sp(8), ts * 0.17), theme.GOLD)
+                Color(1, 1, 1, 1)
+                Rectangle(texture=texture, pos=(cx - texture.width / 2, base_y - texture.height / 2),
+                          size=texture.size)
         if selected:
             Color(*theme.color('ACCENT'))
             Line(circle=(cx, base_y, d / 2 + max(1.5, ts * 0.04)), width=max(1.4, ts * 0.035))

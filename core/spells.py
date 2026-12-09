@@ -59,6 +59,15 @@ area {'shape', 'size'}. Dazu:
   instant False ohne zone: das Wirken ruft nur etwas herbei, die Wirkung kommt über sustain (Flammenklinge);
                 sustain now: schon im selben Zug, verb: Beschriftung im Fähigkeiten-Fenster
   no_sight      Teleport auch auf Felder außer Sicht (Dimensionstor)
+  kind dispel   Magie bannen: Zauber auf einer Kreatur oder einem Feld enden (bis zum Grad des Zauberplatzes, höhere
+                mit einem Wurf auf das Zauberattribut gegen SG 10 + Grad)
+  fog           Nebelwolke (kind darkness): stark verdunkelt, auch für Dunkelsicht und wahre Sicht; upcast_radius
+  silence       Stille (Fläche ohne Auslöser): darin kann niemand zaubern
+  upcast_area   die Fläche wächst je höherem Grad um so viele Felder (Verwirrung)
+  banish        die Kreatur verlässt den Kampf für immer (Ebenenwechsel, Einkerkerung)
+  dominate      Beherrschen: kämpft für den Zaubernden, neuer Rettungswurf bei Schaden; save_adv: Vorteil beim Wurf
+  repeat_dc     fester SG für den neuen Wurf am Zugende (Labyrinth: Intelligenz gegen 20)
+  calm_allies   Verbündete in der Fläche verlieren Bezaubert und Verängstigt (Gefühle besänftigen)
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
@@ -395,6 +404,45 @@ EFFECTS = {
                                 'rounds': MINUTE},
     'Dimensionstor': {'kind': 'teleport', 'range': 100, 'no_sight': True,
                       'note': 'Zielfeld antippen: frei, auch außer Sicht, ohne Gelegenheitsangriffe'},
+    # -- Kontrolle --
+    'Nebelwolke': {'kind': 'darkness', 'radius': 4, 'upcast_radius': 4, 'range': 24, 'rounds': 600, 'fog': True,
+                   'note': 'stark verdunkelt: niemand sieht hinein oder hindurch, auch mit Dunkelsicht oder wahrer '
+                           'Sicht nicht'},
+    'Stille': {'kind': 'auto', 'range': 24, 'area': {'shape': 'kugel', 'size': 4}, 'rounds': 100, 'zone': ('silence',),
+               'instant': False, 'silence': True, 'zone_color': (0.55, 0.60, 0.78, 0.28),
+               'note': 'Taubheit und Immunität gegen Donnerschaden darin nicht berechnet'},
+    'Gefühle besänftigen': {'kind': 'save', 'save': 'Charisma', 'range': 12, 'area': {'shape': 'kugel', 'size': 4},
+                            'side': 'foes', 'only_vs': ('humanoid',), 'conditions': ('calmed',), 'rounds': MINUTE,
+                            'calm_allies': True,
+                            'note': 'Verbündete in der Kugel verlieren Bezaubert und Verängstigt'},
+    'Magie bannen': {'kind': 'dispel', 'range': 24,
+                     'note': 'auf eine Kreatur oder ein Feld mit Zauberfläche, Nebel oder Dunkelheit'},
+    'Verwirrung': {'kind': 'save', 'save': 'Weisheit', 'range': 18, 'area': {'shape': 'kugel', 'size': 2},
+                   'upcast_area': 1, 'conditions': ('confused',), 'repeat': True, 'rounds': MINUTE,
+                   'note': 'zufälliges Umherlaufen bei einer 1 nicht berechnet'},
+    'Verbannung': {'kind': 'save', 'save': 'Charisma', 'range': 12, 'conditions': ('banished',), 'rounds': MINUTE,
+                   'note': 'kehrt zurück, wenn die Konzentration endet; mehr Ziele auf höherem Grad nicht berechnet'},
+    'Verwandlung': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'side': 'foes', 'conditions': ('polymorphed',),
+                    'rounds': 100, 'note': 'nur gegen Gegner: wird zu einem harmlosen Tier mit 1 TP'},
+    'Tier beherrschen': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'side': 'foes', 'only_vs': ('beast',),
+                         'conditions': ('dominated',), 'rounds': MINUTE, 'immune': 'charmed', 'dominate': True,
+                         'save_adv': 'Vorteil im Kampf'},
+    'Person beherrschen': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'side': 'foes', 'only_vs': ('humanoid',),
+                           'conditions': ('dominated',), 'rounds': MINUTE, 'immune': 'charmed', 'dominate': True,
+                           'save_adv': 'Vorteil im Kampf'},
+    'Monster beherrschen': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'side': 'foes',
+                            'conditions': ('dominated',), 'rounds': 600, 'immune': 'charmed', 'dominate': True,
+                            'save_adv': 'Vorteil im Kampf'},
+    'Ebenenwechsel': {'kind': 'save', 'save': 'Charisma', 'range': 1, 'side': 'foes', 'banish': True,
+                      'note': 'das Ziel landet auf einer anderen Ebene; der Nahkampf-Zauberangriff vorher ist nicht '
+                              'berechnet'},
+    'Labyrinth': {'kind': 'word', 'range': 12, 'save': 'Intelligenz', 'conditions': ('banished',), 'repeat': True,
+                  'repeat_dc': 20, 'rounds': 100,
+                  'note': 'zum Entkommen ein Intelligenzwurf gegen SG 20 am Ende jedes Zugs'},
+    'Einkerkerung': {'kind': 'save', 'save': 'Weisheit', 'range': 6, 'side': 'foes', 'banish': True,
+                     'note': 'die Kreatur ist gebunden und verlässt den Kampf'},
+    'Böses und Gutes bannen': {'kind': 'buff', 'buff': 'dispel_evil', 'self': True, 'rounds': MINUTE,
+                               'note': 'Bannen durch Berührung regelt die Spielleitung'},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -409,7 +457,9 @@ CONCENTRATION = frozenset({
     'Fleisch zu Stein', 'Unwiderstehlicher Tanz', 'Brandwolke', 'Seltsam', 'Resistenz', 'Schutz vor Bösem und Gutem',
     'Rindenhaut', 'Leuchtfeuer der Hoffnung', 'Schutz vor Energie', 'Steinhaut', 'Heilige Aura',
     'Wahrer Schlag', 'Verderben', 'Beschleunigter Rückzug', 'Flammenklinge', 'Vergrößern/Verkleinern',
-    'Zeichen des Richtens', 'Mächtige Unsichtbarkeit',
+    'Zeichen des Richtens', 'Mächtige Unsichtbarkeit', 'Nebelwolke', 'Stille', 'Gefühle besänftigen', 'Verwirrung',
+    'Verbannung', 'Verwandlung', 'Tier beherrschen', 'Person beherrschen', 'Monster beherrschen', 'Labyrinth',
+    'Böses und Gutes bannen',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild', 'Höllischer Tadel')
@@ -556,7 +606,8 @@ def build(character, name, slot_level):
     bonus, dc, mod = casting_numbers(character, name)
     action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
                                                            'cantrip_beams', 'upcast_targets', 'upcast_chain',
-                                                           'options', 'option_conditions', 'option_field')}
+                                                           'options', 'option_conditions', 'option_field',
+                                                           'upcast_radius', 'upcast_area')}
     action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
     if level == 0:
         tier = cantrip_tier(int(getattr(character, 'level', 1) or 1))
@@ -578,6 +629,11 @@ def build(character, name, slot_level):
             action['max_targets'] = int(effect['max_targets']) + int(effect['upcast_targets']) * (slot_level - level)
         if effect.get('buff') == 'branding':  # Zeichen des Richtens: +1W6 je höherem Grad
             action['dice'] = 2 + slot_level - level
+        if effect.get('upcast_radius'):  # Nebelwolke: größerer Radius
+            action['radius'] = int(effect['radius']) + int(effect['upcast_radius']) * (slot_level - level)
+        if effect.get('upcast_area') and effect.get('area'):  # Verwirrung: größere Kugel
+            action['area'] = dict(effect['area'], size=int(effect['area']['size'])
+                                  + int(effect['upcast_area']) * (slot_level - level))
         if effect.get('kind') == 'temp':
             action['temp'] = _add(effect['temp'], effect.get('upcast'), slot_level - level)
         if effect.get('buff') == 'magic_weapon':
@@ -590,7 +646,7 @@ def build(character, name, slot_level):
             action['harm'] = _add(effect['harm'], effect.get('upcast'), steps)
     if effect.get('all'):  # Leuchtfeuer der Hoffnung, Heilige Aura: alle Verbündeten in Reichweite
         action['targets'] = 99
-    if effect.get('conditions') and 'damage' not in action:
+    if (effect.get('conditions') or effect.get('banish')) and 'damage' not in action:
         action['damage'] = '0'
     return action
 
@@ -653,7 +709,11 @@ def summary(character, name, slot_level=None):
         parts.append(f'{light.light_text(bright, dim)} für {light.duration_text(effect.get("rounds", 0))}')
     elif kind == 'darkness':
         from core import light
-        parts.append(f"magische Dunkelheit im Umkreis von {light.meters(effect.get('radius', 3))}")
+        what = 'Nebel' if effect.get('fog') else 'magische Dunkelheit'
+        parts.append(f"{what} im Umkreis von {light.meters(action.get('radius', effect.get('radius', 3)))}")
+    elif kind == 'dispel':
+        parts.append(f'beendet Zauber bis Grad {max(level, slot_level or level)}, höhere mit einem Wurf '
+                     '(SG 10 + Grad)')
     dice = action.get('damage')
     if dice and dice != '0':
         text = _pretty(dice, action.get('mod', 0))
@@ -674,7 +734,13 @@ def summary(character, name, slot_level=None):
                      f"Rettungswurf am Zugende")
     if effect.get('tiers'):
         parts.append('Wirkung nach den TP des Ziels')
-    if effect.get('zone'):
+    if effect.get('banish'):
+        parts.append('bei misslungenem Rettungswurf verlässt das Ziel den Kampf')
+    if effect.get('dominate'):
+        parts.append('neuer Rettungswurf bei jedem Schaden; im Kampf mit Vorteil')
+    if effect.get('silence'):
+        parts.append('bleibt liegen: darin kann niemand zaubern')
+    elif effect.get('zone'):
         when = {'start': 'zu Zugbeginn darin', 'enter': 'beim Betreten', 'end': 'am Zugende darin'}
         parts.append(('bleibt liegen' if not effect.get('anchor') else 'begleitet dich') + ' und wirkt '
                      + ' und '.join(when[t] for t in effect['zone'])
@@ -710,7 +776,7 @@ def summary(character, name, slot_level=None):
         else:
             duration = 'bis entfernt'
         parts.append(f"{names} ({duration}" + (', neuer Rettungswurf je Zug)' if effect.get('repeat') else ')'))
-    area = effect.get('area') or {}
+    area = action.get('area') or effect.get('area') or {}
     if area.get('shape') in SHAPES:
         parts.append(f"{SHAPES[area['shape']]} {area.get('size', 1)} Felder")
     if action.get('max_targets'):

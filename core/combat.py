@@ -30,6 +30,8 @@ def armor_class(figure):
     """Rüstungsklasse im Kampf: bei Gegnern und NPCs mit Schild des Glaubens, Hast, Schutzbund und Rindenhaut
     (Helden haben das schon in der RK), bei allen −2 durch Verlangsamen."""
     from core import class_features, conditions
+    if not is_hero(figure) and conditions.has(figure, 'polymorphed'):  # Verwandlung: harmloses Tier
+        return 10 - conditions.ac_penalty(figure)
     value = int(getattr(figure, 'armor_class', 10) or 10) + class_features.spell_ac_bonus(figure)
     if not is_hero(figure):
         value = max(value, class_features.ac_floor(figure))
@@ -179,8 +181,9 @@ def bane_die(figure, rng=random):
     return rng.randint(1, 4) if figure is not None and conditions.has(figure, 'baned') else 0
 
 
-def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(), disadvantage=False):
-    """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge.
+def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(), disadvantage=False, advantage=''):
+    """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge. ``advantage``: Grund
+    für Vorteil von außen (Beherrschen im Kampf).
 
     Helden: Gefahrensinn, Kampfrausch und Ausweichen geben Vorteil, Unbezwingbar wiederholt einen
     Fehlschlag, Bardeninspiration rettet knappe Fehlschläge. ``bonus`` kommt von außen (Aura des Schutzes)."""
@@ -195,6 +198,8 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
         reasons.append(feature)
     if ability == 'Stärke' and conditions.has(figure, 'enlarged'):
         reasons.append('Vergrößert')
+    if advantage:
+        reasons.append(advantage)
     advantage = bool(reasons)
     worse = effect == 'disadvantage' or disadvantage  # Zustand oder Erhöhter Zauber
     lucky = []
@@ -469,7 +474,8 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             extra += shelter
             heightened = figure.name == ability.get('heightened')
             save = roll_save(figure, save_ability, int(ability.get('dc', 10)), rng, magical=spell or magical,
-                             bonus=extra, against=_against(ability), disadvantage=heightened)
+                             bonus=extra, against=_against(ability), disadvantage=heightened,
+                             advantage=ability.get('save_adv', ''))  # Beherrschen: Vorteil im Kampf
             if heightened:
                 save['note'] = ', '.join(n for n in (save['note'], 'Nachteil: Erhöhter Zauber') if n)
             entry['saved'] = save['success']

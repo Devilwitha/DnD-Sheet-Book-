@@ -25,6 +25,9 @@ class AbilityRules:
         """Seite einer Figur: Helden und Verbündete = party, Feinde = foes, neutrale NPCs = None."""
         if isinstance(figure, Character):
             return PARTY
+        from core import conditions
+        if 'dominated' in conditions.active_keys(figure):  # Beherrschen: kämpft für die Helden
+            return PARTY
         faction = getattr(figure, 'faction', FOE)
         return PARTY if faction == ALLY else None if faction == NEUTRAL else FOES
 
@@ -46,7 +49,7 @@ class AbilityRules:
         out = []
         for figure in self.all_figures():
             pos = self.find_object_pos(figure.name)
-            if pos is not None and pos in tiles and not cf.blinked_away(figure):  # Blinzeln: Ätherebene
+            if pos is not None and pos in tiles and not cf.unreachable(figure):  # Blinzeln, Verbannung
                 out.append((figure, pos))
         return out
 
@@ -97,8 +100,12 @@ class AbilityRules:
         actor = self.get_character_or_enemy_by_name(actor_name)
         side = ability.get('side')
         if side in ('foes', 'allies') and actor is not None:
+            single = area.get('shape', 'ziel') == 'ziel' and bool(targets)
             targets = [(f, p) for f, p in targets
                        if (self.is_opponent(actor, f) if side == 'foes' else self.side_of(f) == self.side_of(actor))]
+            if single and not targets:
+                return {'success': False, 'reason': 'Der Zauber wirkt nur auf Gegner.' if side == 'foes'
+                        else 'Der Zauber wirkt nur auf die eigene Seite.'}
         if ability.get('max_targets'):  # Verlangsamen: die Kreaturen, die der Mitte am nächsten stehen
             targets = sorted(targets, key=lambda t: (chebyshev(t[1], target_pos), t[0].name))
             targets = targets[:int(ability['max_targets'])]
@@ -244,6 +251,8 @@ class AbilityRules:
             return {'success': False, 'reason': 'In Tiergestalt kannst du nicht zaubern (erst ab Druidenstufe 18).'}
         if not dm_override and conditions.has(actor, 'feebleminded'):
             return {'success': False, 'reason': f'{actor_name} ist schwachsinnig und kann keine Zauber wirken.'}
+        if not dm_override and self.silenced(actor):
+            return {'success': False, 'reason': f'{actor_name} steht in der Stille und kann nicht zaubern.'}
         choices = spells.option_keys(spell_name)
         if not choices:
             option = None
@@ -297,7 +306,7 @@ class AbilityRules:
         outcome, results, defeated, victory, missed = None, [], [], False, ''
         beams = max(1, action.pop('beams', 1))
         willing = self._willing_ally(actor, effect, action, target_pos)
-        special = (effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness')
+        special = (effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness', 'dispel')
                    or effect.get('instant') is False or willing is not None)
         if special:  # Schlaf, Verstärkungen, Teleport, Flächen ohne Sofortwirkung: eigene Zielwahl, kein Wurf
             if willing is not None:
@@ -313,6 +322,8 @@ class AbilityRules:
                 outcome = self._light_target(actor, effect, action, target_pos)
             elif effect['kind'] == 'teleport':
                 outcome = self._teleport_spell(actor, action, target_pos)
+            elif effect['kind'] == 'dispel':
+                outcome = self._dispel_target(actor, action, target_pos, max(level, slot_level or 0), rng)
             elif effect['kind'] == 'temp':
                 outcome = self._temp_spell(actor, action, rng)
             elif effect['kind'] == 'mark':
@@ -394,6 +405,8 @@ class AbilityRules:
         applied, slain, won = self._apply_spell_conditions(actor, spell_name, effect, action, results, rounds)
         defeated += slain
         victory = victory or won
+        if effect.get('calm_allies') and outcome is not None:
+            self._calm_allies(actor, outcome.get('tiles') or [], results)
         self._push_targets(actor, effect, results)
         hostile = [r for r in results if self.is_opponent(actor, self.get_character_or_enemy_by_name(r['name'])
                                                           or actor)]
@@ -440,6 +453,85 @@ class AbilityRules:
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def silenced(self, figure):
+        """Steht die Figur in einer Stille (Zauberfläche, in der niemand zaubern kann)?"""
+        from core import zones
+        md = self.map_data or {}
+        pos = self.find_object_pos(figure.name) if md.get('zones') else None
+        return pos is not None and any((zones.effect(z['spell']) or {}).get('silence') for z in zones.zones_at(md, pos))
+
+    def _calm_allies(self, actor, tiles, results):
+        """Gefühle besänftigen: Verbündete in der Fläche verlieren Bezaubert und Verängstigt."""
+        from core import conditions
+        for figure, pos in self.figures_at(set(map(tuple, tiles))):
+            if self.side_of(figure) != self.side_of(actor) or not self.alive(figure):
+                continue
+            ended = [conditions.name(k) for k in ('charmed', 'frightened') if conditions.remove(figure, k)]
+            if ended:
+                results.append({'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0, 'saved': True,
+                                'note': f"{', '.join(ended)} endet", 'calmed_ally': True})
+
+    def _dispel_target(self, actor, action, target_pos, slot, rng=random):
+        """Magie bannen: Zauber auf der Kreatur (Zustände, Verstärkungen) und auf dem Feld (Zauberflächen, Nebel,
+        Dunkelheit) enden; bis zum Grad des Zauberplatzes von selbst, höhere mit einem Wurf auf das Zauberattribut
+        gegen SG 10 + Grad. Endet ein Konzentrationszauber, endet er überall."""
+        from core import conditions, light, spells, zones
+        md = self.map_data or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2 or tuple(target_pos) not in md.get('tiles', {}):
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        target_pos = tuple(target_pos)
+        if not combat.in_range(origin, target_pos, action):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        here = [f for f, _p in self.figures_at([target_pos])]
+        figure = here[0] if here else None
+        found = {}  # (Zauber, Zaubernder) -> Grad
+        if figure is not None:
+            for entry in conditions.entries(figure):
+                if entry.get('spell'):
+                    found.setdefault((entry['spell'], entry.get('by')), spells.spell_level(entry['spell']) or 0)
+            for entry in getattr(figure, 'active_effects', None) or []:
+                if (isinstance(entry, dict) and entry.get('spell')
+                        and entry.get('feature') not in (cf.SUSTAIN, cf.LIGHT_ITEM)):
+                    found.setdefault((entry['spell'], entry.get('by')), spells.spell_level(entry['spell']) or 0)
+        for zone in zones.zones_at(md, target_pos):
+            found[(zone['spell'], zone.get('by'))] = int(zone.get('level') or spells.spell_level(zone['spell']) or 0)
+        tiles = md.get('tiles') or {}
+        for entry in light.map_lights(md):
+            covered = tuple(entry['pos']) == target_pos or (entry.get('dark') and target_pos in light.darkness_tiles(
+                tiles, tuple(entry['pos']), int(entry.get('bright') or entry.get('dim') or 3)))
+            if entry.get('spell') and covered:
+                found[(entry['spell'], entry.get('by'))] = int(entry.get('level') or 0)
+        mod = spells.casting_numbers(actor, 'Magie bannen')[2]
+        ended, held = [], []
+        for (spell, by), level in sorted(found.items(), key=lambda kv: (kv[1], kv[0][0])):
+            if level > slot:
+                die = rng.randint(1, 20)
+                if die + mod < 10 + level:
+                    held.append(f'{spell} hält (Wurf {die + mod} gegen SG {10 + level})')
+                    continue
+            ended.append(spell)
+            caster = self.get_character_or_enemy_by_name(by) if by else None
+            if caster is not None and (getattr(caster, 'concentration', None) or {}).get('spell') == spell:
+                self.end_concentration(caster, f'Magie bannen von {actor.name}')
+                continue
+            if figure is not None:
+                figure.conditions = [e for e in conditions.entries(figure)
+                                     if not (e.get('spell') == spell and e.get('by') == by)]
+                cf.end_spell_buffs(figure, spell, by)
+            zones.remove_zones(md, spell, by)
+            light.remove_map_lights(md, spell, by)
+        note = ('beendet ' + ', '.join(dict.fromkeys(ended))) if ended else 'kein Zauber endet'
+        if held:
+            note += '; ' + '; '.join(held)
+        name = figure.name if figure is not None else 'Feld'
+        return self._spell_result(actor, [{'name': name, 'pos': target_pos, 'damage': 0, 'healed': 0,
+                                           'note': note}], [target_pos], target_pos)
 
     def _willing_ally(self, actor, effect, action, target_pos):
         """Vergrößern/Verkleinern: Steht ein Verbündeter (oder der Zaubernde) auf dem Zielfeld, wirkt der Zauber ohne
@@ -656,6 +748,13 @@ class AbilityRules:
                 entry['note'] = f'keine Wirkung ({immune})'
                 continue
             plan = self._condition_plan(effect, action, entry, figure, rounds)
+            if plan == 'banish':  # Ebenenwechsel, Einkerkerung: verlässt den Kampf
+                entry.update(note='verlässt den Kampf (andere Ebene)', banished=True)
+                if isinstance(figure, Enemy):
+                    entry['defeated'] = True
+                    defeated.append(figure.name)
+                    victory = victory or self.handle_character_death(figure.name) == 'VICTORY'
+                continue
             if plan == 'kill' and cf.remove_effect(figure, cf.DEATH_WARD):  # Todesschutz fängt den Tod ab
                 entry['note'] = 'keine Wirkung (Todesschutz)'
                 continue
@@ -677,8 +776,9 @@ class AbilityRules:
             if not chosen:
                 entry['note'] = 'keine Wirkung (' + self.condition_blocked(figure, plan[0][0]) + ')'
                 continue
+            dc = int(effect.get('repeat_dc') or action['dc'])  # Labyrinth: fester SG 20
             for key, lasting, save, extra in chosen:
-                conditions.add_from_spell(figure, key, lasting, spell_name, save, action['dc'] if save else None,
+                conditions.add_from_spell(figure, key, lasting, spell_name, save, dc if save else None,
                                           by=actor.name if held and key != 'prone' else None, **extra)
                 if key == 'unconscious':  # Augenbiss: schläft ein und liegt
                     conditions.add(figure, 'prone')
@@ -695,6 +795,8 @@ class AbilityRules:
                 ray = next(r for r in effect['rays'] if r.get('condition') == key)
                 plan.append((key, 0, ray['save'], {k: ray[k] for k in ('need', 'worse') if k in ray}))
             return plan
+        if effect.get('banish'):
+            return 'banish'
         if effect.get('tiers'):  # Göttliches Wort: Wirkung nach den aktuellen TP
             hp = combat.hp_of(figure)
             for limit, keys, lasting in effect['tiers']:
@@ -705,6 +807,8 @@ class AbilityRules:
         if action.get('harm'):
             extra['harm'] = action['harm']
         fixed = {'curse': action['curse']} if action.get('curse') else {}  # Fluch: gewählte Wirkung
+        if effect.get('dominate'):  # Beherrschen: SG für den neuen Wurf bei Schaden
+            fixed['hold_dc'] = int(action.get('dc', 10))
         save = effect.get('repeat_save') or action.get('save')
         return [(k, rounds, save if effect.get('repeat') and k != 'prone' else None,
                  dict(extra if effect.get('repeat') and k != 'prone' else {}, **fixed))
@@ -806,7 +910,7 @@ class AbilityRules:
             names = ', '.join(r['name'] + (f" ({r['note']})" if str(r.get('note', '')).startswith('keine Wirkung')
                                            else '') for r in results)
             return f"{actor_name} – {title}: {names} ({rule or cf.SPELL_BUFFS[effect['buff']][1]})."
-        if effect.get('kind') in ('temp', 'teleport', 'mark', 'light', 'darkness'):
+        if effect.get('kind') in ('temp', 'teleport', 'mark', 'light', 'darkness', 'dispel'):
             return f"{actor_name} – {title}: {results[0]['note']}."
         if effect.get('kind') == 'sleep':
             parts = [f"{r['name']}: {r['note']}" for r in results]
@@ -826,7 +930,7 @@ class AbilityRules:
         if effect.get('push') and not effect.get('damage') and not effect.get('conditions'):  # Windstoß
             parts = [f"{r['name']}: {r['note']}" if r.get('note') else f"{r['name']} widersteht" for r in results]
             return f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
-        if not effect.get('conditions') and not effect.get('tiers'):
+        if not effect.get('conditions') and not effect.get('tiers') and not effect.get('banish'):
             text = combat.describe_results(f'{actor_name} – {title}', results)
         else:
             parts = []
@@ -834,7 +938,8 @@ class AbilityRules:
                 hurt = f" ({r['damage']} Schaden)" if r.get('damage') else ''
                 if r.get('conditions'):
                     parts.append(f"{r['name']}: {', '.join(r['conditions'])}{hurt}")
-                elif r.get('killed') or str(r.get('note', '')).startswith('keine Wirkung'):
+                elif (r.get('killed') or r.get('banished') or r.get('calmed_ally')
+                      or str(r.get('note', '')).startswith('keine Wirkung')):
                     parts.append(f"{r['name']}: {r['note']}")
                 elif r.get('note') == 'verfehlt':
                     parts.append(f"{r['name']}: verfehlt")
@@ -1010,10 +1115,14 @@ class AbilityRules:
                 cf.end_spell_buffs(figure, spell_name, actor.name)
         lasting = rounds + (1 if spell_name in spells.CONCENTRATION else 0)
         if effect['kind'] == 'darkness':
-            radius = int(effect.get('radius', 3))
+            radius = int(effect.get('radius', 3)) + int(effect.get('upcast_radius', 0)) * max(
+                0, level - (spells.spell_level(spell_name) or level))  # Nebelwolke: größer auf höherem Grad
             entry = light.add_map_light(md, pos, radius, 0, dark=True, spell=spell_name, by=actor.name, level=level,
-                                        rounds=lasting)
-            note = f'magische Dunkelheit im Umkreis von {light.meters(radius)}'
+                                        rounds=lasting, fog=bool(effect.get('fog')))
+            note = f"{'Nebel' if effect.get('fog') else 'magische Dunkelheit'} im Umkreis von {light.meters(radius)}"
+            if effect.get('fog'):
+                results[0]['note'] = note
+                return
         else:
             bright, dim = effect['light']
             note = light.light_text(bright, dim)
@@ -1183,6 +1292,11 @@ class AbilityRules:
         blink = cf.effect(actor, cf.BLINK) if actor is not None else None
         if blink is not None and blink.pop('away', None):
             lines.append(f'{actor.name} kehrt von der Ätherebene zurück (Blinzeln).')
+        if actor is not None and self.alive(actor) and cond.has(actor, 'confused') and cond.can_act(actor):
+            for line in lines:
+                self.logger(line)
+            lines = []
+            self._confusion(actor, rng)
         curse = cond.curse_of(actor) if actor is not None else None
         if curse and curse[0] == 'Zögern' and self.alive(actor) and cond.can_act(actor):
             from core import spells
@@ -1248,6 +1362,30 @@ class AbilityRules:
             else:
                 self.logger(f'{actor.name} bleibt hier (Blinzeln, W20: {die}).')
         return released + ended
+
+    def _confusion(self, actor, rng=random):
+        """Verwirrung zu Beginn des Zugs: W10. 1–6: keine Aktion und keine Bewegung, 7–8: Nahkampfangriff auf eine
+        zufällige Kreatur daneben, 9–10: normal."""
+        die = rng.randint(1, 10)
+        own = self.get_current_turn_info()['name'] == actor.name
+        if die >= 9:
+            self.logger(f'{actor.name} ist verwirrt, handelt aber normal (W10: {die}).')
+            return
+        if own:
+            self.turn_action_state.update(action_used=True, attacks_left=0, bonus_used=True, movement_left=0)
+        if die <= 6:
+            self.logger(f'{actor.name} ist verwirrt und tut nichts (W10: {die}).')
+            return
+        here = self.find_object_pos(actor.name)
+        near = [f for f in self.all_figures() if f is not actor and self.alive(f) and not cf.unreachable(f)
+                and here is not None and self.find_object_pos(f.name) is not None
+                and chebyshev(here, self.find_object_pos(f.name)) <= 1]
+        if not near:
+            self.logger(f'{actor.name} ist verwirrt und schlägt ins Leere (W10: {die}).')
+            return
+        victim = sorted(near, key=lambda f: f.name)[rng.randint(1, len(near)) - 1]
+        self.logger(f'{actor.name} ist verwirrt und greift {victim.name} an (W10: {die}).')
+        self.handle_attack(actor.name, victim.name, dm_override=True, rng=rng)
 
     def _turn_harm(self, figure, spell, harm, rng=random):
         """Schaden durch einen misslungenen neuen Rettungswurf (Phantastischer Mörder, Seltsam, Schwarze Tentakel)."""

@@ -77,7 +77,7 @@ class FeatureRules:
     def reaction_used(self, figure):
         """Reaktion verbraucht, (überrascht) noch nicht verfügbar oder durch Verlangsamen gesperrt."""
         return (figure.name in getattr(self, 'reactions', {}) or figure.name in getattr(self, 'surprised', ())
-                or conditions.has(figure, 'slowed'))
+                or conditions.has(figure, 'slowed') or conditions.has(figure, 'confused'))
 
     def reveal(self, figure):
         """Unsichtbarkeit (Zauber) endet, wenn die Figur angreift oder zaubert. True, wenn sie unsichtbar war."""
@@ -220,6 +220,10 @@ class FeatureRules:
             return
         if conditions.wake(figure) and combat.hp_of(figure) > 0:
             self.logger(f'{figure.name} wacht durch den Schaden auf.')
+        if conditions.remove(figure, 'calmed'):
+            self.logger(f'{figure.name} ist nicht mehr besänftigt (Schaden).')
+        self.end_polymorph(figure)
+        self.domination_save(figure, rng)
         self.death_ward(figure)
         self.share_bond(figure, damage, rng)
         if not isinstance(figure, Character):
@@ -241,6 +245,45 @@ class FeatureRules:
                 figure.refresh_item_effects()
                 self.logger(f'{figure.name}: {note} (bewusstlos).')
         self.concentration_check(figure, damage, rng)
+
+    def _end_spell_on(self, figure, key, reason):
+        """Zauberzustand endet bei einer Figur; war es ein Konzentrationszauber, endet die Konzentration darauf."""
+        entry = next((e for e in conditions.entries(figure) if e['key'] == key), None)
+        if entry is None:
+            return None
+        caster = self.get_character_or_enemy_by_name(entry.get('by')) if entry.get('by') else None
+        if caster is not None and (getattr(caster, 'concentration', None) or {}).get('spell') == entry.get('spell'):
+            self.end_concentration(caster, reason)
+        conditions.remove(figure, key)
+        return entry
+
+    def end_polymorph(self, figure):
+        """Verwandlung: Die Tiergestalt hat 1 TP. Schaden beendet sie, der Rest trifft die eigentliche Gestalt."""
+        if not conditions.has(figure, 'polymorphed'):
+            return False
+        if isinstance(figure, Character):
+            figure.hit_points = min(figure.max_hit_points, figure.hit_points + 1)
+        else:
+            figure.hp = min(figure.max_hp, figure.hp + 1)
+        self._end_spell_on(figure, 'polymorphed', f'{figure.name} ist nicht mehr verwandelt')
+        self.logger(f'{figure.name}: Die Verwandlung endet durch den Schaden.')
+        return True
+
+    def domination_save(self, figure, rng=random):
+        """Beherrschen: Bei jedem Schaden ein neuer Weisheitsrettungswurf; gelingt er, endet der Zauber."""
+        entry = next((e for e in conditions.entries(figure) if e['key'] == 'dominated'), None)
+        if entry is None or not self.alive(figure):
+            return None
+        dc = int(entry.get('dc', 13) or 13)
+        save = combat.roll_save(figure, 'Weisheit', dc, rng, magical=True, bonus=self.save_modifiers(figure, 'Weisheit'),
+                                against=('charmed',))
+        roll = f"Rettungswurf {save['total']} gegen SG {dc}"
+        if save['success']:
+            self._end_spell_on(figure, 'dominated', f'{figure.name} befreit sich')
+            self.logger(f"{figure.name} befreit sich aus der Beherrschung ({roll}).")
+        else:
+            self.logger(f"{figure.name} bleibt beherrscht ({roll}).")
+        return save['success']
 
     def death_ward(self, figure):
         """Todesschutz: Wer gerade auf 0 TP fällt, bleibt einmal mit 1 TP stehen (wer schon bei 0 TP lag, nicht)."""

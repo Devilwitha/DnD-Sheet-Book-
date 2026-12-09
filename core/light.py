@@ -28,7 +28,9 @@ AMBIENT_HINTS = {SUN: 'Tag im Freien: helles Licht, Empfindlichkeit gegen Sonnen
                  DIM_AMBIENT: 'Dämmerung, Mondlicht: man sieht alles, aber nur schwach',
                  DARK_AMBIENT: 'Höhle, Gewölbe, Nacht ohne Mond: nur Licht und Dunkelsicht helfen'}
 BRIGHT, DIM, DARK, MAGIC_DARK = 2, 1, 0, -1
-LEVEL_NAMES = {BRIGHT: 'helles Licht', DIM: 'schwaches Licht', DARK: 'Dunkelheit', MAGIC_DARK: 'magische Dunkelheit'}
+OBSCURED = -2  # Nebelwolke: stark verdunkelt, nur Blindsicht nimmt etwas wahr
+LEVEL_NAMES = {BRIGHT: 'helles Licht', DIM: 'schwaches Licht', DARK: 'Dunkelheit', MAGIC_DARK: 'magische Dunkelheit',
+               OBSCURED: 'Nebel'}
 SEEN, SEEN_DIM = 2, 1  # Ergebnis von perceive (0: nicht zu sehen)
 MAX_RADIUS = 24        # 36 m: größte Reichweite für Licht und Sinne in den Daten
 
@@ -87,6 +89,8 @@ def normalize_light(raw, rows, cols):
     for key, size in (('spell', 60), ('by', 120)):
         if isinstance(raw.get(key), str) and 0 < len(raw[key]) <= size:
             out[key] = raw[key]
+    if out['dark'] and raw.get('fog') is True:
+        out['fog'] = True
     if not out['dark'] and not out['bright'] and not out['dim']:
         return None
     return out
@@ -103,10 +107,12 @@ def map_lights(map_data):
     return [e for e in md.get('lights') or [] if isinstance(e, dict) and isinstance(e.get('pos'), (list, tuple))]
 
 
-def add_map_light(map_data, pos, bright=0, dim=0, *, dark=False, spell='', by='', level=0, rounds=0):
-    """Lichtquelle oder magische Dunkelheit an einem Punkt (Zauber). Liefert den Eintrag."""
+def add_map_light(map_data, pos, bright=0, dim=0, *, dark=False, spell='', by='', level=0, rounds=0, fog=False):
+    """Lichtquelle, magische Dunkelheit oder Nebel (fog, mit dark) an einem Punkt (Zauber). Liefert den Eintrag."""
     entry = {'pos': [int(pos[0]), int(pos[1])], 'bright': int(bright), 'dim': int(dim), 'dark': bool(dark),
              'level': int(level), 'rounds': int(rounds)}
+    if fog and dark:
+        entry['fog'] = True
     if spell:
         entry['spell'] = spell
     if by:
@@ -172,11 +178,13 @@ def dispel_overlaps(map_data, entry):
     tiles = (map_data or {}).get('tiles') or {}
     pos = tuple(entry['pos'])
     gone = []
+    if entry.get('fog'):  # Nebel bannt nichts und wird nicht gebannt
+        return gone
     if entry.get('dark'):
         area = darkness_tiles(tiles, pos, entry['bright'] or entry['dim'] or 3)
         for other in map_lights(map_data):
             if other is entry or other.get('dark') or not other.get('spell') or int(other.get('level', 0)) > 2:
-                continue
+                continue  # (Nebel ist auch 'dark')
             reach = int(other.get('bright', 0)) + int(other.get('dim', 0))
             if any(in_radius(tuple(other['pos']), p, reach) for p in area):
                 gone.append(other)
@@ -184,7 +192,8 @@ def dispel_overlaps(map_data, entry):
         reach = int(entry.get('bright', 0)) + int(entry.get('dim', 0))
         level = int(entry.get('level', 0))
         for other in map_lights(map_data):
-            if other is entry or not other.get('dark') or int(other.get('level', 0)) > level or level < 3:
+            if (other is entry or not other.get('dark') or other.get('fog') or int(other.get('level', 0)) > level
+                    or level < 3):
                 continue
             area = darkness_tiles(tiles, tuple(other['pos']), other['bright'] or other['dim'] or 3)
             if any(in_radius(pos, p, reach) for p in area):
@@ -218,9 +227,12 @@ class LightField:
         self.sunlit = ambient(md) == SUN
         self.levels = {}
         self.magic_dark = set()
+        self.fog = set()  # Nebelwolke
         sources = list(emitters) + list(furniture_emitters(md) if furniture is None else furniture)
         for entry in map_lights(md):
-            if entry.get('dark'):
+            if entry.get('fog'):
+                self.fog |= darkness_tiles(self.tiles, tuple(entry['pos']), int(entry.get('bright') or 4))
+            elif entry.get('dark'):
                 self.magic_dark |= darkness_tiles(self.tiles, tuple(entry['pos']),
                                                   int(entry.get('bright') or entry.get('dim') or 3))
             else:
@@ -249,21 +261,27 @@ class LightField:
 
     def level(self, pos):
         pos = tuple(pos)
+        if pos in self.fog:
+            return OBSCURED
         if pos in self.magic_dark:
             return MAGIC_DARK
         return self.levels.get(pos, self.base)
 
     def in_sunlight(self, pos):
-        return self.sunlit and tuple(pos) not in self.magic_dark
+        return self.sunlit and tuple(pos) not in self.magic_dark and tuple(pos) not in self.fog
+
+    @staticmethod
+    def _crosses(area, a, b):
+        return a in area or b in area or any(
+            (step[1] in area and step[2] in area) if step[0] == 'corner' else step in area for step in _steps(a, b))
 
     def seen_level(self, viewer_pos, pos):
         """Lichtstufe, wie sie bei viewer_pos ankommt: Durch magische Dunkelheit sieht man nicht hindurch, auch nicht
         aus ihr heraus (dann zählt das Feld wie magische Dunkelheit)."""
         a, b = tuple(viewer_pos), tuple(pos)
-        dark = self.magic_dark
-        if dark and (a in dark or b in dark or any(
-                (step[1] in dark and step[2] in dark) if step[0] == 'corner' else step in dark
-                for step in _steps(a, b))):
+        if self.fog and self._crosses(self.fog, a, b):  # Nebel: niemand sieht hinein, hinaus oder hindurch
+            return OBSCURED
+        if self.magic_dark and self._crosses(self.magic_dark, a, b):
             return MAGIC_DARK
         return self.level(b)
 
@@ -274,7 +292,7 @@ def perceive(sense, distance, level, blinded=False):
     sense = sense or {}
     if sense.get('blindsight') and distance <= sense['blindsight']:
         return SEEN  # Blindsicht braucht keine Augen
-    if blinded:
+    if blinded or level == OBSCURED:
         return 0
     if sense.get('truesight') and distance <= sense['truesight']:
         return SEEN

@@ -75,11 +75,14 @@ HOLY_AURA, FORESIGHT, RESISTANCE, POISON_WARD = 'holy_aura', 'foresight', 'resis
 # Kampfverstärkungen (Wahrer Schlag, Shillelagh, Langschritt, Blinzeln, Fliegen …)
 TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY = 'true_strike', 'shillelagh', 'greater_invisibility'
 LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY = 'longstrider', 'retreat', 'blink', 'branding', 'fly'
+DISPEL_EVIL = 'dispel_evil'  # Böses und Gutes bannen
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
            HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
            SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN, AID, REGENERATE, DEATH_WARD, BEACON, BARKSKIN, STONESKIN,
            ENERGY_WARD, FIRE_SHIELD, FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL, HOLY_AURA, FORESIGHT, RESISTANCE,
-           POISON_WARD, TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY, LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY)
+           POISON_WARD, TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY, LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY,
+           DISPEL_EVIL)
+DISPEL_EVIL_TYPES = ('celestial', 'elemental', 'fey', 'fiend', 'undead')
 SHILLELAGH_WEAPONS = re.compile(r'(^|\s)(Keule|Kampfstab)(\s|$)')
 LONGSTRIDER_TILES = 2  # Langschritt: +3 m
 FLY_TILES = 12  # Fliegen: 18 m
@@ -723,7 +726,9 @@ SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
                                    'Ätherebene, unangreifbar'),
                BRANDING: ('Zeichen des Richtens', '+2W6 gleißender Schaden beim nächsten Waffentreffer, das Ziel '
                                                   'wird sichtbar'),
-               FLY: ('Fliegen', 'Bewegung mindestens 18 m, fliegt über Fallen hinweg')}
+               FLY: ('Fliegen', 'Bewegung mindestens 18 m, fliegt über Fallen hinweg'),
+               DISPEL_EVIL: ('Böses und Gutes bannen', 'Himmlische, Elementare, Feenwesen, Unholde und Untote '
+                                                       'greifen mit Nachteil an')}
 MIRROR_IMAGES = 3
 MIRROR_NEEDS = {3: 6, 2: 8, 1: 11}  # Spiegelbild: W20-Wurf, ab dem ein Angriff ein Trugbild trifft
 
@@ -867,6 +872,11 @@ def blinked_away(figure):
     """Blinzeln: gerade auf der Ätherebene (bis zum Beginn des eigenen Zugs)?"""
     entry = effect(figure, BLINK)
     return bool(entry and entry.get('away'))
+
+
+def unreachable(figure):
+    """Blinzeln (Ätherebene) oder verbannt: nicht angreifbar, in keiner Fläche, keine Gelegenheitsangriffe."""
+    return blinked_away(figure) or 'banished' in conditions.active_keys(figure)
 
 
 def shillelagh_weapon(name):

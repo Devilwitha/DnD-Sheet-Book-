@@ -68,7 +68,7 @@ class ReactionRules:
             if other is mover or not self.alive(other) or not self.is_opponent(other, mover):
                 continue
             pos = self.find_object_pos(other.name)
-            if pos is None or self.reaction_used(other) or not conditions.can_act(other) or cf.blinked_away(other):
+            if pos is None or self.reaction_used(other) or not conditions.can_act(other) or cf.unreachable(other):
                 continue
             if isinstance(other, Enemy) and not self.is_aware(other):
                 continue  # hat die Helden noch nicht bemerkt

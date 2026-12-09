@@ -1,3 +1,21 @@
+0.38.0-local.1 (09.12.2026)
+- Kontrollzauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
+  - Nebelwolke: Kugel aus dichtem Nebel (6 m, je höherem Grad 6 m mehr). Niemand sieht hinein oder hindurch, auch nicht mit Dunkelsicht oder wahrer Sicht.
+  - Stille: In der Kugel kann niemand zaubern.
+  - Gefühle besänftigen: Humanoide Gegner greifen nicht mehr an, bis sie Schaden nehmen oder angegriffen werden. Verbündete in der Kugel verlieren Bezaubert und Verängstigt.
+  - Magie bannen: Tippe eine Figur oder ein Feld an. Zauber bis zum Grad des Zauberplatzes enden, höhere nur mit einem Wurf auf das Zauberattribut gegen SG 10 + Grad. Das wirkt auch auf Zauberflächen, Nebel und magische Dunkelheit.
+  - Verwirrung: Zu Beginn jedes Zugs ein W10: 1–6 nichts tun, 7–8 eine Kreatur daneben angreifen, 9–10 normal handeln. Keine Reaktionen.
+  - Verbannung: Das Ziel verschwindet, solange die Konzentration hält.
+  - Verwandlung: Ein Gegner wird zum harmlosen Tier (RK 10, keine Angriffe), bis er Schaden nimmt.
+  - Tier beherrschen, Person beherrschen, Monster beherrschen: Das Ziel kämpft für die Helden. Im Kampf hat es Vorteil beim Rettungswurf, und bei jedem Schaden würfelt es neu.
+  - Ebenenwechsel und Einkerkerung schicken einen Gegner endgültig aus dem Kampf. Labyrinth hält das Ziel fest, bis es einen Intelligenzwurf gegen SG 20 schafft.
+  - Böses und Gutes bannen: Himmlische, Elementare, Feenwesen, Unholde und Untote haben Nachteil bei Angriffen gegen dich.
+- Karte:
+  - Nebel erscheint bei der Spielleitung als grauer Schleier, magische Dunkelheit weiter violett.
+  - Verbannte Figuren und Figuren auf der Ätherebene (Blinzeln) sind verblasst und beschriftet.
+  - Beherrschte Gegner tragen den Ring der Verbündeten. Ein verwandelter Gegner zeigt RK 10.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.37.0-local.1 (09.12.2026)
 - Kampfverstärkungen wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
   - Verderben: bis zu drei Gegner (je höherem Grad einer mehr) ziehen bei misslungenem Charismarettungswurf 1W4 von Angriffen und Rettungswürfen ab.

@@ -380,6 +380,13 @@ CHAPTERS = [
                   '(auch außer Sicht). Die Flammenklinge rufst du als Bonusaktion herbei und greifst unter '
                   '**Fähigkeit** mit ihr an, schon im selben Zug. Beim Fluch wählst du die Wirkung. **Höllischer '
                   'Tadel** wirkt die App von selbst als Reaktion, wenn ein Gegner den Helden verletzt.',
+                  'Kontrolle: Nebelwolke (niemand sieht hinein oder hindurch, auch nicht mit Dunkelsicht), Stille '
+                  '(darin kann niemand zaubern), Gefühle besänftigen, Magie bannen (auf eine Figur oder ein Feld; '
+                  'höhere Zauber nur mit einem Wurf), Verwirrung (W10 zu Beginn jedes Zugs), Verbannung, '
+                  'Verwandlung (das Ziel wird zum harmlosen Tier, bis es Schaden nimmt), Tier/Person/Monster '
+                  'beherrschen (das Ziel kämpft für die Helden und würfelt bei jedem Schaden neu), Labyrinth, '
+                  'Böses und Gutes bannen. Ebenenwechsel und Einkerkerung schicken einen Gegner endgültig aus dem '
+                  'Kampf.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

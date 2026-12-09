@@ -410,8 +410,10 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         """Nebel der Spielleitung: Heldensicht, davon schwach Sichtbares, magische Dunkelheit."""
         gm = self.game_manager
         visible, dim = gm.party_sight()
-        dark = gm.light_field().magic_dark if (gm.map_data or {}).get('tiles') else set()
-        return {'mode': 'dm', 'visible': visible, 'dim': dim, 'dark': dark}
+        field = gm.light_field() if (gm.map_data or {}).get('tiles') else None
+        mist = set(field.fog) if field is not None else set()  # Nebelwolke: grauer Schleier
+        dark = (field.magic_dark - mist) if field is not None else set()  # magische Dunkelheit: violett
+        return {'mode': 'dm', 'visible': visible, 'dim': dim, 'dark': dark, 'mist': mist}
 
     # ---------- 2D-Spielansicht ----------
     def _map_widget(self):
@@ -428,7 +430,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
 
     def figure_infos(self, public=False):
         """Anzeigedaten aller Figuren: Seite, Lebenspunkte, Aussehen. public=True für Spielergeräte."""
-        from core import appearance, class_features, conditions
+        from core import appearance, class_features, combat, conditions
+        from core.game_abilities import PARTY
         gm = self.game_manager
         out = {}
         for char in gm.all_characters():
@@ -440,7 +443,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                              char.character_id or char.name),
                 'ac': char.armor_class, 'speed': GameManager.movement_tiles(char),
                 'kind': ' · '.join(p for p in (race, char.char_class, f'Stufe {char.level}') if p),
-                'conditions': conditions.labels(char) + class_features.status_labels(char)}
+                'conditions': conditions.labels(char) + class_features.status_labels(char),
+                'away': self._away_label(char)}
             if public:
                 # Lebenspunkte sieht nur die Spielleitung; die eigenen erfährt jeder Spieler über seinen Charakter.
                 hits = self._count_hits(char.name, char.hit_points)
@@ -453,15 +457,27 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             faction = getattr(enemy, 'faction', None)
             side = 'ally' if faction == ALLY else 'neutral' if faction == NEUTRAL else 'enemy'
             label = FACTION_LABELS.get(faction, 'Gegner') if side != 'enemy' else 'Gegner'
-            info = {'side': side, 'enemy': enemy.name, 'kind': label, 'conditions': conditions.labels(enemy)}
+            if side == 'enemy' and gm.side_of(enemy) == PARTY:  # Beherrschen: kämpft für die Helden
+                side, label = 'ally', 'Beherrscht'
+            info = {'side': side, 'enemy': enemy.name, 'kind': label, 'conditions': conditions.labels(enemy),
+                    'away': self._away_label(enemy)}
             if public:
                 info['hits'] = self._count_hits(enemy.name, enemy.hp)
             else:
                 attacks = ', '.join(str(a.get('name', 'Angriff')) for a in enemy.attacks[:2] if isinstance(a, dict))
-                info.update(hp=enemy.hp, max_hp=max_hp, ac=enemy.armor_class, speed=GameManager.movement_tiles(enemy),
+                info.update(hp=enemy.hp, max_hp=max_hp, ac=combat.armor_class(enemy),
+                            speed=GameManager.movement_tiles(enemy),
                             kind=label + (f' · {attacks}' if attacks else ''))
             out[enemy.name] = info
         return out
+
+    @staticmethod
+    def _away_label(figure):
+        """Kurztext für Figuren, die gerade nicht im Kampf sind (Verbannung, Blinzeln), sonst ''."""
+        from core import class_features, conditions
+        if conditions.has(figure, 'banished'):
+            return 'verbannt'
+        return 'Äther' if class_features.blinked_away(figure) else ''
 
     def _count_hits(self, name, hp):
         """Zählt Treffer je Figur (für die Trefferanzeige der Spieler, ohne Lebenspunkte zu verraten)."""

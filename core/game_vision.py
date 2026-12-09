@@ -72,7 +72,8 @@ class VisionRules:
             pos = positions.get(figure.name)
             if pos is not None:
                 emitters += [(pos, bright, dim) for bright, dim in light.figure_lights(figure)]
-        spells = tuple((tuple(e['pos']), e.get('bright'), e.get('dim'), e.get('dark')) for e in light.map_lights(md))
+        spells = tuple((tuple(e['pos']), e.get('bright'), e.get('dim'), e.get('dark'), e.get('fog'))
+                       for e in light.map_lights(md))
         key = (id(md), light.ambient(md), opaque, furniture, spells, tuple(emitters))
         cache = getattr(self, '_light_cache', None)
         if cache is not None and cache[0] == key:

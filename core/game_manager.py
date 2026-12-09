@@ -326,8 +326,11 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return {'success': False, 'reason': 'Bei 0 TP kann die Figur nicht selbst angreifen.'}
         if attacker is target:
             return {'success': False, 'reason': 'Cannot attack self.'}
-        if class_features.blinked_away(target):
-            return {'success': False, 'reason': f'{target.name} ist gerade auf der Ätherebene (Blinzeln).'}
+        if class_features.unreachable(target):
+            where = 'verbannt' if conditions.has(target, 'banished') else 'gerade auf der Ätherebene (Blinzeln)'
+            return {'success': False, 'reason': f'{target.name} ist {where}.'}
+        if conditions.has(attacker, 'polymorphed'):
+            return {'success': False, 'reason': f'{attacker.name} ist verwandelt und kann nicht angreifen.'}
         if not dm_override and not conditions.can_act(attacker):
             return {'success': False, 'reason': f"{attacker.name} kann nicht handeln ({', '.join(conditions.labels(attacker, False))})."}
         if not dm_override and not bonus_strike and not opportunity:
@@ -391,6 +394,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 return {'success': False, 'reason': refused, 'sanctuary': True}
         if isinstance(target, Enemy):
             self.alert(target)  # wer angegriffen wird, hat die Helden bemerkt
+        if conditions.remove(target, 'calmed'):  # Gefühle besänftigen endet, wenn das Ziel angegriffen wird
+            self.logger(f'{target.name} ist nicht mehr besänftigt.')
 
         die = None
         sees = (lambda source: self.sees_figure(attacker_name, source)) if distance is not None else None
@@ -981,7 +986,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
     def _opponents_on_map(self, actor):
         out = [(f, self.find_object_pos(f.name)) for f in self.all_figures()
                if f is not actor and self.is_opponent(actor, f) and self.alive(f)
-               and not class_features.blinked_away(f)]  # Blinzeln: auf der Ätherebene
+               and not class_features.unreachable(f)]  # Blinzeln, Verbannung
         return [(f, p) for f, p in out if p is not None]
 
     def _special_event(self, actor, special, target_pos):
@@ -1012,6 +1017,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                      'reason': f'{name} hat die Helden noch nicht bemerkt.'}]
         if self.turn_action_state.get('surprised'):
             return [{'type': 'wait', 'name': name, 'reason': f'{name} ist überrascht und setzt diesen Zug aus.'}]
+        for key, why in (('banished', 'ist verbannt'), ('polymorphed', 'ist verwandelt und greift nicht an'),
+                         ('calmed', 'ist besänftigt und greift nicht an')):
+            if conditions.has(actor, key):
+                return [{'type': 'wait', 'name': name, 'reason': f'{name} {why}.'}]
         heroes = self._opponents_on_map(actor)
         if getattr(actor, 'faction', None) == ALLY:
             # Verbündete kennen nur die Gegner, die die Gruppe sieht.
