@@ -21,6 +21,20 @@ area {'shape', 'size'}. Dazu:
   kind light    Licht (light = (hell, schwach) in Feldern, core/light.py) auf einer Figur der eigenen Seite oder einem
                 Feld; point: nur auf einem Feld; one: ein neues Wirken beendet das alte (Licht)
   kind darkness magische Dunkelheit (radius Felder) um ein Feld; bannt Lichtzauber bis Grad 2
+  damage2/type2 zweite Schadensart (Flammenschlag: Feuer und Gleißend)
+  always        voller Schaden auch bei gelungenem Rettungswurf (Schwachsinn)
+  chain         Kettenblitz: so viele weitere Gegner im Umkreis von chain_range Feldern um das erste Ziel
+  disintegrate  wer auf 0 TP fällt, zerfällt zu Staub (Auflösen); min_hp: nicht unter 1 TP (Verletzen)
+  push          Felder, die ein Ziel bei misslungenem Rettungswurf weggestoßen wird (Windstoß)
+  rays          Prismatischer Strahl: W8 je Ziel, Farbe = Schadensart oder Zustand
+  repeat_save   Attribut für den neuen Rettungswurf, wenn es nicht das des ersten ist (Schwarze Tentakel)
+  harm          Schaden (harm_type) bei misslungenem neuen Rettungswurf am Zugende (Phantastischer Mörder)
+  need/worse    so viele Erfolge beenden den Zauber; so viele Fehlschläge führen zu worse (Fleisch zu Stein)
+  tiers         Göttliches Wort: Zustände nach den TP des Ziels ((bis TP, Zustände oder 'kill', Runden), …)
+  immune        wer diesen Zustand nicht bekommen kann, ist auch hiergegen geschützt (Tanz: bezaubert)
+  duration      Dauer der Konzentration, wenn sie von rounds (Dauer der Zustände) abweicht
+  kind word     kein Wurf: wirkt bei höchstens threshold TP (Machtwort); kill: das Ziel stirbt
+  kind sleep    mit pool_condition: dieser Zustand statt Schlaf (Farbenstrahl: Blind)
   self          wirkt nur auf den Zaubernden (kein Zielfeld)
   max_targets   höchstens so viele Kreaturen in der Fläche, die nächsten zur Mitte (Verlangsamen)
   no_cover      Deckung hilft nicht beim Rettungswurf (Heilige Flamme)
@@ -32,6 +46,13 @@ import re
 from core.rules import ability_modifier, proficiency_bonus, spellcasting_ability
 
 MINUTE = 10  # Runden
+# Prismatischer Strahl: Farben 1–7 (eine 8 heißt: zwei Würfe auf 1–7)
+PRISM = (
+    {'name': 'Rot', 'type': 'Feuer'}, {'name': 'Orange', 'type': 'Säure'}, {'name': 'Gelb', 'type': 'Blitz'},
+    {'name': 'Grün', 'type': 'Gift'}, {'name': 'Blau', 'type': 'Kälte'},
+    {'name': 'Indigo', 'condition': 'restrained', 'save': 'Konstitution', 'need': 3, 'worse': 'petrified'},
+    {'name': 'Violett', 'condition': 'blinded', 'save': 'Weisheit'},
+)
 
 EFFECTS = {
     # -- Zaubertricks (Schaden steigt auf Charakterstufe 5, 11 und 17) --
@@ -59,8 +80,7 @@ EFFECTS = {
     'Brennende Hände': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '3d6', 'type': 'Feuer',
                         'area': {'shape': 'kegel', 'size': 3}, 'upcast': '1d6'},
     'Donnerwelle': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '2d8', 'type': 'Donner',
-                    'area': {'shape': 'wuerfel', 'size': 3}, 'range': 2, 'upcast': '1d8',
-                    'note': 'Wegstoßen nicht berechnet'},
+                    'area': {'shape': 'wuerfel', 'size': 3}, 'range': 2, 'upcast': '1d8', 'push': 2},
     'Wunden heilen': {'kind': 'heal', 'heal': '1d8+MOD', 'range': 1, 'upcast': '1d8'},
     'Heilendes Wort': {'kind': 'heal', 'heal': '1d4+MOD', 'range': 12, 'upcast': '1d4', 'bonus': True},
     'Wunden verursachen': {'kind': 'attack', 'damage': '3d10', 'type': 'Nekrotisch', 'range': 1, 'upcast': '1d10'},
@@ -93,6 +113,11 @@ EFFECTS = {
     'Verstricken': {'kind': 'save', 'save': 'Stärke', 'range': 18, 'area': {'shape': 'wuerfel', 'size': 4},
                     'conditions': ('restrained',), 'rounds': MINUTE, 'repeat': True,
                     'note': 'Befreien als Stärke-Rettungswurf am Zugende'},
+    'Farbenstrahl': {'kind': 'sleep', 'pool': '6d10', 'upcast': '2d10', 'pool_condition': 'blinded',
+                     'area': {'shape': 'kegel', 'size': 3}, 'rounds': 1,
+                     'note': 'wer die wenigsten TP hat, wird zuerst geblendet (bis zum Ende seines nächsten Zugs)'},
+    'Fett': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 12, 'area': {'shape': 'wuerfel', 'size': 2},
+             'conditions': ('prone',), 'note': 'Sturz nur beim Wirken'},
     # -- Grad 2 --
     'Sengender Strahl': {'kind': 'attack', 'damage': '2d6', 'type': 'Feuer', 'range': 24, 'beams': 3,
                          'upcast_beams': 1, 'note': 'alle Strahlen auf ein Ziel'},
@@ -128,6 +153,12 @@ EFFECTS = {
                      'note': 'auf einer Figur bis zur langen Rast'},
     'Dunkelsicht': {'kind': 'buff', 'buff': 'darkvision', 'range': 1, 'targets': 1, 'rounds': 4800},
     'Unsichtbarkeit sehen': {'kind': 'buff', 'buff': 'see_invisible', 'self': True, 'rounds': 600},
+    'Windstoß': {'kind': 'save', 'save': 'Stärke', 'area': {'shape': 'linie', 'size': 12}, 'push': 3, 'rounds': MINUTE,
+                 'note': 'Wegstoßen nur beim Wirken'},
+    'Strahl der Entkräftung': {'kind': 'attack', 'range': 12, 'save': 'Konstitution', 'conditions': ('enfeebled',),
+                               'repeat': True, 'rounds': MINUTE},
+    'Metall erhitzen': {'kind': 'auto', 'damage': '2d8', 'type': 'Feuer', 'range': 12, 'upcast': '1d8',
+                        'rounds': MINUTE, 'note': 'Schaden nur beim Wirken; Fallenlassen nicht berechnet'},
     # -- Grad 3 --
     'Tageslicht': {'kind': 'light', 'light': (12, 12), 'range': 12, 'rounds': 600, 'point': True,
                    'note': 'bannt Dunkelheit bis Grad 3'},
@@ -151,6 +182,15 @@ EFFECTS = {
     'Hypnotisches Muster': {'kind': 'save', 'save': 'Weisheit', 'range': 24, 'area': {'shape': 'wuerfel', 'size': 6},
                             'conditions': ('charmed', 'incapacitated'), 'rounds': MINUTE,
                             'note': 'endet nicht automatisch bei Schaden'},
+    'Graupelsturm': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 30, 'area': {'shape': 'kugel', 'size': 8},
+                     'conditions': ('prone',), 'rounds': MINUTE,
+                     'note': 'Sturz nur beim Wirken; Glätte und Sicht nicht berechnet'},
+    'Stinkende Wolke': {'kind': 'save', 'save': 'Konstitution', 'range': 18, 'area': {'shape': 'kugel', 'size': 4},
+                        'conditions': ('incapacitated',), 'rounds': 1, 'duration': MINUTE,
+                        'not_vs': ('undead', 'construct'), 'note': 'würgt eine Runde lang; nur beim Wirken'},
+    'Blitz herbeirufen': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '3d10', 'type': 'Blitz',
+                          'range': 24, 'area': {'shape': 'kugel', 'size': 1}, 'upcast': '1d10', 'rounds': 100,
+                          'note': 'ein Blitz beim Wirken'},
     # -- Grad 4 und 5 --
     'Verdorren': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '8d8', 'type': 'Nekrotisch',
                   'range': 6, 'upcast': '1d8'},
@@ -160,8 +200,90 @@ EFFECTS = {
                            'rounds': MINUTE, 'repeat': True},
     'Massen-Wundenheilen': {'kind': 'heal', 'heal': '3d8+MOD', 'range': 12, 'area': {'shape': 'kugel', 'size': 6},
                             'side': 'allies', 'upcast': '1d8'},
+    'Eissturm': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '2d8', 'type': 'Wucht',
+                 'damage2': '4d6', 'type2': 'Kälte', 'range': 60, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d8',
+                 'note': 'glatter Boden nicht berechnet'},
+    'Phantastischer Mörder': {'kind': 'save', 'save': 'Weisheit', 'range': 24, 'conditions': ('frightened',),
+                              'repeat': True, 'rounds': MINUTE, 'harm': '4d10', 'harm_type': 'Psychisch',
+                              'upcast': '1d10'},
+    'Schwarze Tentakel': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '3d6', 'type': 'Wucht', 'range': 18,
+                          'area': {'shape': 'wuerfel', 'size': 4}, 'conditions': ('restrained',), 'repeat': True,
+                          'repeat_save': 'Stärke', 'harm': '3d6', 'harm_type': 'Wucht', 'rounds': MINUTE,
+                          'note': 'befreien mit Stärke-Rettungswurf am Zugende'},
+    'Flammenschlag': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '4d6', 'type': 'Feuer',
+                      'damage2': '4d6', 'type2': 'Gleißend', 'range': 12, 'area': {'shape': 'kugel', 'size': 2},
+                      'upcast': '1d6'},
+    'Insektenplage': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '4d10', 'type': 'Stich',
+                      'range': 60, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d10', 'rounds': 100,
+                      'note': 'Schaden nur beim Wirken'},
+    'Tödliche Wolke': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '5d8', 'type': 'Gift',
+                       'range': 24, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d8', 'rounds': 100,
+                       'note': 'Schaden nur beim Wirken'},
+    'Ansteckung': {'kind': 'attack', 'range': 1, 'save': 'Konstitution', 'conditions': ('poisoned',), 'repeat': True,
+                   'need': 3, 'note': 'drei gelungene Rettungswürfe heilen; die Krankheit bestimmt die Spielleitung'},
     # -- Grad 6 --
     'Wahre Sicht': {'kind': 'buff', 'buff': 'truesight', 'range': 1, 'targets': 1, 'rounds': 600},
+    'Kettenblitz': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '10d8', 'type': 'Blitz',
+                    'range': 30, 'chain': 3, 'chain_range': 6, 'upcast_chain': 1,
+                    'note': 'im Umkreis von 9 m um das erste Ziel'},
+    'Auflösen': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '10d6+40', 'type': 'Energie', 'range': 12,
+                 'upcast': '3d6', 'disintegrate': True, 'note': 'wer auf 0 TP fällt, zerfällt zu Staub'},
+    'Eiskugel': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '10d6', 'type': 'Kälte', 'range': 60,
+                 'area': {'shape': 'kugel', 'size': 12}, 'upcast': '1d6'},
+    'Kreis des Todes': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '8d6', 'type': 'Nekrotisch',
+                        'range': 30, 'area': {'shape': 'kugel', 'size': 12}, 'upcast': '2d6'},
+    'Sonnenstrahl': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '6d8', 'type': 'Gleißend',
+                     'area': {'shape': 'linie', 'size': 12}, 'conditions': ('blinded',), 'rounds': 1,
+                     'duration': MINUTE, 'note': 'ein Strahl beim Wirken'},
+    'Verletzen': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '14d6', 'type': 'Nekrotisch',
+                  'range': 12, 'min_hp': True,
+                  'note': 'senkt die TP nicht unter 1; geringere maximale TP nicht berechnet'},
+    'Augenbiss': {'kind': 'save', 'save': 'Weisheit', 'range': 12, 'conditions': ('unconscious',), 'rounds': MINUTE,
+                  'note': 'Schlafen: Schaden weckt; weitere Blicke nicht berechnet'},
+    'Fleisch zu Stein': {'kind': 'save', 'save': 'Konstitution', 'range': 12, 'conditions': ('restrained',),
+                         'repeat': True, 'need': 3, 'worse': 'petrified', 'rounds': MINUTE,
+                         'not_vs': ('construct', 'elemental'),
+                         'note': 'drei Fehlschläge am Zugende: versteinert, drei Erfolge: frei'},
+    'Unwiderstehlicher Tanz': {'kind': 'word', 'range': 6, 'save': 'Weisheit', 'conditions': ('restrained',),
+                               'repeat': True, 'immune': 'charmed', 'rounds': MINUTE,
+                               'note': 'das Tanzen wirkt wie Festgesetzt'},
+    # -- Grad 7 --
+    'Feuersturm': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '7d10', 'type': 'Feuer',
+                   'range': 30, 'area': {'shape': 'wuerfel', 'size': 6},
+                   'note': 'die zehn Würfel bilden zusammen eine Fläche von 9 × 9 m'},
+    'Finger des Todes': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '7d8+30', 'type': 'Nekrotisch',
+                         'range': 12, 'note': 'Getötete als Zombie nicht berechnet'},
+    'Prismatischer Strahl': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '10d6',
+                             'area': {'shape': 'kegel', 'size': 12}, 'rays': PRISM,
+                             'note': 'W8 je Ziel: die Farbe bestimmt Schadensart oder Zustand'},
+    'Verzögerter Feuerball': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '12d6',
+                              'type': 'Feuer', 'range': 30, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d6',
+                              'note': 'explodiert sofort'},
+    'Göttliches Wort': {'kind': 'save', 'save': 'Charisma', 'area': {'shape': 'aura', 'size': 6}, 'side': 'foes',
+                        'bonus': True,
+                        'tiers': ((20, 'kill', 0), (30, ('blinded', 'deafened', 'stunned'), 600),
+                                  (40, ('blinded', 'deafened'), 100), (50, ('deafened',), MINUTE)),
+                        'note': 'bei misslungenem Rettungswurf nach TP: bis 50 taub, bis 40 auch blind, bis 30 auch '
+                                'betäubt, bis 20 tot'},
+    # -- Grad 8 --
+    'Sonnenfeuer': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '12d6', 'type': 'Gleißend',
+                    'range': 30, 'area': {'shape': 'kugel', 'size': 12}, 'conditions': ('blinded',), 'repeat': True,
+                    'rounds': MINUTE},
+    'Brandwolke': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '10d8', 'type': 'Feuer',
+                   'range': 30, 'area': {'shape': 'kugel', 'size': 4}, 'rounds': MINUTE, 'note': 'Schaden nur beim Wirken'},
+    'Schwachsinn': {'kind': 'save', 'save': 'Intelligenz', 'damage': '4d6', 'type': 'Psychisch', 'always': True,
+                    'range': 30, 'conditions': ('feebleminded',),
+                    'note': 'neuer Rettungswurf alle 30 Tage (Spielleitung)'},
+    'Machtwort: Betäubung': {'kind': 'word', 'threshold': 150, 'range': 12, 'save': 'Konstitution',
+                             'conditions': ('stunned',), 'repeat': True},
+    # -- Grad 9 --
+    'Meteorschwarm': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '20d6', 'type': 'Feuer',
+                      'damage2': '20d6', 'type2': 'Wucht', 'range': 200, 'area': {'shape': 'kugel', 'size': 8},
+                      'note': 'eine der vier Kugeln'},
+    'Seltsam': {'kind': 'save', 'save': 'Weisheit', 'range': 24, 'area': {'shape': 'kugel', 'size': 6}, 'side': 'foes',
+                'conditions': ('frightened',), 'repeat': True, 'harm': '4d10', 'harm_type': 'Psychisch',
+                'rounds': MINUTE},
+    'Machtwort: Tod': {'kind': 'word', 'threshold': 100, 'kill': True, 'range': 12},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -171,6 +293,9 @@ CONCENTRATION = frozenset({
     'Geisterwächter', 'Furcht', 'Hypnotisches Muster', 'Monster festhalten', 'Segen', 'Schild des Glaubens',
     'Fluch', 'Unsichtbarkeit', 'Hast', 'Verlangsamen', 'Fliegen', 'Verschwimmen', 'Feenfeuer', 'Göttliche Gunst',
     'Heldenmut', 'Zeichen des Jägers', 'Magische Waffe', 'Tanzende Lichter', 'Dunkelheit',
+    'Windstoß', 'Strahl der Entkräftung', 'Metall erhitzen', 'Graupelsturm', 'Stinkende Wolke', 'Blitz herbeirufen',
+    'Phantastischer Mörder', 'Schwarze Tentakel', 'Insektenplage', 'Tödliche Wolke', 'Sonnenstrahl', 'Augenbiss',
+    'Fleisch zu Stein', 'Unwiderstehlicher Tanz', 'Brandwolke', 'Seltsam',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild',)
@@ -314,7 +439,7 @@ def build(character, name, slot_level):
         raise ValueError('Ungültiger Zaubergrad.')
     bonus, dc, mod = casting_numbers(character, name)
     action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
-                                                           'cantrip_beams', 'upcast_targets')}
+                                                           'cantrip_beams', 'upcast_targets', 'upcast_chain')}
     action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
     if level == 0:
         tier = cantrip_tier(int(getattr(character, 'level', 1) or 1))
@@ -336,6 +461,10 @@ def build(character, name, slot_level):
             action['temp'] = _add(effect['temp'], effect.get('upcast'), slot_level - level)
         if effect.get('buff') == 'magic_weapon':
             action['weapon_bonus'] = 1 + (slot_level >= 4) + (slot_level >= 6)
+        if effect.get('chain'):
+            action['chain'] = int(effect['chain']) + int(effect.get('upcast_chain', 0)) * (slot_level - level)
+        if effect.get('harm') and 'damage' not in effect:  # Phantastischer Mörder: höherer Grad, mehr Schaden
+            action['harm'] = _add(effect['harm'], effect.get('upcast'), steps)
     if effect.get('conditions') and 'damage' not in action:
         action['damage'] = '0'
     return action
@@ -359,8 +488,16 @@ def summary(character, name, slot_level=None):
         parts.append('trifft automatisch')
     elif kind == 'stabilize':
         parts.append('stabilisiert eine sterbende Figur')
+    elif kind == 'sleep' and effect.get('pool_condition'):
+        from core import conditions
+        parts.append(f"{conditions.name(effect['pool_condition'])}: Kreaturen mit zusammen "
+                     f"{_pretty(action['pool'], 0)} TP")
     elif kind == 'sleep':
         parts.append(f"schläfert Kreaturen mit zusammen {_pretty(action['pool'], 0)} TP ein (1 Minute)")
+    elif kind == 'word':
+        limit = effect.get('threshold')
+        what = 'tötet' if effect.get('kill') else 'wirkt'
+        parts.append(f'{what} ohne Rettungswurf' + (f' bei höchstens {limit} TP' if limit else ''))
     elif kind == 'buff':
         from core.class_features import SPELL_BUFFS
         count = action.get('targets', 1)
@@ -385,10 +522,28 @@ def summary(character, name, slot_level=None):
     dice = action.get('damage')
     if dice and dice != '0':
         text = _pretty(dice, action.get('mod', 0))
-        parts.append(f"{text} {action.get('type', '')}".strip() + (' (halb bei Erfolg)' if action.get('half') else ''))
+        if effect.get('rays'):
+            text += ' je Farbe'
+        if action.get('damage2'):
+            text += f" {action.get('type', '')} + {_pretty(action['damage2'], 0)} {action.get('type2', '')}"
+        else:
+            text += f" {action.get('type', '')}"
+        tail = ' (halb bei Erfolg)' if action.get('half') else (' (auch bei Erfolg)' if action.get('always') else '')
+        parts.append(text.strip() + tail)
+    if action.get('chain'):
+        parts.append(f"springt auf bis zu {action['chain']} weitere Gegner")
+    if effect.get('push'):
+        parts.append(f"stößt {meters(effect['push'])} weg")
+    if action.get('harm'):
+        parts.append(f"{_pretty(action['harm'], 0)} {effect.get('harm_type', '')} Schaden bei jedem misslungenen "
+                     f"Rettungswurf am Zugende")
+    if effect.get('tiers'):
+        parts.append('Wirkung nach den TP des Ziels')
     if action.get('heal'):
         parts.append('heilt ' + _pretty(action['heal'], action.get('mod', 0)))
-    if effect.get('conditions'):
+    if effect.get('conditions') and tuple(effect['conditions']) == ('prone',):
+        parts.append('Liegend')
+    elif effect.get('conditions'):
         from core import conditions
         names = ', '.join(conditions.name(k) for k in effect['conditions'])
         rounds = int(effect.get('rounds', 0) or 0)
@@ -421,6 +576,10 @@ def summary(character, name, slot_level=None):
     if effect.get('note'):
         parts.append(effect['note'])
     return ' · '.join(parts)
+
+
+def meters(tiles):
+    return f'{tiles * 1.5:g} m'.replace('.', ',')
 
 
 def maximize(dice):

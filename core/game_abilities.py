@@ -88,6 +88,10 @@ class AbilityRules:
             if kind in ('heal', 'stabilize') and self.side_of(targets[0][0]) != self.side_of(
                     self.get_character_or_enemy_by_name(actor_name)):
                 return {'success': False, 'reason': 'Heilung nur für die eigene Seite.'}
+            if ability.get('chain'):  # Kettenblitz: weitere Gegner nahe dem ersten Ziel
+                more = self._chain_targets(actor_name, targets[0], ability)
+                targets += more
+                tiles = sorted(set(tiles) | {p for _f, p in more})
         actor = self.get_character_or_enemy_by_name(actor_name)
         side = ability.get('side')
         if side in ('foes', 'allies') and actor is not None:
@@ -118,13 +122,22 @@ class AbilityRules:
             figure = self.get_character_or_enemy_by_name(entry['name'])
             if figure is not None and entry.get('damage'):
                 self.after_damage(figure, entry['damage'], rng)  # Helden: Konzentration u. a.; alle: aufwachen
+            if (figure is not None and ability.get('disintegrate') and entry.get('damage')
+                    and combat.hp_of(figure) <= 0):  # Auflösen: wer auf 0 TP fällt, zerfällt zu Staub
+                combat.kill(figure)
+                entry.update(killed=True, hp=0, note=', '.join(n for n in (entry.get('note'), 'zu Staub zerfallen')
+                                                               if n))
+                if isinstance(figure, Character):
+                    entry['death_status'] = 'dead'
+            if isinstance(figure, Character) and entry.get('killed'):
+                self.end_concentration(figure, 'tot')
             if isinstance(figure, Enemy) and figure.hp <= 0:
                 self.on_kill(actor, figure)
                 outcome = self.handle_character_death(figure.name)
                 entry['defeated'] = True
                 defeated.append(figure.name)
                 victory = victory or outcome == 'VICTORY'
-            elif isinstance(figure, Character) and figure.hit_points <= 0 and entry.get('damage'):
+            elif isinstance(figure, Character) and figure.hit_points <= 0 and (entry.get('damage') or entry.get('killed')):
                 entry['incapacitated'] = True
         text = combat.describe_results(f'{actor_name} – {source_name}', results)
         if log:
@@ -133,6 +146,33 @@ class AbilityRules:
                 'tiles': sorted(tiles), 'origin': origin, 'target': target_pos, 'text': text,
                 'defeated': defeated, 'combat_result': 'VICTORY' if victory else None,
                 'damage_type': ability.get('type', '')}
+
+    def _chain_targets(self, actor_name, first, ability):
+        """Kettenblitz: bis zu ability['chain'] weitere Gegner im Umkreis von chain_range Feldern um das erste Ziel,
+        mit Sichtlinie von dort; die nächsten zuerst."""
+        md = self.map_data or {}
+        actor = self.get_character_or_enemy_by_name(actor_name)
+        figure, pos = first
+        reach = int(ability.get('chain_range', 6))
+        found = []
+        for other in self.all_figures():
+            here = self.find_object_pos(other.name)
+            if (actor is None or other is figure or other is actor or here is None or not self.alive(other)
+                    or not self.is_opponent(actor, other) or chebyshev(pos, here) > reach
+                    or not line_of_sight(md, pos, here)):
+                continue
+            found.append((chebyshev(pos, here), other.name, other, here))
+        found.sort(key=lambda f: (f[0], f[1]))
+        return [(f, p) for _d, _n, f, p in found[:max(0, int(ability['chain']))]]
+
+    def _slay(self, actor, figure):
+        """Sofortiger Tod (Göttliches Wort). Liefert das Ergebnis von handle_character_death."""
+        combat.kill(figure)
+        if isinstance(figure, Character):
+            self.end_concentration(figure, 'tot')
+            return self.handle_character_death(figure.name)
+        self.on_kill(actor, figure)
+        return self.handle_character_death(figure.name)
 
     # -- Gegenstandsaktionen der Helden ------------------------------------------------
     def use_item_action(self, actor_name, index, target_pos, *, dm_override=False, rng=random):
@@ -194,6 +234,8 @@ class AbilityRules:
             return {'success': False, 'reason': f"{actor_name} kann nicht handeln ({', '.join(conditions.labels(actor, False))})."}
         if cf.wild_shape(actor) and cf.level_in(actor, cf.DRUID) < 18:
             return {'success': False, 'reason': 'In Tiergestalt kannst du nicht zaubern (erst ab Druidenstufe 18).'}
+        if not dm_override and conditions.has(actor, 'feebleminded'):
+            return {'success': False, 'reason': f'{actor_name} ist schwachsinnig und kann keine Zauber wirken.'}
         meta, cost, problem = self._metamagic_check(actor, spell_name, effect, level, slot_level, metamagic,
                                                     target_pos, twin_pos)
         if problem:
@@ -268,7 +310,9 @@ class AbilityRules:
             victory = victory or step.get('combat_result') == 'VICTORY'
         self.reveal(actor)  # wer zaubert, wird sichtbar (Unsichtbarkeit), noch vor einer neuen Unsichtbarkeit
         if spell_name in spells.CONCENTRATION:  # vor den Zuständen: ein alter Konzentrationszauber endet zuerst
-            self.start_concentration(actor, spell_name, rounds or spells.MINUTE * (2 if meta == 'extended' else 1))
+            span = int(effect.get('duration', 0) or 0) * (2 if meta == 'extended' else 1)  # Stinkende Wolke
+            self.start_concentration(actor, spell_name,
+                                     span or rounds or spells.MINUTE * (2 if meta == 'extended' else 1))
         if effect.get('kind') == 'buff':  # nach dem Konzentrationsbeginn, sonst endet die neue Wirkung gleich wieder
             extra = {'heroism': {'temp': max(0, int(action.get('mod', 0) or 0))},
                      'magic_weapon': {'bonus': int(action.get('weapon_bonus', 1))}}.get(effect['buff'], {})
@@ -283,23 +327,17 @@ class AbilityRules:
                               target=results[0]['name'])
         if effect.get('kind') in ('light', 'darkness'):  # nach dem Konzentrationsbeginn (wie Verstärkungen)
             self._place_light(actor, spell_name, effect, outcome, results, max(level, slot_level or 0), rounds)
-        applied = []
-        for entry in results:
-            figure = self.get_character_or_enemy_by_name(entry['name'])
-            if (figure is None or not effect.get('conditions') or entry.get('saved') is not False
-                    or entry.get('note') == 'keine Wirkung' or not self.alive(figure)):
-                continue
-            keys = [k for k in effect['conditions'] if not self.condition_blocked(figure, k)]
-            if not keys:
-                entry['note'] = 'keine Wirkung (' + self.condition_blocked(figure, effect['conditions'][0]) + ')'
-                continue
-            for key in keys:
-                repeat = effect.get('repeat') and key != 'prone'
-                conditions.add_from_spell(figure, key, rounds, spell_name,
-                                          action['save'] if repeat else None, action['dc'] if repeat else None,
-                                          by=actor_name if spell_name in spells.CONCENTRATION else None)
-            entry['conditions'] = [conditions.name(k) for k in keys]
-            applied.append(entry['name'])
+        applied, slain, won = self._apply_spell_conditions(actor, spell_name, effect, action, results, rounds)
+        defeated += slain
+        victory = victory or won
+        if effect.get('push'):  # Windstoß, Donnerwelle: wer den Rettungswurf verfehlt, fliegt weg
+            for entry in results:
+                figure = self.get_character_or_enemy_by_name(entry['name'])
+                if entry.get('saved') is not False or figure is None or figure is actor or not self.alive(figure):
+                    continue
+                moved = self.push_away(actor, figure, int(effect['push']))
+                text = f'{moved * 1.5:g} m weggestoßen'.replace('.', ',') if moved else 'bleibt stehen (kein Platz)'
+                entry['note'] = ', '.join(n for n in (entry.get('note'), text) if n)
         if spell_name == 'Schauriger Strahl' and cf.invocation(actor, 'repelling'):
             for entry in results:
                 figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -329,10 +367,77 @@ class AbilityRules:
                 self.spend_action()
         text = self._spell_text(actor_name, title, results, effect, drained) + missed
         if 'pool' in outcome:
-            text = text[:-1] + f" (Schlaf-Würfel: {outcome['pool']} TP)."
+            label = 'TP-Würfel' if effect.get('pool_condition') else 'Schlaf-Würfel'
+            text = text[:-1] + f" ({label}: {outcome['pool']} TP)."
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def _apply_spell_conditions(self, actor, spell_name, effect, action, results, rounds):
+        """Zustände bei misslungenem Rettungswurf (bei Angriffen: bei einem Treffer; Machtwort: ohne Wurf).
+        Liefert (Namen der Betroffenen, Besiegte, Sieg)."""
+        from core import conditions, spells
+        applied, defeated, victory = [], [], False
+        held = spell_name in spells.CONCENTRATION
+        for entry in results:
+            figure = self.get_character_or_enemy_by_name(entry['name'])
+            failed = entry.get('saved') is False or (effect.get('kind') == 'attack' and entry.get('hit'))
+            if figure is None or not failed or entry.get('note') == 'keine Wirkung' or not self.alive(figure):
+                continue
+            immune = effect.get('immune') and self.condition_blocked(figure, effect['immune'])
+            if immune:  # Unwiderstehlicher Tanz: wer nicht bezaubert werden kann, tanzt nicht
+                entry['note'] = f'keine Wirkung ({immune})'
+                continue
+            plan = self._condition_plan(effect, action, entry, figure, rounds)
+            if plan == 'kill':  # Göttliches Wort bei höchstens 20 TP
+                outcome = self._slay(actor, figure)
+                entry.update(killed=True, hp=0, note='stirbt')
+                if isinstance(figure, Enemy):
+                    entry['defeated'] = True
+                    defeated.append(figure.name)
+                else:
+                    entry['death_status'] = 'dead'
+                victory = victory or outcome == 'VICTORY'
+                continue
+            if not plan:
+                if effect.get('tiers'):
+                    entry['note'] = f"keine Wirkung (mehr als {max(t[0] for t in effect['tiers'])} TP)"
+                continue
+            chosen = [p for p in plan if not self.condition_blocked(figure, p[0])]
+            if not chosen:
+                entry['note'] = 'keine Wirkung (' + self.condition_blocked(figure, plan[0][0]) + ')'
+                continue
+            for key, lasting, save, extra in chosen:
+                conditions.add_from_spell(figure, key, lasting, spell_name, save, action['dc'] if save else None,
+                                          by=actor.name if held and key != 'prone' else None, **extra)
+                if key == 'unconscious':  # Augenbiss: schläft ein und liegt
+                    conditions.add(figure, 'prone')
+            entry['conditions'] = [conditions.name(k) for k, *_rest in chosen]
+            applied.append(entry['name'])
+        return applied, defeated, victory
+
+    @staticmethod
+    def _condition_plan(effect, action, entry, figure, rounds):
+        """[(Zustand, Runden, Attribut für den neuen Rettungswurf oder None, Zusatzfelder)] oder 'kill'."""
+        if entry.get('ray_conditions'):  # Prismatischer Strahl: Zustand der gewürfelten Farbe
+            plan = []
+            for key in entry['ray_conditions']:
+                ray = next(r for r in effect['rays'] if r.get('condition') == key)
+                plan.append((key, 0, ray['save'], {k: ray[k] for k in ('need', 'worse') if k in ray}))
+            return plan
+        if effect.get('tiers'):  # Göttliches Wort: Wirkung nach den aktuellen TP
+            hp = combat.hp_of(figure)
+            for limit, keys, lasting in effect['tiers']:
+                if hp <= limit:
+                    return 'kill' if keys == 'kill' else [(k, lasting, None, {}) for k in keys]
+            return []
+        extra = {k: effect[k] for k in ('need', 'worse', 'harm_type') if k in effect}
+        if action.get('harm'):
+            extra['harm'] = action['harm']
+        save = effect.get('repeat_save') or action.get('save')
+        return [(k, rounds, save if effect.get('repeat') and k != 'prone' else None,
+                 extra if effect.get('repeat') and k != 'prone' else {})
+                for k in effect.get('conditions') or ()]
 
     def _metamagic_check(self, actor, spell_name, effect, level, slot_level, key, target_pos, twin_pos):
         """(Schlüssel oder None, Kosten in Zauberpunkten, Fehlertext)."""
@@ -351,7 +456,8 @@ class AbilityRules:
             cost = max(1, slot_level or 0)
             if area != 'ziel' or int(effect.get('beams', 1)) > 1 or effect.get('cantrip_beams') \
                     or spell_name == 'Magisches Geschoss' or int(effect.get('targets', 1)) > 1 \
-                    or effect.get('self') or kind in ('temp', 'teleport', 'mark', 'light', 'darkness'):
+                    or effect.get('self') or effect.get('chain') \
+                    or kind in ('temp', 'teleport', 'mark', 'light', 'darkness'):
                 return None, 0, f'{name} geht nur mit Zaubern, die genau eine Kreatur treffen.'
             if not isinstance(twin_pos, (tuple, list)) or len(twin_pos) != 2 or target_pos is None \
                     or tuple(twin_pos) == tuple(target_pos):
@@ -434,17 +540,35 @@ class AbilityRules:
         if effect.get('kind') == 'sleep':
             parts = [f"{r['name']}: {r['note']}" for r in results]
             return f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
-        if not effect.get('conditions'):
+        if effect.get('rays'):  # Prismatischer Strahl: Farbe, Schaden und Zustand je Ziel
+            parts = []
+            for r in results:
+                text = f"{r['name']}: {r.get('ray') or r.get('note') or 'keine Wirkung'}"
+                if r.get('damage'):
+                    text += f" {r['damage']} Schaden"
+                if r.get('conditions'):
+                    text += ', ' + ', '.join(r['conditions'])
+                if r.get('saved'):
+                    text += ' (gerettet)'
+                parts.append(text)
+            return f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
+        if effect.get('push') and not effect.get('damage') and not effect.get('conditions'):  # Windstoß
+            parts = [f"{r['name']}: {r['note']}" if r.get('note') else f"{r['name']} widersteht" for r in results]
+            return f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
+        if not effect.get('conditions') and not effect.get('tiers'):
             text = combat.describe_results(f'{actor_name} – {title}', results)
         else:
             parts = []
             for r in results:
+                hurt = f" ({r['damage']} Schaden)" if r.get('damage') else ''
                 if r.get('conditions'):
-                    parts.append(f"{r['name']}: {', '.join(r['conditions'])}")
-                elif r.get('note') == 'keine Wirkung':
-                    parts.append(f"{r['name']}: keine Wirkung")
+                    parts.append(f"{r['name']}: {', '.join(r['conditions'])}{hurt}")
+                elif r.get('killed') or str(r.get('note', '')).startswith('keine Wirkung'):
+                    parts.append(f"{r['name']}: {r['note']}")
+                elif r.get('note') == 'verfehlt':
+                    parts.append(f"{r['name']}: verfehlt")
                 else:
-                    parts.append(f"{r['name']} widersteht")
+                    parts.append(f"{r['name']} widersteht{hurt}")
             text = f'{actor_name} – {title}: ' + ('; '.join(parts) if parts else 'niemand betroffen') + '.'
         if drained:
             text += f' {actor_name} heilt {drained} TP.'
@@ -499,12 +623,18 @@ class AbilityRules:
         else:
             tiles = self._area_in_sight(origin, target_pos, action.get('area') or {'shape': 'kugel', 'size': 4})
             pool = combat.roll(action.get('pool', '5d8'), rng)
+            key = action.get('pool_condition') or 'unconscious'  # Farbenstrahl: Blind statt Schlaf
             sleepers = []
             for figure, pos in self.figures_at(tiles):
-                if not self.alive(figure) or conditions.has(figure, 'unconscious'):
+                if figure is actor and key != 'unconscious':
                     continue
-                if (combat.creature_type(figure) in (action.get('not_vs') or ()) or race_traits.ignores_magic_sleep(figure)
-                        or self.condition_blocked(figure, 'charmed')):
+                if not self.alive(figure) or conditions.has(figure, 'unconscious') or conditions.has(figure, key):
+                    continue
+                if key == 'unconscious':
+                    immune = race_traits.ignores_magic_sleep(figure) or self.condition_blocked(figure, 'charmed')
+                else:
+                    immune = self.condition_blocked(figure, key)
+                if combat.creature_type(figure) in (action.get('not_vs') or ()) or immune:
                     results.append({'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0,
                                     'note': 'keine Wirkung'})
                     continue
@@ -514,13 +644,17 @@ class AbilityRules:
                 entry = {'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0}
                 if hp <= left:
                     left -= hp
-                    conditions.add_from_spell(figure, 'unconscious', rounds or 10, spell_name)
-                    conditions.add(figure, 'prone')
-                    entry['note'] = 'schläft ein'
-                    entry['conditions'] = [conditions.name('unconscious')]
+                    if key == 'unconscious':
+                        conditions.add_from_spell(figure, 'unconscious', rounds or 10, spell_name)
+                        conditions.add(figure, 'prone')
+                        entry['note'] = 'schläft ein'
+                    else:
+                        conditions.add_from_spell(figure, key, rounds or 1, spell_name)
+                        entry['note'] = conditions.name(key).lower()
+                    entry['conditions'] = [conditions.name(key)]
                 else:
-                    left = -1  # wer mehr TP hat, bleibt wach; alle danach auch
-                    entry['note'] = 'bleibt wach'
+                    left = -1  # wer mehr TP hat, bleibt verschont; alle danach auch
+                    entry['note'] = 'bleibt wach' if key == 'unconscious' else 'nicht betroffen'
                 results.append(entry)
         out = {'success': True, 'name': spell_name, 'actor': actor.name, 'results': results,
                'tiles': sorted(set(tiles)), 'origin': origin, 'target': target_pos, 'defeated': [],
@@ -767,8 +901,10 @@ class AbilityRules:
             self.logger(line)
         return lines
 
-    def end_of_turn_effects(self, actor):
-        """Zustände mit Dauer laufen am Ende des eigenen Zugs eine Runde ab. Liefert die beendeten Namen."""
+    def end_of_turn_effects(self, actor, rng=random):
+        """Zustände mit Dauer laufen am Ende des eigenen Zugs eine Runde ab; Zauberzustände erlauben einen neuen
+        Rettungswurf (bei manchen kostet ein Fehlschlag TP). Liefert die beendeten Namen. Fällt dabei ein Gegner,
+        steht das Ergebnis in self.end_turn_outcome ('DEFEATED' oder 'VICTORY')."""
         if actor is None:
             return []
         from core import conditions
@@ -776,19 +912,43 @@ class AbilityRules:
         for spell, (ability, dc) in conditions.repeat_saves(actor).items():
             against = tuple(e.get('key') for e in getattr(actor, 'conditions', None) or []
                             if isinstance(e, dict) and e.get('spell') == spell)
-            save = combat.roll_save(actor, ability, dc, magical=True, bonus=self.save_modifiers(actor, ability),
+            save = combat.roll_save(actor, ability, dc, rng, magical=True, bonus=self.save_modifiers(actor, ability),
                                     against=against)
-            if save['success']:
-                names = conditions.end_spell(actor, spell)
+            state, names, harm = conditions.record_save(actor, spell, save['success'])
+            roll = f"Rettungswurf {save['total']} gegen SG {dc}"
+            if state == 'ended':
                 released += names
-                self.logger(f"{actor.name} widersteht {spell} (Rettungswurf {save['total']} gegen SG {dc}): "
-                            f"{', '.join(names)} endet.")
+                self.logger(f"{actor.name} widersteht {spell} ({roll}): {', '.join(names)} endet.")
+            elif state == 'worse':
+                released += names[:-1]
+                self.logger(f"{actor.name} verfehlt den Rettungswurf gegen {spell} erneut ({roll}): {names[-1]}.")
             else:
-                self.logger(f"{actor.name} bleibt unter {spell} (Rettungswurf {save['total']} gegen SG {dc}).")
+                self.logger(f"{actor.name} bleibt unter {spell} ({roll}).")
+            if harm and self.alive(actor):
+                self._turn_harm(actor, spell, harm, rng)
         ended = conditions.end_of_turn(actor)
         if ended:
             self.logger(f"{actor.name}: {', '.join(ended)} endet.")
         return released + ended
+
+    def _turn_harm(self, figure, spell, harm, rng=random):
+        """Schaden durch einen misslungenen neuen Rettungswurf (Phantastischer Mörder, Seltsam, Schwarze Tentakel)."""
+        dice, kind = harm
+        amount = max(0, combat.roll(dice, rng))
+        amount, note = combat.adjust_damage(figure, amount, kind, True)
+        dealt = combat.apply_damage(figure, amount)
+        hurt = dealt['damage'] + dealt['absorbed']
+        notes = ', '.join(n for n in (note, f"{dealt['absorbed']} von temporären TP" if dealt['absorbed'] else '') if n)
+        detail = ', '.join(n for n in (kind, notes) if n)
+        self.logger(f"{figure.name} erleidet durch {spell} {hurt} Schaden" + (f' ({detail})' if detail else '') + '.')
+        if hurt:
+            self.after_damage(figure, hurt, rng)
+        if isinstance(figure, Enemy) and figure.hp <= 0:
+            caster = next((e.get('by') for e in getattr(figure, 'conditions', None) or []
+                           if isinstance(e, dict) and e.get('spell') == spell and e.get('by')), None)
+            self.on_kill(self.get_character_or_enemy_by_name(caster) if caster else None, figure)
+            self.end_turn_outcome = self.handle_character_death(figure.name)
+        return hurt
 
     def tick_round(self):
         """Neue Runde: Tränke, Kampfrausch und andere Wirkungen auf Zeit laufen ab, ebenso Konzentration und

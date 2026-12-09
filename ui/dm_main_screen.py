@@ -1121,12 +1121,18 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self._auto_event.cancel()
             self._auto_event = None
         self.game_manager.end_turn()
+        outcome = getattr(self.game_manager, 'end_turn_outcome', None)  # Gegner fiel am Zugende (Phantastischer Mörder)
         self.selected_object = None
         self.dm_selected_attacker = None
         self.action_mode = 'inspect'
         self._map_feedback = ''
         self.update_ui()
+        if outcome:
+            self.broadcast_map_data()
         self.broadcast_game_state()
+        if outcome == 'VICTORY':
+            self.announce_victory()
+            return
         if hasattr(self, '_feed_lines'):
             self._after_turn_change()
 

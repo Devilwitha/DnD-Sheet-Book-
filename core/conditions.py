@@ -3,10 +3,14 @@
 Gespeichert wird je Figur eine Liste ``conditions`` aus Einträgen ``{'key': 'poisoned', 'rounds': 3}``
 (rounds 0 = bis die Spielleitung den Zustand entfernt) und ``{'key': 'exhaustion', 'level': 2}``.
 Zustände aus Zaubern tragen zusätzlich ``'spell'`` und, wenn das Ziel am Ende jedes eigenen Zugs einen neuen
-Rettungswurf hat, ``'save'`` (Attribut) und ``'dc'``.
+Rettungswurf hat, ``'save'`` (Attribut) und ``'dc'``. Dazu optional ``'harm'``/``'harm_type'`` (Schaden bei
+misslungenem neuem Rettungswurf, Phantastischer Mörder), ``'need'`` (so viele Erfolge beenden den Zauber), ``'wins'``,
+``'fails'`` und ``'worse'`` (Zustand nach ``need`` Fehlschlägen, Fleisch zu Stein: Versteinert).
 Die Regeln wirken auf Angriffe (Vorteil/Nachteil, kritische Treffer), Bewegung, Rettungswürfe und darauf,
 ob eine Figur in ihrem Zug handeln kann.
 """
+
+import re
 
 NORMAL, ADVANTAGE, DISADVANTAGE = 'normal', 'advantage', 'disadvantage'
 
@@ -36,6 +40,8 @@ CONDITIONS = {
     'unconscious': ('Bewusstlos', 'Kampfunfähig, liegend und bemerkt nichts. Angriffe gegen die Figur haben Vorteil, '
                                   'Treffer aus bis zu 1,5 m sind kritisch.'),
     'outlined': ('Umrissen', 'Feenfeuer: leuchtet. Angriffe gegen die Figur haben Vorteil, Unsichtbarkeit hilft ihr nicht.'),
+    'enfeebled': ('Entkräftet', 'Strahl der Entkräftung: Nahkampf-Waffenangriffe machen nur halben Schaden.'),
+    'feebleminded': ('Schwachsinnig', 'Intelligenz und Charisma sind 1: kann keine Zauber wirken.'),
 }
 EXHAUSTION = 'exhaustion'
 EXHAUSTION_NAME = 'Erschöpfung'
@@ -50,6 +56,7 @@ EXHAUSTION_LEVELS = {
 MAX_ROUNDS = 1000
 MAX_ENTRIES = 20
 SAVE_ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
+_HARM = re.compile(r'^\d{1,2}d\d{1,3}(\+\d{1,3})?$')
 
 # Zustände, die weitere mit sich bringen
 _IMPLIES = {'paralyzed': ('incapacitated',), 'petrified': ('incapacitated',), 'stunned': ('incapacitated',),
@@ -100,9 +107,29 @@ def normalize(value):
             by = raw.get('by')
             if isinstance(by, str) and 0 < len(by) <= 120:
                 entry['by'] = by  # Zaubernder: endet seine Konzentration, endet auch der Zustand
+            if 'save' in entry:
+                entry.update(_repeat_fields(raw))
         out.append(entry)
         seen.add(key)
     return out[:MAX_ENTRIES]
+
+
+def _repeat_fields(raw):
+    """Zusatzfelder eines Zauberzustands mit neuem Rettungswurf (geprüft)."""
+    out = {}
+    harm = raw.get('harm')
+    if isinstance(harm, str) and _HARM.match(harm):
+        out['harm'] = harm
+        kind = raw.get('harm_type')
+        if isinstance(kind, str) and 0 < len(kind) <= 20:
+            out['harm_type'] = kind
+    for field, low in (('need', 1), ('wins', 0), ('fails', 0)):
+        value = raw.get(field)
+        if type(value) is int and low <= value <= 5:
+            out[field] = value
+    if raw.get('worse') in CONDITIONS:
+        out['worse'] = raw['worse']
+    return out
 
 
 def entries(figure):
@@ -142,12 +169,14 @@ def add(figure, key, rounds=0):
     figure.conditions = normalize(current)
 
 
-def add_from_spell(figure, key, rounds, spell, save=None, dc=None, by=None):
-    """Zustand aus einem Zauber; mit save und dc würfelt das Ziel am Ende jedes eigenen Zugs neu."""
+def add_from_spell(figure, key, rounds, spell, save=None, dc=None, by=None, **extra):
+    """Zustand aus einem Zauber; mit save und dc würfelt das Ziel am Ende jedes eigenen Zugs neu.
+    extra: harm, harm_type, need, worse (siehe Modulbeschreibung)."""
     add(figure, key, rounds)
     entry = {'key': key, 'rounds': rounds, 'spell': spell}
     if save is not None:
         entry.update(save=save, dc=dc)
+        entry.update({k: v for k, v in extra.items() if k in ('harm', 'harm_type', 'need', 'worse') and v})
     if by:
         entry['by'] = by
     figure.conditions = normalize([e for e in entries(figure) if e['key'] != key] + [entry])
@@ -162,6 +191,28 @@ def repeat_saves(figure):
     return out
 
 
+def record_save(figure, spell, success):
+    """Neuer Rettungswurf gegen einen Zauberzustand am Zugende. Liefert (Ergebnis, Namen, Schaden):
+    'ended' (Zauber endet, Namen der Zustände), 'worse' (nach zu vielen Fehlschlägen: neuer Zustand ohne
+    Rettungswurf), 'held' (wirkt weiter). Schaden: (Würfel, Art) bei Fehlschlag, wenn der Zauber das vorsieht."""
+    found = [e for e in entries(figure) if e.get('spell') == spell and e.get('save')]
+    if not found:
+        return 'ended', [], None
+    head = found[0]
+    harm = (head['harm'], head.get('harm_type', '')) if head.get('harm') and not success else None
+    need = head.get('need', 1)
+    field = 'wins' if success else 'fails'
+    count = head.get(field, 0) + 1
+    if success and count >= need:
+        return 'ended', end_spell(figure, spell), None
+    if not success and head.get('worse') and count >= need:
+        ended = end_spell(figure, spell)
+        add_from_spell(figure, head['worse'], 0, spell, by=head.get('by'))  # endet mit der Konzentration
+        return 'worse', ended + [name(head['worse'])], harm
+    figure.conditions = [dict(e, **{field: count}) if e in found else e for e in entries(figure)]
+    return 'held', [], harm
+
+
 def end_spell(figure, spell):
     """Alle Zustände eines Zaubers mit Rettungswurf beenden; liefert ihre Namen."""
     ended = [name(e['key']) for e in entries(figure) if e.get('spell') == spell and e.get('save')]
@@ -170,12 +221,13 @@ def end_spell(figure, spell):
 
 
 SLEEP_SPELL = 'Schlaf'
+SLEEP_SPELLS = (SLEEP_SPELL, 'Augenbiss')  # magischer Schlaf, den Schaden beendet
 
 
 def wake(figure):
     """Magischer Schlaf endet (z. B. durch Schaden); die Figur bleibt liegen. True, wenn sie geschlafen hat."""
     before = entries(figure)
-    kept = [e for e in before if not (e['key'] == 'unconscious' and e.get('spell') == SLEEP_SPELL)]
+    kept = [e for e in before if not (e['key'] == 'unconscious' and e.get('spell') in SLEEP_SPELLS)]
     if len(kept) == len(before):
         return False
     figure.conditions = kept

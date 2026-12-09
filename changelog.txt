@@ -1,3 +1,23 @@
+0.34.0-local.1 (09.12.2026)
+- Mächtige Angriffszauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
+  - Eissturm (Wucht und Kälte), Flammenschlag (Feuer und Gleißend) und Meteorschwarm (Feuer und Wucht) machen zwei Schadensarten. Resistenzen zählen je Art.
+  - Kettenblitz springt vom ersten Ziel auf bis zu drei weitere Gegner im Umkreis von 9 m (je höherem Grad einer mehr).
+  - Außerdem Feuersturm, Eiskugel, Kreis des Todes, Sonnenfeuer (blendet), Sonnenstrahl (blendet), Finger des Todes, Verzögerter Feuerball (explodiert sofort), Verletzen (senkt die TP nicht unter 1), Auflösen (wer auf 0 TP fällt, zerfällt zu Staub) und Prismatischer Strahl (ein W8 je Ziel bestimmt Farbe, Schadensart oder Zustand).
+- Machtworte und Göttliches Wort:
+  - Machtwort: Tod tötet ohne Rettungswurf eine Kreatur mit höchstens 100 TP, Machtwort: Betäubung betäubt eine mit höchstens 150 TP (Konstitutionsrettungswurf am Zugende).
+  - Göttliches Wort (Bonusaktion, Gegner im Umkreis von 9 m): Nach misslungenem Charismarettungswurf je nach TP taub, blind, betäubt oder tot.
+- Zauber, die am Zugende weiter wirken:
+  - Phantastischer Mörder und Seltsam: Wer verängstigt ist und den neuen Weisheitsrettungswurf verfehlt, erleidet 4W10 psychischen Schaden. Fällt ein Gegner dabei, geht der Kampf sauber mit dem Nächsten weiter.
+  - Schwarze Tentakel halten fest und schlagen erneut zu, wenn das Befreien misslingt.
+  - Fleisch zu Stein: drei misslungene Rettungswürfe versteinern, drei gelungene befreien.
+  - Ansteckung vergiftet bis zu drei gelungenen Rettungswürfen; die Krankheit bestimmt die Spielleitung.
+- Kontrollzauber: Farbenstrahl (blendet die Kreaturen mit den wenigsten TP), Fett und Graupelsturm (Sturz), Stinkende Wolke (eine Runde würgen), Augenbiss (Schlaf, Schaden weckt), Unwiderstehlicher Tanz (ohne Rettungswurf), Windstoß (stößt 4,5 m weg) und Strahl der Entkräftung (halber Nahkampfschaden).
+- Schwachsinn macht immer 4W6 psychischen Schaden. Wer den Rettungswurf verfehlt, ist schwachsinnig und kann nicht mehr zaubern.
+- Donnerwelle stößt Ziele, die den Rettungswurf verfehlen, jetzt 3 m weg.
+- Blitz herbeirufen, Metall erhitzen, Insektenplage, Tödliche Wolke und Brandwolke wirken vorerst nur beim Wirken.
+- Neue Zustände „Entkräftet“ und „Schwachsinnig“, die die Spielleitung auch von Hand setzen kann.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.33.0-local.1 (09.12.2026)
 - Licht, Dunkelheit und Dunkelsicht wirken jetzt auf der Karte:
   - Die Spielleitung wählt unter „Karte … › Licht“ das Grundlicht: Sonnenlicht, Hell, Dämmrig oder Dunkel. Im Karteneditor steht derselbe Schalter in den Einstellungen. Ältere Karten bleiben hell wie bisher.

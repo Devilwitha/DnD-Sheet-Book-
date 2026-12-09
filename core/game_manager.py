@@ -93,8 +93,17 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return None
         previous = self.current_turn_index
         ending = self.get_current_turn_info()['name']
+        self.end_turn_outcome = None
         self.end_of_turn_effects(self.get_character_or_enemy_by_name(ending))
         self.surprised = set(getattr(self, 'surprised', ())) - {ending}  # Überraschung endet mit dem ersten Zug
+        if self.end_turn_outcome and not any(item[1] == ending for item in self.initiative_order):
+            # am Zugende gefallen: handle_character_death hat den nächsten Zug schon begonnen (oder der Kampf ist aus)
+            if self.current_turn_index == -1 or not self.initiative_order:
+                return None
+            if self.current_turn_index < previous:
+                self.surprised = set()
+                self.tick_round()
+            return self.get_current_turn_info()
         self.current_turn_index = (self.current_turn_index + 1) % len(self.initiative_order)
         if self.current_turn_index <= previous:
             self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
@@ -495,6 +504,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             if attack_info.get('rage'):
                 notes.append(f"Kampfrausch +{attack_info['rage']}")
             damage += self.feature_damage(attacker, target, attack_info, opts, mode, critical, notes, rng)
+            if (conditions.has(attacker, 'enfeebled') and not attack_info.get('ranged')
+                    and self._range_of(attack_info) <= 2):  # Strahl der Entkräftung: Nahkampf halbiert
+                damage //= 2
+                notes.append('entkräftet: halber Schaden')
             damage = self.defensive_reactions(attacker, target, attack_info, damage, notes, rng)
             if isinstance(target, Character):
                 rest, ended = class_features.absorb_wild_shape(target, damage)

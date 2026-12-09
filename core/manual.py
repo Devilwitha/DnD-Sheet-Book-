@@ -352,6 +352,12 @@ CHAPTERS = [
                   'Blindsicht und wahre Sicht der Gegner aus dem SRD, Empfindlichkeit gegen Sonnenlicht und die Zauber '
                   'Licht, Tanzende Lichter, Dunkelheit, Ewige Flamme, Tageslicht, Dunkelsicht, Unsichtbarkeit sehen und '
                   'Wahre Sicht.',
+                  'Mächtige Angriffs- und Kontrollzauber bis Grad 9: Kettenblitz springt auf weitere Gegner, Eissturm '
+                  'und Flammenschlag machen zwei Schadensarten, Machtwort: Tod und Machtwort: Betäubung wirken ohne '
+                  'Rettungswurf bis zu einer TP-Grenze, Göttliches Wort nach den TP des Ziels. Phantastischer Mörder, '
+                  'Seltsam und Schwarze Tentakel schaden bei jedem misslungenen Rettungswurf am Zugende, Fleisch zu '
+                  'Stein versteinert nach drei Fehlschlägen, Auflösen lässt Besiegte zu Staub zerfallen, Windstoß '
+                  'und Donnerwelle stoßen weg. Wolken und Stürme wirken vorerst nur beim Wirken.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

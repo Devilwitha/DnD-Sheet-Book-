@@ -94,6 +94,16 @@ def apply_damage(figure, amount, critical=False):
     return out
 
 
+def kill(figure):
+    """Sofortiger Tod (Machtwort: Tod, Auflösen): Helden mit drei Fehlschlägen, Gegner auf 0 TP."""
+    if is_hero(figure):
+        figure.hit_points = 0
+        figure.temp_hp = 0
+        figure.death_saves = {'successes': 0, 'failures': 3}
+    else:
+        figure.hp = 0
+
+
 def heal(figure, amount):
     if is_hero(figure):
         from core.class_features import heal_wild_shape
@@ -255,8 +265,11 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             sees=None, cover=None, modes=None):
     """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
 
-    ability: {'kind': attack|save|auto|heal|stabilize, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
+    ability: {'kind': attack|save|auto|heal|stabilize|word, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
               'heal', 'only_vs', 'magical'}
+    Dazu: damage2/type2 (zweite Schadensart, Flammenschlag), always (voller Schaden trotz Rettungswurf),
+    rays (Prismatischer Strahl: W8 je Ziel), min_hp (Verletzen: nicht unter 1 TP), kind word (kein Wurf;
+    threshold: nur bis zu so vielen TP; kill: das Ziel stirbt). Treffer bei Angriffen tragen 'hit'.
     save_mods(figure, attribut) liefert einen Bonus auf Rettungswürfe (Aura des Schutzes).
     sees(Name) -> bool: Sichtlinie des Handelnden zu einer Figur (für „Verängstigt“).
     cover(Feld) -> 0, 2 oder 5: Deckung des Ziels (RK bei Angriffen, Geschicklichkeitsrettungswürfe; utils/cover.py).
@@ -291,6 +304,21 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
                 entry['note'] = 'stabilisiert'
             else:
                 entry['note'] = 'nicht nötig'
+            results.append(entry)
+            continue
+        if kind == 'word':  # Machtwort, Unwiderstehlicher Tanz: kein Wurf, nur die TP-Grenze
+            limit = ability.get('threshold')
+            if limit and hp_of(figure) > int(limit):
+                entry['note'] = f'keine Wirkung (mehr als {limit} TP)'
+            else:
+                entry['saved'] = False
+                if limit:
+                    entry['roll'] = f'{hp_of(figure)} TP'
+                if ability.get('kill'):
+                    kill(figure)
+                    entry.update(killed=True, hp=0, note='stirbt')
+                    if is_hero(figure):
+                        entry['death_status'] = 'dead'
             results.append(entry)
             continue
         critical = False
@@ -345,7 +373,7 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             if notes:
                 entry['roll'] += f" ({', '.join(notes)})"
             if save['success']:
-                factor = 0.5 if ability.get('half') else 0.0
+                factor = 0.5 if ability.get('half') else (1.0 if ability.get('always') else 0.0)
             if ability.get('half') and save_ability == 'Geschicklichkeit' and evasion(figure):
                 factor = 0.0 if save['success'] else 0.5
                 entry['roll'] += ' (Entrinnen)'
@@ -353,12 +381,30 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             entry['note'] = 'verfehlt'
             results.append(entry)
             continue
-        dice = str(ability.get('damage', '0'))
-        amount = max(0, roll(dice, rng, mod, reroll_low=int(ability.get('empowered', 0) or 0)))
-        if critical:
-            amount += max(0, roll(dice.split('+')[0].split('-')[0], rng))
-        amount = int(amount * factor)
-        amount, note = adjust_damage(figure, amount, ability.get('type', ''), magical)
+        if kind == 'attack':
+            entry['hit'] = True
+        if ability.get('rays'):
+            amount, note = _rays(figure, ability, entry, factor, magical, rng)
+        else:
+            dice = str(ability.get('damage', '0'))
+            amount = max(0, roll(dice, rng, mod, reroll_low=int(ability.get('empowered', 0) or 0)))
+            if critical:
+                amount += max(0, roll(dice.split('+')[0].split('-')[0], rng))
+            amount = int(amount * factor)
+            amount, note = adjust_damage(figure, amount, ability.get('type', ''), magical)
+        if ability.get('damage2'):  # zweite Schadensart (Eissturm, Flammenschlag, Meteorschwarm)
+            dice2 = str(ability['damage2'])
+            extra = max(0, roll(dice2, rng))
+            if critical:
+                extra += max(0, roll(dice2.split('+')[0], rng))
+            extra, note2 = adjust_damage(figure, int(extra * factor), ability.get('type2', ''), magical)
+            amount += extra
+            note = ', '.join(n for n in (note, note2) if n)
+        if ability.get('min_hp'):  # Verletzen: nicht unter 1 TP
+            cap = max(0, hp_of(figure) + int(getattr(figure, 'temp_hp', 0) or 0) - 1)
+            if amount > cap:
+                amount = cap
+                note = ', '.join(n for n in (note, 'nicht unter 1 TP') if n)
         dealt = apply_damage(figure, amount, critical)
         entry.update(damage=dealt['damage'] + dealt['absorbed'], hp=dealt['hp'], critical=critical)
         notes = [n for n in (note, f"{dealt['absorbed']} von temporären TP" if dealt['absorbed'] else '') if n]
@@ -369,12 +415,36 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
     return results
 
 
+def _rays(figure, ability, entry, factor, magical, rng):
+    """Prismatischer Strahl: W8 je Ziel; 1–5 Schaden der Farbe, 6–7 Zustand bei misslungenem Rettungswurf,
+    8 zwei Würfe auf 1–7. Liefert (Schaden, Notiz) und trägt Farben und Zustände ins Ergebnis ein."""
+    rays = ability['rays']
+    first = rng.randint(1, len(rays) + 1)
+    picks = [first] if first <= len(rays) else [rng.randint(1, len(rays)), rng.randint(1, len(rays))]
+    total, notes, names = 0, [], []
+    for pick in picks:
+        ray = rays[pick - 1]
+        names.append(ray['name'])
+        if ray.get('type'):
+            amount = int(max(0, roll(str(ability.get('damage', '0')), rng)) * factor)
+            amount, note = adjust_damage(figure, amount, ray['type'], magical)
+            total += amount
+            if note:
+                notes.append(note)
+        elif entry.get('saved') is False:
+            entry.setdefault('ray_conditions', []).append(ray['condition'])
+    entry['ray'] = ' und '.join(names)
+    return total, ', '.join([entry['ray']] + notes)
+
+
 def describe_results(name, results):
     """Kurze Protokollzeile für alle Ziele."""
     parts = []
     for r in results:
         if r.get('healed'):
             parts.append(f"{r['name']} +{r['healed']} TP")
+        elif r.get('killed') or str(r.get('note', '')).startswith('keine Wirkung'):
+            parts.append(f"{r['name']}: {r['note']}")
         elif r.get('note') in ('verfehlt', 'keine Wirkung', 'stabilisiert', 'nicht nötig'):
             parts.append(f"{r['name']}: {r['note']}")
         else:

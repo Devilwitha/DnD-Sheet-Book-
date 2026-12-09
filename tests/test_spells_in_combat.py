@@ -64,7 +64,7 @@ def session(*figures):
 def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
     from core.class_features import SPELL_BUFFS
     kinds = {'attack', 'save', 'auto', 'heal', 'stabilize', 'sleep', 'buff', 'temp', 'teleport', 'mark', 'light',
-             'darkness'}
+             'darkness', 'word'}
     for name, effect in spells.EFFECTS.items():
         assert name in SPELL_DATA, name
         assert effect['kind'] in kinds, name
@@ -87,8 +87,19 @@ def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
             continue
         if effect['kind'] == 'sleep':
             assert effect['pool'] and effect['area'], name
+            assert effect.get('pool_condition', 'unconscious') in conditions.CONDITIONS, name
             continue
-        assert effect.get('damage') or effect.get('heal') or effect.get('conditions') or effect['kind'] == 'stabilize'
+        if effect.get('repeat'):
+            assert (effect.get('repeat_save') or effect.get('save')) in conditions.SAVE_ABILITIES, name
+        for key in ('worse', 'immune'):
+            assert effect.get(key, 'prone') in conditions.CONDITIONS, name
+        for limit, keys, rounds in effect.get('tiers', ()):
+            assert limit > 0 and (keys == 'kill' or all(k in conditions.CONDITIONS for k in keys)), name
+        for ray in effect.get('rays', ()):
+            assert ray.get('type') or (ray['condition'] in conditions.CONDITIONS
+                                       and ray['save'] in conditions.SAVE_ABILITIES), name
+        assert (effect.get('damage') or effect.get('heal') or effect.get('conditions') or effect.get('push')
+                or effect.get('tiers') or effect.get('kill') or effect['kind'] == 'stabilize'), name
     assert spells.CONCENTRATION <= set(SPELL_DATA)  # Namen wie in der Zauberliste
 
 
