@@ -304,12 +304,13 @@ class FeatureRules:
         return text
 
     def retaliate(self, attacker, target, info, distance, outcome, rng=random):
-        """Nach einem Nahkampftreffer: Feuerschild (2W8 Feuer oder Kälte für Angreifer aus 1,5 m) und Heilige Aura
-        (Unholde und Untote: Konstitutionsrettungswurf oder blind). Fällt der Angreifer, steht das in outcome."""
+        """Nach einem Treffer: Feuerschild (2W8 Feuer oder Kälte für Angreifer aus 1,5 m) und Heilige Aura
+        (Unholde und Untote: Konstitutionsrettungswurf oder blind) im Nahkampf, Höllischer Tadel bei Schaden (Reaktion
+        des Helden). Fällt der Angreifer, steht das in outcome."""
         melee = not info.get('ranged') and self._range_of(info) <= 2
-        if not melee or not self.alive(attacker) or not self.is_opponent(attacker, target):
+        if not self.alive(attacker) or not self.is_opponent(attacker, target):
             return
-        shield = cf.effect(target, cf.FIRE_SHIELD)
+        shield = cf.effect(target, cf.FIRE_SHIELD) if melee else None
         if shield and distance is not None and distance <= 1:
             dtype = shield.get('type') or 'Feuer'
             amount, note = combat.adjust_damage(attacker, max(0, combat.roll('2d8', rng)), dtype, True)
@@ -319,7 +320,7 @@ class FeatureRules:
             outcome.setdefault('notes', []).append(text)
             self.logger(text + '.')
             self.after_damage(attacker, hurt, rng)
-        aura = cf.effect(target, cf.HOLY_AURA)
+        aura = cf.effect(target, cf.HOLY_AURA) if melee else None
         if (aura and self.alive(attacker) and combat.creature_type(attacker) in ('fiend', 'undead')
                 and not conditions.has(attacker, 'blinded')):
             dc = int(aura.get('dc', 13) or 13)
@@ -334,6 +335,8 @@ class FeatureRules:
                 text = f'Heilige Aura: {attacker.name} ist geblendet ({roll})'
             outcome.setdefault('notes', []).append(text)
             self.logger(text + '.')
+        if self.alive(attacker) and outcome.get('damage', 0) > 0:
+            self.hellish_rebuke(target, attacker, outcome, rng)
         if self.alive(attacker):
             return
         outcome['attacker_down'] = True
@@ -422,9 +425,17 @@ class FeatureRules:
         return total
 
     def feature_modes(self, attacker, target, info, opts, adv, dis):
-        """Vorteil/Nachteil durch Klassenmerkmale (ergänzt die Listen)."""
+        """Vorteil/Nachteil durch Klassenmerkmale und Wahren Schlag (ergänzt die Listen)."""
         state = self.turn_action_state or {}
         own_turn = self.get_current_turn_info()['name'] == attacker.name
+        strike = cf.effect(attacker, cf.TRUE_STRIKE)
+        if strike is not None and strike.get('target') == target.name:
+            cast = strike.get('round')  # erst ab dem nächsten Zug (im Kampf)
+            if cast is None or not self.initiative_order or cast != int(getattr(self, 'round_number', 0) or 0):
+                adv.append('Wahrer Schlag')
+                cf.remove_effect(attacker, cf.TRUE_STRIKE)
+                if (getattr(attacker, 'concentration', None) or {}).get('spell') == 'Wahrer Schlag':
+                    attacker.concentration = {}
         if isinstance(attacker, Character):
             strength_melee = info.get('melee', True) and info.get('ability') == 'Stärke'
             if opts.get('reckless') or (own_turn and state.get('reckless') and strength_melee):
@@ -489,6 +500,17 @@ class FeatureRules:
             total += extra(1, 4, 'Gleißend', 'Göttliche Gunst 1W4', True)
         if cf.marked_target(attacker) and cf.marked_target(attacker) == target.name:
             total += extra(1, 6, info.get('type', ''), 'Zeichen des Jägers 1W6', bool(info.get('magical')))
+        brand = cf.effect(attacker, cf.BRANDING)
+        if brand is not None:  # Zeichen des Richtens: beim nächsten Treffer, das Ziel wird sichtbar
+            dice = int(brand.get('dice', 2) or 2)
+            total += extra(dice, 6, 'Gleißend', f'Zeichen des Richtens {dice}W6', True)
+            cf.remove_effect(attacker, cf.BRANDING)
+            if conditions.has(target, 'invisible'):
+                conditions.remove(target, 'invisible')
+                notes.append(f'{target.name} wird sichtbar')
+        curse = conditions.curse_of(target)
+        if curse and curse[0] == 'Schaden' and curse[1] == attacker.name:
+            total += extra(1, 8, 'Nekrotisch', 'Fluch 1W8', True)
         own_turn = self.get_current_turn_info()['name'] == attacker.name
         state = self.turn_action_state if own_turn else {}
         if (cf.has_sub(attacker, cf.RANGER, 'hunter', 3) and cf.choice(attacker, 'hunter_prey') == 'colossus'
@@ -508,6 +530,19 @@ class FeatureRules:
             notes.append(f'Durch die Hölle geschleudert +{amount}' + (f' ({note})' if note else ''))
             total += amount
         return total
+
+    @staticmethod
+    def size_damage(attacker, damage, notes, rng=random):
+        """Vergrößert: +1W4 Schaden mit Waffen; Verkleinert: −1W4 (mindestens 1)."""
+        if conditions.has(attacker, 'enlarged'):
+            more = rng.randint(1, 4)
+            notes.append(f'Vergrößert +{more}')
+            return damage + more
+        if conditions.has(attacker, 'reduced'):
+            less = rng.randint(1, 4)
+            notes.append(f'Verkleinert −{less}')
+            return max(1, damage - less)
+        return damage
 
     @staticmethod
     def _max_hp(figure):
@@ -730,6 +765,9 @@ class FeatureRules:
 
     def _feature_dash(self, actor, entry, option, pos, dm_override, rng):
         return self._dash(actor, 'Spurt', dm_override)
+
+    def _feature_retreat_dash(self, actor, entry, option, pos, dm_override, rng):
+        return self._dash(actor, 'Beschleunigter Rückzug – Spurt', dm_override)
 
     def _feature_haste_action(self, actor, entry, option, pos, dm_override, rng):
         """Hast: eine zusätzliche, eingeschränkte Aktion pro Zug (Angriff mit einer Waffe, Spurt, Rückzug)."""

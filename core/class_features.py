@@ -11,6 +11,7 @@ Unterklassen stehen in ``subclasses`` ({Klasse: Schlüssel}), weitere Wahlen in 
 """
 import math
 import random
+import re
 
 from core import conditions
 
@@ -71,11 +72,18 @@ AID, REGENERATE, DEATH_WARD, BEACON = 'aid', 'regenerate', 'death_ward', 'beacon
 BARKSKIN, STONESKIN, ENERGY_WARD, FIRE_SHIELD = 'barkskin', 'stoneskin', 'energy_ward', 'fire_shield'
 FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL = 'freedom', 'warding_bond', 'sanctuary', 'prot_evil'
 HOLY_AURA, FORESIGHT, RESISTANCE, POISON_WARD = 'holy_aura', 'foresight', 'resistance', 'poison_ward'
+# Kampfverstärkungen (Wahrer Schlag, Shillelagh, Langschritt, Blinzeln, Fliegen …)
+TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY = 'true_strike', 'shillelagh', 'greater_invisibility'
+LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY = 'longstrider', 'retreat', 'blink', 'branding', 'fly'
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
            HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
            SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN, AID, REGENERATE, DEATH_WARD, BEACON, BARKSKIN, STONESKIN,
            ENERGY_WARD, FIRE_SHIELD, FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL, HOLY_AURA, FORESIGHT, RESISTANCE,
-           POISON_WARD)
+           POISON_WARD, TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY, LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY)
+SHILLELAGH_WEAPONS = re.compile(r'(^|\s)(Keule|Kampfstab)(\s|$)')
+LONGSTRIDER_TILES = 2  # Langschritt: +3 m
+FLY_TILES = 12  # Fliegen: 18 m
+BLINK_AWAY = 11  # Blinzeln: ab diesem W20-Wurf am Zugende auf der Ätherebene
 # Schutz vor Bösem und Gutem: Angriffe dieser Kreaturen haben Nachteil
 PROT_EVIL_TYPES = ('aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead')
 FREEDOM_BLOCKS = ('paralyzed', 'restrained', 'grappled')  # Bewegungsfreiheit
@@ -704,7 +712,18 @@ SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
                FORESIGHT: ('Voraussicht', 'Vorteil bei Angriffen und Rettungswürfen, Angriffe gegen dich haben '
                                           'Nachteil'),
                RESISTANCE: ('Resistenz', '+1W4 auf einen knapp verfehlten Rettungswurf'),
-               POISON_WARD: ('Schutz vor Gift', 'beendet Vergiftet, Resistenz gegen Gift, Vorteil gegen Vergiftung')}
+               POISON_WARD: ('Schutz vor Gift', 'beendet Vergiftet, Resistenz gegen Gift, Vorteil gegen Vergiftung'),
+               TRUE_STRIKE: ('Wahrer Schlag', 'Vorteil beim ersten Angriff gegen das Ziel ab deinem nächsten Zug'),
+               SHILLELAGH: ('Shillelagh', 'Keule oder Kampfstab: W8 Schaden, Zauberattribut für Angriff und '
+                                          'Schaden, magisch'),
+               GREATER_INVISIBILITY: ('Mächtige Unsichtbarkeit', 'unsichtbar, auch beim Angreifen und Zaubern'),
+               LONGSTRIDER: ('Langschritt', '+3 m Bewegung'),
+               RETREAT: ('Beschleunigter Rückzug', 'Spurt sofort und danach als Bonusaktion in jedem Zug'),
+               BLINK: ('Blinzeln', 'am Ende jedes eigenen Zugs ab 11 auf einem W20 bis zum nächsten Zug auf der '
+                                   'Ätherebene, unangreifbar'),
+               BRANDING: ('Zeichen des Richtens', '+2W6 gleißender Schaden beim nächsten Waffentreffer, das Ziel '
+                                                  'wird sichtbar'),
+               FLY: ('Fliegen', 'Bewegung mindestens 18 m, fliegt über Fallen hinweg')}
 MIRROR_IMAGES = 3
 MIRROR_NEEDS = {3: 6, 2: 8, 1: 11}  # Spiegelbild: W20-Wurf, ab dem ein Angriff ein Trugbild trifft
 
@@ -726,7 +745,7 @@ def add_spell_buff(figure, marker, spell, caster, rounds, name=None, **extra):
     """Verstärkung setzen. RK-Boni (Schild des Glaubens, Hast, Schutzbund), Rindenhaut und Magierrüstung zählen bei
     Helden über die RK-Berechnung (Felder 'ac', 'ac_min' und 'unarmored_base'), Resistenzen über 'resist'.
     Unsichtbarkeit ist ein Zustand, der mit der Konzentration endet."""
-    if marker == INVISIBILITY:
+    if marker in (INVISIBILITY, GREATER_INVISIBILITY):  # Mächtige Unsichtbarkeit endet nicht beim Angreifen
         conditions.add_from_spell(figure, 'invisible', int(rounds), spell, by=caster)
         return None
     if marker in (SHIELD_OF_FAITH, HASTE):
@@ -829,6 +848,29 @@ def buff_name(marker, option=None):
 
 def hasted(figure):
     return effect(figure, HASTE) is not None
+
+
+def spell_speed(figure, speed):
+    """Bewegung in Feldern mit Langschritt (+2) und Fliegen (mindestens 12)."""
+    if effect(figure, LONGSTRIDER) is not None:
+        speed += LONGSTRIDER_TILES
+    if effect(figure, FLY) is not None:
+        speed = max(speed, FLY_TILES)
+    return speed
+
+
+def flying(figure):
+    return effect(figure, FLY) is not None
+
+
+def blinked_away(figure):
+    """Blinzeln: gerade auf der Ätherebene (bis zum Beginn des eigenen Zugs)?"""
+    entry = effect(figure, BLINK)
+    return bool(entry and entry.get('away'))
+
+
+def shillelagh_weapon(name):
+    return bool(SHILLELAGH_WEAPONS.search(str(name or '')))
 
 
 def marked_target(figure):
@@ -1290,6 +1332,9 @@ def actions(figure):
                 ('Rückzug', 'Deine Bewegung löst in diesem Zug keine Gelegenheitsangriffe aus.'))):
             out.append(_entry('haste_action', f'Hast: {label}', FREE, f'Zusätzliche Aktion durch Hast. {text}',
                               option=option))
+    if effect(figure, RETREAT) is not None:
+        out.append(_entry('retreat_dash', 'Beschleunigter Rückzug: Spurt', BONUS,
+                          'Spurt als Bonusaktion (doppelte Bewegung in diesem Zug).'))
     mark = effect(figure, HUNTERS_MARK)
     if mark is not None:
         out.append(_entry('move_mark', 'Zeichen des Jägers versetzen', BONUS,
@@ -1300,7 +1345,7 @@ def actions(figure):
         info = (spells.EFFECTS.get(entry['spell']) or {}).get('sustain') or {}
         if not info:
             continue
-        verb = {'move': 'lenken', 'recast': 'erneut wirken'}.get(info.get('mode'), 'weiterführen')
+        verb = info.get('verb') or {'move': 'lenken', 'recast': 'erneut wirken'}.get(info.get('mode'), 'weiterführen')
         out.append(_entry('sustain', f"{entry['spell']}: {verb}", BONUS if info.get('timing') == 'bonus' else ACTION,
                           spells.sustain_text(entry['spell']), option=option,
                           target='foe' if entry.get('target') else 'tile'))
@@ -1317,7 +1362,7 @@ def actions(figure):
                               f'{light.duration_text(rounds)}; {used}.', option=option))
     if wild_shape(figure):
         out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge',
-                                              'haste_action', 'light_off')]
+                                              'haste_action', 'light_off', 'retreat_dash')]
     return out
 
 
@@ -1345,7 +1390,8 @@ def status_labels(figure):
     for entry in getattr(figure, 'active_effects', None) or []:
         if isinstance(entry, dict) and entry.get('feature') in MARKERS:
             die = f" W{entry['die']}" if entry.get('feature') == BARDIC and entry.get('die') else ''
-            out.append(f"{entry.get('name', '')}{die}")
+            away = ' (Ätherebene)' if entry.get('feature') == BLINK and entry.get('away') else ''
+            out.append(f"{entry.get('name', '')}{die}{away}")
     conc = getattr(figure, 'concentration', None) or {}
     if conc.get('spell'):
         out.append(f"Konzentration: {conc['spell']}")

@@ -52,6 +52,13 @@ area {'shape', 'size'}. Dazu:
   all           Verstärkung für alle Verbündeten in Reichweite (Leuchtfeuer der Hoffnung, Heilige Aura);
                 others: nicht auf den Zaubernden selbst (Schutzbund)
   options       Varianten zur Auswahl beim Wirken ((Schlüssel, Beschriftung), …): Schutz vor Energie, Feuerschild
+  option_conditions  Zustand je Variante (Vergrößern/Verkleinern); option_field: die Wahl kommt als dieses Feld in
+                den Zustand (Fluch: curse)
+  willing       ein Verbündeter auf dem Zielfeld macht keinen Rettungswurf (Vergrößern/Verkleinern)
+  upcast_targets  bei Rettungswurf-Zaubern: max_targets steigt je höherem Grad (Verderben)
+  instant False ohne zone: das Wirken ruft nur etwas herbei, die Wirkung kommt über sustain (Flammenklinge);
+                sustain now: schon im selben Zug, verb: Beschriftung im Fähigkeiten-Fenster
+  no_sight      Teleport auch auf Felder außer Sicht (Dimensionstor)
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
@@ -353,6 +360,41 @@ EFFECTS = {
                       'note': 'die am schwersten Verletzten zuerst'},
     'Voraussicht': {'kind': 'buff', 'buff': 'foresight', 'range': 1, 'targets': 1, 'rounds': 4800,
                     'note': '8 Stunden'},
+    # -- Kampfverstärkungen --
+    'Wahrer Schlag': {'kind': 'mark', 'buff': 'true_strike', 'range': 6, 'rounds': 2,
+                      'note': 'gilt für deinen ersten Angriff gegen das Ziel ab deinem nächsten Zug'},
+    'Shillelagh': {'kind': 'buff', 'buff': 'shillelagh', 'self': True, 'bonus': True, 'rounds': MINUTE,
+                   'note': 'Keule oder Kampfstab in der Hand'},
+    'Verderben': {'kind': 'save', 'save': 'Charisma', 'range': 6, 'area': {'shape': 'kugel', 'size': 2},
+                  'side': 'foes', 'max_targets': 3, 'upcast_targets': 1, 'conditions': ('baned',), 'rounds': MINUTE,
+                  'note': 'die Gegner, die dem Zielfeld am nächsten stehen'},
+    'Langschritt': {'kind': 'buff', 'buff': 'longstrider', 'range': 1, 'targets': 1, 'upcast_targets': 1,
+                    'rounds': 600},
+    'Beschleunigter Rückzug': {'kind': 'buff', 'buff': 'retreat', 'self': True, 'bonus': True, 'rounds': 100},
+    'Flammenklinge': {'kind': 'attack', 'damage': '3d6', 'type': 'Feuer', 'range': 1, 'bonus': True,
+                      'upcast': '1d6', 'upcast_every': 2, 'rounds': 100, 'instant': False,
+                      'sustain': {'timing': 'action', 'mode': 'recast', 'now': True, 'verb': 'angreifen'},
+                      'note': 'Bonusaktion: die Klinge erscheint in deiner Hand'},
+    'Vergrößern/Verkleinern': {'kind': 'save', 'save': 'Konstitution', 'range': 6, 'conditions': ('enlarged',),
+                               'rounds': MINUTE, 'willing': True,
+                               'options': (('vergroessern', 'Vergrößern: +1W4 Waffenschaden, Vorteil bei Stärke'),
+                                           ('verkleinern', 'Verkleinern: −1W4 Waffenschaden, Nachteil bei Stärke')),
+                               'option_conditions': {'vergroessern': 'enlarged', 'verkleinern': 'reduced'},
+                               'note': 'ein Verbündeter macht keinen Rettungswurf'},
+    'Zeichen des Richtens': {'kind': 'buff', 'buff': 'branding', 'self': True, 'bonus': True, 'rounds': MINUTE},
+    'Blinzeln': {'kind': 'buff', 'buff': 'blink', 'self': True, 'rounds': MINUTE},
+    'Fliegen': {'kind': 'buff', 'buff': 'fly', 'range': 1, 'targets': 1, 'upcast_targets': 1, 'rounds': 100},
+    'Fluch': {'kind': 'save', 'save': 'Weisheit', 'range': 1, 'conditions': ('cursed',), 'rounds': MINUTE,
+              'option_field': 'curse',
+              'options': tuple((a, f'{a}: Nachteil bei {a}-Rettungswürfen') for a in
+                               ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma'))
+              + (('Angriffe', 'Angriffe: Nachteil bei Angriffen gegen dich'),
+                 ('Schaden', 'Schaden: +1W8 nekrotisch durch deine Waffenangriffe'),
+                 ('Zögern', 'Zögern: Weisheitsrettungswurf zu Zugbeginn, sonst verfällt die Aktion'))},
+    'Mächtige Unsichtbarkeit': {'kind': 'buff', 'buff': 'greater_invisibility', 'range': 1, 'targets': 1,
+                                'rounds': MINUTE},
+    'Dimensionstor': {'kind': 'teleport', 'range': 100, 'no_sight': True,
+                      'note': 'Zielfeld antippen: frei, auch außer Sicht, ohne Gelegenheitsangriffe'},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -366,10 +408,14 @@ CONCENTRATION = frozenset({
     'Phantastischer Mörder', 'Schwarze Tentakel', 'Insektenplage', 'Tödliche Wolke', 'Sonnenstrahl', 'Augenbiss',
     'Fleisch zu Stein', 'Unwiderstehlicher Tanz', 'Brandwolke', 'Seltsam', 'Resistenz', 'Schutz vor Bösem und Gutem',
     'Rindenhaut', 'Leuchtfeuer der Hoffnung', 'Schutz vor Energie', 'Steinhaut', 'Heilige Aura',
+    'Wahrer Schlag', 'Verderben', 'Beschleunigter Rückzug', 'Flammenklinge', 'Vergrößern/Verkleinern',
+    'Zeichen des Richtens', 'Mächtige Unsichtbarkeit',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
-REACTION_SPELLS = ('Schild',)
+REACTION_SPELLS = ('Schild', 'Höllischer Tadel')
 SHIELD_SPELL = 'Schild'
+REBUKE_SPELL = 'Höllischer Tadel'  # Reaktion auf Schaden: 2W10 Feuer, GE-Rettungswurf für die Hälfte
+REBUKE_RANGE = 12
 
 RACE_ABILITY = {'Elf (Hochelf)': 'Intelligenz', 'Tiefling': 'Charisma', 'Elf (Dunkelelf)': 'Charisma'}
 SHAPES = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis'}
@@ -510,7 +556,7 @@ def build(character, name, slot_level):
     bonus, dc, mod = casting_numbers(character, name)
     action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
                                                            'cantrip_beams', 'upcast_targets', 'upcast_chain',
-                                                           'options')}
+                                                           'options', 'option_conditions', 'option_field')}
     action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
     if level == 0:
         tier = cantrip_tier(int(getattr(character, 'level', 1) or 1))
@@ -528,6 +574,10 @@ def build(character, name, slot_level):
             action['pool'] = _add(effect['pool'], effect.get('upcast'), slot_level - level)
         if effect.get('kind') == 'buff':
             action['targets'] = int(effect.get('targets', 1)) + int(effect.get('upcast_targets', 0)) * (slot_level - level)
+        elif effect.get('max_targets') and effect.get('upcast_targets'):  # Verderben: mehr Ziele
+            action['max_targets'] = int(effect['max_targets']) + int(effect['upcast_targets']) * (slot_level - level)
+        if effect.get('buff') == 'branding':  # Zeichen des Richtens: +1W6 je höherem Grad
+            action['dice'] = 2 + slot_level - level
         if effect.get('kind') == 'temp':
             action['temp'] = _add(effect['temp'], effect.get('upcast'), slot_level - level)
         if effect.get('buff') == 'magic_weapon':
@@ -592,9 +642,11 @@ def summary(character, name, slot_level=None):
     elif kind == 'temp':
         parts.append(f"{_pretty(action['temp'], 0)} temporäre TP für dich")
     elif kind == 'teleport':
-        parts.append(f"Teleport bis {effect.get('range', 6)} Felder")
+        parts.append(f"Teleport bis {effect.get('range', 6)} Felder" + (', auch außer Sicht' if effect.get('no_sight')
+                                                                       else ''))
     elif kind == 'mark':
-        parts.append('+1W6 Schaden mit Waffen gegen das markierte Ziel')
+        from core.class_features import SPELL_BUFFS
+        parts.append(SPELL_BUFFS[effect['buff']][1])
     elif kind == 'light':
         from core import light
         bright, dim = effect['light']
@@ -640,7 +692,7 @@ def summary(character, name, slot_level=None):
     if effect.get('slow'):
         parts.append('Wirkzeit 10 Minuten: nur außerhalb des Kampfs')
     if effect.get('options'):
-        keys = [k for k, _label in effect['options']]
+        keys = [label.split(':')[0] for _k, label in effect['options']]
         parts.append('Auswahl beim Wirken: ' + (', '.join(keys[:-1]) + ' oder ' + keys[-1] if len(keys) > 1
                                                 else keys[0]))
     if effect.get('conditions') and tuple(effect['conditions']) == ('prone',):
@@ -648,6 +700,8 @@ def summary(character, name, slot_level=None):
     elif effect.get('conditions'):
         from core import conditions
         names = ', '.join(conditions.name(k) for k in effect['conditions'])
+        if effect.get('option_conditions'):  # Vergrößern/Verkleinern
+            names = ' oder '.join(conditions.name(k) for k in effect['option_conditions'].values())
         rounds = int(effect.get('rounds', 0) or 0)
         if rounds == MINUTE:
             duration = '1 Minute'
@@ -659,8 +713,8 @@ def summary(character, name, slot_level=None):
     area = effect.get('area') or {}
     if area.get('shape') in SHAPES:
         parts.append(f"{SHAPES[area['shape']]} {area.get('size', 1)} Felder")
-    if effect.get('max_targets'):
-        parts.append(f"bis zu {effect['max_targets']} Kreaturen")
+    if action.get('max_targets'):
+        parts.append(f"bis zu {action['max_targets']} Kreaturen")
     if effect.get('self') and area.get('shape') in SHAPES:
         parts.append('um dich herum')
     elif effect.get('self'):
@@ -695,6 +749,8 @@ def buff_rule(name, action=None, option=None):
         rule = rule.replace('+1', f"+{action['weapon_bonus']}")
     if effect['buff'] == 'aid' and action.get('max_hp', 5) != 5:
         rule = rule.replace('+5', f"+{action['max_hp']}")
+    if effect['buff'] == 'branding' and action.get('dice', 2) != 2:
+        rule = rule.replace('+2W6', f"+{action['dice']}W6")
     if effect['buff'] == 'energy_ward' and option:
         rule = f'resistent gegen {option}'
     if effect['buff'] == 'fire_shield' and option in FIRE_SHIELD_OPTIONS:
@@ -719,6 +775,8 @@ def sustain_text(name):
     timing = 'Bonusaktion' if info.get('timing') == 'bonus' else 'Aktion'
     if info.get('mode') == 'move':
         return f"{timing} in späteren Zügen: Fläche bis {meters(info.get('range', 6))} verschieben"
+    if info.get('now'):  # Flammenklinge
+        return f'{timing}, auch schon in diesem Zug: damit angreifen, ohne Zauberplatz'
     if effect.get('same_target'):
         return f'{timing} in späteren Zügen: erneut gegen dasselbe Ziel, ohne Zauberplatz'
     return f'{timing} in späteren Zügen: erneut wirken, ohne Zauberplatz'
@@ -744,12 +802,20 @@ def _pretty(dice, mod):
 
 def needs_target(name):
     effect = EFFECTS.get(name, {})
+    if effect.get('instant') is False and not effect.get('zone'):  # Flammenklinge: erst herbeirufen
+        return False
     return not effect.get('self') and not effect.get('all') and (effect.get('area') or {}).get('shape') != 'aura'
 
 
-def shield_slot(character):
-    """Schild (Reaktion): niedrigster freier Grad, wenn der Charakter den Zauber kennt, sonst None."""
-    if SHIELD_SPELL not in known(character):
+def shield_slot(character, spell=SHIELD_SPELL):
+    """Schild oder Höllischer Tadel (Reaktion): niedrigster freier Grad, wenn der Charakter den Zauber kennt,
+    sonst None."""
+    if spell not in known(character):
         return None
-    levels = [lv for lv in free_slot_levels(character, SHIELD_SPELL) if lv]
+    levels = [lv for lv in free_slot_levels(character, spell) if lv]
     return min(levels) if levels else None
+
+
+def rebuke_damage(slot_level):
+    """Höllischer Tadel: 2W10 Feuer, +1W10 je Grad über 1."""
+    return f'{1 + max(1, int(slot_level))}d10'

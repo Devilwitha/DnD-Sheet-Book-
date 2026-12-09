@@ -1,3 +1,21 @@
+0.37.0-local.1 (09.12.2026)
+- Kampfverstärkungen wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
+  - Verderben: bis zu drei Gegner (je höherem Grad einer mehr) ziehen bei misslungenem Charismarettungswurf 1W4 von Angriffen und Rettungswürfen ab.
+  - Wahrer Schlag: Vorteil beim ersten Angriff gegen das Ziel, ab deinem nächsten Zug.
+  - Shillelagh: Keule oder Kampfstab machen W8 Schaden, treffen mit deinem Zauberattribut und zählen als magisch.
+  - Flammenklinge: Als Bonusaktion herbeirufen, dann unter „Fähigkeit“ als Aktion damit angreifen (3W6 Feuer), schon im selben Zug und ohne Zauberplatz.
+  - Vergrößern/Verkleinern: Du wählst beim Wirken. Vergrößert gibt +1W4 Waffenschaden und Vorteil bei Stärkerettungswürfen, Verkleinert das Gegenteil. Verbündete brauchen keinen Rettungswurf, Gegner schon.
+  - Mächtige Unsichtbarkeit endet nicht beim Angreifen oder Zaubern.
+  - Langschritt (+3 m) und Fliegen (mindestens 18 m) gelten sofort. Wer fliegt, löst keine Fallen am Boden aus.
+  - Beschleunigter Rückzug: sofort ein Spurt, danach unter „Fähigkeit“ als Bonusaktion in jedem Zug.
+  - Blinzeln: Am Ende jedes eigenen Zugs verschwindet der Zaubernde bei 11 oder mehr auf einem W20 bis zum nächsten Zug auf die Ätherebene. Dort kann ihn niemand angreifen, und Zauberflächen treffen ihn nicht.
+  - Zeichen des Richtens: Der nächste Waffentreffer macht 2W6 gleißenden Schaden mehr (je höherem Grad 1W6 mehr) und macht das Ziel sichtbar.
+  - Fluch: Du wählst Nachteil bei Rettungswürfen auf ein Attribut, Nachteil bei Angriffen gegen dich, 1W8 nekrotischen Zusatzschaden durch deine Waffenangriffe oder Zögern (Weisheitsrettungswurf zu Zugbeginn, sonst verfällt die Aktion).
+  - Dimensionstor teleportiert bis 150 m weit, auch auf Felder außer Sicht.
+- Höllischer Tadel wirkt die App von selbst als Reaktion: Verletzt ein Gegner den Helden, erleidet er 2W10 Feuerschaden (Geschicklichkeitsrettungswurf für die Hälfte).
+- Das Auswahlfenster für Zaubervarianten lässt sich scrollen und bricht lange Texte um.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.36.0-local.1 (09.12.2026)
 - Heilzauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
   - Heilung (70 TP, beendet Blind, Taub und Schwachsinnig), Massenheilung (700 TP für die Verbündeten im Umkreis von 18 m, die am schwersten Verletzten zuerst) und Regenerieren (danach 1 TP zu Beginn jedes Zugs).

@@ -46,7 +46,7 @@ class AbilityRules:
         out = []
         for figure in self.all_figures():
             pos = self.find_object_pos(figure.name)
-            if pos is not None and pos in tiles:
+            if pos is not None and pos in tiles and not cf.blinked_away(figure):  # Blinzeln: Ätherebene
                 out.append((figure, pos))
         return out
 
@@ -273,6 +273,10 @@ class AbilityRules:
             action = spells.build(actor, spell_name, slot_level)
         except ValueError as exc:
             return {'success': False, 'reason': str(exc)}
+        if option and effect.get('option_conditions'):  # Vergrößern oder Verkleinern
+            action['conditions'] = (effect['option_conditions'][option],)
+        if option and effect.get('option_field'):  # Fluch: gewählte Wirkung
+            action[effect['option_field']] = option
         once = self._spell_features(actor, spell_name, level, slot_level, action)
         rounds = int(effect.get('rounds', 0) or 0)
         if meta:
@@ -292,10 +296,18 @@ class AbilityRules:
         aims = [target_pos] + ([tuple(twin_pos)] if meta == 'twinned' else [])
         outcome, results, defeated, victory, missed = None, [], [], False, ''
         beams = max(1, action.pop('beams', 1))
+        willing = self._willing_ally(actor, effect, action, target_pos)
         special = (effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness')
-                   or effect.get('instant') is False)
+                   or effect.get('instant') is False or willing is not None)
         if special:  # Schlaf, Verstärkungen, Teleport, Flächen ohne Sofortwirkung: eigene Zielwahl, kein Wurf
-            if effect.get('instant') is False:
+            if willing is not None:
+                outcome = willing
+            elif effect.get('instant') is False and not effect.get('zone'):  # Flammenklinge: erst herbeirufen
+                outcome = self._spell_result(actor, [{'name': actor_name, 'pos': self.find_object_pos(actor_name),
+                                                      'damage': 0, 'healed': 0,
+                                                      'note': 'bereit, angreifen über die Fähigkeiten (Aktion)'}],
+                                             [target_pos], target_pos)
+            elif effect.get('instant') is False:
                 outcome = self._zone_target(actor, effect, action, target_pos)
             elif effect['kind'] in ('light', 'darkness'):
                 outcome = self._light_target(actor, effect, action, target_pos)
@@ -338,25 +350,38 @@ class AbilityRules:
                      'magic_weapon': {'bonus': int(action.get('weapon_bonus', 1))},
                      cf.AID: {'max_hp': int(action.get('max_hp', 5))},
                      cf.SANCTUARY: {'dc': int(action['dc'])},
-                     cf.HOLY_AURA: {'dc': int(action['dc'])}}.get(effect['buff'], {})
+                     cf.HOLY_AURA: {'dc': int(action['dc'])},
+                     cf.BRANDING: {'dice': int(action.get('dice', 2))}}.get(effect['buff'], {})
             extra.update(cf.option_extra(effect['buff'], option))
             # eine Runde länger als die Konzentration: deren Ende räumt auf (Lethargie nach Hast)
             lasting = (rounds or spells.MINUTE) + (1 if spell_name in spells.CONCENTRATION else 0)
             for entry in results:
                 figure = self.get_character_or_enemy_by_name(entry['name'])
                 if figure is not None and not str(entry.get('note', '')).startswith('keine Wirkung'):
+                    moving = ruled and figure.name == self.get_current_turn_info()['name']
+                    before = self.movement_tiles(figure) if moving else 0
                     cf.add_spell_buff(figure, effect['buff'], spell_name, actor_name, lasting,
                                       name=cf.buff_name(effect['buff'], option), **extra)
                     if effect['buff'] == cf.AID:  # Beistand: auch die aktuellen TP steigen
                         combat.heal(figure, extra['max_hp'])
+                    gained = self.movement_tiles(figure) - before if moving else 0
+                    if gained > 0:  # Langschritt, Fliegen: gilt schon in diesem Zug
+                        gained = int(gained * (2 if cf.hasted(figure) else 1) * conditions.speed_factor(figure))
+                        self.turn_action_state['movement_left'] = self.turn_action_state.get('movement_left', 0) + gained
+        retreat = ''
+        if effect.get('buff') == cf.RETREAT and ruled:  # Beschleunigter Rückzug: sofort ein Spurt
+            dash = self._dash(actor, 'Spurt', dm_override)
+            retreat = ' ' + dash['text'] if dash.get('success') else ''
         if effect.get('regen'):  # Regenerieren: danach 1 TP zu Beginn jedes Zugs
             for entry in results:
                 figure = self.get_character_or_enemy_by_name(entry['name'])
                 if figure is not None and not str(entry.get('note', '')).startswith('keine Wirkung'):
                     cf.add_spell_buff(figure, cf.REGENERATE, spell_name, actor_name, rounds or 600)
-        if effect.get('kind') == 'mark':
+        if effect.get('kind') == 'mark':  # Wahrer Schlag: erst ab dem nächsten Zug (Runde merken)
+            later = {'round': int(getattr(self, 'round_number', 0) or 0)} if ruled and effect['buff'] == cf.TRUE_STRIKE \
+                else {}
             cf.add_spell_buff(actor, effect['buff'], spell_name, actor_name, (rounds or spells.MINUTE) + 1,
-                              target=results[0]['name'])
+                              target=results[0]['name'], **later)
         if effect.get('kind') in ('light', 'darkness'):  # nach dem Konzentrationsbeginn (wie Verstärkungen)
             self._place_light(actor, spell_name, effect, outcome, results, max(level, slot_level or 0), rounds)
         if effect.get('zone') and outcome is not None:  # Wolken, Geisterwächter, Mondstrahl: Fläche bleibt
@@ -402,7 +427,7 @@ class AbilityRules:
             else:
                 self.spend_action()
         text = self._spell_text(actor_name, title, results, effect, drained,
-                                spells.buff_rule(spell_name, action, option)) + missed
+                                spells.buff_rule(spell_name, action, option)) + missed + retreat
         if 'pool' in outcome:
             label = 'TP-Würfel' if effect.get('pool_condition') else 'Schlaf-Würfel'
             text = text[:-1] + f" ({label}: {outcome['pool']} TP)."
@@ -410,10 +435,31 @@ class AbilityRules:
             from core import zones
             zone = zones.find(self.map_data, spell_name, actor_name)
             count = len(zones.zone_tiles(self.map_data, zone)) if zone else 0
-            text = f"{actor_name} – {title}: " + (f'die Fläche liegt auf {count} Feldern.' if zone else 'gewirkt.')
+            text = f"{actor_name} – {title}: " + (f'die Fläche liegt auf {count} Feldern.' if zone else
+                                                  f"{results[0]['note']}." if results else 'gewirkt.')
         self.logger(text)
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def _willing_ally(self, actor, effect, action, target_pos):
+        """Vergrößern/Verkleinern: Steht ein Verbündeter (oder der Zaubernde) auf dem Zielfeld, wirkt der Zauber ohne
+        Rettungswurf. Liefert ein Ergebnis wie _resolve_ability, einen Fehler oder None (dann normaler Wurf)."""
+        if not effect.get('willing') or not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2:
+            return None
+        target_pos = tuple(target_pos)
+        here = [f for f, _p in self.figures_at([target_pos])
+                if self.alive(f) and self.side_of(f) == self.side_of(actor)]
+        if not here:
+            return None
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not combat.in_range(origin, target_pos, action):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if not line_of_sight(self.map_data or {}, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        return self._spell_result(actor, [{'name': here[0].name, 'pos': target_pos, 'damage': 0, 'healed': 0,
+                                           'saved': False}], [target_pos], target_pos)
 
     def _push_targets(self, actor, effect, results):
         """Windstoß, Donnerwelle: wer den Rettungswurf verfehlt, wird vom Zaubernden weggestoßen."""
@@ -526,7 +572,8 @@ class AbilityRules:
         info = effect.get('sustain') or {}
         if not info:
             return self._fail('Diesen Zauber kann man nicht weiterführen.')
-        if self._ruled(dm_override) and held.get('round') == int(getattr(self, 'round_number', 0) or 0):
+        if (self._ruled(dm_override) and not info.get('now')
+                and held.get('round') == int(getattr(self, 'round_number', 0) or 0)):
             return self._fail(f'{spell} lässt sich erst in einem späteren Zug weiterführen.')
         if pos is None:
             return self._fail('Zielfeld antippen.')
@@ -657,10 +704,11 @@ class AbilityRules:
         extra = {k: effect[k] for k in ('need', 'worse', 'harm_type') if k in effect}
         if action.get('harm'):
             extra['harm'] = action['harm']
+        fixed = {'curse': action['curse']} if action.get('curse') else {}  # Fluch: gewählte Wirkung
         save = effect.get('repeat_save') or action.get('save')
         return [(k, rounds, save if effect.get('repeat') and k != 'prone' else None,
-                 extra if effect.get('repeat') and k != 'prone' else {})
-                for k in effect.get('conditions') or ()]
+                 dict(extra if effect.get('repeat') and k != 'prone' else {}, **fixed))
+                for k in action.get('conditions') or effect.get('conditions') or ()]
 
     def _metamagic_check(self, actor, spell_name, effect, level, slot_level, key, target_pos, twin_pos):
         """(Schlüssel oder None, Kosten in Zauberpunkten, Fehlertext)."""
@@ -912,7 +960,7 @@ class AbilityRules:
             return {'success': False, 'reason': 'Das Zielfeld ist nicht frei.'}
         if chebyshev(origin, target_pos) > int(action.get('range', 6) or 6):
             return {'success': False, 'reason': 'Ziel außer Reichweite.'}
-        if not line_of_sight(md, origin, target_pos):
+        if not action.get('no_sight') and not line_of_sight(md, origin, target_pos):  # Dimensionstor: auch ohne
             return {'success': False, 'reason': 'Das Zielfeld ist nicht zu sehen.'}
         tiles[origin]['object'] = None
         tile['object'] = actor.name
@@ -1028,8 +1076,11 @@ class AbilityRules:
             return {'success': False, 'reason': 'Ziel außer Reichweite.'}
         if not line_of_sight(md, origin, target_pos):
             return {'success': False, 'reason': 'No line of sight.'}
+        rule = {cf.HUNTERS_MARK: '+1W6 Schaden mit Waffen', cf.TRUE_STRIKE: 'Vorteil beim ersten Angriff ab deinem '
+                                                                          'nächsten Zug'}
         return self._spell_result(actor, [{'name': target.name, 'pos': target_pos, 'damage': 0, 'healed': 0,
-                                           'note': f'{target.name} ist markiert (+1W6 Schaden mit Waffen)'}],
+                                           'note': f"{target.name} ist markiert "
+                                                   f"({rule.get(action.get('buff'), rule[cf.HUNTERS_MARK])})"}],
                                   [target_pos], target_pos)
 
     def _self_item_action(self, actor, index, entry, action, dm_override):
@@ -1129,6 +1180,22 @@ class AbilityRules:
             healed = combat.heal(actor, 1)
             if healed:
                 lines.append(f'{actor.name} regeneriert {healed} TP (Regenerieren).')
+        blink = cf.effect(actor, cf.BLINK) if actor is not None else None
+        if blink is not None and blink.pop('away', None):
+            lines.append(f'{actor.name} kehrt von der Ätherebene zurück (Blinzeln).')
+        curse = cond.curse_of(actor) if actor is not None else None
+        if curse and curse[0] == 'Zögern' and self.alive(actor) and cond.can_act(actor):
+            from core import spells
+            caster = self.get_character_or_enemy_by_name(curse[1])
+            dc = spells.casting_numbers(caster, 'Fluch')[1] if isinstance(caster, Character) else 13
+            save = combat.roll_save(actor, 'Weisheit', dc, rng, magical=True, bonus=self.save_modifiers(actor, 'Weisheit'))
+            roll = f"Rettungswurf {save['total']} gegen SG {dc}"
+            if save['success']:
+                lines.append(f'{actor.name} überwindet das Zögern (Fluch, {roll}).')
+            else:
+                lines.append(f'{actor.name} zögert (Fluch, {roll}) und verliert die Aktion in diesem Zug.')
+                if self.get_current_turn_info()['name'] == actor.name:
+                    self.turn_action_state.update(action_used=True, attacks_left=0)
         for line in lines:
             self.logger(line)
         if actor is not None and self.zone_triggers(actor, 'start', rng):  # Wolken, Geisterwächter …
@@ -1171,6 +1238,15 @@ class AbilityRules:
         ended = conditions.end_of_turn(actor)
         if ended:
             self.logger(f"{actor.name}: {', '.join(ended)} endet.")
+        blink = cf.effect(actor, cf.BLINK)
+        if blink is not None and self.alive(actor) and conditions.can_act(actor):  # Blinzeln: W20 am Zugende
+            die = rng.randint(1, 20)
+            if die >= cf.BLINK_AWAY:
+                blink['away'] = True
+                self.logger(f'{actor.name} blinzelt auf die Ätherebene (W20: {die}) und ist bis zum nächsten Zug '
+                            'unangreifbar.')
+            else:
+                self.logger(f'{actor.name} bleibt hier (Blinzeln, W20: {die}).')
         return released + ended
 
     def _turn_harm(self, figure, spell, harm, rng=random):

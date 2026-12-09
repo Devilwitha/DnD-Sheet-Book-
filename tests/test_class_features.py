@@ -489,7 +489,7 @@ def test_new_fields_survive_saving_and_reject_bad_values():
     with pytest.raises(ValidationError):
         validate_character(data)
     data = kira.to_dict()
-    data['active_effects'] = [{'name': 'X', 'rounds': 2, 'feature': 'fly'}]
+    data['active_effects'] = [{'name': 'X', 'rounds': 2, 'feature': 'unknown_marker'}]
     assert 'feature' not in validate_character(data)['active_effects'][0]
 
 

@@ -68,7 +68,7 @@ class ReactionRules:
             if other is mover or not self.alive(other) or not self.is_opponent(other, mover):
                 continue
             pos = self.find_object_pos(other.name)
-            if pos is None or self.reaction_used(other) or not conditions.can_act(other):
+            if pos is None or self.reaction_used(other) or not conditions.can_act(other) or cf.blinked_away(other):
                 continue
             if isinstance(other, Enemy) and not self.is_aware(other):
                 continue  # hat die Helden noch nicht bemerkt
@@ -166,6 +166,42 @@ class ReactionRules:
                     '+5 RK bis zum Beginn des nächsten eigenen Zugs.')
         return 5
 
+    def hellish_rebuke(self, target, attacker, outcome, rng=random):
+        """Höllischer Tadel (Reaktion): Wer einen Helden verletzt, der den Zauber kennt und den Angreifer in bis zu
+        18 m sieht, erleidet 2W10 Feuer (+1W10 je Grad über 1), mit gelungenem Geschicklichkeitsrettungswurf die
+        Hälfte. Gewirkt mit dem niedrigsten freien Grad (oder aus dem Volk). Liefert den Schaden oder None."""
+        from core import combat, spells
+        if (not isinstance(target, Character) or target.hit_points <= 0 or not conditions.can_act(target)
+                or self.reaction_used(target) or cf.wild_shape(target) or conditions.has(target, 'feebleminded')):
+            return None
+        level = spells.shield_slot(target, spells.REBUKE_SPELL)
+        here, there = self.find_object_pos(target.name), self.find_object_pos(attacker.name)
+        if level is None or here is None or there is None or chebyshev(here, there) > spells.REBUKE_RANGE:
+            return None
+        if not line_of_sight(self.map_data or {}, here, there):
+            return None
+        try:
+            source = spells.pay(target, spells.REBUKE_SPELL, level)
+        except ValueError:
+            return None
+        self.use_reaction(target)
+        dc = spells.casting_numbers(target, spells.REBUKE_SPELL)[1]
+        save = combat.roll_save(attacker, 'Geschicklichkeit', dc, rng, magical=True,
+                                bonus=self.save_modifiers(attacker, 'Geschicklichkeit'))
+        amount = max(0, combat.roll(spells.rebuke_damage(level), rng))
+        if save['success']:
+            amount //= 2
+        amount, note = combat.adjust_damage(attacker, amount, 'Feuer', True)
+        dealt = combat.apply_damage(attacker, amount)
+        hurt = dealt['damage'] + dealt['absorbed']
+        roll = f"Rettungswurf {save['total']} gegen SG {dc}" + (', halbiert' if save['success'] else '')
+        text = (f"{target.name} wirkt Höllischer Tadel ({source or f'Grad {level}'}): {attacker.name} erleidet "
+                f"{hurt} Feuerschaden ({roll}" + (f', {note}' if note else '') + ')')
+        outcome.setdefault('notes', []).append(text)
+        self.logger(text + '.')
+        self.after_damage(attacker, hurt, rng)
+        return hurt
+
     @staticmethod
     def mirror_decoy(target, rng=random):
         """Spiegelbild: W20 gegen die Zahl der Trugbilder. Trifft der Angriff ein Trugbild, liefert das seine RK
@@ -192,10 +228,27 @@ class ReactionRules:
 
     @staticmethod
     def spell_weapon(attacker, info, skip=False):
-        """Magische Waffe: +Bonus auf Angriff und Schaden mit der Hauptwaffe, der Angriff zählt als magisch."""
-        entry = cf.effect(attacker, cf.MAGIC_WEAPON) if isinstance(attacker, Character) else None
-        if (entry is None or skip or cf.wild_shape(attacker) or info.get('offhand')
-                or info.get('name') == 'Unbewaffneter Schlag'):
+        """Magische Waffe: +Bonus auf Angriff und Schaden mit der Hauptwaffe, der Angriff zählt als magisch.
+        Shillelagh: Keule oder Kampfstab mit W8, Zauberattribut statt Stärke (wenn besser), magisch."""
+        if not isinstance(attacker, Character) or skip or cf.wild_shape(attacker) \
+                or info.get('name') == 'Unbewaffneter Schlag':
+            return info
+        if cf.effect(attacker, cf.SHILLELAGH) is not None and cf.shillelagh_weapon(info.get('name')):
+            from core import spells
+            from core.rules import ability_modifier
+            ability = spells.casting_ability(attacker, 'Shillelagh')
+            old = info.get('ability') if info.get('ability') in attacker.abilities else 'Stärke'
+            gain = ability_modifier(attacker, ability) - ability_modifier(attacker, old)
+            info = dict(info, damage='1d8', magical=True, shillelagh=True)
+            if gain > 0:
+                try:
+                    info['to_hit'] = int(info.get('to_hit', 0) or 0) + gain
+                    info['damage_modifier'] = int(info.get('damage_modifier', 0) or 0) + gain
+                    info['ability'] = ability
+                except (TypeError, ValueError):
+                    pass
+        entry = cf.effect(attacker, cf.MAGIC_WEAPON)
+        if entry is None or info.get('offhand'):
             return info
         bonus = int(entry.get('bonus', 1) or 1)
         info = dict(info)

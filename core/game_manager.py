@@ -174,7 +174,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             speed = max(1, int(beast.get('speed', 30) or 30) // 5)
         if isinstance(actor, Enemy) and speed >= 15:
             speed = min(14, speed // 5)  # ältere Spielstände speichern Fuß
-        return max(0, speed)
+        return max(0, class_features.spell_speed(actor, speed))  # Langschritt, Fliegen
 
     def get_current_turn_info(self):
         """Returns a dictionary with the current turn's state."""
@@ -272,9 +272,11 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         furniture = tile.get('furniture')
         if not isinstance(furniture, dict) or item_key(furniture.get('type')) != 'trap':
             return None
+        figure = self.get_character_or_enemy_by_name(name)
+        if figure is not None and class_features.flying(figure):
+            return None  # Fliegen: die Falle bleibt verborgen
         furniture['type'] = 'trap_sprung'
         furniture['is_mimic'] = False
-        figure = self.get_character_or_enemy_by_name(name)
         damage = sum(random.randint(1, 6) for _ in range(2))
         event = {'name': name, 'pos': pos, 'damage': damage, 'defeated': False}
         if isinstance(figure, Character):
@@ -324,6 +326,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return {'success': False, 'reason': 'Bei 0 TP kann die Figur nicht selbst angreifen.'}
         if attacker is target:
             return {'success': False, 'reason': 'Cannot attack self.'}
+        if class_features.blinked_away(target):
+            return {'success': False, 'reason': f'{target.name} ist gerade auf der Ätherebene (Blinzeln).'}
         if not dm_override and not conditions.can_act(attacker):
             return {'success': False, 'reason': f"{attacker.name} kann nicht handeln ({', '.join(conditions.labels(attacker, False))})."}
         if not dm_override and not bonus_strike and not opportunity:
@@ -432,6 +436,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             if blessed:
                 final_roll += blessed
                 detail += f' | Segen +{blessed} = {final_roll}'
+            baned = combat.bane_die(attacker, rng)
+            if baned:
+                final_roll -= baned
+                detail += f' | Verderben −{baned} = {final_roll}'
         if adv or dis:
             label = {conditions.ADVANTAGE: 'Vorteil', conditions.DISADVANTAGE: 'Nachteil'}.get(mode, 'Vorteil und Nachteil heben sich auf')
             detail += f" | {label} ({', '.join(adv + dis)})"
@@ -499,6 +507,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                     if type(modifier) is not int or not -100 <= modifier <= 100:
                         raise ValueError('Invalid modifier')
                     damage = max(0, self._weapon_dice(attack_info, critical, rng) + modifier)
+                    damage = self.size_damage(attacker, damage, notes, rng)  # Vergrößert, Verkleinert
                     damage = self._typed_damage(attacker, target, attack_info, damage, critical, notes, rng)
                 except (ValueError, TypeError):
                     return {'success': False, 'reason': 'Ungültiger Schadensausdruck. Bitte Angriff beim DM prüfen.'}
@@ -506,6 +515,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 notes.append(f"Kampfstil {attack_info['style']}")
             if attack_info.get('magic_weapon'):
                 notes.append(f"Magische Waffe +{attack_info['magic_weapon']}")
+            if attack_info.get('shillelagh'):
+                notes.append('Shillelagh')
             if attack_info.get('rage'):
                 notes.append(f"Kampfrausch +{attack_info['rage']}")
             damage += self.feature_damage(attacker, target, attack_info, opts, mode, critical, notes, rng)
@@ -969,7 +980,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
 
     def _opponents_on_map(self, actor):
         out = [(f, self.find_object_pos(f.name)) for f in self.all_figures()
-               if f is not actor and self.is_opponent(actor, f) and self.alive(f)]
+               if f is not actor and self.is_opponent(actor, f) and self.alive(f)
+               and not class_features.blinked_away(f)]  # Blinzeln: auf der Ätherebene
         return [(f, p) for f, p in out if p is not None]
 
     def _special_event(self, actor, special, target_pos):

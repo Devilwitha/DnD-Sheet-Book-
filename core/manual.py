@@ -373,6 +373,13 @@ CHAPTERS = [
                   'Aura, Voraussicht und Resistenz. Bei Schutz vor Energie und Feuerschild wählst du beim Wirken die '
                   'Schadensart bzw. warm oder kalt. Gebet der Heilung dauert 10 Minuten und geht nur außerhalb des '
                   'Kampfs.',
+                  'Kampfverstärkungen: Verderben (−1W4 auf Angriffe und Rettungswürfe von bis zu drei Gegnern), '
+                  'Wahrer Schlag, Shillelagh, Vergrößern/Verkleinern (Verbündete ohne Rettungswurf), Mächtige '
+                  'Unsichtbarkeit (endet nicht beim Angreifen), Langschritt, Fliegen (über Fallen hinweg), '
+                  'Beschleunigter Rückzug (Spurt als Bonusaktion), Blinzeln, Zeichen des Richtens und Dimensionstor '
+                  '(auch außer Sicht). Die Flammenklinge rufst du als Bonusaktion herbei und greifst unter '
+                  '**Fähigkeit** mit ihr an, schon im selben Zug. Beim Fluch wählst du die Wirkung. **Höllischer '
+                  'Tadel** wirkt die App von selbst als Reaktion, wenn ein Gegner den Helden verletzt.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

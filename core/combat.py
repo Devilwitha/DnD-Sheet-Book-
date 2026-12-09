@@ -173,6 +173,12 @@ def save_bonus(figure, ability):
         return 0
 
 
+def bane_die(figure, rng=random):
+    """Verderben: 1W4 weniger auf Angriffs- und Rettungswürfe (0 ohne)."""
+    from core import conditions
+    return rng.randint(1, 4) if figure is not None and conditions.has(figure, 'baned') else 0
+
+
 def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(), disadvantage=False):
     """Rettungswurf; Magieresistenz gibt Vorteil, legendäre Resistenz verwandelt Fehlschläge.
 
@@ -187,6 +193,8 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
                or class_features.buff_save_advantage(figure, ability, against))  # Heilige Aura, Voraussicht …
     if feature:
         reasons.append(feature)
+    if ability == 'Stärke' and conditions.has(figure, 'enlarged'):
+        reasons.append('Vergrößert')
     advantage = bool(reasons)
     worse = effect == 'disadvantage' or disadvantage  # Zustand oder Erhöhter Zauber
     lucky = []
@@ -202,7 +210,8 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
     die = throw()
     blessed = class_features.bless_die(figure, rng)
     slowed = conditions.save_penalty(figure, ability)  # Verlangsamen
-    bonus = int(bonus or 0) + blessed - slowed
+    baned = bane_die(figure, rng)
+    bonus = int(bonus or 0) + blessed - slowed - baned
     total = die + save_bonus(figure, ability) + bonus
     success = total >= dc and effect != 'fail'
     note = 'misslingt automatisch (Zustand)' if effect == 'fail' else ', '.join(
@@ -211,6 +220,8 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
         note = ', '.join(n for n in (note, f'Segen +{blessed}') if n)
     if slowed and effect != 'fail':
         note = ', '.join(n for n in (note, f'Verlangsamt −{slowed}') if n)
+    if baned and effect != 'fail':
+        note = ', '.join(n for n in (note, f'Verderben −{baned}') if n)
     if effect == 'fail':
         return {'success': False, 'total': total, 'die': die, 'advantage': advantage, 'note': note}
     if not success and is_hero(figure) and class_features.use_indomitable(figure):
@@ -428,12 +439,14 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             die, again = race_traits.d20(actor, rng, mode)  # Glückspilz: eine 1 neu würfeln
             bonus = int(ability.get('to_hit', attack_bonus) or 0)
             blessed = class_features.bless_die(actor, rng) if actor is not None else 0
-            total = die + bonus + blessed
+            baned = bane_die(actor, rng)
+            total = die + bonus + blessed - baned
             shelter = cover(pos) if cover is not None and pos is not None else 0
             ac = armor_class(figure) + shelter
             hit = die == 20 or (die != 1 and total >= ac)
             critical = die == 20 or (hit and conditions.auto_critical(figure, distance))
-            entry['roll'] = f'W20 {die} {bonus:+d}' + (f' +{blessed} Segen' if blessed else '') +                 f' = {total} gegen RK {ac}'
+            entry['roll'] = f'W20 {die} {bonus:+d}' + (f' +{blessed} Segen' if blessed else '') + \
+                (f' −{baned} Verderben' if baned else '') + f' = {total} gegen RK {ac}'
             if mode != conditions.NORMAL:
                 entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
             if again:

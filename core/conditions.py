@@ -42,6 +42,10 @@ CONDITIONS = {
     'outlined': ('Umrissen', 'Feenfeuer: leuchtet. Angriffe gegen die Figur haben Vorteil, Unsichtbarkeit hilft ihr nicht.'),
     'enfeebled': ('Entkräftet', 'Strahl der Entkräftung: Nahkampf-Waffenangriffe machen nur halben Schaden.'),
     'feebleminded': ('Schwachsinnig', 'Intelligenz und Charisma sind 1: kann keine Zauber wirken.'),
+    'baned': ('Verderben', '−1W4 auf Angriffe und Rettungswürfe.'),
+    'enlarged': ('Vergrößert', '+1W4 Schaden mit Waffen, Vorteil bei Stärke-Rettungswürfen.'),
+    'reduced': ('Verkleinert', '−1W4 Schaden mit Waffen (mindestens 1), Nachteil bei Stärke-Rettungswürfen.'),
+    'cursed': ('Verflucht', 'Fluch: wirkt so, wie der Zaubernde es gewählt hat.'),
 }
 EXHAUSTION = 'exhaustion'
 EXHAUSTION_NAME = 'Erschöpfung'
@@ -56,6 +60,9 @@ EXHAUSTION_LEVELS = {
 MAX_ROUNDS = 1000
 MAX_ENTRIES = 20
 SAVE_ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
+# Fluch: Nachteil bei Rettungswürfen auf ein Attribut, Nachteil bei Angriffen gegen den Zaubernden, Zusatzschaden
+# durch den Zaubernden oder Zögern (Weisheitsrettungswurf zu Zugbeginn, sonst verfällt die Aktion)
+CURSES = SAVE_ABILITIES + ('Angriffe', 'Schaden', 'Zögern')
 _HARM = re.compile(r'^\d{1,2}d\d{1,3}(\+\d{1,3})?$')
 
 # Zustände, die weitere mit sich bringen
@@ -107,6 +114,8 @@ def normalize(value):
             by = raw.get('by')
             if isinstance(by, str) and 0 < len(by) <= 120:
                 entry['by'] = by  # Zaubernder: endet seine Konzentration, endet auch der Zustand
+            if key == 'cursed' and raw.get('curse') in CURSES:
+                entry['curse'] = raw['curse']
             if 'save' in entry:
                 entry.update(_repeat_fields(raw))
         out.append(entry)
@@ -177,6 +186,8 @@ def add_from_spell(figure, key, rounds, spell, save=None, dc=None, by=None, **ex
     if save is not None:
         entry.update(save=save, dc=dc)
         entry.update({k: v for k, v in extra.items() if k in ('harm', 'harm_type', 'need', 'worse') and v})
+    if extra.get('curse'):  # Fluch: gewählte Wirkung
+        entry['curse'] = extra['curse']
     if by:
         entry['by'] = by
     figure.conditions = normalize([e for e in entries(figure) if e['key'] != key] + [entry])
@@ -327,6 +338,12 @@ def _marker(figure, key):
     return any(isinstance(e, dict) and e.get('feature') == key for e in getattr(figure, 'active_effects', None) or [])
 
 
+def curse_of(figure):
+    """Fluch: (gewählte Wirkung, Zaubernder) oder None."""
+    entry = next((e for e in entries(figure) if e['key'] == 'cursed'), None)
+    return (entry.get('curse', ''), entry.get('by', '')) if entry else None
+
+
 def fear_source(figure):
     """Name der Quelle der Angst (wer „Verängstigt“ verursacht hat) oder None, wenn unbekannt."""
     entry = next((e for e in entries(figure) if e['key'] == 'frightened'), None)
@@ -374,6 +391,9 @@ def attack_mode(attacker, target, distance=None, sees=None):
         dis.append(f'Voraussicht ({target.name})')
     if _marker(target, 'holy_aura'):
         dis.append(f'Heilige Aura ({target.name})')
+    curse = curse_of(attacker)
+    if curse and curse[0] == 'Angriffe' and curse[1] == target.name:
+        dis.append(f'Fluch ({attacker.name})')
     if _marker(target, 'prot_evil'):
         from core.class_features import PROT_EVIL_TYPES
         from core.combat import creature_type
@@ -404,6 +424,11 @@ def save_effect(figure, ability):
     if ability in ('Stärke', 'Geschicklichkeit') and keys & set(_FAIL_STR_DEX):
         return 'fail'
     if (ability == 'Geschicklichkeit' and 'restrained' in keys) or exhaustion(figure) >= 3:
+        return 'disadvantage'
+    if ability == 'Stärke' and 'reduced' in keys:  # Verkleinert
+        return 'disadvantage'
+    curse = curse_of(figure)
+    if curse and curse[0] == ability:  # Fluch auf dieses Attribut
         return 'disadvantage'
     return None
 

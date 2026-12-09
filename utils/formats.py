@@ -306,7 +306,7 @@ def _active_effects(value):
         for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12), ('bonus', 1, 10),
                             ('unarmored_base', 10, 20), ('images', 1, 3), ('temp', 0, 30), ('bright', 0, 24),
                             ('dim', 0, 24), ('level', 0, 9), ('ac_min', 10, 30), ('max_hp', 0, 100), ('dc', 1, 30),
-                            ('round', 0, 100000)):
+                            ('round', 0, 100000), ('dice', 1, 12)):
             if key in e:
                 item[key] = _int(e[key], lo, hi, 'effect ' + key)
         from core.class_features import MARKERS
@@ -314,6 +314,8 @@ def _active_effects(value):
             item['feature'] = e['feature']
             if e.get('frenzy') is True:
                 item['frenzy'] = True
+            if e.get('away') is True:  # Blinzeln: gerade auf der Ätherebene
+                item['away'] = True
             for key, size in (('spell', 60), ('by', 120), ('target', 120)):  # Zauber: endet mit der Konzentration
                 if isinstance(e.get(key), str) and 0 < len(e[key]) <= size:
                     item[key] = e[key]

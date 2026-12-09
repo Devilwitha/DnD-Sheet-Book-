@@ -24,6 +24,14 @@ def _wrap(label):
     return label
 
 
+def _wrap_button(button):
+    """Lange Beschriftung umbrechen (Fluch: „Zögern: Weisheitsrettungswurf …“)."""
+    button.halign, button.valign = 'center', 'middle'
+    button.bind(width=lambda b, w: setattr(b, 'text_size', (max(dp(40), w - dp(16)), None)),
+                texture_size=lambda b, s: setattr(b, 'height', max(dp(48), s[1] + dp(16))))
+    return button
+
+
 def metamagic_options(character):
     """[(Schlüssel, Beschriftung)] der bekannten Metamagie, wenn noch Zauberpunkte da sind."""
     from core import class_features as cf
@@ -72,13 +80,18 @@ def open_option_picker(name, variants, done):
         popup.dismiss()
         done(key)
 
+    grid = GridLayout(cols=1, spacing=dp(8), size_hint_y=None)  # Fluch: viele Varianten, daher scrollbar
+    grid.bind(minimum_height=grid.setter('height'))
+    scroll = ScrollView(do_scroll_x=False)
+    scroll.add_widget(grid)
     for key, label in variants:
         button = Button(text=label, size_hint_y=None, height=dp(48))
         button.option = key
         button.bind(on_release=lambda _b, k=key: pick(k))
+        _wrap_button(button)
         popup.option_buttons.append(button)
-        box.add_widget(button)
-    box.add_widget(BoxLayout())
+        grid.add_widget(button)
+    box.add_widget(scroll)
     close = Button(text='Abbrechen', size_hint_y=None, height=dp(48))
     close.bind(on_release=popup.dismiss)
     box.add_widget(close)
