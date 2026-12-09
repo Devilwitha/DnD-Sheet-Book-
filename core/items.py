@@ -47,8 +47,8 @@ PROF_WEAPONS = {
     'Kurzbögen': 'Kurzbogen', 'Langbögen': 'Langbogen',
 }
 CLASS_KEYWORDS = {'bard': 'Barde', 'cleric': 'Kleriker', 'druid': 'Druide', 'paladin': 'Paladin',
-                  'ranger': 'Waldläufer', 'sorcerer': 'Hexenmeister', 'warlock': 'Paktmagier', 'wizard': 'Magier'}
-SPELLCASTERS = ('Barde', 'Kleriker', 'Druide', 'Paladin', 'Waldläufer', 'Hexenmeister', 'Paktmagier', 'Magier')
+                  'ranger': 'Waldläufer', 'sorcerer': 'Zauberer', 'warlock': 'Hexenmeister', 'wizard': 'Magier'}
+SPELLCASTERS = ('Barde', 'Kleriker', 'Druide', 'Paladin', 'Waldläufer', 'Zauberer', 'Hexenmeister', 'Magier')
 PASSIVE_KEYS = ('ac', 'save', 'check', 'ac_unarmored', 'set', 'add', 'resist', 'immune', 'speed_min', 'speed_mult',
                 'unarmored_base', 'ranged_damage', 'spell_attack', 'no_str_req', 'no_stealth_dis', 'crit_immune')
 _GENERIC_BONUS = re.compile(r'^(Waffe|Rüstung|Geschosse) \+(\d)$')

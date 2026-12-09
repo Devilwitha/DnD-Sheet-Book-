@@ -92,14 +92,14 @@ def test_grappler_feat_replaces_the_ability_increase():
 
 
 def test_draconic_sorcerer_has_natural_armor_and_more_hit_points():
-    sor = hero('Sora', 'Hexenmeister', level=3, Geschicklichkeit=16)
-    assert sor.subclasses == {'Hexenmeister': 'draconic'}  # einzige Blutlinie, schon auf Stufe 1
+    sor = hero('Sora', 'Zauberer', level=3, Geschicklichkeit=16)
+    assert sor.subclasses == {'Zauberer': 'draconic'}  # einzige Blutlinie, schon auf Stufe 1
     dex = (sor.abilities['Geschicklichkeit'] - 10) // 2
     assert items.armor_class(sor)[0] == 13 + dex
     assert cf.hp_bonus(sor) == 3 and cf.dragon_type(sor) == ''
     sor.class_choices = {'dragon': 'Rot'}
     assert cf.dragon_type(sor) == 'Feuer'
-    fresh = Character('Neu', 'Mensch', 'Hexenmeister')
+    fresh = Character('Neu', 'Mensch', 'Zauberer')
     fresh.base_abilities = dict(sor.base_abilities)
     fresh.initialize_character()
     plain = (fresh.abilities['Konstitution'] - 10) // 2 + 6
@@ -107,14 +107,14 @@ def test_draconic_sorcerer_has_natural_armor_and_more_hit_points():
 
 
 def test_old_saves_get_their_single_subclass_and_its_hit_points():
-    sor = hero('Sora', 'Hexenmeister', level=4)
+    sor = hero('Sora', 'Zauberer', level=4)
     data = sor.to_dict()
     data['subclasses'] = {}
     data['max_hit_points'] -= 4
     data['hit_points'] = data['max_hit_points']
     old = Character.from_dict(data)
     old.initialize_character()
-    assert old.subclasses == {'Hexenmeister': 'draconic'}
+    assert old.subclasses == {'Zauberer': 'draconic'}
     assert old.max_hit_points == sor.max_hit_points and old.hit_points == old.max_hit_points
 
 
@@ -137,13 +137,13 @@ def test_pending_choices_cover_level_one_and_old_saves():
     assert keys == ['style']
     paladin.apply_pending_choices({'style': 'Defense'})
     assert paladin.fighting_style == 'Defense' and progression.pending_choices(paladin) == []
-    sor = hero('Sora', 'Hexenmeister', level=3)
+    sor = hero('Sora', 'Zauberer', level=3)
     keys = {s['key']: s['count'] for s in progression.pending_choices(sor)}
     assert keys == {'dragon': 1, 'metamagic': 2}
 
 
 def test_warlock_tome_cantrips_follow_the_pact():
-    lock = hero('Lok', 'Paktmagier', level=3)
+    lock = hero('Lok', 'Hexenmeister', level=3)
     lock.class_choices = {'invocations': ['armor_shadows', 'beast_speech']}
     keys = [s['key'] for s in progression.pending_choices(lock)]
     assert keys == ['pact', 'tome_cantrips']
@@ -228,7 +228,7 @@ def test_multiclass_spell_slots_follow_the_combined_table():
     slots = progression.spell_slots(cleric)
     assert (slots['1'], slots['2'], slots['3']) == (4, 3, 2)
     pal = hero('Pia', 'Paladin', level=6, Charisma=16)
-    pal.multiclass = {'Paktmagier': 2}
+    pal.multiclass = {'Hexenmeister': 2}
     slots = progression.spell_slots(pal)
     assert slots['1'] == 3 + 2  # Paladin 4 ⇒ Zauberstufe 2 (3 Plätze), dazu 2 Paktplätze Grad 1
 
@@ -438,7 +438,7 @@ def test_sheet_class_choices_go_to_the_dm_from_a_client(monkeypatch):
 # -- Metamagie ---------------------------------------------------------------------------------
 def sorcerer(level=3, metamagic=('quickened', 'twinned'), spells_known=None):
     from tests.test_spells_in_combat import caster
-    sor = caster('Sora', 'Hexenmeister', level=level, Charisma=16,
+    sor = caster('Sora', 'Zauberer', level=level, Charisma=16,
                  spells_known=spells_known or {0: ['Feuerpfeil', 'Giftstrahl'], 1: ['Brennende Hände']})
     sor.class_choices = {'metamagic': list(metamagic), 'dragon': 'Rot'}
     return sor

@@ -290,7 +290,7 @@ CHAPTERS = [
          'und verbleibenden Nutzungen (rechts).'),
         ('h', 'Zaubern mit Metamagie'),
         ('img', 'phone_player_spells', 'Das Zauberfenster mit Metamagie.'),
-        ('p', 'Zauberer (Hexenmeister in der App) sehen im Zauberfenster ihre Metamagie mit den Kosten in Zauberpunkten. '
+        ('p', 'Zauberer sehen im Zauberfenster ihre Metamagie mit den Kosten in Zauberpunkten. '
               'Beim **Doppelten Zauber** tippst du nach dem ersten ein zweites Ziel an.'),
         ('h', 'Bei 0 Lebenspunkten'),
         ('p', 'Fällt dein Held auf 0 TP, ist er bewusstlos. In deinem Zug würfelst du Todesrettungswürfe; Heilung bringt '

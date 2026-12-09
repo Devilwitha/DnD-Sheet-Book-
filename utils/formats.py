@@ -15,6 +15,32 @@ class ValidationError(ValueError):
     pass
 
 
+# Klassennamen im Spielstand: 2 = Zauberer und Hexenmeister wie im Spielerhandbuch. Spielstände ohne diese
+# Angabe (bis Version 0.29) nannten den Zauberer „Hexenmeister“ und den Hexenmeister „Paktmagier“.
+CLASS_NAMES = 2
+LEGACY_CLASSES = {'Hexenmeister': 'Zauberer', 'Paktmagier': 'Hexenmeister'}
+LEGACY_FEATURES = {'Zauberwirken: Hexenmeister': 'Zauberwirken: Zauberer'}
+
+
+def legacy_classes(d):
+    """Alte Klassennamen auf die neuen umschreiben (Klasse, Mehrfachklassen, Unterklassen, Merkmal).
+    Spielstände mit ``class_names == 2`` bleiben, wie sie sind."""
+    if d.get('class_names') == CLASS_NAMES:
+        return d
+
+    def rename(value):
+        return LEGACY_CLASSES.get(value, value) if isinstance(value, str) else value
+    d = dict(d)
+    d['char_class'] = rename(d.get('char_class'))
+    for key in ('multiclass', 'subclasses'):
+        if isinstance(d.get(key), dict):
+            d[key] = {rename(k): v for k, v in d[key].items()}
+    if isinstance(d.get('features'), list):
+        d['features'] = [dict(f, name=LEGACY_FEATURES[f['name']]) if isinstance(f, dict)
+                         and f.get('name') in LEGACY_FEATURES else f for f in d['features']]
+    return d
+
+
 def _prim(v, depth=0, cnt=None):
     cnt = cnt if cnt is not None else [0]
     cnt[0] += 1
@@ -117,6 +143,8 @@ def _slots(v, name):
 
 def validate_character(data):
     d = _dict(data, 'character')
+    stored_class = d.get('char_class')  # für die Ersatz-ID alter Spielstände: der Name wie gespeichert
+    d = legacy_classes(d)
 
     def g(key, default):
         v = d.get(key)
@@ -125,14 +153,14 @@ def validate_character(data):
     name = _str(d.get('name'), 'name', 1, 120)
     race = _str(d.get('race'), 'race', 0, 120)
     cls = _str(d.get('char_class'), 'char_class', 0, 120)
-    out = {'name': name, 'race': race, 'char_class': cls}
+    out = {'name': name, 'race': race, 'char_class': cls, 'class_names': CLASS_NAMES}
     cid = None
     try:
         if isinstance(d.get('character_id'), str):
             cid = str(uuid.UUID(d['character_id']))
     except ValueError:
         cid = None
-    out['character_id'] = cid or str(uuid.uuid5(uuid.NAMESPACE_URL, f'{name}|{race}|{cls}'))
+    out['character_id'] = cid or str(uuid.uuid5(uuid.NAMESPACE_URL, f'{name}|{race}|{stored_class}'))
     level = out['level'] = _int(g('level', 1), 1, 20, 'level')
 
     def abil(key, default):

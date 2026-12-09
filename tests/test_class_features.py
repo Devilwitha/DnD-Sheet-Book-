@@ -354,7 +354,7 @@ def test_turn_undead_destroys_weak_undead_and_turns_the_rest():
     assert not gob.conditions and cf.resource_left(cleric, 'channel') == 0
 
 
-# -- Barde, Zauberer, Magier, Paktmagier -------------------------------------------------------------------
+# -- Barde, Zauberer, Magier, Hexenmeister -------------------------------------------------------------------
 def test_bardic_inspiration_rescues_a_failed_save():
     bard = hero('Lio', 'Barde', level=1, Charisma=16)
     kira = hero()
@@ -375,7 +375,7 @@ def test_jack_of_all_trades_adds_half_proficiency_to_untrained_skills():
 
 
 def test_sorcery_points_convert_slots_both_ways():
-    sorc = hero('Sia', 'Hexenmeister', level=3)
+    sorc = hero('Sia', 'Zauberer', level=3)
     gm = session((sorc, (0, 0)), (goblin(), (5, 5)))
     sorc.used_resources = {'sorcery': 2}
     assert gm.use_feature(sorc.name, 'slot_to_points', option=2)['success']
@@ -386,7 +386,7 @@ def test_sorcery_points_convert_slots_both_ways():
 
 
 def test_short_rest_restores_pact_slots_and_arcane_recovery_once_a_day():
-    lock = hero('Mor', 'Paktmagier', level=3)
+    lock = hero('Mor', 'Hexenmeister', level=3)
     lock.current_spell_slots = {k: 0 for k in lock.max_spell_slots}
     lock.short_rest(0)
     assert lock.current_spell_slots == lock.max_spell_slots

@@ -3384,7 +3384,7 @@
             ]
         }
     },
-    "Hexenmeister": {
+    "Zauberer": {
         "hit_die": 6,
         "proficiencies": [
             "Dolche",
@@ -3853,7 +3853,7 @@
         "features": {
             "1": [
                 {
-                    "name": "Zauberwirken: Hexenmeister",
+                    "name": "Zauberwirken: Zauberer",
                     "desc": "Ein Ereignis in deiner Vergangenheit oder im Leben eines Elternteils oder Vorfahren hat eine unauslöschliche Spur bei dir hinterlassen und dich mit arkaner Magie erfüllt. Diese Quelle der Magie, was auch immer ihr Ursprung sein mag, treibt deine Zauber an."
                 },
                 {
@@ -3864,7 +3864,7 @@
             "2": [
                 {
                     "name": "Quelle der Magie",
-                    "desc": "Auf der 2. Stufe zapfst du eine tiefe Quelle der Magie in dir an. Diese Quelle wird durch Zauberpunkte dargestellt, die es dir ermöglichen, eine Vielzahl von magischen Effekten zu erzeugen.\nZauberpunkte\nDu hast 2 Zauberpunkte und erhältst mehr, wenn du höhere Stufen erreichst, wie in der Spalte 'Zauberpunkte' der Hexenmeistertabelle gezeigt. Du kannst niemals mehr Zauberpunkte haben, als in der Tabelle für deine Stufe angegeben ist. Du erhältst alle verbrauchten Zauberpunkte zurück, wenn du eine lange Rast beendest."
+                    "desc": "Auf der 2. Stufe zapfst du eine tiefe Quelle der Magie in dir an. Diese Quelle wird durch Zauberpunkte dargestellt, die es dir ermöglichen, eine Vielzahl von magischen Effekten zu erzeugen.\nZauberpunkte\nDu hast 2 Zauberpunkte und erhältst mehr, wenn du höhere Stufen erreichst, wie in der Spalte 'Zauberpunkte' der Zauberertabelle gezeigt. Du kannst niemals mehr Zauberpunkte haben, als in der Tabelle für deine Stufe angegeben ist. Du erhältst alle verbrauchten Zauberpunkte zurück, wenn du eine lange Rast beendest."
                 },
                 {
                     "name": "Flexibles Wirken: Zauberplätze erschaffen",
@@ -3949,7 +3949,7 @@
             ]
         }
     },
-    "Paktmagier": {
+    "Hexenmeister": {
         "hit_die": 8,
         "proficiencies": [
             "Einfache Waffen",
@@ -4391,7 +4391,7 @@
             "2": [
                 {
                     "name": "Schreckensinvokationen",
-                    "desc": "In deinem Studium der okkulten Lehren hast du Schreckensinvokationen entdeckt, Fragmente verbotenen Wissens, die dich mit einer bleibenden magischen Fähigkeit erfüllen.\nAuf der 2. Stufe erhältst du zwei Schreckensinvokationen deiner Wahl. Deine Invokationsoptionen sind am Ende der Klassenbeschreibung aufgeführt. Wenn du bestimmte Paktmagier-Stufen erreichst, erhältst du zusätzliche Invokationen deiner Wahl, wie in der Spalte 'Bekannte Invokationen' der Paktmagier-Tabelle gezeigt.\nZusätzlich kannst du, wenn du eine Stufe in dieser Klasse aufsteigst, eine der dir bekannten Invokationen wählen und sie durch eine andere Invokation ersetzen, die du auf dieser Stufe lernen könntest."
+                    "desc": "In deinem Studium der okkulten Lehren hast du Schreckensinvokationen entdeckt, Fragmente verbotenen Wissens, die dich mit einer bleibenden magischen Fähigkeit erfüllen.\nAuf der 2. Stufe erhältst du zwei Schreckensinvokationen deiner Wahl. Deine Invokationsoptionen sind am Ende der Klassenbeschreibung aufgeführt. Wenn du bestimmte Hexenmeister-Stufen erreichst, erhältst du zusätzliche Invokationen deiner Wahl, wie in der Spalte 'Bekannte Invokationen' der Hexenmeister-Tabelle gezeigt.\nZusätzlich kannst du, wenn du eine Stufe in dieser Klasse aufsteigst, eine der dir bekannten Invokationen wählen und sie durch eine andere Invokation ersetzen, die du auf dieser Stufe lernen könntest."
                 }
             ],
             "3": [
@@ -4427,7 +4427,7 @@
             "11": [
                 {
                     "name": "Mystisches Arcanum (6. Grad)",
-                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Paktmagier-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Paktmagier-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
+                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Hexenmeister-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Hexenmeister-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
                 }
             ],
             "12": [
@@ -4439,7 +4439,7 @@
             "13": [
                 {
                     "name": "Mystisches Arcanum (7. Grad)",
-                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Paktmagier-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Paktmagier-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
+                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Hexenmeister-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Hexenmeister-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
                 }
             ],
             "14": [
@@ -4451,7 +4451,7 @@
             "15": [
                 {
                     "name": "Mystisches Arcanum (8. Grad)",
-                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Paktmagier-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Paktmagier-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
+                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Hexenmeister-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Hexenmeister-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
                 }
             ],
             "16": [
@@ -4463,7 +4463,7 @@
             "17": [
                 {
                     "name": "Mystisches Arcanum (9. Grad)",
-                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Paktmagier-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Paktmagier-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
+                    "desc": "Auf der 11. Stufe gewährt dir dein Gönner ein magisches Geheimnis, das Arcanum genannt wird. Wähle einen Zauber des 6. Grades aus der Hexenmeister-Zauberliste als dieses Arcanum.\nDu kannst deinen Arcanum-Zauber einmal wirken, ohne einen Zauberplatz zu verbrauchen. Du musst eine lange Rast beenden, bevor du dies erneut tun kannst.\nAuf höheren Stufen erhältst du weitere Hexenmeister-Zauber deiner Wahl, die auf diese Weise gewirkt werden können: einen Zauber des 7. Grades auf der 13. Stufe, einen Zauber des 8. Grades auf der 15. Stufe und einen Zauber des 9. Grades auf der 17. Stufe. Du erhältst alle Anwendungen deines Mystischen Arcanums zurück, wenn du eine lange Rast beendest."
                 }
             ],
             "19": [

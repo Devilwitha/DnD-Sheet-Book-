@@ -16,7 +16,7 @@ from core import conditions
 
 BARBARIAN, BARD, CLERIC, DRUID = 'Barbar', 'Barde', 'Kleriker', 'Druide'
 FIGHTER, MONK, PALADIN, RANGER = 'Kämpfer', 'Mönch', 'Paladin', 'Waldläufer'
-ROGUE, SORCERER, WARLOCK, WIZARD = 'Schurke', 'Hexenmeister', 'Paktmagier', 'Magier'
+ROGUE, SORCERER, WARLOCK, WIZARD = 'Schurke', 'Zauberer', 'Hexenmeister', 'Magier'
 _ENGLISH = {'Barbarian': BARBARIAN, 'Bard': BARD, 'Cleric': CLERIC, 'Druid': DRUID, 'Fighter': FIGHTER,
             'Monk': MONK, 'Paladin': PALADIN, 'Ranger': RANGER, 'Rogue': ROGUE, 'Sorcerer': SORCERER,
             'Warlock': WARLOCK, 'Wizard': WIZARD}

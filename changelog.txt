@@ -1,3 +1,8 @@
+0.30.0-local.1 (09.12.2026)
+- Klassennamen wie im deutschen Spielerhandbuch: Der Sorcerer heißt jetzt „Zauberer“ (bisher „Hexenmeister“), der Warlock „Hexenmeister“ (bisher „Paktmagier“). Regeln, Fähigkeiten und Zauber bleiben gleich, nur die Namen ändern sich – auch in Merkmalen, Beschreibungen, Ausrüstung und Handbuch.
+- Gespeicherte Helden werden beim Laden automatisch umgeschrieben, auch Mehrfachklassen und Unterklassen. Aus einem alten „Hexenmeister“ wird ein Zauberer, aus einem „Paktmagier“ ein Hexenmeister.
+- Wichtig für Runden: Alle Geräte brauchen diese Version. Ältere Versionen würden die beiden Klassen verwechseln; die App lehnt den Beitritt mit unterschiedlicher Version deshalb ab.
+
 0.29.0-local.1 (09.12.2026)
 - Charakterbogen als PDF: „Als PDF“ auf dem Bogen erstellt ein A4-Dokument mit Ausweisbild, Kampfwerten, Attributen und Rettungswürfen, allen Fertigkeiten (mit Übung und Expertise), Angriffen, Zaubern und Zauberplätzen, Ressourcen, Merkmalen, Ausrüstung, Münzen, Übung und Sprachen, Persönlichkeit und Notizen. Am PC wird es unter Dokumente\DnD Lokal gespeichert und geöffnet, auf Android wählst du den Speicherort.
 - Notizen: Neuer Knopf „Notizen“ auf dem Charakterbogen für freie Notizen zum Helden. Sie werden mit dem Helden gespeichert und stehen im PDF. In einer Sitzung schickt die App die Änderung an die Spielleitung, die den Spielstand verwaltet.

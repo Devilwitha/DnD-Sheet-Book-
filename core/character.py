@@ -167,7 +167,7 @@ class Character:
     def short_rest(self, dice_to_spend):
         """Führt eine kurze Rast aus und gibt die Menge der geheilten HP zurück.
 
-        Klassenressourcen wie Ki, Zweite Luft oder Aktionsschub kommen zurück, Paktmagier erhalten ihre
+        Klassenressourcen wie Ki, Zweite Luft oder Aktionsschub kommen zurück, Hexenmeister erhalten ihre
         Zauberplätze und Magier nutzen Arkane Erholung (einmal pro Tag, automatisch)."""
         self.last_rest_notes = self.rest_features()
         if self.hit_dice <= 0:
@@ -426,6 +426,7 @@ class Character:
             'character_id': self.character_id,
             'name': self.name,
             'race': self.race,
+            'class_names': 2,  # Zauberer/Hexenmeister wie im Spielerhandbuch (utils/formats.CLASS_NAMES)
             'char_class': self.char_class,
             'level': self.level,
             'base_abilities': self.base_abilities,

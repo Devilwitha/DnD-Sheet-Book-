@@ -346,7 +346,7 @@ def choice_specs(character, cls, class_level):
         cantrips = [(n, n, 'Zaubertrick') for n in sorted(spell_list(DRUID).get(0, []))
                     if n not in known_spells(character)]
         gated('land', _spec('land_cantrip', 'Zusätzlicher Zaubertrick', cantrips))
-    # Zauberer (Hexenmeister): Drachenvorfahr, Metamagie
+    # Zauberer: Drachenvorfahr, Metamagie
     if cls == SORCERER:
         if class_level == 1:
             gated('draconic', _spec('dragon', 'Drachenvorfahr',
@@ -367,7 +367,7 @@ def choice_specs(character, cls, class_level):
                                          sc.HUNTER_SUPERIOR)):
             if class_level == need:
                 gated('hunter', _spec(key, title, [(k, v[0], v[1]) for k, v in table.items()]))
-    # Paktmagier (Hexenmeister im Handbuch): Paktgeschenk, Invokationen, Teuflische Zähigkeit
+    # Hexenmeister: Paktgeschenk, Invokationen, Teuflische Zähigkeit
     if cls == WARLOCK:
         if class_level == 3:
             specs.append(_spec('pact', 'Paktgeschenk', [(k, v[0], v[1]) for k, v in sc.PACT_BOONS.items()]))
@@ -611,7 +611,7 @@ def pending_choices(character):
         owe('land', 'Land des Zirkels', [(k, k, ', '.join(v[3])) for k, v in sc.LANDS.items()], 1)
         owe('land_cantrip', 'Zusätzlicher Zaubertrick',
             [(n, n, 'Zaubertrick') for n in sorted(spell_list(DRUID).get(0, [])) if n not in known_spells(character)], 1)
-    # Zauberer (Hexenmeister)
+    # Zauberer
     sorcerer = levels.get(SORCERER, 0)
     if cf.has_sub(character, SORCERER, 'draconic'):
         owe('dragon', 'Drachenvorfahr', [(k, f'{k} ({v})', f'Schadensart {v}') for k, v in sc.DRAGONS.items()], 1)
@@ -625,7 +625,7 @@ def pending_choices(character):
                                     (15, 'hunter_superior', 'Überlegene Verteidigung des Jägers', sc.HUNTER_SUPERIOR)):
         if cf.has_sub(character, RANGER, 'hunter', need):
             owe(key, title, [(k, v[0], v[1]) for k, v in table.items()], 1)
-    # Paktmagier
+    # Hexenmeister
     warlock = levels.get(WARLOCK, 0)
     if warlock >= 3:
         owe('pact', 'Paktgeschenk', [(k, v[0], v[1]) for k, v in sc.PACT_BOONS.items()], 1)

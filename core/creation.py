@@ -20,8 +20,8 @@ CLASS_PRIORITY = {
     'Paladin': ('Stärke', 'Charisma', 'Konstitution', 'Weisheit', 'Geschicklichkeit', 'Intelligenz'),
     'Waldläufer': ('Geschicklichkeit', 'Weisheit', 'Konstitution', 'Stärke', 'Intelligenz', 'Charisma'),
     'Schurke': ('Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma', 'Stärke'),
+    'Zauberer': ('Charisma', 'Konstitution', 'Geschicklichkeit', 'Weisheit', 'Intelligenz', 'Stärke'),
     'Hexenmeister': ('Charisma', 'Konstitution', 'Geschicklichkeit', 'Weisheit', 'Intelligenz', 'Stärke'),
-    'Paktmagier': ('Charisma', 'Konstitution', 'Geschicklichkeit', 'Weisheit', 'Intelligenz', 'Stärke'),
     'Magier': ('Intelligenz', 'Konstitution', 'Geschicklichkeit', 'Weisheit', 'Charisma', 'Stärke'),
 }
 
@@ -42,9 +42,9 @@ STARTING_EQUIPMENT = {
                    ('Gewölbeforscherausrüstung', 1)),
     'Schurke': (('Rapier', 1), ('Lederrüstung', 1), ('Kurzbogen', 1), ('Pfeile (20)', 1), ('Dolch', 2),
                 ('Diebeswerkzeug', 1), ('Einbrecherausrüstung', 1)),
-    'Hexenmeister': (('Leichte Armbrust', 1), ('Armbrustbolzen (20)', 1), ('Dolch', 2),
+    'Zauberer': (('Leichte Armbrust', 1), ('Armbrustbolzen (20)', 1), ('Dolch', 2),
                      ('Materialkomponentenbeutel', 1), ('Gewölbeforscherausrüstung', 1)),
-    'Paktmagier': (('Leichte Armbrust', 1), ('Armbrustbolzen (20)', 1), ('Lederrüstung', 1), ('Dolch', 2),
+    'Hexenmeister': (('Leichte Armbrust', 1), ('Armbrustbolzen (20)', 1), ('Lederrüstung', 1), ('Dolch', 2),
                    ('Materialkomponentenbeutel', 1), ('Gelehrtenausrüstung', 1)),
     'Magier': (('Kampfstab', 1), ('Zauberbuch', 1), ('Materialkomponentenbeutel', 1), ('Gelehrtenausrüstung', 1)),
 }
@@ -52,8 +52,8 @@ STARTING_EQUIPMENT = {
 # Startgold statt Ausrüstung: (Anzahl W4, Faktor) in Gold
 STARTING_GOLD = {
     'Barbar': (2, 10), 'Barde': (5, 10), 'Kleriker': (5, 10), 'Druide': (2, 10), 'Kämpfer': (5, 10),
-    'Mönch': (5, 1), 'Paladin': (5, 10), 'Waldläufer': (5, 10), 'Schurke': (4, 10), 'Hexenmeister': (3, 10),
-    'Paktmagier': (4, 10), 'Magier': (4, 10),
+    'Mönch': (5, 1), 'Paladin': (5, 10), 'Waldläufer': (5, 10), 'Schurke': (4, 10), 'Zauberer': (3, 10),
+    'Hexenmeister': (4, 10), 'Magier': (4, 10),
 }
 
 # Gold aus dem Hintergrund (gehört zum Ausrüstungspaket)

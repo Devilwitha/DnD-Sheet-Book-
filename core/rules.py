@@ -17,7 +17,7 @@ _SAVE_PREFIXES = ('rettungswurf:', 'saving throw:')
 # Attribut, mit dem eine Klasse zaubert (Zauber-SG und Zauberangriff)
 SPELLCASTING_ABILITY = {
     'Barde': 'Charisma', 'Kleriker': 'Weisheit', 'Druide': 'Weisheit', 'Paladin': 'Charisma',
-    'Waldläufer': 'Weisheit', 'Hexenmeister': 'Charisma', 'Paktmagier': 'Charisma',
+    'Waldläufer': 'Weisheit', 'Zauberer': 'Charisma', 'Hexenmeister': 'Charisma',
     'Magier': 'Intelligenz',
 }
 

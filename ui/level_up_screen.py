@@ -314,7 +314,7 @@ class LevelUpScreen(Screen):
             "Konstitution": "Misst die Ausdauer und Lebenskraft. Wichtig für alle Klassen, da es die Trefferpunkte beeinflusst.",
             "Intelligenz": "Misst die geistige Schärfe und das Erinnerungsvermögen. Wichtig für Magier.",
             "Weisheit": "Misst die Wahrnehmungsfähigkeit und Intuition. Wichtig für Kleriker und Druiden.",
-            "Charisma": "Misst die Überzeugungskraft und die Stärke der Persönlichkeit. Wichtig für Barden, Hexenmeister und Paktmagier."
+            "Charisma": "Misst die Überzeugungskraft und die Stärke der Persönlichkeit. Wichtig für Barden, Zauberer und Hexenmeister."
         }
         self.show_popup(f"Info: {ability_name}", descriptions.get(ability_name, "Keine Beschreibung verfügbar."))
 

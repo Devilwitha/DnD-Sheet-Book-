@@ -96,7 +96,7 @@ def test_cantrips_grow_with_character_level():
         action = spells.build(caster(level=level), 'Feuerpfeil', 0)
         assert action['damage'] == dice
         assert action['beams'] == 1
-    assert spells.build(caster('W', 'Hexenmeister', level=11), 'Schauriger Strahl', 0)['beams'] == 3
+    assert spells.build(caster('W', 'Zauberer', level=11), 'Schauriger Strahl', 0)['beams'] == 3
 
 
 def test_higher_slots_add_dice_or_rays():
