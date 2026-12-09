@@ -32,7 +32,7 @@ def documents_dir():
 
 
 def save_copy(source, folder=None):
-    """Kopiert das PDF in den Handbuch-Ordner unter Dokumente; gibt den neuen Pfad zurück."""
+    """Kopiert das PDF in den Ordner „DnD Lokal“ unter Dokumente; gibt den neuen Pfad zurück."""
     target_dir = Path(folder) if folder else documents_dir() / FOLDER
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / Path(source).name
@@ -64,22 +64,23 @@ def _message(title, text):
     return popup
 
 
-def deliver(path, platform=None, notify=None):
-    """Fertiges PDF speichern und öffnen; notify(text) bekommt das Ergebnis für den Nutzer."""
+def deliver(path, platform=None, notify=None, label='Handbuch'):
+    """Fertiges PDF speichern und öffnen; notify(text) bekommt das Ergebnis für den Nutzer.
+    ``label`` nennt in den Meldungen, was gespeichert wurde (Handbuch, Charakterbogen)."""
     if platform is None:
         from kivy.utils import platform
-    notify = notify or (lambda text: _message('Handbuch', text))
+    notify = notify or (lambda text: _message(label, text))
     if platform == 'android':
         from utils.android_export import save_document
         save_document(str(path), notify, mime='application/pdf',
-                      saved_text='Handbuch gespeichert.', open_after=True)
+                      saved_text=f'{label} gespeichert.', open_after=True)
         return None
     target = save_copy(path)
     try:
         open_file(target)
-        notify(f'Handbuch gespeichert und geöffnet:\n{target}')
+        notify(f'{label} gespeichert und geöffnet:\n{target}')
     except Exception:
-        notify(f'Handbuch gespeichert:\n{target}\n\nÖffne die Datei mit einem PDF-Programm.')
+        notify(f'{label} gespeichert:\n{target}\n\nÖffne die Datei mit einem PDF-Programm.')
     return target
 
 

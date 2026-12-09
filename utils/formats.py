@@ -8,7 +8,7 @@ MAX_DEPTH, MAX_COUNT, MAX_STR, TEXT_MAX = 20, 1000000, 65536, 16000
 ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
 TILE_TYPES = ('Floor', 'Wall', 'Door', 'Trigger')
 CURRENCIES = ('KP', 'SP', 'EP', 'GM', 'PP')
-TEXT_FIELDS = ('background', 'alignment', 'personality_traits', 'ideals', 'bonds', 'flaws', 'fighting_style')
+TEXT_FIELDS = ('background', 'alignment', 'personality_traits', 'ideals', 'bonds', 'flaws', 'fighting_style', 'notes')
 
 
 class ValidationError(ValueError):

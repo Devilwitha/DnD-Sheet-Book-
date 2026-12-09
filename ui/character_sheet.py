@@ -874,6 +874,45 @@ class CharacterSheet(Screen):
         self.manager.get_screen('level_up').set_character(self.character)
         self.manager.current = 'level_up'
 
+    def show_notes_popup(self):
+        """Freie Notizen zum Helden: Hinweise, Namen, Aufträge … Sie stehen auch im PDF des Bogens."""
+        from core.character_actions import NOTES_MAX
+        if not self.character:
+            return
+        content = BoxLayout(orientation='vertical', padding=10, spacing=10)
+        field = TextInput(text=str(getattr(self.character, 'notes', '') or ''), multiline=True,
+                          hint_text='Notizen zu deinem Helden – Namen, Hinweise, Aufträge …')
+        field.bind(text=lambda w, v: setattr(w, 'text', v[:NOTES_MAX]) if len(v) > NOTES_MAX else None)
+        content.add_widget(field)
+        row = BoxLayout(size_hint_y=None, height=dp(50), spacing=10)
+        save_btn = Button(text='Übernehmen')
+        close_btn = Button(text='Abbrechen')
+        row.add_widget(save_btn)
+        row.add_widget(close_btn)
+        content.add_widget(row)
+        popup = create_styled_popup(title='Notizen', content=content, size_hint=(0.92, 0.85))
+
+        def save(_instance):
+            text = field.text[:NOTES_MAX]
+            if self.is_client():  # der DM verwaltet den Spielstand und schickt ihn zurück
+                if App.get_running_app().request_character_action('set_notes', text=text):
+                    popup.dismiss()
+                return
+            self.character.notes = text
+            self.sync_character()
+            popup.dismiss()
+            if App.get_running_app().network_manager.mode != 'dm':
+                self.show_popup('Notizen', 'Notizen übernommen. Mit „Speichern“ sicherst du den Helden.')
+        save_btn.bind(on_press=save)
+        close_btn.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def export_pdf(self):
+        """Charakterbogen als PDF speichern und öffnen (ui/sheet_export.py)."""
+        from ui.options_screen import read_app_version
+        from ui.sheet_export import export_sheet
+        export_sheet(self.character, read_app_version())
+
     def save_character(self):
         saves_dir = get_user_saves_dir("characters")
         filename = f"{self.character.name.lower().replace(' ', '_')}.char"

@@ -1,3 +1,7 @@
+0.29.0-local.1 (09.12.2026)
+- Charakterbogen als PDF: „Als PDF“ auf dem Bogen erstellt ein A4-Dokument mit Ausweisbild, Kampfwerten, Attributen und Rettungswürfen, allen Fertigkeiten (mit Übung und Expertise), Angriffen, Zaubern und Zauberplätzen, Ressourcen, Merkmalen, Ausrüstung, Münzen, Übung und Sprachen, Persönlichkeit und Notizen. Am PC wird es unter Dokumente\DnD Lokal gespeichert und geöffnet, auf Android wählst du den Speicherort.
+- Notizen: Neuer Knopf „Notizen“ auf dem Charakterbogen für freie Notizen zum Helden. Sie werden mit dem Helden gespeichert und stehen im PDF. In einer Sitzung schickt die App die Änderung an die Spielleitung, die den Spielstand verwaltet.
+
 0.28.0-local.1 (09.12.2026)
 - Volksmerkmale werden jetzt gerechnet und stehen mit „Volk:“ auf dem Charakterbogen:
   - Hügelzwerge: Zwergische Zähigkeit, +1 maximale TP je Stufe. Ältere Spielstände bekommen die fehlenden TP beim Laden einmal dazu.

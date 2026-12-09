@@ -33,6 +33,7 @@ class Character:
         self.ideals = ''
         self.bonds = ''
         self.flaws = ''
+        self.notes = ''  # freie Notizen des Spielers (Charakterbogen › Notizen)
         self.features = []
         self.proficiencies = []
         self.languages = []
@@ -442,6 +443,7 @@ class Character:
             'background': self.background,
             'alignment': self.alignment,
             'personality_traits': self.personality_traits,
+            'notes': str(getattr(self, 'notes', '') or ''),
             'ideals': self.ideals,
             'bonds': self.bonds,
             'flaws': self.flaws,
@@ -490,7 +492,7 @@ class Character:
             'attacks', 'attack_bonus', 'proficiency',
             'level', 'base_abilities', 'abilities', 'hit_points', 'max_hit_points', 'speed',
             'actions_per_turn', 'initiative', 'armor_class', 'inventory', 'equipment',
-            'currency', 'equipped_weapon', 'background', 'alignment', 'personality_traits',
+            'currency', 'equipped_weapon', 'background', 'alignment', 'personality_traits', 'notes',
             'ideals', 'bonds', 'flaws', 'features', 'proficiencies', 'languages', 'spells',
             'max_spell_slots', 'current_spell_slots', 'max_hit_dice', 'hit_dice',
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',

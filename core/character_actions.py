@@ -7,6 +7,8 @@ import random
 from core import conditions
 from utils.data_manager import SPELL_DATA, WEAPON_DATA
 
+NOTES_MAX = 8000  # Zeichen in den Notizen des Charakterbogens
+
 
 def state_token(character):
     data = json.dumps(character.to_dict(), ensure_ascii=False, sort_keys=True, separators=(',', ':'))
@@ -127,6 +129,12 @@ def apply_character_action(character, action, args):
         from core.subclasses import choice_label
         picked = changed.apply_pending_choices(args.get('choices'))
         message = f'{changed.name} wählt: ' + '; '.join(choice_label(k, v) for k, v in picked.items()) + '.'
+    elif action == 'set_notes':
+        text = args.get('text')
+        if not isinstance(text, str) or len(text) > NOTES_MAX:
+            raise ValueError(f'Notizen: höchstens {NOTES_MAX} Zeichen.')
+        changed.notes = text
+        message = f'{changed.name} aktualisiert die Notizen.'
     elif action == 'death_save':
         from core.rules import death_save  # the host rolls; clients only send the intent
         result = death_save(changed)

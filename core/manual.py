@@ -139,6 +139,10 @@ CHAPTERS = [
               'und die lange Rast (alle TP, Zauberplätze und die Hälfte der Trefferwürfel).'),
         ('p', '**Speichern** sichert den Helden. **Info** zeigt Hintergrund und Persönlichkeit, **Fertigkeiten** alle '
               'Fertigkeiten mit Übung und Expertise.'),
+        ('p', '**Notizen** nimmt freie Notizen zu deinem Helden auf: Namen, Hinweise, offene Aufträge. **Als PDF** '
+              'erstellt den ganzen Charakterbogen zum Ausdrucken oder Weitergeben – mit Bild, Kampfwerten, Attributen, '
+              'Fertigkeiten, Angriffen, Zaubern, Merkmalen, Ausrüstung, Persönlichkeit und Notizen. Am PC landet er unter '
+              '**Dokumente › DnD Lokal** und öffnet sich gleich; auf dem Handy wählst du den Speicherort.'),
         ('tip', 'Spielst du in einer Sitzung, verwaltet die Spielleitung deinen Spielstand: Stufe und Grundwerte änderst '
                 'du dann nicht selbst; dein Bogen bekommt jede Änderung vom DM automatisch.'),
     ]},
