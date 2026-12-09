@@ -51,7 +51,7 @@ def apply_character_action(character, action, args):
     if not isinstance(args, dict):
         raise ValueError('Ungültige Aktion.')
     changed = copy.deepcopy(character)
-    if action in ('equip_item', 'attune_item', 'use_item'):
+    if action in ('equip_item', 'attune_item', 'use_item', 'offhand_item'):
         from core import items
         index = args.get('index')
         if type(index) is not int:
@@ -60,7 +60,8 @@ def apply_character_action(character, action, args):
         inv = changed.inventory
         if isinstance(expected, str) and (not 0 <= index < len(inv) or inv[index].get('name') != expected):
             raise ValueError('Das Inventar hat sich geändert. Bitte erneut versuchen.')
-        handler = {'equip_item': items.equip, 'attune_item': items.attune, 'use_item': items.use}[action]
+        handler = {'equip_item': items.equip, 'attune_item': items.attune, 'use_item': items.use,
+                   'offhand_item': items.toggle_offhand}[action]
         message = handler(changed, index)
         changed.refresh_item_effects()
         return changed, message

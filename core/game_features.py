@@ -64,7 +64,8 @@ class FeatureRules:
 
     # -- Reaktionen ---------------------------------------------------------------------------
     def reaction_used(self, figure):
-        return figure.name in getattr(self, 'reactions', {})
+        """Reaktion verbraucht oder (überrascht) noch nicht verfügbar."""
+        return figure.name in getattr(self, 'reactions', {}) or figure.name in getattr(self, 'surprised', ())
 
     def use_reaction(self, figure):
         if not hasattr(self, 'reactions'):
@@ -210,6 +211,37 @@ class FeatureRules:
                 hero.concentration = dict(conc, rounds=left)
 
     # -- Angriffe -------------------------------------------------------------------------------
+    def offhand_profile(self, attacker):
+        """Angriff mit der Zweitwaffe: Ohne den Kampfstil zählt ein positiver Attributsmodifikator nicht zum Schaden."""
+        from core import items
+        from core.rules import weapon_profile
+        _i, offhand = items.offhand_entry(attacker)
+        if offhand is None:
+            return self._select_attack(attacker)
+        profile = dict(weapon_profile(attacker, offhand['name']))
+        if cf.TWO_WEAPON in cf.styles(attacker):
+            profile['style'] = ', '.join(s for s in (profile.get('style'), cf.STYLE_NAMES[cf.TWO_WEAPON]) if s)
+        else:
+            mod = (attacker.abilities.get(profile.get('ability', 'Stärke'), 10) - 10) // 2
+            if mod > 0:
+                profile['damage_modifier'] = int(profile.get('damage_modifier', 0) or 0) - mod
+        profile['offhand'] = True
+        return profile
+
+    def _feature_offhand_attack(self, actor, entry, option, pos, dm_override, rng):
+        from core import items
+        if self._ruled(dm_override) and not self.turn_action_state.get('attacked'):
+            return self._fail('Erst mit der Angriffsaktion und der Hauptwaffe angreifen, dann folgt die Zweitwaffe.')
+        _i, offhand = items.offhand_entry(actor)
+        if offhand is None:
+            return self._fail('Keine Zweitwaffe bereit.')
+        if self._ruled(dm_override):
+            state = self.turn_action_state
+            state['bonus_attacks'] = state.get('bonus_attacks', 0) + 1
+            state['bonus_kind'] = 'offhand'
+        return {'success': True,
+                'text': f"{actor.name}: Angriff mit der Zweitwaffe ({offhand['name']}) bereit – Ziel angreifen."}
+
     def bonus_attack_profile(self, attacker):
         """Waffenloser Schlag für Kampfkunst-Schlag und Schlaghagel."""
         from core.rules import weapon_profile
@@ -553,7 +585,21 @@ class FeatureRules:
     def _feature_step_of_wind(self, actor, entry, option, pos, dm_override, rng):
         if not self._need(actor, 'ki'):
             return self._fail('Keine Ki-Punkte mehr übrig.')
+        if option == 1:
+            return self._disengage(actor, 'Schritt des Windes', dm_override)
         return self._dash(actor, 'Schritt des Windes', dm_override)
+
+    def _disengage(self, actor, label, dm_override):
+        """Rückzug: Die Bewegung in diesem Zug löst keine Gelegenheitsangriffe aus (core/game_reactions.py)."""
+        if self._ruled(dm_override):
+            self.turn_action_state['disengaged'] = True
+        return {'success': True, 'text': f'{actor.name}: {label} – Rückzug, keine Gelegenheitsangriffe in diesem Zug.'}
+
+    def _feature_disengage(self, actor, entry, option, pos, dm_override, rng):
+        return self._disengage(actor, 'Rückzug', dm_override)
+
+    def _feature_cunning_disengage(self, actor, entry, option, pos, dm_override, rng):
+        return self._disengage(actor, 'Gewandtes Handeln', dm_override)
 
     def _ally_at(self, actor, pos, reach, dm_override, allow_self=True):
         if pos is None:

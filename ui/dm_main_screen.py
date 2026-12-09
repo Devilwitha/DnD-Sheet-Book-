@@ -552,6 +552,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                             else 'inspect')
         if actor is not None and not gm.is_aware(actor):
             self.feed(f"[b]Runde {gm.round_number}[/b] · {name} hat die Helden noch nicht bemerkt und wartet.")
+        elif gm.turn_action_state.get('surprised'):
+            self.feed(f"[b]Runde {gm.round_number}[/b] · {name} ist überrascht und setzt diesen Zug aus.")
         else:
             self.feed(f"[b]Runde {gm.round_number}[/b] · {name} ist am Zug.")
         widget = self._map_widget()
@@ -609,8 +611,22 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         Clock.schedule_once(lambda dt: self._finish_enemy_turn(name), delay + 0.8)
 
     def _finish_enemy_turn(self, name):
-        if self.game_manager.get_current_turn_info()['name'] == name:
+        gm = self.game_manager
+        if gm.get_current_turn_info()['name'] == name:
             self.end_turn()
+        elif gm.get_character_or_enemy_by_name(name) is None and gm.get_current_turn_info()['name']:
+            self._after_turn_change()  # im eigenen Zug besiegt (Gelegenheitsangriff, Falle): der Nächste ist dran
+
+    def _after_reactions(self, events, delay=0.0):
+        """Nach Gelegenheitsangriffen: Sieg melden oder, wenn die Figur am Zug fiel, den nächsten Zug ankündigen."""
+        if not events:
+            return
+        if any(e.get('result', {}).get('combat_result') == 'VICTORY' for e in events):
+            self.announce_victory()
+            return
+        if any(e.get('result', {}).get('combat_result') == 'DEFEATED' for e in events):
+            if self.game_manager.get_current_turn_info()['name']:
+                self._after_turn_change()
 
     def _play_events(self, events):
         widget = self._map_widget()
@@ -647,6 +663,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def _attack_line(attacker, target, result):
         if not result.get('success'):
             return action_reason(result.get('reason'))
+        if result.get('opportunity'):
+            return '[b]Gelegenheitsangriff:[/b] ' + DMMainScreen._attack_line(attacker, target, dict(result, opportunity=False))
         from utils.enemy_catalog import attack_label
         weapon = attack_label(result.get('attack_name'))
         with_weapon = f' mit {weapon}' if weapon else ''
@@ -1051,18 +1069,41 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         else:
             print(f"LOG: {message}")
 
-    def roll_initiative_for_all(self):
+    def ask_initiative(self):
+        """Kampf beginnen: normal (Gegner, die die Helden nicht bemerkt haben, sind überrascht) oder Hinterhalt."""
+        content = BoxLayout(orientation='vertical', padding=dp(8), spacing=dp(8))
+        text = ('Gegner, die die Helden noch nicht bemerkt haben, sind in der ersten Runde überrascht und setzen aus. '
+                'Bei einem Hinterhalt sind stattdessen die Helden überrascht.')
+        label = Label(text=text, halign='center', valign='middle', size_hint_y=None, height=dp(96))
+        label.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)))
+        content.add_widget(label)
+        popup = create_styled_popup(title='Kampf beginnen', content=content, size_hint=(0.9, 0.5))
+        for caption, ambush in (('Initiative würfeln', False), ('Hinterhalt: Helden sind überrascht', True)):
+            button = Button(text=caption, size_hint_y=None, height=dp(48))
+            button.bind(on_release=lambda _b, a=ambush: (popup.dismiss(), self.roll_initiative_for_all(a)))
+            content.add_widget(button)
+        cancel = Button(text='Abbrechen', size_hint_y=None, height=dp(48))
+        cancel.bind(on_release=popup.dismiss)
+        content.add_widget(cancel)
+        popup.open()
+        return popup
+
+    def roll_initiative_for_all(self, heroes_surprised=False):
         if self.in_map_setup():
-            return self.release_map(after=self.roll_initiative_for_all)
+            return self.release_map(after=lambda: self.roll_initiative_for_all(heroes_surprised))
         self.sync_online_players()
         if self.place_party_on_starts():
             self.broadcast_map_data()
         players = (list(self.game_manager.online_players.values()) + list(self.game_manager.disconnected_players.values())
                    + list(self.game_manager.offline_players))
-        order = self.game_manager.roll_initiative_for_all(players=players)
+        order = self.game_manager.roll_initiative_for_all(players=players, heroes_surprised=bool(heroes_surprised))
         self.log_message('Initiativereihenfolge:\n' + '\n'.join(f'{roll}: {name}' for roll, name in order))
         if hasattr(self, '_feed_lines') and order:
             self.feed('Initiative: ' + ', '.join(f'{name} ({roll})' for roll, name in order))
+            known = self.party_known()[1]
+            shown = sorted(n for n in self.game_manager.surprised if n in known)
+            if shown:
+                self.feed('[b]Überrascht:[/b] ' + ', '.join(shown) + ' (setzen den ersten Zug aus)')
         self.update_ui()
         self.broadcast_game_state()
         if hasattr(self, '_feed_lines'):
@@ -1701,19 +1742,21 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def move_object(self, obj_name, to_pos):
         rules = self._rules_actor(obj_name)
         start = self.game_manager.find_object_pos(obj_name)
-        path = self.game_manager.path_for_move(obj_name, to_pos)
         success, reason = self.game_manager.move_object(obj_name, to_pos, dm_override=not rules)
-        self.map_feedback(f'{obj_name} wurde bewegt.' if success else reason)
+        self.map_feedback(f'{obj_name} wurde bewegt.' if success and reason == 'Move successful.' else reason)
         if success:
-            widget = self._map_widget()
-            if widget is not None:
-                widget.animate_move(obj_name, path if len(path) >= 2 else [start, tuple(to_pos)])
-            if hasattr(self, '_feed_lines') and len(path) >= 2:
-                steps = len(path) - 1
-                self.feed(f"{obj_name} bewegt sich {steps} Feld{'er' if steps != 1 else ''}.")
+            move = getattr(self.game_manager, 'last_move', None) or {}
+            path = move.get('path') or [start, tuple(to_pos)]
+            if len(path) < 2:
+                path = [start, tuple(to_pos)]
+            delay = self._play_events([{'type': 'move', 'name': obj_name, 'path': path}] + move.get('events', []))
+            self.update_ui()
             self.broadcast_map_data()
-            self.check_for_trigger(obj_name, to_pos)
+            end = self.game_manager.find_object_pos(obj_name)
+            if end is not None:
+                self.check_for_trigger(obj_name, end)
             self.broadcast_game_state()
+            self._after_reactions(move.get('events', []), delay)
 
     def show_join_qr(self):
         from ui.join_dialog import show_join_dialog
@@ -2246,20 +2289,26 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 send(source, 'ERROR', 'Ungueltige Zielposition.')
                 return
             start = self.game_manager.find_object_pos(actor)
-            try:
-                path = self.game_manager.path_for_move(actor, pos)
-            except Exception:
-                path = []  # nur für die Animation; die Regeln prüft move_object
             success, reason = self.game_manager.move_object(actor, pos)
             if success:
                 # Die Spielleitung sieht Spielerzüge wie eigene: Animation und Ereigniszeile
-                self._play_events([{'type': 'move', 'name': actor,
-                                    'path': path if len(path) >= 2 else [start, pos]}])
+                move = getattr(self.game_manager, 'last_move', None) or {}
+                path = move.get('path') or [start, pos]
+                reactions = move.get('events', [])
+                delay = self._play_events([{'type': 'move', 'name': actor,
+                                            'path': path if len(path) >= 2 else [start, pos]}] + reactions)
                 self.update_ui()
                 self.broadcast_map_data()
-                self.check_for_trigger(actor, pos)
+                end = self.game_manager.find_object_pos(actor)
+                if end is not None:
+                    self.check_for_trigger(actor, end)
                 self.broadcast_game_state()
-                send(source, 'ACTION_RESULT', {'message': 'Bewegung ausgeführt.'})
+                lines = [attack_result_text(e['attacker'], e['target'], e['result'], show_hp=False) for e in reactions]
+                message = 'Bewegung ausgeführt.' if not move.get('stopped') else 'Bewegung unterbrochen.'
+                if lines:
+                    message += ' Gelegenheitsangriff: ' + ' '.join(lines)
+                send(source, 'ACTION_RESULT', {'message': message})
+                self._after_reactions(reactions, delay)
             else:
                 send(source, 'ERROR', action_reason(reason))
 

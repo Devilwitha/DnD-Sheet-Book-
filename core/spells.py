@@ -15,6 +15,7 @@ area {'shape', 'size'}. Dazu:
   kind sleep    Schlaf: pool TP-Würfel, die Kreaturen in der Fläche mit den wenigsten TP schlafen zuerst ein
   kind buff     Verstärkung der eigenen Seite (buff = Wirkung aus core.class_features.SPELL_BUFFS), targets Anzahl
                 (upcast_targets mehr je höherem Grad): die Verbündeten, die dem Zielfeld am nächsten stehen
+  no_cover      Deckung hilft nicht beim Rettungswurf (Heilige Flamme)
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
@@ -31,7 +32,8 @@ EFFECTS = {
                     'note': 'Verlangsamung des Ziels nicht berechnet'},
     'Schauriger Strahl': {'kind': 'attack', 'damage': '1d10', 'type': 'Energie', 'range': 24, 'cantrip_beams': True},
     'Säurespritzer': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '1d6', 'type': 'Säure', 'range': 12},
-    'Heilige Flamme': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '1d8', 'type': 'Gleißend', 'range': 12},
+    'Heilige Flamme': {'kind': 'save', 'save': 'Geschicklichkeit', 'damage': '1d8', 'type': 'Gleißend', 'range': 12,
+                       'no_cover': True},
     'Giftstrahl': {'kind': 'save', 'save': 'Konstitution', 'damage': '1d12', 'type': 'Gift', 'range': 2},
     'Berührung des Frosts': {'kind': 'attack', 'damage': '1d8', 'type': 'Nekrotisch', 'range': 24},
     'Schockgriff': {'kind': 'attack', 'damage': '1d8', 'type': 'Blitz', 'range': 1},

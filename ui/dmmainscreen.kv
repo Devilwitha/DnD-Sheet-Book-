@@ -60,7 +60,7 @@
                         size_hint_x: None
                         width: dp(112)
                         background_color: (theme.SUCCESS if root.map_setup else (1, 1, 1, 1))
-                        on_release: root.release_map() if root.map_setup else root.roll_initiative_for_all()
+                        on_release: root.release_map() if root.map_setup else root.ask_initiative()
 
                 BoxLayout:
                     orientation: 'horizontal' if root.width > root.height * 1.15 else 'vertical'
@@ -466,7 +466,7 @@
                             text_size: self.width - dp(8), None
                             halign: 'center'
                             valign: 'middle'
-                            on_press: root.roll_initiative_for_all()
+                            on_press: root.ask_initiative()
                             size_hint_y: None
                             height: dp(48)
                         Button:

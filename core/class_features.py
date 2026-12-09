@@ -23,12 +23,13 @@ _ENGLISH = {'Barbarian': BARBARIAN, 'Bard': BARD, 'Cleric': CLERIC, 'Druid': DRU
 
 # Kampfstile: gespeichert wird der englische Schlüssel aus fighting_styles.json
 ARCHERY, DEFENSE, DUELING, GREAT_WEAPON = 'Archery', 'Defense', 'Dueling', 'Great Weapon Fighting'
+TWO_WEAPON, PROTECTION = 'Two-Weapon Fighting', 'Protection'
 STYLE_NAMES = {ARCHERY: 'Bogenschießen', DEFENSE: 'Verteidigung', DUELING: 'Duellieren',
-               GREAT_WEAPON: 'Kampf mit großen Waffen', 'Protection': 'Schutz',
-               'Two-Weapon Fighting': 'Kampf mit zwei Waffen'}
-CLASS_STYLES = {FIGHTER: (ARCHERY, DEFENSE, DUELING, GREAT_WEAPON, 'Protection'),
-                PALADIN: (DEFENSE, DUELING, GREAT_WEAPON, 'Protection'),
-                RANGER: (ARCHERY, DEFENSE, DUELING)}
+               GREAT_WEAPON: 'Kampf mit großen Waffen', PROTECTION: 'Schutz',
+               TWO_WEAPON: 'Kampf mit zwei Waffen'}
+CLASS_STYLES = {FIGHTER: (ARCHERY, DEFENSE, DUELING, GREAT_WEAPON, PROTECTION, TWO_WEAPON),
+                PALADIN: (DEFENSE, DUELING, GREAT_WEAPON, PROTECTION),
+                RANGER: (ARCHERY, DEFENSE, DUELING, TWO_WEAPON)}
 
 SHORT, LONG = 'short', 'long'
 RESOURCES = {  # Schlüssel: (Anzeige, Erholung)
@@ -787,6 +788,12 @@ def _avg(dice):
     return count * (sides + 1) / 2 + fixed
 
 
+def _offhand_held(figure):
+    """Führt der Held eine Zweitwaffe (Kampf mit zwei Waffen)? Dann gilt Duellieren nicht."""
+    from core import items
+    return items.offhand_entry(figure)[1] is not None
+
+
 def adjust_profile(figure, profile):
     """Klassenmerkmale auf die Waffenwerte: Kampfkünste, Kampfstil, Kampfrausch, Ki-Schläge, Göttlicher Schlag,
     Heilige Waffe, Paktwaffe und kritische Treffer des Champions."""
@@ -821,7 +828,7 @@ def adjust_profile(figure, profile):
     if ARCHERY in owned and ranged:
         profile['to_hit'] = int(profile.get('to_hit', 0)) + 2
         used_styles.append(STYLE_NAMES[ARCHERY])
-    if DUELING in owned and not ranged and not two_handed and not unarmed:
+    if DUELING in owned and not ranged and not two_handed and not unarmed and not _offhand_held(figure):
         profile['damage_modifier'] = int(profile.get('damage_modifier', 0)) + 2
         used_styles.append(STYLE_NAMES[DUELING])
     if GREAT_WEAPON in owned and not ranged and two_handed:
@@ -988,11 +995,16 @@ def actions(figure):
                               'Ausweichen als Bonusaktion.', cost='1 Ki · ' + ki))
             out.append(_entry('step_of_wind', 'Schritt des Windes', BONUS, 'Spurt als Bonusaktion.',
                               cost='1 Ki · ' + ki))
+            out.append(_entry('step_of_wind', 'Schritt des Windes: Rückzug', BONUS,
+                              'Rückzug als Bonusaktion: keine Gelegenheitsangriffe in diesem Zug.', option=1,
+                              cost='1 Ki · ' + ki))
         if has_sub(figure, MONK, 'open_hand', 6):
             out.append(_entry('wholeness', 'Ganzheit des Körpers', ACTION, f'Du heilst {3 * monk} TP.',
                               cost=f"{resource_left(figure, 'wholeness')}/1 bis zur langen Rast"))
     if lv.get(ROGUE, 0) >= 2:
         out.append(_entry('cunning_dash', 'Gewandtes Handeln: Spurt', BONUS, 'Zusätzliche Bewegung als Bonusaktion.'))
+        out.append(_entry('cunning_disengage', 'Gewandtes Handeln: Rückzug', BONUS,
+                          'Rückzug als Bonusaktion: keine Gelegenheitsangriffe in diesem Zug.'))
     paladin = lv.get(PALADIN, 0)
     if paladin:
         pool = resource_left(figure, 'lay_on_hands')
@@ -1069,6 +1081,13 @@ def actions(figure):
                           f"{breath['area_text']}: {breath['damage'].replace('d', 'W')} {breath['type']}, Rettungswurf auf "
                           f"{breath['save']} gegen SG {breath['dc']}, bei Erfolg halber Schaden.", target='tile',
                           cost=f"{resource_left(figure, 'breath')}/1 bis zur Rast"))
+    from core import items
+    _oi, offhand = items.offhand_entry(figure)
+    if offhand is not None:
+        bonus_text = ('mit Attributsbonus auf den Schaden (Kampfstil)' if TWO_WEAPON in styles(figure)
+                      else 'ohne Attributsbonus auf den Schaden')
+        out.append(_entry('offhand_attack', f"Zweitwaffe: {offhand['name']}", BONUS,
+                          f'Nach einem Angriff mit der Hauptwaffe: ein Angriff mit der Zweitwaffe, {bonus_text}.'))
     out.append(_entry('grapple', 'Packen', ATTACK,
                       'Statt eines Angriffs: Athletik gegen Athletik oder Akrobatik des Ziels. Gelingt es, ist das '
                       'Ziel gepackt (Bewegung 0).', target='foe'))
@@ -1077,11 +1096,13 @@ def actions(figure):
     out.append(_entry('shove', 'Stoßen: wegstoßen', ATTACK, 'Statt eines Angriffs: Ziel 1,5 m wegstoßen.',
                       option=1, target='foe'))
     out.append(_entry('dash', 'Spurt', ACTION, 'Doppelte Bewegung in diesem Zug.'))
+    out.append(_entry('disengage', 'Rückzug', ACTION,
+                      'Deine Bewegung löst in diesem Zug keine Gelegenheitsangriffe aus.'))
     out.append(_entry('dodge', 'Ausweichen', ACTION,
                       'Bis zum nächsten Zug: Angriffe gegen dich mit Nachteil, Vorteil auf Geschicklichkeits-'
                       'Rettungswürfe.'))
     if wild_shape(figure):
-        out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'dodge')]
+        out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge')]
     return out
 
 

@@ -136,7 +136,7 @@ def normalize_entry(entry):
             out[key] = entry[key]
     if 'item' not in out and out['name'] in ITEMS:
         out['item'] = out['name']
-    for key in ('equipped', 'attuned'):
+    for key in ('equipped', 'attuned', 'offhand'):
         if entry.get(key) is True:
             out[key] = True
     if type(entry.get('charges')) is int and 0 <= entry['charges'] <= 1000:
@@ -574,7 +574,8 @@ def equip(character, index):
         entry.pop('equipped', None)
         if slot == 'waffe':
             character.equipped_weapon = UNARMED
-        return f"{character.name} legt {entry['name']} ab."
+        dropped = _drop_bad_offhand(character)
+        return f"{character.name} legt {entry['name']} ab." + (f' ({dropped})' if dropped else '')
     notes = []
     inv = _inventory(character)
     same = [e for e in inv if e is not entry and e.get('equipped') and resolve(e)['slot'] == slot]
@@ -596,6 +597,9 @@ def equip(character, index):
     entry['equipped'] = True
     if slot == 'waffe':
         character.equipped_weapon = entry['name']
+    dropped = _drop_bad_offhand(character)
+    if dropped:
+        notes.append(dropped)
     if info['armor'] and not armor_proficient(character, info):
         notes.append('ohne Übung: Nachteil bei Stärke- und Geschicklichkeitswürfen, keine Zauber')
     if info['weapon'] and not weapon_proficient(character, info):
@@ -604,6 +608,62 @@ def equip(character, index):
         notes.append('wirkt erst nach dem Einstimmen')
     text = f"{character.name} rüstet {entry['name']} aus."
     return text + (f" ({'; '.join(notes)})" if notes else '')
+
+
+# -- Kampf mit zwei Waffen --------------------------------------------------------------
+def light_melee(info):
+    """Leichte Nahkampfwaffe (Dolch, Kurzschwert, Handaxt …)?"""
+    weapon = (info or {}).get('weapon') or {}
+    return bool(weapon) and not weapon.get('ranged') and 'Leicht' in (weapon.get('properties') or [])
+
+
+def offhand_problem(character, entry):
+    """'' wenn der Eintrag gerade als Zweitwaffe taugt, sonst der Grund."""
+    if not isinstance(entry, dict) or entry.get('quantity', 1) <= 0:
+        return 'Gegenstand nicht mehr vorhanden.'
+    if not light_melee(resolve(entry)):
+        return 'In die zweite Hand passen nur leichte Nahkampfwaffen.'
+    _mi, main = weapon_entry(character)
+    if main is None or not light_melee(resolve(main)):
+        return 'Die Hauptwaffe muss ebenfalls eine leichte Nahkampfwaffe sein.'
+    if main is entry and entry.get('quantity', 1) < 2:
+        return 'Dafür brauchst du diese Waffe zweimal (Anzahl 2).'
+    _si, shield = equipped(character, 'schild')
+    if shield:
+        return 'Mit Schild ist keine Hand für eine Zweitwaffe frei.'
+    return ''
+
+
+def offhand_entry(character):
+    """(Index, Eintrag) der Zweitwaffe, wenn Kampf mit zwei Waffen gerade möglich ist, sonst (None, None)."""
+    for index, entry in enumerate(getattr(character, 'inventory', None) or []):
+        if isinstance(entry, dict) and entry.get('offhand'):
+            return (index, entry) if not offhand_problem(character, entry) else (None, None)
+    return None, None
+
+
+def toggle_offhand(character, index):
+    """Zweitwaffe in die zweite Hand nehmen oder wieder weglegen. Gibt eine Meldung zurück."""
+    entry = _entry_at(character, index)
+    if entry.get('offhand'):
+        entry.pop('offhand', None)
+        return f"{character.name} nimmt {entry['name']} aus der zweiten Hand."
+    problem = offhand_problem(character, entry)
+    if problem:
+        raise ValueError(problem)
+    for other in _inventory(character):
+        other.pop('offhand', None)
+    entry['offhand'] = True
+    return f"{character.name} führt {entry['name']} in der zweiten Hand (Kampf mit zwei Waffen)."
+
+
+def _drop_bad_offhand(character):
+    """Nach dem Umrüsten: Eine Zweitwaffe, die nicht mehr passt (Schild, schwere Hauptwaffe), weglegen."""
+    for entry in _inventory(character):
+        if entry.get('offhand') and offhand_problem(character, entry):
+            entry.pop('offhand', None)
+            return f"{entry['name']} aus der zweiten Hand genommen"
+    return ''
 
 
 def attune_requirement(character, info):

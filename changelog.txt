@@ -1,3 +1,14 @@
+0.31.0-local.1 (09.12.2026)
+- Gelegenheitsangriffe: Wer die Nahkampfreichweite eines Gegners verlässt, wird einmal angegriffen. Das kostet den Angreifer seine Reaktion bis zu seinem nächsten Zug. Die App würfelt für Helden und Gegner, auch wenn die Gegner-KI läuft. Fällt die Figur dabei auf 0 TP oder wird besiegt, endet ihre Bewegung auf dem Feld. Reichweitenwaffen wie die Hellebarde reichen 3 m; wer nur einen Bogen hält, schlägt mit der Faust zu.
+  - Neue Aktion „Rückzug“: Danach löst die Bewegung in diesem Zug keine Gelegenheitsangriffe aus. Schurken ab Stufe 2 können das als Bonusaktion (Gewandtes Handeln), Mönche mit Schritt des Windes.
+  - Unsichtbare Figuren, blinde Gegner und Gegner, die die Helden noch nicht bemerkt haben, greifen nicht an. Wer gestoßen oder von der Spielleitung frei versetzt wird, auch nicht.
+  - Jäger mit „Der Horde entkommen“ haben jetzt wirklich Nachteil für Gelegenheitsangriffe gegen sich.
+- Kampf mit zwei Waffen: Leichte Nahkampfwaffen (Dolch, Kurzschwert, Handaxt …) haben im Inventar den Knopf „2. Hand“. Nach dem Angriff mit der Hauptwaffe gibt es unter „Fähigkeit“ die Bonusaktion „Zweitwaffe“, ohne Attributsbonus auf den Schaden. Kämpfer und Waldläufer können dafür den Kampfstil „Kampf mit zwei Waffen“ wählen, der den Bonus dazugibt. Mit zwei Waffen gilt Duellieren nicht mehr, ein Schild nimmt die zweite Hand.
+- Kampfstil Schutz wirkt jetzt: Ein Held mit Schild legt mit seiner Reaktion Nachteil auf einen Angriff gegen einen Verbündeten direkt neben sich.
+- Deckung: Wände, Figuren und Möbel zwischen Angreifer und Ziel geben halbe Deckung (+2) oder Dreivierteldeckung (+5) auf RK und Geschicklichkeitsrettungswürfe. Das gilt für Waffen, Zauber, Odemwaffen und Wurfgegenstände; bei Flächen zählt der Mittelpunkt der Kugel. Heilige Flamme ignoriert Deckung wie in den Regeln. Im Wurf steht dann z. B. „halbe Deckung +2“.
+- Überraschung: Gegner, die die Helden beim Kampfbeginn noch nicht bemerkt haben, setzen ihren ersten Zug aus und haben bis dahin keine Reaktion. „Initiative würfeln“ fragt jetzt, ob es ein Hinterhalt ist; dann sind die Helden überrascht. Auf dem Handy steht im eigenen Zug „Überrascht: Du setzt diesen Zug aus“.
+- Behoben: Fällt ein Gegner in seinem eigenen Zug (Gelegenheitsangriff, Falle), kündigt die Spielleitung den nächsten Zug an, und die Gegner-KI läuft weiter.
+
 0.30.0-local.1 (09.12.2026)
 - Klassennamen wie im deutschen Spielerhandbuch: Der Sorcerer heißt jetzt „Zauberer“ (bisher „Hexenmeister“), der Warlock „Hexenmeister“ (bisher „Paktmagier“). Regeln, Fähigkeiten und Zauber bleiben gleich, nur die Namen ändern sich – auch in Merkmalen, Beschreibungen, Ausrüstung und Handbuch.
 - Gespeicherte Helden werden beim Laden automatisch umgeschrieben, auch Mehrfachklassen und Unterklassen. Aus einem alten „Hexenmeister“ wird ein Zauberer, aus einem „Paktmagier“ ein Hexenmeister.

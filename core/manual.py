@@ -209,6 +209,9 @@ CHAPTERS = [
               'Reihenfolge; wer am Zug ist, ist gold umrandet. **Zug beenden** gibt an die nächste Figur weiter. '
               'Spieler führen ihre Züge selbst auf dem Handy aus; Gegner ziehen mit **Gegnerzug ausführen** oder '
               'automatisch, wenn **Gegner-KI automatisch** an ist.'),
+        ('p', '**Überraschung:** Gegner, die die Helden beim Kampfbeginn noch nicht bemerkt haben, setzen ihren ersten '
+              'Zug aus und haben bis dahin keine Reaktion. Wählst du beim Würfeln **Hinterhalt**, sind stattdessen die '
+              'Helden überrascht.'),
         ('h', 'Die Figurenkarte'),
         ('p', 'Rechts oben steht die gewählte Figur mit Bild, TP-Balken, RK, Bewegung und Angriffen. Eine Figur wählst du '
               'durch Antippen auf der Karte, in der Initiativeleiste oder über **Figur wählen**. Darunter:'),
@@ -319,6 +322,16 @@ CHAPTERS = [
                   'Klassenmerkmale und Unterklassen aller zwölf Klassen, z. B. Kampfrausch, Hinterhältiger Angriff, '
                   'Göttlicher Schlag, Ki, Metamagie, Tiergestalt und Schreckensinvokationen.',
                   'Packen und Stoßen statt eines Angriffs.',
+                  'Gelegenheitsangriffe: Wer die Nahkampfreichweite eines Gegners verlässt, wird einmal angegriffen '
+                  '(Reaktion, die App würfelt). **Rückzug** (Aktion; Schurken und Mönche auch als Bonusaktion) '
+                  'verhindert das für den ganzen Zug.',
+                  'Kampf mit zwei Waffen: Eine leichte Nahkampfwaffe kommt im Inventar mit **2. Hand** in die zweite '
+                  'Hand. Nach dem Angriff gibt es unter **Fähigkeit** den Bonusangriff **Zweitwaffe**, ohne '
+                  'Attributsbonus auf den Schaden (mit dem Kampfstil mit).',
+                  'Deckung: Wände, Figuren und Möbel zwischen Angreifer und Ziel geben +2 (halbe) oder +5 '
+                  '(Dreiviertel) auf RK und Geschicklichkeitsrettungswürfe.',
+                  'Kampfstil Schutz: Ein Held mit Schild legt per Reaktion Nachteil auf Angriffe gegen Verbündete '
+                  'neben sich.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

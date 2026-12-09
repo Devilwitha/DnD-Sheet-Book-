@@ -415,6 +415,8 @@ class CharacterSheet(Screen):
                 badges.append('[color=3cc98a]ausgerüstet[/color]')
             if item.get('attuned'):
                 badges.append('[color=b06ae8]eingestimmt[/color]')
+            if item.get('offhand'):
+                badges.append('[color=3cc98a]zweite Hand[/color]')
             title = f"[b][color={color}]{_escape(item['name'])}[/color][/b]"
             if item.get('quantity', 1) != 1:
                 title += f" ×{item['quantity']}"
@@ -435,6 +437,9 @@ class CharacterSheet(Screen):
             if info['attune']:
                 buttons.append(('Lösen' if item.get('attuned') else 'Einstimmen',
                                 partial(self.item_action, 'attune_item', index)))
+            if items.light_melee(info):
+                buttons.append(('1 Hand' if item.get('offhand') else '2. Hand',
+                                partial(self.item_action, 'offhand_item', index)))
             effects = info['effects']
             if any(k in effects for k in ('heal', 'temp_hp', 'timed', 'learn', 'poison')):
                 if catalog:
@@ -489,7 +494,8 @@ class CharacterSheet(Screen):
             App.get_running_app().request_character_action(action, index=index, name=name)
             return
         from core import items
-        handler = {'equip_item': items.equip, 'attune_item': items.attune, 'use_item': items.use}[action]
+        handler = {'equip_item': items.equip, 'attune_item': items.attune, 'use_item': items.use,
+                   'offhand_item': items.toggle_offhand}[action]
         try:
             message = handler(self.character, index)
         except ValueError as exc:

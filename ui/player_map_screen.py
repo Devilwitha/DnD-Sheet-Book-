@@ -272,6 +272,8 @@ class PlayerMapScreen(Screen):
             status = ('Du bist K.O. (0 TP) | Todesrettungswurf gewürfelt: Zug beenden'
                       if self.turn_action_state.get('death_save_done')
                       else 'Du bist K.O. (0 TP) | Todesrettungswurf würfeln, dann Zug beenden')
+        elif self.is_my_turn and self.turn_action_state.get('surprised'):
+            status = 'Dein Zug | Überrascht: Du setzt diesen Zug aus. Bitte Zug beenden.'
         elif self.is_my_turn:
             state = self.turn_action_state
             attacks = state.get('attacks_left', 0)

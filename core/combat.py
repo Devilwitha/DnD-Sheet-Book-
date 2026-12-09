@@ -247,14 +247,16 @@ def in_range(origin, target, ability):
 
 # -- Auflösung --------------------------------------------------------------------
 def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, origin=None, save_mods=None,
-            sees=None):
+            sees=None, cover=None):
     """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
 
     ability: {'kind': attack|save|auto|heal|stabilize, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
               'heal', 'only_vs', 'magical'}
     save_mods(figure, attribut) liefert einen Bonus auf Rettungswürfe (Aura des Schutzes).
     sees(Name) -> bool: Sichtlinie des Handelnden zu einer Figur (für „Verängstigt“).
+    cover(Feld) -> 0, 2 oder 5: Deckung des Ziels (RK bei Angriffen, Geschicklichkeitsrettungswürfe; utils/cover.py).
     """
+    from utils.cover import describe as cover_text
     from core import class_features
     from core.class_features import evasion
     kind = ability.get('kind', 'auto')
@@ -297,7 +299,8 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             bonus = int(ability.get('to_hit', attack_bonus) or 0)
             blessed = class_features.bless_die(actor, rng) if actor is not None else 0
             total = die + bonus + blessed
-            ac = armor_class(figure)
+            shelter = cover(pos) if cover is not None and pos is not None else 0
+            ac = armor_class(figure) + shelter
             hit = die == 20 or (die != 1 and total >= ac)
             critical = die == 20 or (hit and conditions.auto_critical(figure, distance))
             entry['roll'] = f'W20 {die} {bonus:+d}' + (f' +{blessed} Segen' if blessed else '') +                 f' = {total} gegen RK {ac}'
@@ -305,6 +308,8 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
                 entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
             if again:
                 entry['roll'] += f' ({race_traits.LUCK_NOTE})'
+            if shelter:
+                entry['roll'] += f' ({cover_text(shelter)})'
         elif kind == 'save' and figure.name in (ability.get('protected') or ()):
             entry['saved'] = True
             if ability.get('protect_mode') == 'careful':  # Vorsichtiger Zauber: geschafft, sonst wie gewohnt
@@ -316,6 +321,9 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
         elif kind == 'save':
             save_ability = ability.get('save', 'Geschicklichkeit')
             extra = save_mods(figure, save_ability) if save_mods else 0
+            shelter = (cover(pos) if cover is not None and pos is not None and save_ability == 'Geschicklichkeit'
+                       and not ability.get('no_cover') else 0)
+            extra += shelter
             heightened = figure.name == ability.get('heightened')
             save = roll_save(figure, save_ability, int(ability.get('dc', 10)), rng, magical=spell or magical,
                              bonus=extra, against=_against(ability), disadvantage=heightened)
@@ -323,7 +331,8 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
                 save['note'] = ', '.join(n for n in (save['note'], 'Nachteil: Erhöhter Zauber') if n)
             entry['saved'] = save['success']
             entry['roll'] = f"Rettungswurf {save['total']} gegen SG {ability.get('dc', 10)}"
-            notes = [n for n in (save['note'], f'Aura +{extra}' if extra else '') if n]
+            aura = extra - shelter
+            notes = [n for n in (save['note'], f'Aura +{aura}' if aura else '', cover_text(shelter)) if n]
             if notes:
                 entry['roll'] += f" ({', '.join(notes)})"
             if save['success']:

@@ -2,7 +2,7 @@ import copy
 import random
 from collections import deque
 from core.character import Character
-from core.enemy import ALLY, Enemy
+from core.enemy import ALLY, FOE, Enemy
 from utils.non_ui_helpers import roll_dice
 from utils.data_manager import ENEMY_DATA
 from utils.map_actions import reachable_tiles, find_path, distance_field, chebyshev
@@ -11,10 +11,11 @@ from core import combat, conditions, items
 from core import class_features
 from core.game_abilities import AbilityRules
 from core.game_features import FeatureRules
+from core.game_reactions import ReactionRules
 from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
-class GameManager(AbilityRules, VisionRules, FeatureRules):
+class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -32,6 +33,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         self.round_number = 0
         self.xp_pool = 0  # EP besiegter Gegner, die noch nicht verteilt sind
         self.reactions = {}  # Name -> Runde: Reaktion bis zum nächsten eigenen Zug verbraucht
+        self.surprised = set()  # überrascht: setzt den ersten Zug aus, bis dahin keine Reaktion
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -47,8 +49,12 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                 return enemy
         return None
 
-    def roll_initiative_for_all(self, players=None):
-        """Rolls initiative for all players (online+offline) and enemies."""
+    def roll_initiative_for_all(self, players=None, heroes_surprised=False):
+        """Rolls initiative for all players (online+offline) and enemies.
+
+        Überraschung (SRD 5.1): Feinde, die die Helden beim Kampfbeginn noch nicht bemerkt haben, sind überrascht;
+        mit ``heroes_surprised`` (Hinterhalt) die Helden. Überraschte setzen ihren ersten Zug aus und haben bis zu
+        dessen Ende keine Reaktion."""
         self.initiative_order = []
         if players is None:
             players = list(self.online_players.values()) + list(self.disconnected_players.values())
@@ -63,6 +69,12 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
 
         self.initiative_order.sort(key=lambda x: x[0], reverse=True)
         self.logger('Initiative has been rolled.')
+        self.reactions = {}
+        self.surprised = {e.name for e in self.enemies if getattr(e, 'faction', FOE) == FOE and not self.is_aware(e)}
+        if heroes_surprised:
+            self.surprised |= {c.name for c in players}
+        if self.surprised:
+            self.logger(f"Überrascht: {', '.join(sorted(self.surprised))}.")
 
         if self.initiative_order:
             self.current_turn_index = 0
@@ -80,10 +92,13 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         if not self.initiative_order:
             return None
         previous = self.current_turn_index
-        self.end_of_turn_effects(self.get_character_or_enemy_by_name(self.get_current_turn_info()['name']))
+        ending = self.get_current_turn_info()['name']
+        self.end_of_turn_effects(self.get_character_or_enemy_by_name(ending))
+        self.surprised = set(getattr(self, 'surprised', ())) - {ending}  # Überraschung endet mit dem ersten Zug
         self.current_turn_index = (self.current_turn_index + 1) % len(self.initiative_order)
         if self.current_turn_index <= previous:
             self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
+            self.surprised = set()
             self.tick_round()
         return self.start_next_turn()
 
@@ -99,6 +114,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             actor = self.get_character_or_enemy_by_name(name)
             if actor:
                 incapacitated = (isinstance(actor, Character) and actor.hit_points <= 0) or not conditions.can_act(actor)
+                surprised = name in getattr(self, 'surprised', ())
                 movement = self.movement_tiles(actor)
                 if not incapacitated and conditions.stand_up(actor):
                     movement //= 2
@@ -107,14 +123,19 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                 per = actor.actions_per_turn
                 if isinstance(actor, Character):
                     per = max(int(per or 1), class_features.attacks_per_action(actor))
+                blocked = incapacitated or surprised
                 self.turn_action_state = {
-                    'movement_left': 0 if incapacitated else movement,
-                    'attacks_left': 0 if incapacitated else per,
+                    'movement_left': 0 if blocked else movement,
+                    'attacks_left': 0 if blocked else per,
                     'attacks_per_action': per,
-                    'action_used': incapacitated,
-                    'bonus_used': incapacitated,
+                    'action_used': blocked,
+                    'bonus_used': blocked,
                 }
+                if surprised:
+                    self.turn_action_state['surprised'] = True
                 self.logger(f'Next turn: {name}')
+                if surprised:
+                    self.logger(f'{name} ist überrascht und setzt diesen Zug aus.')
                 active = conditions.labels(actor, with_rounds=False)
                 if active:
                     self.logger(f"{name}: {', '.join(active)}" + (' – kann nicht handeln.' if incapacitated else '.'))
@@ -163,7 +184,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         spot = self.find_object_pos(source) if source else None
         return spot is None or chebyshev(to_pos, spot) >= chebyshev(from_pos, spot)
 
-    def move_object(self, obj_name, to_pos, *, dm_override=False):
+    def move_object(self, obj_name, to_pos, *, dm_override=False, rng=random):
         """Validates fully, then moves. Returns (success, reason); failures change nothing."""
         actor = self.get_character_or_enemy_by_name(obj_name)
         if not dm_override and isinstance(actor, Character) and actor.hit_points <= 0:
@@ -208,15 +229,30 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             cost = self._path_cost(from_pos, to_pos, budget)
             if cost is None:
                 return False, 'Target not reachable with remaining movement.'
-        path = find_path(md, from_pos, to_pos) or [to_pos]
-        tiles[from_pos]['object'] = None
-        target['object'] = obj_name
-        self.open_doors(path[1:] if len(path) > 1 else path)
-        if not dm_override:
-            self.turn_action_state['movement_left'] = budget - cost
-        self.logger(f'{"DM: " if dm_override else ""}{obj_name} moved from {from_pos} to {to_pos}.')
-        if not dm_override:
-            self._spring_trap(obj_name, to_pos, target)
+        path = find_path(md, from_pos, to_pos) or [from_pos, to_pos]
+        if path[0] != from_pos:
+            path = [from_pos] + path
+        events = []
+        if dm_override:
+            tiles[from_pos]['object'] = None
+            target['object'] = obj_name
+            stop = len(path) - 1
+        else:
+            stop, events = self.walk_path(obj_name, path, rng)  # Gelegenheitsangriffe unterwegs
+        walked = path[:stop + 1]
+        self.last_move = {'name': obj_name, 'path': walked, 'events': events, 'stopped': stop < len(path) - 1}
+        self.open_doors(walked[1:] if len(walked) > 1 else walked)
+        still_turn = self.get_current_turn_info()['name'] == obj_name
+        alive = actor is None or self.alive(actor)
+        if not dm_override and still_turn:
+            self.turn_action_state['movement_left'] = (budget - (cost if stop == len(path) - 1 else stop)) if alive else 0
+        end = walked[-1]
+        if self.find_object_pos(obj_name) is not None:
+            self.logger(f'{"DM: " if dm_override else ""}{obj_name} moved from {from_pos} to {end}.')
+        if not dm_override and alive and self.find_object_pos(obj_name) == end:
+            self._spring_trap(obj_name, end, tiles[end])
+        if stop < len(path) - 1:
+            return True, f'{obj_name} wird unterwegs aufgehalten.'
         return True, 'Move successful.'
 
     def _spring_trap(self, name, pos, tile):
@@ -247,12 +283,14 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         return event
 
     def handle_attack(self, attacker_name, target_name, attack_roll=None, damage_roll=None, attack_name=None, *,
-                      dm_override=False, natural_roll=None, options=None, rng=random):
+                      dm_override=False, natural_roll=None, options=None, rng=random, profile=None,
+                      opportunity=False):
         """Handles an attack. Explicit rolls (manual dice) must be bounded ints; otherwise server rolls.
 
         options (nur Helden): {'smite': Grad, 'stun': True, 'reckless': True, 'inspiration': True}.
         Sind alle Angriffe der Aktion verbraucht, aber Bonusschläge (Kampfkünste, Schlaghagel) offen,
-        wird waffenlos zugeschlagen."""
+        wird waffenlos zugeschlagen. ``profile`` gibt die Angriffswerte vor (Gelegenheitsangriff, Zweitwaffe);
+        ``opportunity`` markiert einen Gelegenheitsangriff (core/game_reactions.py)."""
         state = self.turn_action_state
         bonus_strike = horde_strike = False
         if not dm_override and attacker_name != self.get_current_turn_info()['name']:
@@ -293,7 +331,14 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                     or max(abs(origin[0] - spot[0]), abs(origin[1] - spot[1])) > 1):
                 return {'success': False, 'reason': 'Hordenbrecher: nur gegen eine andere Kreatur neben dem ersten Ziel.'}
         unarmed_bonus = bonus_strike and state.get('bonus_kind', 'unarmed') == 'unarmed'
-        attack_info = self.bonus_attack_profile(attacker) if unarmed_bonus else self._select_attack(attacker, attack_name)
+        if profile is not None:
+            attack_info = dict(profile)
+        elif unarmed_bonus:
+            attack_info = self.bonus_attack_profile(attacker)
+        elif bonus_strike and state.get('bonus_kind') == 'offhand' and isinstance(attacker, Character):
+            attack_info = self.offhand_profile(attacker)
+        else:
+            attack_info = self._select_attack(attacker, attack_name)
         if bonus_strike and not unarmed_bonus and not attack_info.get('melee', True):
             return {'success': False, 'reason': 'Raserei: Der Bonusangriff geht nur mit einer Nahkampfwaffe.'}
         opts = {}
@@ -326,6 +371,13 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         if self._pack_tactics(attacker, target):
             adv.append('Rudeltaktik')
         self.feature_modes(attacker, target, attack_info, opts, adv, dis)
+        if opportunity and self.opportunity_note(target):
+            dis.append(self.opportunity_note(target))
+        if distance is not None and conditions.combine(adv, dis) != conditions.DISADVANTAGE:
+            guard = self.protection_guard(attacker, target)
+            if guard is not None:
+                self.use_reaction(guard)
+                dis.append(f'Schutz ({guard.name})')
         mode = conditions.combine(adv, dis)
         if opts.get('inspiration'):
             attacker.inspiration = False
@@ -360,6 +412,12 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             if mode != conditions.NORMAL and (natural_roll is not None or attack_roll is not None):
                 detail += ' – bitte beim eigenen Wurf berücksichtigen'
         target_ac = combat.armor_class(target)  # mit Schild des Glaubens bei Gegnern
+        if distance is not None:
+            from utils.cover import cover_bonus, describe as cover_text
+            shelter = cover_bonus(self.map_data, pa, pb)
+            if shelter:
+                target_ac += shelter
+                detail += f' | {cover_text(shelter)} RK'
         own_turn = self.get_current_turn_info()['name'] == attacker_name
         if (isinstance(target, Character) and own_turn and target_name in state.get('hit_list', ())
                 and class_features.has_sub(target, class_features.RANGER, 'hunter', 7)
@@ -379,9 +437,11 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             final_roll = self.cutting_words(attacker, target, final_roll, target_ac, notes, rng)
             if final_roll != before:
                 detail += f' | {notes[-1]} = {final_roll}'
-        self.logger(f'{attacker.name} greift {target.name} an: {detail}')
+        self.logger(f"{'Gelegenheitsangriff: ' if opportunity else ''}{attacker.name} greift {target.name} an: {detail}")
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
                    'attack_total': final_roll, 'roll_detail': detail, 'attack_name': attack_info.get('name')}
+        if opportunity:
+            outcome['opportunity'] = True
         auto_hit = die is not None and die >= crit_at
         hit_roll = auto_hit or (die != 1 and final_roll >= target_ac)
         critical = (auto_hit or (hit_roll and conditions.auto_critical(target, distance))) and \
@@ -625,6 +685,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             'turn_action_state': self.turn_action_state,
             'round_number': getattr(self, 'round_number', 0),
             'xp_pool': getattr(self, 'xp_pool', 0),
+            'surprised': sorted(getattr(self, 'surprised', ())),
         })
     def restore_snapshot(self, snap):
         snap = copy.deepcopy(snap)
@@ -638,6 +699,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         self.turn_action_state = snap['turn_action_state']
         self.round_number = snap.get('round_number', 1 if self.current_turn_index >= 0 else 0)
         self.xp_pool = snap.get('xp_pool', 0)
+        self.surprised = set(snap.get('surprised', ()))
+
     def find_object_pos(self, name):
         md = self.map_data
         if not md or not isinstance(md.get('tiles'), dict):
@@ -805,9 +868,11 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                 return max(self._range_of(a) for a in attacks)
         state = self.turn_action_state or {}
         if (isinstance(actor, Character) and self.get_current_turn_info()['name'] == actor.name
-                and state.get('attacks_left', 0) <= 0 and state.get('bonus_attacks', 0) > 0
-                and state.get('bonus_kind', 'unarmed') == 'unarmed'):
-            return self._range_of(self.bonus_attack_profile(actor))
+                and state.get('attacks_left', 0) <= 0 and state.get('bonus_attacks', 0) > 0):
+            if state.get('bonus_kind', 'unarmed') == 'unarmed':
+                return self._range_of(self.bonus_attack_profile(actor))
+            if state.get('bonus_kind') == 'offhand':
+                return self._range_of(self.offhand_profile(actor))
         return self._range_of(self._select_attack(actor, attack_name))
 
     def _choose_enemy_attack(self, actor, slot, distance):
@@ -880,6 +945,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         if not self.is_aware(actor):
             return [{'type': 'wait', 'name': name, 'unaware': True,
                      'reason': f'{name} hat die Helden noch nicht bemerkt.'}]
+        if self.turn_action_state.get('surprised'):
+            return [{'type': 'wait', 'name': name, 'reason': f'{name} ist überrascht und setzt diesen Zug aus.'}]
         heroes = self._opponents_on_map(actor)
         if getattr(actor, 'faction', None) == ALLY:
             # Verbündete kennen nur die Gegner, die die Gruppe sieht.
@@ -922,11 +989,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
                         if best_key is None or key < best_key:
                             best_key, destination = key, pos
         if destination != start:
-            path = find_path(self.map_data, start, destination)
             ok, _ = self.move_object(name, destination)
             if ok:
-                events.append({'type': 'move', 'name': name, 'path': path or [start, destination]})
+                move = getattr(self, 'last_move', None) or {}
+                events.append({'type': 'move', 'name': name, 'path': move.get('path') or [start, destination]})
+                events += move.get('events', [])
+                if any(e['result'].get('combat_result') == 'VICTORY' for e in move.get('events', [])):
+                    return events
         here = self.find_object_pos(name)
+        if here is None or not self.alive(actor) or self.get_current_turn_info()['name'] != name:
+            return events  # unterwegs gefallen (Gelegenheitsangriff oder Falle)
         if here != start and self.turn_action_state.get('attacks_left', 0) > 0:
             special, target_pos = self.best_special(actor, here)
             if special is not None:
