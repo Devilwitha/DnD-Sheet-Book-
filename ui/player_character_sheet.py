@@ -46,7 +46,8 @@ class PlayerCharacterSheet(Screen):
         self.ids.alignment_label.text = f"Gesinnung: {self.character.alignment}" if self.character.alignment else ''
         if 'id_card' in self.ids:
             self.ids.id_card.refresh(self.character)
-        self.ids.hp_label.text = f"TP: {self.character.hit_points} / {self.character.max_hit_points}"
+        from core import conditions
+        self.ids.hp_label.text = f"TP: {self.character.hit_points} / {conditions.max_hp_label(self.character)}"
         self.ids.weapon_label.text = f"Waffe: {self.character.equipped_weapon}"
         from core import experience
         from ui.conditions_dialog import summary

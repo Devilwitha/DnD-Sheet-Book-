@@ -151,6 +151,17 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         name = order[idx][1]
         return {'name': name, 'pos': self.find_object_pos(name), 'state': self.turn_action_state}
 
+    def sees_figure(self, viewer_name, other_name):
+        """Sichtlinie zwischen zwei Figuren auf der Karte; False, wenn eine davon nicht auf der Karte steht."""
+        a, b = self.find_object_pos(viewer_name), self.find_object_pos(other_name)
+        return a is not None and b is not None and line_of_sight(self.map_data, a, b)
+
+    def fear_allows(self, figure, from_pos, to_pos):
+        """Verängstigte Figuren gehen nicht freiwillig näher an die Quelle ihrer Angst heran."""
+        source = conditions.fear_source(figure) if 'frightened' in conditions.active_keys(figure) else None
+        spot = self.find_object_pos(source) if source else None
+        return spot is None or chebyshev(to_pos, spot) >= chebyshev(from_pos, spot)
+
     def move_object(self, obj_name, to_pos, *, dm_override=False):
         """Validates fully, then moves. Returns (success, reason); failures change nothing."""
         actor = self.get_character_or_enemy_by_name(obj_name)
@@ -189,6 +200,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         from_pos = self.find_object_pos(obj_name)
         if not from_pos:
             return False, f'{obj_name} not found on map.'
+        if not dm_override and actor is not None and not self.fear_allows(actor, from_pos, to_pos):
+            return False, f'{obj_name} ist verängstigt und geht nicht näher an {conditions.fear_source(actor)} heran.'
         budget = self.turn_action_state.get('movement_left', 0)
         if not dm_override:
             cost = self._path_cost(from_pos, to_pos, budget)
@@ -306,7 +319,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
             self.alert(target)  # wer angegriffen wird, hat die Helden bemerkt
 
         die = None
-        adv, dis = conditions.attack_mode(attacker, target, distance)
+        sees = (lambda source: self.sees_figure(attacker_name, source)) if distance is not None else None
+        adv, dis = conditions.attack_mode(attacker, target, distance, sees)
         if self._pack_tactics(attacker, target):
             adv.append('Rudeltaktik')
         self.feature_modes(attacker, target, attack_info, opts, adv, dis)
@@ -872,6 +886,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules):
         budget = self.turn_action_state.get('movement_left', 0)
         reach = dict(reachable_tiles(self.map_data, start, budget))
         reach[start] = 0
+        reach = {pos: cost for pos, cost in reach.items() if self.fear_allows(actor, start, pos)}
 
         best = None  # (Kosten, TP, Name) eines Gegners, der in diesem Zug erreichbar ist
         for hero, hero_pos in heroes:

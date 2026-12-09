@@ -15,6 +15,7 @@ core/item_data.py. Ein Inventareintrag ist ein dict:
 import random
 import re
 
+from core import conditions
 from core.item_data import ITEMS
 
 UNARMED = 'Unbewaffneter Schlag'
@@ -698,7 +699,7 @@ def use(character, index, rng=random):
     if 'heal' in effects:
         before = character.hit_points
         amount = max(0, roll(effects['heal'], rng))
-        character.hit_points = min(character.max_hit_points, max(0, before) + amount)
+        character.hit_points = max(max(0, before), min(conditions.max_hp(character), max(0, before) + amount))
         if before <= 0 < character.hit_points:
             character.death_saves = {'successes': 0, 'failures': 0}
         parts.append(f'+{character.hit_points - max(0, before)} TP')

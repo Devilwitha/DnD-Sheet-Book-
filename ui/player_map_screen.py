@@ -170,6 +170,9 @@ class PlayerMapScreen(Screen):
                 value = getattr(char, attr, None)
                 if isinstance(value, int) and not isinstance(value, bool):
                     info[key] = value
+            if isinstance(info.get('max_hp'), int):
+                from core import conditions
+                info['max_hp'] = conditions.max_hp(char)  # Erschöpfung ab Stufe 4: halbiert
             figures[name] = info
         return figures
 

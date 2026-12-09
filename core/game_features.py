@@ -319,7 +319,7 @@ class FeatureRules:
 
     @staticmethod
     def _max_hp(figure):
-        return figure.max_hit_points if isinstance(figure, Character) else int(getattr(figure, 'max_hp', 0) or 0)
+        return conditions.max_hp(figure)
 
     def open_hand_technique(self, attacker, target, kind, notes, rng=random):
         """Technik der offenen Hand nach einem Treffer des Schlaghagels."""
@@ -569,8 +569,7 @@ class FeatureRules:
             return self._fail(problem)
         if combat.creature_type(target) in ('undead', 'construct'):
             return self._fail('Handauflegen wirkt nicht bei Untoten und Konstrukten.')
-        top = target.max_hit_points if isinstance(target, Character) else getattr(target, 'max_hp', 0)
-        missing = top - max(0, combat.hp_of(target))
+        missing = conditions.max_hp(target) - max(0, combat.hp_of(target))
         pool = cf.resource_left(actor, 'lay_on_hands')
         if missing <= 0:
             return self._fail(f'{target.name} hat volle TP.')

@@ -181,12 +181,49 @@ def remove(figure, key):
 
 
 def set_exhaustion(figure, level):
+    """Erschöpfung setzen; ab Stufe 4 sinken zu hohe TP auf die halbierten maximalen TP."""
     if type(level) is not int or not 0 <= level <= 6:
         raise ValueError('Erschöpfung hat die Stufen 0 bis 6.')
     current = [e for e in entries(figure) if e['key'] != EXHAUSTION]
     if level:
         current.append({'key': EXHAUSTION, 'level': level})
     figure.conditions = normalize(current)
+    cap_hit_points(figure)
+
+
+def full_max_hp(figure):
+    """Maximale TP ohne Erschöpfung (Held: max_hit_points, Gegner: max_hp)."""
+    if hasattr(figure, 'max_hit_points'):
+        top = figure.max_hit_points
+    else:
+        top = getattr(figure, 'max_hp', getattr(figure, 'hp', 0))
+    try:
+        return max(0, int(top or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def max_hp(figure):
+    """Maximale TP, die gerade gelten: ab Erschöpfung 4 halbiert (abgerundet, mindestens 1)."""
+    top = full_max_hp(figure)
+    if top and exhaustion(figure) >= 4:
+        return max(1, top // 2)
+    return top
+
+
+def max_hp_label(figure):
+    """Maximale TP zur Anzeige: '24', bei Erschöpfung ab Stufe 4 '12 (halbiert)'."""
+    top = max_hp(figure)
+    return f'{top} (halbiert)' if top != full_max_hp(figure) else str(top)
+
+
+def cap_hit_points(figure):
+    """Aktuelle TP auf max_hp() begrenzen (nach Erschöpfung 4)."""
+    attr = 'hit_points' if hasattr(figure, 'hit_points') else 'hp'
+    current = getattr(figure, attr, None)
+    top = max_hp(figure)
+    if type(current) is int and top and current > top:
+        setattr(figure, attr, top)
 
 
 def can_act(figure):
@@ -202,14 +239,34 @@ def speed_factor(figure):
     return 0.5 if level >= 2 else 1
 
 
-def attack_mode(attacker, target, distance=None):
+def fear_source(figure):
+    """Name der Quelle der Angst (wer „Verängstigt“ verursacht hat) oder None, wenn unbekannt."""
+    entry = next((e for e in entries(figure) if e['key'] == 'frightened'), None)
+    return entry.get('by') if entry else None
+
+
+def fear_in_sight(figure, sees=None):
+    """Wirkt „Verängstigt“ gerade? Nur solange die Quelle zu sehen ist.
+
+    sees(Name) -> bool prüft die Sichtlinie auf der Karte. Ohne Karte (sees None) oder ohne bekannte Quelle
+    (z. B. von der Spielleitung gesetzt) gilt der Zustand immer."""
+    if 'frightened' not in active_keys(figure):
+        return False
+    source = fear_source(figure)
+    return not source or sees is None or bool(sees(source))
+
+
+def attack_mode(attacker, target, distance=None, sees=None):
     """Vorteil/Nachteil eines Angriffs durch Zustände. Liefert (Vorteilsgründe, Nachteilsgründe).
 
-    distance in Feldern; None = unbekannt (ohne Karte), dann zählt „Liegend“ beim Ziel nicht."""
+    distance in Feldern; None = unbekannt (ohne Karte), dann zählt „Liegend“ beim Ziel nicht.
+    sees(Name) -> bool: Sichtlinie des Angreifers zu einer Figur (für „Verängstigt“)."""
     adv, dis = [], []
     own, theirs = active_keys(attacker), active_keys(target)
     for key in _ATTACKER_DIS:
         if key in own:
+            if key == 'frightened' and not fear_in_sight(attacker, sees):
+                continue  # Quelle der Angst außer Sicht
             dis.append(f'{name(key)} ({attacker.name})')
     if exhaustion(attacker) >= 3:
         dis.append(f'{EXHAUSTION_NAME} {exhaustion(attacker)} ({attacker.name})')
@@ -274,7 +331,7 @@ def stand_up(figure):
 
 
 def long_rest(figure):
-    """Eine lange Rast senkt die Erschöpfung um eine Stufe."""
+    """Eine lange Rast senkt die Erschöpfung um eine Stufe (danach die TP mit max_hp() auffüllen)."""
     level = exhaustion(figure)
     if level:
         set_exhaustion(figure, level - 1)

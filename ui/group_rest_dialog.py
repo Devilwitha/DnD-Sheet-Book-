@@ -5,6 +5,7 @@ from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 
+from core import conditions
 from core.character_actions import apply_character_action
 from utils.helpers import create_styled_popup
 
@@ -16,14 +17,14 @@ SHORT_REST_INFO = ('Kurze Rast (1 Stunde): alle Helden rasten und erhalten Ki, Z
 
 
 def hero_line(hero):
-    text = f'{hero.name}: {hero.hit_points} / {hero.max_hit_points} TP · {hero.hit_dice} von {hero.max_hit_dice} TW'
+    text = f'{hero.name}: {hero.hit_points} / {conditions.max_hp_label(hero)} TP · {hero.hit_dice} von {hero.max_hit_dice} TW'
     temp = int(getattr(hero, 'temp_hp', 0) or 0)
     return text + (f' (+{temp} temporär)' if temp else '')
 
 
 def suggested_dice(hero):
     """Vorschlag: einen Trefferwürfel, wenn dem Helden TP fehlen und er noch welche hat."""
-    return 1 if hero.hit_dice > 0 and hero.hit_points < hero.max_hit_points else 0
+    return 1 if hero.hit_dice > 0 and hero.hit_points < conditions.max_hp(hero) else 0
 
 
 def plan_rest(heroes, kind, dice=None):
@@ -49,7 +50,7 @@ def plan_rest(heroes, kind, dice=None):
                 continue
             if singer and count:
                 before = changed.hit_points
-                changed.hit_points = min(changed.max_hit_points, before + random.randint(1, singer))
+                changed.hit_points = min(max(before, conditions.max_hp(changed)), before + random.randint(1, singer))
                 if changed.hit_points > before:
                     message += f' Lied der Rast: +{changed.hit_points - before} TP.'
         changes.append((changed, message))

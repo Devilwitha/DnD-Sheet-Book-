@@ -6,6 +6,7 @@ Reine Funktionen ohne Kivy. Figuren sind core.character.Character (Helden) oder 
 import math
 import random
 
+from core import conditions
 from core.items import PHYSICAL, immunities, resistances, roll
 
 SHAPE_LABELS = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis',
@@ -92,12 +93,12 @@ def heal(figure, amount):
         if healed is not None:
             return healed
         before = max(0, figure.hit_points)
-        figure.hit_points = min(figure.max_hit_points, before + max(0, amount))
+        figure.hit_points = max(before, min(conditions.max_hp(figure), before + max(0, amount)))
         if before <= 0 < figure.hit_points:
             figure.death_saves = {'successes': 0, 'failures': 0}
         return figure.hit_points - before
     before = figure.hp
-    figure.hp = min(getattr(figure, 'max_hp', figure.hp), figure.hp + max(0, amount))
+    figure.hp = max(before, min(conditions.max_hp(figure), figure.hp + max(0, amount)))
     return figure.hp - before
 
 
@@ -225,12 +226,14 @@ def in_range(origin, target, ability):
 
 
 # -- Auflösung --------------------------------------------------------------------
-def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, origin=None, save_mods=None):
+def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, origin=None, save_mods=None,
+            sees=None):
     """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
 
     ability: {'kind': attack|save|auto|heal|stabilize, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
               'heal', 'only_vs', 'magical'}
     save_mods(figure, attribut) liefert einen Bonus auf Rettungswürfe (Aura des Schutzes).
+    sees(Name) -> bool: Sichtlinie des Handelnden zu einer Figur (für „Verängstigt“).
     """
     from core.class_features import evasion
     kind = ability.get('kind', 'auto')
@@ -265,7 +268,7 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
         if kind == 'attack':
             from core import conditions
             distance = _cheb(origin, pos) if origin is not None and pos is not None else None
-            adv, dis = conditions.attack_mode(actor, figure, distance) if actor is not None else ([], [])
+            adv, dis = conditions.attack_mode(actor, figure, distance, sees) if actor is not None else ([], [])
             mode = conditions.combine(adv, dis)
             die = rng.randint(1, 20)
             if mode != conditions.NORMAL:

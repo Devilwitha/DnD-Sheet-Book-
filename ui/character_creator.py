@@ -413,6 +413,10 @@ class CharacterCreator(Screen):
         else:
             popup_title_text = f"Wähle deine Startzauber für {character.char_class}"
             spell_label_text = f"Wähle {spells_to_learn} Zauber des 1. Grades"
+            if cantrips_to_learn <= 0 and spells_to_learn <= 0:
+                # Paladin und Waldläufer zaubern erst ab Stufe 2: auf Stufe 1 gibt es nichts zu wählen.
+                self.finish_character_creation(character)
+                return
 
         all_available_spells = class_data.get("spell_list", {})
 

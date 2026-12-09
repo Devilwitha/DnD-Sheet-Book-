@@ -211,6 +211,8 @@ CHAPTERS = [
                   'Neutrale sind möglich.',
                   '**Würfeln**: freie Würfe der Spielleitung.',
                   '**EP verteilen**: Erfahrungspunkte an die Gruppe; die App sagt, wer aufsteigen kann.',
+                  '**Begegnung einschätzen**: wie gefährlich der laufende Kampf für die Gruppe ist, von sehr leicht '
+                  'bis tödlich.',
                   '**Gruppenrast**: kurze oder lange Rast für alle Helden.',
                   '**Sitzung speichern** sichert den Stand, **Ganze Sitzung beenden** schließt den Abend.',
                   '**Sitzungsarchiv und DM-Notizen**: Notizen und das vollständige Journal.']),
@@ -289,7 +291,8 @@ CHAPTERS = [
         ('list', ['Angriffe mit Übungsbonus, Attribut, Waffe, magischen Boni, Kampfstil und Vorteil/Nachteil; kritische '
                   'Treffer verdoppeln die Schadenswürfel.',
                   'Rettungswürfe, Konzentration (Rettungswurf bei Schaden), Resistenzen und Immunitäten.',
-                  'Zustände mit ihren Folgen, z. B. liegend (Nahkampf mit Vorteil), vergiftet, gelähmt, verängstigt.',
+                  'Zustände mit ihren Folgen, z. B. liegend (Nahkampf mit Vorteil), vergiftet, gelähmt, verängstigt '
+                  '(nur solange die Quelle zu sehen ist) und Erschöpfung (ab Stufe 4 halbe maximale TP).',
                   'Zauberplätze, auch für Mehrfachklassen, und Paktmagie, die nach kurzer Rast zurückkommt.',
                   'Klassenmerkmale und Unterklassen aller zwölf Klassen, z. B. Kampfrausch, Hinterhältiger Angriff, '
                   'Göttlicher Schlag, Ki, Metamagie, Tiergestalt und Schreckensinvokationen.',

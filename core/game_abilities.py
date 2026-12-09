@@ -102,8 +102,10 @@ class AbilityRules:
         if isinstance(actor, Character) and kind == 'heal' and 'mod' not in ability:
             from core.rules import spellcasting_ability
             ability = dict(ability, mod=(actor.abilities.get(spellcasting_ability(actor) or 'Weisheit', 10) - 10) // 2)
+        sees = (lambda source: self.sees_figure(actor_name, source)) if origin is not None else None
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
-                                 spell=bool(ability.get('spell')), origin=origin, save_mods=self.save_modifiers)
+                                 spell=bool(ability.get('spell')), origin=origin, save_mods=self.save_modifiers,
+                                 sees=sees)
         defeated, victory = [], False
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])

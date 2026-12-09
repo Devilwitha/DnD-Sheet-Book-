@@ -15,7 +15,7 @@ from kivy.properties import BooleanProperty, ColorProperty, NumericProperty, Obj
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.widget import Widget
 
-from core import appearance
+from core import appearance, conditions
 from ui import theme
 from ui.face_motion import FaceMotion
 
@@ -194,9 +194,9 @@ class CharacterIdCard(BoxLayout):
         self.title = c.name
         race = appearance.race_profile(c.race)['label'] if c.race else ''
         self.subtitle = ' · '.join(part for part in (race or c.race, c.char_class, f'Stufe {c.level}') if part)
-        hp, max_hp = getattr(c, 'hit_points', 0), max(1, getattr(c, 'max_hit_points', 0) or 1)
+        hp, max_hp = getattr(c, 'hit_points', 0), max(1, conditions.max_hp(c) or 1)
         self.hp_ratio = max(0.0, min(1.0, hp / float(max_hp)))
         avatar = self.ids.get('avatar') if hasattr(self.ids, 'get') else None
         if avatar is not None:
             avatar.show_health(self.hp_ratio, getattr(c, 'character_id', '') or c.name)
-        self.detail = f'TP {hp}/{getattr(c, "max_hit_points", 0)}   ·   RK {getattr(c, "armor_class", 10)}'
+        self.detail = f'TP {hp}/{conditions.max_hp_label(c)}   ·   RK {getattr(c, "armor_class", 10)}'

@@ -488,6 +488,15 @@
                             size_hint_y: None
                             height: dp(48)
                         Button:
+                            text: 'Begegnung einschätzen'
+                            font_size: '16sp'
+                            text_size: self.width - dp(8), None
+                            halign: 'center'
+                            valign: 'middle'
+                            on_press: root.open_encounter()
+                            size_hint_y: None
+                            height: dp(48)
+                        Button:
                             text: 'Offline Spieler hinzufügen'
                             font_size: '16sp'
                             text_size: self.width - dp(8), None

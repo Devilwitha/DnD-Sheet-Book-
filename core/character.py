@@ -147,7 +147,6 @@ class Character:
         """Führt eine lange Rast aus."""
         from core import class_features as cf
         cf.end_wild_shape(self)  # höchstens Druidenstufe/2 Stunden
-        self.hit_points = self.max_hit_points
         self.current_spell_slots = self.max_spell_slots.copy()
         # Man erhält die Hälfte der maximalen Trefferwürfel zurück (mindestens 1)
         recovered_dice = max(1, self.max_hit_dice // 2)
@@ -160,7 +159,7 @@ class Character:
         class_features.recover(self, class_features.LONG)
         self.concentration = {}
         self.refresh_item_effects()
-        self.hit_points = self.max_hit_points
+        self.hit_points = conditions.max_hp(self)  # nach der Rast gilt die um eine Stufe gesenkte Erschöpfung
 
     def short_rest(self, dice_to_spend):
         """Führt eine kurze Rast aus und gibt die Menge der geheilten HP zurück.
@@ -183,7 +182,8 @@ class Character:
             healed_amount += max(0, roll + con_modifier) # Heilung kann nicht negativ sein
 
         before = self.hit_points
-        self.hit_points = min(self.max_hit_points, self.hit_points + healed_amount)
+        from core import conditions
+        self.hit_points = min(conditions.max_hp(self), self.hit_points + healed_amount)
         self.hit_dice -= dice_to_spend
         return max(0, self.hit_points - before)  # tatsächlich geheilt, nicht über das Maximum
 
@@ -327,6 +327,8 @@ class Character:
         gain = max(1, data['hp_roll'] + new_mod) + retro + (cf.hp_bonus(self) - old_bonus)
         self.max_hit_points = max(1, self.max_hit_points + gain)
         self.hit_points = min(self.max_hit_points, max(0, self.hit_points + gain))
+        from core import conditions
+        conditions.cap_hit_points(self)  # Erschöpfung ab Stufe 4: halbiertes Maximum
         self.max_hit_dice = self.level
         self.hit_dice = min(self.max_hit_dice, self.hit_dice + 1)
 
@@ -519,6 +521,8 @@ class Character:
         if bonus:
             self.max_hit_points += bonus
             self.hit_points = min(self.max_hit_points, self.hit_points + bonus)
+        from core import conditions
+        conditions.cap_hit_points(self)
         self.prepare_spellbook()
         self.max_hit_dice = self.level
         self.hit_dice = max(0, min(self.hit_dice, self.max_hit_dice))

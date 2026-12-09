@@ -1,3 +1,11 @@
+0.26.0-local.1 (09.12.2026)
+- Begegnung einschätzen: Die Spielleitung sieht unter „Leitung“ mit dem neuen Knopf, wie gefährlich der laufende Kampf ist (sehr leicht, leicht, mittel, schwer oder tödlich).
+  - Gerechnet wird wie im Spielleiterhandbuch: Die EP aller Gegner, die noch kämpfen, zählen mit einem Aufschlag für viele Gegner gegen die Schwellen der Helden je Stufe. Kleine Gruppen unter drei Helden rechnen strenger, große ab sechs milder.
+  - Verbündete, Neutrale und besiegte Gegner zählen nicht mit. Das Fenster zeigt auch, wie viele EP bis zur nächsten Stufe fehlen.
+- Erschöpfung Stufe 4 halbiert jetzt wirklich die maximalen TP: Zu hohe TP sinken sofort, Heilung, Tränke, Rasten und Handauflegen füllen nur bis zur Hälfte auf. Bogen, Figurenkarte und das TP-Fenster zeigen z. B. „6 / 6 (halbiert)“. Gilt auch für Gegner.
+- Verängstigt nach den Regeln: Der Nachteil bei Angriffen gilt nur, solange die Quelle der Angst zu sehen ist (eine Wand dazwischen hebt ihn auf), und die Figur geht nicht freiwillig näher an die Quelle heran. Das gilt für Spieler und für die Gegner-KI. Hat die Spielleitung den Zustand von Hand gesetzt, ist die Quelle unbekannt; dann gilt der Nachteil immer.
+- Charaktererstellung: Paladin und Waldläufer bekommen auf Stufe 1 kein leeres Fenster „Startzauber auswählen“ mehr. Sie lernen ihre Zauber nach den Regeln ab Stufe 2 beim Stufenaufstieg.
+
 0.25.1-local.1 (09.12.2026)
 - Lebendiges Charakterbild: Die Figur dreht wie das Gesicht in Doom den ganzen Kopf nach links und rechts, statt nur die Augen zu bewegen. Etwa jede halbe Sekunde schaut sie zufällig nach links, geradeaus oder rechts; schwer verletzt noch hektischer. Wunden, Bart, Augenklappe und Kapuze drehen sich mit.
 

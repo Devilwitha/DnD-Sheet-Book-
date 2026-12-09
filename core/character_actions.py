@@ -4,6 +4,7 @@ import hashlib
 import json
 import random
 
+from core import conditions
 from utils.data_manager import SPELL_DATA, WEAPON_DATA
 
 
@@ -93,7 +94,8 @@ def apply_character_action(character, action, args):
                 or not 1 <= count <= 100 or not 1 <= dice <= 1000):
             raise ValueError('Kein gültiger Heilgegenstand.')
         before = changed.hit_points
-        changed.hit_points = min(changed.max_hit_points, before + sum(random.randint(1, dice) for _ in range(count)))
+        top = max(before, conditions.max_hp(changed))
+        changed.hit_points = min(top, before + sum(random.randint(1, dice) for _ in range(count)))
         item['quantity'] = item.get('quantity', 1) - 1
         if not item['quantity']:
             changed.inventory.pop(index)

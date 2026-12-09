@@ -13,6 +13,7 @@ from kivy.uix.textinput import TextInput
 from kivy.clock import Clock
 from queue import Empty
 
+from core import conditions
 from core.character import Character
 import copy
 from core.enemy import Enemy, enemy_from_data
@@ -426,7 +427,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         for char in gm.all_characters():
             race = appearance.race_profile(char.race)['label'] if char.race else ''
             out[char.name] = {
-                'side': 'player', 'hp': char.hit_points, 'max_hp': char.max_hit_points,
+                'side': 'player', 'hp': char.hit_points, 'max_hp': conditions.max_hp(char),
                 'down': char.hit_points <= 0, 'race': char.race or '',
                 'look': appearance.normalize(getattr(char, 'appearance', None) or {}, char.race,
                                              char.character_id or char.name),
@@ -441,7 +442,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 out[char.name]['hits'] = hits
         from core.enemy import ALLY, FACTION_LABELS, NEUTRAL
         for enemy in gm.enemies:
-            max_hp = max(1, getattr(enemy, 'max_hp', enemy.hp) or 1)
+            max_hp = max(1, conditions.max_hp(enemy))
             faction = getattr(enemy, 'faction', None)
             side = 'ally' if faction == ALLY else 'neutral' if faction == NEUTRAL else 'enemy'
             label = FACTION_LABELS.get(faction, 'Gegner') if side != 'enemy' else 'Gegner'
@@ -727,7 +728,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         result = None
         if isinstance(figure, Character):
             before = figure.hit_points
-            figure.hit_points = max(0, min(figure.max_hit_points, before + delta))
+            figure.hit_points = max(0, min(max(before, conditions.max_hp(figure)), before + delta))
             if before <= 0 < figure.hit_points:
                 figure.death_saves = {'successes': 0, 'failures': 0}
             change, now = figure.hit_points - before, figure.hit_points
@@ -735,7 +736,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 gm.after_damage(figure, -change)  # Konzentration, Kampfrausch bei 0 TP
         else:
             before = figure.hp
-            ceiling = max(getattr(figure, 'max_hp', before), before)
+            ceiling = max(conditions.max_hp(figure), before)
             figure.hp = min(ceiling, before + delta) if delta > 0 else before + delta
             change, now = figure.hp - before, figure.hp
             if figure.hp <= 0:
@@ -767,10 +768,10 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         from ui.amount_dialog import ask_amount
         if isinstance(figure, Character):
             temp = int(getattr(figure, 'temp_hp', 0) or 0)
-            info = f'{name}: {figure.hit_points} / {figure.max_hit_points} TP' + (f' (+{temp} temporär)' if temp else '')
+            info = f'{name}: {figure.hit_points} / {conditions.max_hp_label(figure)} TP' +                 (f' (+{temp} temporär)' if temp else '')
             actions = [('Schaden', 'damage'), ('Heilen', 'heal'), ('Temporäre TP', 'temp')]
         else:
-            info = f"{name}: {max(figure.hp, 0)} / {getattr(figure, 'max_hp', figure.hp)} TP"
+            info = f"{name}: {max(figure.hp, 0)} / {conditions.max_hp_label(figure)} TP"
             actions = [('Schaden', 'damage'), ('Heilen', 'heal')]
         return ask_amount(f'TP ändern: {name}', info, actions,
                           lambda kind, amount: self.change_hp_by_amount(name, kind, amount))
@@ -785,7 +786,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         if not isinstance(figure, Character):
             if kind not in ('damage', 'heal'):
                 return 'Gegner haben keine temporären TP.'
-            if kind == 'heal' and figure.hp >= getattr(figure, 'max_hp', figure.hp):
+            if kind == 'heal' and figure.hp >= conditions.max_hp(figure):
                 return 'Die Lebenspunkte sind bereits voll.'
             self.adjust_hp(amount if kind == 'heal' else -amount, name=name)
             return None
@@ -911,6 +912,43 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.broadcast_map_data()
         self.broadcast_game_state()
         return None
+
+    def encounter_rating(self):
+        """Schwierigkeit der laufenden Begegnung: Helden der Sitzung gegen die Gegner, die noch kämpfen.
+
+        Liefert (Bewertung aus core.encounter.difficulty, Anzahl Gegner ohne EP-Angabe)."""
+        from core import encounter
+        from core.enemy import ALLY, NEUTRAL
+        gm = self.game_manager
+        foes = [e for e in gm.enemies if e.hp > 0 and getattr(e, 'faction', None) not in (ALLY, NEUTRAL)]
+        xps = [int(getattr(e, 'xp', 0) or 0) for e in foes]
+        result = encounter.difficulty([h.level for h in gm.all_characters()], xps)
+        return result, sum(1 for xp in xps if xp <= 0)
+
+    def open_encounter(self):
+        """Fenster mit der Einschätzung der Begegnung (leicht bis tödlich)."""
+        from core import encounter
+        result, unknown = self.encounter_rating()
+        text = encounter.summary(result)
+        if result['monsters'] == 0:
+            text = 'Keine kämpfenden Gegner auf der Karte. Verbündete und Neutrale zählen nicht mit.'
+        elif unknown:
+            verb = ('Gegner hat', 'zählt') if unknown == 1 else ('Gegner haben', 'zählen')
+            text += f'\n{unknown} {verb[0]} keine EP-Angabe und {verb[1]} mit 0 EP.'
+        content = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(10))
+        label = Label(text=text, halign='left', valign='top', size_hint_y=None)
+        label.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
+                   texture_size=lambda w, s: setattr(w, 'height', s[1]))
+        scroll = ScrollView(do_scroll_x=False)
+        scroll.add_widget(label)
+        content.add_widget(scroll)
+        close = Button(text='Schließen', size_hint_y=None, height=dp(48))
+        content.add_widget(close)
+        title = 'Begegnung' + (f": {result['label']}" if result['monsters'] and result['rating'] else '')
+        popup = create_styled_popup(title=title, content=content, size_hint=(0.92, 0.5))
+        close.bind(on_press=lambda *_: popup.dismiss())
+        popup.open()
+        return result
 
     def open_xp_award(self):
         """EP besiegter Gegner (oder einen eigenen Betrag) auf die Helden verteilen."""
@@ -1720,7 +1758,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return p.name if hasattr(p, 'name') else str(p)
         for char in sorted(list(self.game_manager.online_players.values()) + list(self.game_manager.disconnected_players.values()), key=get_name):
             if hasattr(char, 'name'):
-                text = f"{char.name}  {char.hit_points}/{char.max_hit_points} TP"
+                text = f"{char.name}  {char.hit_points}/{conditions.max_hp(char)} TP"
                 if char.name in self.game_manager.disconnected_players:
                     text += ' · getrennt (DM steuerbar)'
                 btn = Button(text=text, size_hint_y=None, height=dp(48))

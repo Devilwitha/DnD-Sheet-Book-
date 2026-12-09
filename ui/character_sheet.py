@@ -222,13 +222,15 @@ class CharacterSheet(Screen):
         if not self.allow_dm_edit():
             return
         self.character.hit_points += amount
-        self.character.hit_points = max(0, min(self.character.hit_points, self.character.max_hit_points))
+        from core import conditions
+        self.character.hit_points = max(0, min(self.character.hit_points, conditions.max_hp(self.character)))
         self.after_hp_change()
 
     def hp_text(self):
         ch = self.character
         temp = int(getattr(ch, 'temp_hp', 0) or 0)
-        return f"TP: {ch.hit_points} / {ch.max_hit_points}" + (f" (+{temp} temporär)" if temp else '')
+        from core import conditions
+        return f"TP: {ch.hit_points} / {conditions.max_hp_label(ch)}" + (f" (+{temp} temporär)" if temp else '')
 
     def after_hp_change(self):
         self.ids.hp_label.text = self.hp_text()
@@ -543,7 +545,9 @@ class CharacterSheet(Screen):
                 num_dice = healing_info['count']
                 dice_type = healing_info['dice']
                 total_healed = sum(random.randint(1, dice_type) for _ in range(num_dice))
-                self.character.hit_points = min(self.character.max_hit_points, self.character.hit_points + total_healed)
+                from core import conditions
+                top = max(self.character.hit_points, conditions.max_hp(self.character))
+                self.character.hit_points = min(top, self.character.hit_points + total_healed)
                 self.show_popup("Gegenstand benutzt", f"{total_healed} TP wiederhergestellt mit {item['name']}.")
                 self.adjust_item_quantity(item_index, -1, None) # This will sync
                 self.update_sheet()
