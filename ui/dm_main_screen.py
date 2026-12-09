@@ -1620,7 +1620,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         result = self.game_manager.cast_spell_action(name, choice.get('name'), choice.get('level'),
                                                      tuple(first) if first else pos,
                                                      dm_override=not self._rules_actor(name),
-                                                     metamagic=choice.get('metamagic'), twin_pos=pos if first else None)
+                                                     metamagic=choice.get('metamagic'), twin_pos=pos if first else None,
+                                                     option=choice.get('option'))
         if not result.get('success') and first:
             choice.pop('first', None)  # neu beginnen: erstes Ziel wieder antippen
         if not result.get('success'):
@@ -2491,7 +2492,12 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 send(source, 'ERROR', 'Ungültige Metamagie.')
                 return
             twin = self._parse_pos(payload.get('twin')) if payload.get('twin') is not None else None
-            result = self.game_manager.cast_spell_action(actor, spell, level, pos, metamagic=meta, twin_pos=twin)
+            option = payload.get('option')
+            if option is not None and (not isinstance(option, str) or len(option) > 40):
+                send(source, 'ERROR', 'Ungültige Auswahl.')
+                return
+            result = self.game_manager.cast_spell_action(actor, spell, level, pos, metamagic=meta, twin_pos=twin,
+                                                         option=option)
             if result.get('success'):
                 self._face_react(actor, 'attack')
                 self._ability_effect(result)

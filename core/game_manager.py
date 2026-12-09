@@ -381,6 +381,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 return {'success': False, 'reason': 'Target out of range.'}
             if not dm_override and not line_of_sight(self.map_data, pa, pb):
                 return {'success': False, 'reason': 'No line of sight.'}
+        if not dm_override or opportunity:  # Heiligtum: erst ein Weisheitsrettungswurf
+            refused = self.sanctuary_check(attacker, target, rng)
+            if refused:
+                return {'success': False, 'reason': refused, 'sanctuary': True}
         if isinstance(target, Enemy):
             self.alert(target)  # wer angegriffen wird, hat die Helden bemerkt
 
@@ -548,8 +552,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             self.logger(f"HIT! {target.name} takes {damage} damage. HP is now {outcome['target_hp']}."
                         + (f" ({'; '.join(notes)})" if notes else ''))
             self.after_damage(target, damage, rng)
-            if isinstance(target, Character):
-                outcome['target_hp'] = target.hit_points  # Unermüdlicher Kampfrausch kann 1 TP lassen
+            outcome['target_hp'] = self._hp(target)  # Todesschutz, Unermüdlicher Kampfrausch: 1 TP
             if outcome['target_hp'] <= 0:
                 if not isinstance(target, Character):
                     self.on_kill(attacker, target)
@@ -565,6 +568,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             self.logger(f"MISS! {attacker.name}'s attack on {target.name} failed."
                         + (f" ({outcome['notes'][0]})" if decoy is not None else ''))
         self.reveal(attacker)  # Unsichtbarkeit endet nach dem Angriff
+        if self.is_opponent(attacker, target):
+            self.break_sanctuary(attacker)
         if not dm_override:
             if haste_strike:
                 state['haste_attacks'] = 0
@@ -586,6 +591,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                     outcome['horde'] = True
                 if state['attacks_left'] <= 0 and isinstance(attacker, Character):
                     self.spend_action()
+        if outcome.get('hit'):  # Feuerschild, Heilige Aura (erst jetzt: fällt der Angreifer, endet sein Zug)
+            self.retaliate(attacker, target, attack_info, distance, outcome, rng)
         return outcome
 
     @staticmethod
@@ -1053,8 +1060,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                     return events + [event]
         slot = 0
         while self.turn_action_state.get('attacks_left', 0) > 0 and actor in self.enemies:
+            barred = self.turn_action_state.get('sanctuary_failed', ())  # Heiligtum: anderes Ziel suchen
             targets = [(h, p) for h, p in self._opponents_on_map(actor)
-                       if chebyshev(here, p) <= rng and line_of_sight(self.map_data, here, p)]
+                       if h.name not in barred and chebyshev(here, p) <= rng and line_of_sight(self.map_data, here, p)]
             if not targets:
                 break
             hero, hero_pos = min(targets, key=lambda t: (chebyshev(here, t[1]), self._hp(t[0]), t[0].name))
@@ -1064,6 +1072,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 break
             result = self.handle_attack(name, hero.name, attack_name=attack.get('name') if actor.attacks else None)
             if not result.get('success'):
+                if result.get('sanctuary'):
+                    events.append({'type': 'wait', 'name': name, 'reason': result['reason']})
+                    continue
                 break
             result['attack_name'] = attack.get('name')
             events.append({'type': 'attack', 'attacker': name, 'target': hero.name, 'pos': hero_pos,

@@ -19,6 +19,8 @@ def spell_payload(choice, pos):
     payload = {'spell': choice['name'], 'level': choice['level'], 'pos': list(choice.get('first') or pos)}
     if choice.get('metamagic'):
         payload['metamagic'] = choice['metamagic']
+    if choice.get('option'):
+        payload['option'] = choice['option']  # Variante (Schutz vor Energie, Feuerschild)
     if choice.get('first'):
         payload['twin'] = list(pos)
     return payload

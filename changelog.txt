@@ -1,3 +1,22 @@
+0.36.0-local.1 (09.12.2026)
+- Heilzauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
+  - Heilung (70 TP, beendet Blind, Taub und Schwachsinnig), Massenheilung (700 TP für die Verbündeten im Umkreis von 18 m, die am schwersten Verletzten zuerst) und Regenerieren (danach 1 TP zu Beginn jedes Zugs).
+  - Gebet der Heilung heilt bis zu sechs Verbündete, dauert aber 10 Minuten und geht deshalb nur außerhalb des Kampfs.
+  - Beistand hebt die maximalen und aktuellen TP von bis zu drei Verbündeten um 5 (je höherem Grad um 5 mehr).
+  - Kleine Wiederherstellung beendet Gelähmt, Blind, Vergiftet oder Taub. Mächtige Wiederherstellung beendet Versteinert, Schwachsinnig oder Bezaubert oder senkt die Erschöpfung um eine Stufe.
+  - Wiederbeleben holt einen toten Helden mit 1 TP zurück. Normale Heilung weckt Tote nicht mehr auf.
+- Schutzzauber:
+  - Todesschutz: Wer auf 0 TP fällt, bleibt einmal mit 1 TP stehen. Machtwort: Tod und Göttliches Wort töten dann nicht.
+  - Leuchtfeuer der Hoffnung: Vorteil bei Weisheits- und Todesrettungswürfen, Heilung mit dem Höchstwert.
+  - Rindenhaut (RK mindestens 16), Steinhaut (Resistenz gegen nichtmagische Waffen) und Bewegungsfreiheit (nicht gelähmt, festgesetzt oder gepackt).
+  - Schutz vor Energie und Feuerschild: Die Schadensart bzw. warm oder kalt wählst du beim Wirken. Feuerschild verbrennt jeden, der dich im Nahkampf trifft.
+  - Schutzbund: +1 RK und Rettungswürfe, Resistenz gegen jeden Schaden. Du erleidest denselben Schaden wie das Ziel.
+  - Heiligtum: Wer das Ziel angreifen will, braucht einen Weisheitsrettungswurf, sonst sucht er sich ein anderes Ziel. Endet, wenn das Ziel selbst angreift.
+  - Schutz vor Bösem und Gutem, Heilige Aura und Voraussicht legen Nachteil auf Angriffe gegen das Ziel. Heilige Aura und Voraussicht geben Vorteil bei Rettungswürfen, Heilige Aura blendet Unholde und Untote, die im Nahkampf treffen.
+  - Resistenz (Zaubertrick) gibt einen W4 auf einen knapp verfehlten Rettungswurf.
+- Massen-Heilendes Wort und Massen-Wundenheilen heilen jetzt auch den Zaubernden, wenn er in der Fläche steht.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.35.0-local.1 (09.12.2026)
 - Zauberflächen bleiben auf der Karte liegen und sind farbig markiert, bei der Spielleitung und auf den Spielergeräten:
   - Tödliche Wolke, Insektenplage, Stinkende Wolke, Graupelsturm, Netz und Schwarze Tentakel wirken auf jeden, der seinen Zug darin beginnt oder sie in seinem Zug zum ersten Mal betritt. Brandwolke und Flammende Kugel treffen am Zugende.

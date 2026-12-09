@@ -260,15 +260,17 @@ def set_exhaustion(figure, level):
 
 
 def full_max_hp(figure):
-    """Maximale TP ohne Erschöpfung (Held: max_hit_points, Gegner: max_hp)."""
+    """Maximale TP ohne Erschöpfung (Held: max_hit_points, Gegner: max_hp), mit Beistand (+5 je Wirkung 'max_hp')."""
     if hasattr(figure, 'max_hit_points'):
         top = figure.max_hit_points
     else:
         top = getattr(figure, 'max_hp', getattr(figure, 'hp', 0))
     try:
-        return max(0, int(top or 0))
+        top = max(0, int(top or 0))
     except (TypeError, ValueError):
         return 0
+    extra = [e.get('max_hp') for e in getattr(figure, 'active_effects', None) or [] if isinstance(e, dict)]
+    return top + sum(x for x in extra if type(x) is int and x > 0) if top else 0
 
 
 def max_hp(figure):
@@ -366,6 +368,17 @@ def attack_mode(attacker, target, distance=None, sees=None):
         dis.append(f'Unsichtbar ({target.name})')  # Feenfeuer, Blindsicht und wahre Sicht verraten Unsichtbare
     if _marker(target, 'blur'):
         dis.append(f'Verschwimmen ({target.name})')
+    if _marker(attacker, 'foresight'):
+        adv.append(f'Voraussicht ({attacker.name})')
+    if _marker(target, 'foresight'):
+        dis.append(f'Voraussicht ({target.name})')
+    if _marker(target, 'holy_aura'):
+        dis.append(f'Heilige Aura ({target.name})')
+    if _marker(target, 'prot_evil'):
+        from core.class_features import PROT_EVIL_TYPES
+        from core.combat import creature_type
+        if creature_type(attacker) in PROT_EVIL_TYPES:
+            dis.append(f'Schutz vor Bösem und Gutem ({target.name})')
     if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)
         (adv if distance <= 1 else dis).append(f'Liegend ({target.name})')
     return adv, dis

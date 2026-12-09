@@ -114,6 +114,8 @@ class FeatureRules:
 
     def condition_blocked(self, figure, key):
         """Grund, warum ein Zustand bei dieser Figur nicht wirkt, sonst ''."""
+        if key in cf.FREEDOM_BLOCKS and cf.effect(figure, cf.FREEDOM) is not None:
+            return 'Bewegungsfreiheit'
         if not isinstance(figure, Character):
             return ''
         if key == 'frightened' and cf.effect(figure, cf.HEROISM) is not None:
@@ -212,12 +214,14 @@ class FeatureRules:
         return False
 
     def after_damage(self, figure, damage, rng=random):
-        """Nach Schaden: Schlafende wachen auf (alle Figuren); bei Helden außerdem Unermüdlicher Kampfrausch,
-        Kampfrausch endet bei 0 TP, Konzentration."""
+        """Nach Schaden: Schlafende wachen auf, Todesschutz, Schutzbund (alle Figuren); bei Helden außerdem
+        Unermüdlicher Kampfrausch, Kampfrausch endet bei 0 TP, Konzentration."""
         if damage <= 0:
             return
         if conditions.wake(figure) and combat.hp_of(figure) > 0:
             self.logger(f'{figure.name} wacht durch den Schaden auf.')
+        self.death_ward(figure)
+        self.share_bond(figure, damage, rng)
         if not isinstance(figure, Character):
             return
         if figure.hit_points <= 0 and cf.relentless_ready(figure):
@@ -237,6 +241,111 @@ class FeatureRules:
                 figure.refresh_item_effects()
                 self.logger(f'{figure.name}: {note} (bewusstlos).')
         self.concentration_check(figure, damage, rng)
+
+    def death_ward(self, figure):
+        """Todesschutz: Wer gerade auf 0 TP fällt, bleibt einmal mit 1 TP stehen (wer schon bei 0 TP lag, nicht)."""
+        if cf.effect(figure, cf.DEATH_WARD) is None or combat.hp_of(figure) > 0:
+            return False
+        if isinstance(figure, Character):
+            from core.rules import death_save_state
+            state = death_save_state(figure)
+            if state['successes'] or state['failures']:
+                return False
+            figure.hit_points = 1
+            figure.death_saves = {'successes': 0, 'failures': 0}
+        else:
+            figure.hp = 1
+        cf.remove_effect(figure, cf.DEATH_WARD)
+        self.logger(f'{figure.name}: Todesschutz – bleibt mit 1 TP stehen.')
+        return True
+
+    def share_bond(self, figure, damage, rng=random):
+        """Schutzbund: Der Zaubernde erleidet denselben Schaden wie das Ziel. Fällt er auf 0 TP, endet der Bund."""
+        bond = cf.effect(figure, cf.WARDING_BOND)
+        caster = self.get_character_or_enemy_by_name(bond.get('by')) if bond and bond.get('by') else None
+        if caster is None or caster is figure or not self.alive(caster) or damage <= 0:
+            return 0
+        dealt = combat.apply_damage(caster, damage)
+        hurt = dealt['damage'] + dealt['absorbed']
+        self.logger(f'{caster.name} erleidet durch den Schutzbund mit {figure.name} {hurt} Schaden.')
+        self.after_damage(caster, hurt, rng)
+        if not self.alive(caster) and cf.remove_effect(figure, cf.WARDING_BOND):
+            self.logger(f'{figure.name}: Schutzbund endet ({caster.name} hat 0 TP).')
+        return hurt
+
+    def break_sanctuary(self, figure):
+        """Heiligtum endet, wenn die geschützte Figur angreift oder einen Zauber gegen Gegner wirkt."""
+        if cf.remove_effect(figure, cf.SANCTUARY):
+            self.logger(f'{figure.name}: Heiligtum endet.')
+            return True
+        return False
+
+    def sanctuary_check(self, attacker, target, rng=random):
+        """Heiligtum: Wer eine geschützte Figur angreifen will, braucht erst einen Weisheitsrettungswurf. Misslingt
+        er, muss sich der Angreifer in diesem Zug ein anderes Ziel suchen. Liefert den Fehlertext oder ''."""
+        ward = cf.effect(target, cf.SANCTUARY)
+        if ward is None or not self.is_opponent(attacker, target):
+            return ''
+        own = self.get_current_turn_info()['name'] == attacker.name
+        state = self.turn_action_state if own else {}
+        if target.name in state.get('sanctuary_failed', ()):
+            return f'Heiligtum: {attacker.name} kann {target.name} in diesem Zug nicht angreifen.'
+        dc = int(ward.get('dc', 13) or 13)
+        save = combat.roll_save(attacker, 'Weisheit', dc, rng, magical=True,
+                                bonus=self.save_modifiers(attacker, 'Weisheit'))
+        roll = f"Rettungswurf {save['total']} gegen SG {dc}"
+        if save['success']:
+            self.logger(f'{attacker.name} überwindet das Heiligtum von {target.name} ({roll}).')
+            return ''
+        if own:
+            state['sanctuary_failed'] = list(state.get('sanctuary_failed', ())) + [target.name]
+        text = f'Heiligtum: {attacker.name} kann {target.name} nicht angreifen ({roll}) und sucht sich ein anderes Ziel.'
+        self.logger(text)
+        return text
+
+    def retaliate(self, attacker, target, info, distance, outcome, rng=random):
+        """Nach einem Nahkampftreffer: Feuerschild (2W8 Feuer oder Kälte für Angreifer aus 1,5 m) und Heilige Aura
+        (Unholde und Untote: Konstitutionsrettungswurf oder blind). Fällt der Angreifer, steht das in outcome."""
+        melee = not info.get('ranged') and self._range_of(info) <= 2
+        if not melee or not self.alive(attacker) or not self.is_opponent(attacker, target):
+            return
+        shield = cf.effect(target, cf.FIRE_SHIELD)
+        if shield and distance is not None and distance <= 1:
+            dtype = shield.get('type') or 'Feuer'
+            amount, note = combat.adjust_damage(attacker, max(0, combat.roll('2d8', rng)), dtype, True)
+            dealt = combat.apply_damage(attacker, amount)
+            hurt = dealt['damage'] + dealt['absorbed']
+            text = f'Feuerschild: {attacker.name} erleidet {hurt} {dtype}schaden' + (f' ({note})' if note else '')
+            outcome.setdefault('notes', []).append(text)
+            self.logger(text + '.')
+            self.after_damage(attacker, hurt, rng)
+        aura = cf.effect(target, cf.HOLY_AURA)
+        if (aura and self.alive(attacker) and combat.creature_type(attacker) in ('fiend', 'undead')
+                and not conditions.has(attacker, 'blinded')):
+            dc = int(aura.get('dc', 13) or 13)
+            save = combat.roll_save(attacker, 'Konstitution', dc, rng, magical=True,
+                                    bonus=self.save_modifiers(attacker, 'Konstitution'), against=('blinded',))
+            roll = f"Rettungswurf {save['total']} gegen SG {dc}"
+            if save['success']:
+                text = f'Heilige Aura: {attacker.name} widersteht ({roll})'
+            else:
+                conditions.add_from_spell(attacker, 'blinded', int(aura.get('rounds', 10) or 10), 'Heilige Aura',
+                                          by=aura.get('by'))
+                text = f'Heilige Aura: {attacker.name} ist geblendet ({roll})'
+            outcome.setdefault('notes', []).append(text)
+            self.logger(text + '.')
+        if self.alive(attacker):
+            return
+        outcome['attacker_down'] = True
+        if isinstance(attacker, Character):
+            self.logger(f'{attacker.name} hat 0 TP.')
+            if self.get_current_turn_info()['name'] == attacker.name:
+                self.turn_action_state.update(movement_left=0, attacks_left=0, bonus_attacks=0)
+            return
+        self.on_kill(target, attacker)
+        result = self.handle_character_death(attacker.name)
+        if result == 'VICTORY':
+            outcome['combat_result'] = 'VICTORY'
 
     def tick_concentration(self):
         for hero in self.all_characters():

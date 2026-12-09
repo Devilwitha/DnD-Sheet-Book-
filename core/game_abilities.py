@@ -79,13 +79,15 @@ class AbilityRules:
         if self._needs_sight(area) and not line_of_sight(md, origin, target_pos):
             return {'success': False, 'reason': 'No line of sight.'}
         tiles = self._area_in_sight(origin, target_pos, area)
-        targets = [(f, p) for f, p in self.figures_at(tiles) if f.name != actor_name or area.get('shape') == 'ziel']
         kind = ability.get('kind')
+        own_heal = kind == 'heal' and ability.get('side') == 'allies'  # Heilflächen schließen den Zaubernden ein
+        targets = [(f, p) for f, p in self.figures_at(tiles)
+                   if f.name != actor_name or area.get('shape') == 'ziel' or own_heal]
         if area.get('shape', 'ziel') == 'ziel':
             targets = [(f, p) for f, p in targets if p == target_pos]
             if not targets:
                 return {'success': False, 'reason': 'Auf dem Zielfeld steht keine Figur.'}
-            if kind in ('heal', 'stabilize') and self.side_of(targets[0][0]) != self.side_of(
+            if kind in ('heal', 'stabilize', 'cure', 'revive') and self.side_of(targets[0][0]) != self.side_of(
                     self.get_character_or_enemy_by_name(actor_name)):
                 return {'success': False, 'reason': 'Heilung nur für die eigene Seite.'}
             if ability.get('chain'):  # Kettenblitz: weitere Gegner nahe dem ersten Ziel
@@ -215,10 +217,11 @@ class AbilityRules:
 
     # -- Zauber der Helden ---------------------------------------------------------------
     def cast_spell_action(self, actor_name, spell_name, slot_level, target_pos, *, dm_override=False, rng=random,
-                          metamagic=None, twin_pos=None):
+                          metamagic=None, twin_pos=None, option=None):
         """Kampfzauber im eigenen Zug wirken: verbraucht Aktion (oder Bonusaktion) und den Zauberplatz.
 
-        ``metamagic``: Schlüssel aus core.subclasses.METAMAGIC (Zauberer); ``twin_pos``: zweites Ziel (Doppelt)."""
+        ``metamagic``: Schlüssel aus core.subclasses.METAMAGIC (Zauberer); ``twin_pos``: zweites Ziel (Doppelt);
+        ``option``: gewählte Variante (Schutz vor Energie: Schadensart, Feuerschild: warm oder kalt)."""
         from core import conditions, spells
         actor = self.get_character_or_enemy_by_name(actor_name)
         if not isinstance(actor, Character):
@@ -241,6 +244,15 @@ class AbilityRules:
             return {'success': False, 'reason': 'In Tiergestalt kannst du nicht zaubern (erst ab Druidenstufe 18).'}
         if not dm_override and conditions.has(actor, 'feebleminded'):
             return {'success': False, 'reason': f'{actor_name} ist schwachsinnig und kann keine Zauber wirken.'}
+        choices = spells.option_keys(spell_name)
+        if not choices:
+            option = None
+        elif option is None:
+            option = choices[0]
+        elif option not in choices:
+            return {'success': False, 'reason': 'Diese Auswahl gibt es bei dem Zauber nicht.'}
+        if effect.get('slow') and self.initiative_order and not dm_override:
+            return {'success': False, 'reason': f'{spell_name} dauert 10 Minuten: nur außerhalb des Kampfs.'}
         meta, cost, problem = self._metamagic_check(actor, spell_name, effect, level, slot_level, metamagic,
                                                     target_pos, twin_pos)
         if problem:
@@ -269,7 +281,7 @@ class AbilityRules:
                 origin = self.find_object_pos(actor_name)
                 if not combat.in_range(origin, tuple(twin_pos), action):
                     return {'success': False, 'reason': 'Doppelter Zauber: zweites Ziel außer Reichweite.'}
-        if effect.get('self'):
+        if effect.get('self') or effect.get('all'):
             target_pos = self.find_object_pos(actor_name)
         elif not spells.needs_target(spell_name) or target_pos is None:
             target_pos = target_pos if target_pos is not None else self.find_object_pos(actor_name)
@@ -323,13 +335,25 @@ class AbilityRules:
                                      span or rounds or spells.MINUTE * (2 if meta == 'extended' else 1))
         if effect.get('kind') == 'buff':  # nach dem Konzentrationsbeginn, sonst endet die neue Wirkung gleich wieder
             extra = {'heroism': {'temp': max(0, int(action.get('mod', 0) or 0))},
-                     'magic_weapon': {'bonus': int(action.get('weapon_bonus', 1))}}.get(effect['buff'], {})
+                     'magic_weapon': {'bonus': int(action.get('weapon_bonus', 1))},
+                     cf.AID: {'max_hp': int(action.get('max_hp', 5))},
+                     cf.SANCTUARY: {'dc': int(action['dc'])},
+                     cf.HOLY_AURA: {'dc': int(action['dc'])}}.get(effect['buff'], {})
+            extra.update(cf.option_extra(effect['buff'], option))
             # eine Runde länger als die Konzentration: deren Ende räumt auf (Lethargie nach Hast)
             lasting = (rounds or spells.MINUTE) + (1 if spell_name in spells.CONCENTRATION else 0)
             for entry in results:
                 figure = self.get_character_or_enemy_by_name(entry['name'])
                 if figure is not None and not str(entry.get('note', '')).startswith('keine Wirkung'):
-                    cf.add_spell_buff(figure, effect['buff'], spell_name, actor_name, lasting, **extra)
+                    cf.add_spell_buff(figure, effect['buff'], spell_name, actor_name, lasting,
+                                      name=cf.buff_name(effect['buff'], option), **extra)
+                    if effect['buff'] == cf.AID:  # Beistand: auch die aktuellen TP steigen
+                        combat.heal(figure, extra['max_hp'])
+        if effect.get('regen'):  # Regenerieren: danach 1 TP zu Beginn jedes Zugs
+            for entry in results:
+                figure = self.get_character_or_enemy_by_name(entry['name'])
+                if figure is not None and not str(entry.get('note', '')).startswith('keine Wirkung'):
+                    cf.add_spell_buff(figure, cf.REGENERATE, spell_name, actor_name, rounds or 600)
         if effect.get('kind') == 'mark':
             cf.add_spell_buff(actor, effect['buff'], spell_name, actor_name, (rounds or spells.MINUTE) + 1,
                               target=results[0]['name'])
@@ -346,6 +370,10 @@ class AbilityRules:
         defeated += slain
         victory = victory or won
         self._push_targets(actor, effect, results)
+        hostile = [r for r in results if self.is_opponent(actor, self.get_character_or_enemy_by_name(r['name'])
+                                                          or actor)]
+        if hostile:  # Heiligtum endet mit einem Zauber gegen Gegner
+            self.break_sanctuary(actor)
         if spell_name == 'Schauriger Strahl' and cf.invocation(actor, 'repelling'):
             for entry in results:
                 figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -373,7 +401,8 @@ class AbilityRules:
                 self.turn_action_state['bonus_used'] = True
             else:
                 self.spend_action()
-        text = self._spell_text(actor_name, title, results, effect, drained) + missed
+        text = self._spell_text(actor_name, title, results, effect, drained,
+                                spells.buff_rule(spell_name, action, option)) + missed
         if 'pool' in outcome:
             label = 'TP-Würfel' if effect.get('pool_condition') else 'Schlaf-Würfel'
             text = text[:-1] + f" ({label}: {outcome['pool']} TP)."
@@ -580,6 +609,9 @@ class AbilityRules:
                 entry['note'] = f'keine Wirkung ({immune})'
                 continue
             plan = self._condition_plan(effect, action, entry, figure, rounds)
+            if plan == 'kill' and cf.remove_effect(figure, cf.DEATH_WARD):  # Todesschutz fängt den Tod ab
+                entry['note'] = 'keine Wirkung (Todesschutz)'
+                continue
             if plan == 'kill':  # Göttliches Wort bei höchstens 20 TP
                 outcome = self._slay(actor, figure)
                 entry.update(killed=True, hp=0, note='stirbt')
@@ -721,11 +753,11 @@ class AbilityRules:
         return once
 
     @staticmethod
-    def _spell_text(actor_name, title, results, effect, drained):
+    def _spell_text(actor_name, title, results, effect, drained, rule=''):
         if effect.get('kind') == 'buff':
             names = ', '.join(r['name'] + (f" ({r['note']})" if str(r.get('note', '')).startswith('keine Wirkung')
                                            else '') for r in results)
-            return f"{actor_name} – {title}: {names} ({cf.SPELL_BUFFS[effect['buff']][1]})."
+            return f"{actor_name} – {title}: {names} ({rule or cf.SPELL_BUFFS[effect['buff']][1]})."
         if effect.get('kind') in ('temp', 'teleport', 'mark', 'light', 'darkness'):
             return f"{actor_name} – {title}: {results[0]['note']}."
         if effect.get('kind') == 'sleep':
@@ -794,11 +826,14 @@ class AbilityRules:
             for figure in self.all_figures():
                 pos = self.find_object_pos(figure.name)
                 if (pos is None or not self.alive(figure) or self.side_of(figure) != self.side_of(actor)
-                        or chebyshev(origin, pos) > reach or not line_of_sight(md, origin, pos)):
+                        or chebyshev(origin, pos) > reach or not line_of_sight(md, origin, pos)
+                        or (effect.get('others') and figure is actor)):  # Schutzbund: nur auf andere
                     continue
                 allies.append((chebyshev(pos, target_pos), figure.name, figure, pos))
             if not allies:
-                return {'success': False, 'reason': 'Kein Verbündeter in Reichweite.'}
+                return {'success': False, 'reason': 'Kein Verbündeter in Reichweite.'
+                                                    + (' Der Zauber wirkt nicht auf dich selbst.'
+                                                       if effect.get('others') else '')}
             name = cf.SPELL_BUFFS[effect['buff']][0]
             chosen = sorted(allies, key=lambda a: (a[0], a[1]))[:max(1, int(action.get('targets', 1)))]
             if twin_pos is not None:  # Doppelter Zauber: zweiter Verbündeter genau auf dem zweiten Feld
@@ -1088,6 +1123,12 @@ class AbilityRules:
                     lines.append(f'{actor.name} regeneriert {healed} TP.')
             for name in self.recharge_specials(actor, rng):
                 lines.append(f'{actor.name}: {name} ist wieder bereit!')
+        from core import conditions as cond
+        if actor is not None and cf.effect(actor, cf.REGENERATE) is not None and \
+                combat.hp_of(actor) < cond.max_hp(actor):  # Regenerieren: 1 TP zu Beginn jedes Zugs
+            healed = combat.heal(actor, 1)
+            if healed:
+                lines.append(f'{actor.name} regeneriert {healed} TP (Regenerieren).')
         for line in lines:
             self.logger(line)
         if actor is not None and self.zone_triggers(actor, 'start', rng):  # Wolken, Geisterwächter …
@@ -1155,15 +1196,18 @@ class AbilityRules:
         """Neue Runde: Tränke, Kampfrausch und andere Wirkungen auf Zeit laufen ab, ebenso Konzentration und
         Zauberlicht auf der Karte."""
         from core import light
+        from core import conditions
         for character in self.all_characters():
             ended = items.tick(character, 1)
             if ended:
                 character.refresh_item_effects()
+                conditions.cap_hit_points(character)  # Beistand endet
                 self.logger(f"{character.name}: {', '.join(ended)} endet.")
         for enemy in self.enemies:  # Fackeln und Zauber auf Gegnern und NPCs
             if getattr(enemy, 'active_effects', None):
                 ended = items.tick(enemy, 1)
                 if ended:
+                    conditions.cap_hit_points(enemy)
                     self.logger(f"{enemy.name}: {', '.join(ended)} endet.")
         ended = light.tick_map_lights(self.map_data)
         from core import zones

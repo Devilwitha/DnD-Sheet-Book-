@@ -366,6 +366,13 @@ CHAPTERS = [
                   'Sonnenstrahl, Augenbiss, Windstoß und Geisterwaffe wirkst du erneut, Metall erhitzen trifft '
                   'dasselbe Ziel noch einmal. Das steht in späteren Zügen unter **Fähigkeit** und kostet keinen '
                   'Zauberplatz.',
+                  'Heilung und Schutz: Heilung, Massenheilung, Regenerieren, Beistand (mehr maximale TP), Kleine und '
+                  'Mächtige Wiederherstellung, Wiederbeleben (ein toter Held kehrt mit 1 TP zurück), Todesschutz, '
+                  'Leuchtfeuer der Hoffnung, Rindenhaut, Steinhaut, Bewegungsfreiheit, Schutzbund, Heiligtum (wer '
+                  'angreifen will, braucht erst einen Weisheitsrettungswurf), Schutz vor Bösem und Gutem, Heilige '
+                  'Aura, Voraussicht und Resistenz. Bei Schutz vor Energie und Feuerschild wählst du beim Wirken die '
+                  'Schadensart bzw. warm oder kalt. Gebet der Heilung dauert 10 Minuten und geht nur außerhalb des '
+                  'Kampfs.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

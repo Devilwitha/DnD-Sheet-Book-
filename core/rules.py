@@ -332,10 +332,16 @@ def death_save(character, roll=None, rng=random):
         raise ValueError(f'{character.name} ist bereits stabil.')
     if status == 'dead':
         raise ValueError(f'{character.name} ist tot.')
-    lucky = False
+    lucky = beacon = False
     if roll is None:
         from core import race_traits
+        from core.class_features import BEACON, effect
         roll, lucky = race_traits.luck(character, rng.randint(1, 20), rng)  # Glückspilz: eine 1 neu würfeln
+        if effect(character, BEACON) is not None:  # Leuchtfeuer der Hoffnung: Vorteil
+            other, again = race_traits.luck(character, rng.randint(1, 20), rng)
+            beacon = True
+            if other > roll:
+                roll, lucky = other, again
     roll = int(roll)
     if not 1 <= roll <= 20:
         raise ValueError('Ungültiger Wurf.')
@@ -360,6 +366,8 @@ def death_save(character, roll=None, rng=random):
     status = death_status(character)
     if lucky:
         message = 'Glückspilz: die 1 wird neu gewürfelt. ' + message
+    if beacon:
+        message = 'Vorteil durch Leuchtfeuer der Hoffnung. ' + message
     if status == 'stable':
         message += ' Drei Erfolge: stabil.'
     elif status == 'dead':

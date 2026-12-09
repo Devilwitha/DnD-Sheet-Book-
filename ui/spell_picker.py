@@ -59,8 +59,36 @@ def _metamagic_row(character, popup):
     return box
 
 
+def open_option_picker(name, variants, done):
+    """Variante eines Zaubers wählen (Schutz vor Energie: Schadensart, Feuerschild: warm oder kalt).
+    done(Schlüssel) nach der Wahl; Abbrechen wirkt nichts."""
+    box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(4))
+    box.add_widget(_wrap(Label(text=f'[b]{name}[/b]: Was soll der Zauber bewirken?', markup=True, size_hint_y=None,
+                               halign='center')))
+    popup = create_styled_popup(title=f'{name}: Auswahl', content=box, size_hint=(0.85, 0.7))
+    popup.option_buttons = []
+
+    def pick(key, *_):
+        popup.dismiss()
+        done(key)
+
+    for key, label in variants:
+        button = Button(text=label, size_hint_y=None, height=dp(48))
+        button.option = key
+        button.bind(on_release=lambda _b, k=key: pick(k))
+        popup.option_buttons.append(button)
+        box.add_widget(button)
+    box.add_widget(BoxLayout())
+    close = Button(text='Abbrechen', size_hint_y=None, height=dp(48))
+    close.bind(on_release=popup.dismiss)
+    box.add_widget(close)
+    popup.open()
+    return popup
+
+
 def open_spell_picker(character, on_pick, title='Zauber wirken'):
-    """on_pick({'name': Zauber, 'level': Zauberplatz-Grad (0 bei Zaubertricks), 'metamagic': Schlüssel oder None})."""
+    """on_pick({'name': Zauber, 'level': Zauberplatz-Grad (0 bei Zaubertricks), 'metamagic': Schlüssel oder None,
+    bei Zaubern mit Varianten 'option': gewählter Schlüssel})."""
     entries = spells.castable(character)
     box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(4))
     grid = GridLayout(cols=1, spacing=dp(10), size_hint_y=None)
@@ -76,7 +104,12 @@ def open_spell_picker(character, on_pick, title='Zauber wirken'):
 
     def choose(name, level, *_):
         popup.dismiss()
-        on_pick({'name': name, 'level': level, 'metamagic': getattr(popup, 'metamagic', None)})
+        pick = {'name': name, 'level': level, 'metamagic': getattr(popup, 'metamagic', None)}
+        variants = spells.options(name)
+        if variants:  # erst die Variante wählen (Schutz vor Energie, Feuerschild)
+            popup.option_popup = open_option_picker(name, variants, lambda key: on_pick(dict(pick, option=key)))
+        else:
+            on_pick(pick)
 
     meta = _metamagic_row(character, popup) if entries else None
     if meta is not None:

@@ -64,7 +64,7 @@ def session(*figures):
 def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
     from core.class_features import SPELL_BUFFS
     kinds = {'attack', 'save', 'auto', 'heal', 'stabilize', 'sleep', 'buff', 'temp', 'teleport', 'mark', 'light',
-             'darkness', 'word'}
+             'darkness', 'word', 'cure', 'revive'}
     for name, effect in spells.EFFECTS.items():
         assert name in SPELL_DATA, name
         assert effect['kind'] in kinds, name
@@ -72,6 +72,13 @@ def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
             assert effect['save'] in conditions.SAVE_ABILITIES, name
         for key in effect.get('conditions', ()):
             assert key in conditions.CONDITIONS, name
+        for key in effect.get('cures', ()):
+            assert key in conditions.CONDITIONS or key == conditions.EXHAUSTION, name
+        for key, label in effect.get('options', ()):
+            assert key and label, name
+        if effect['kind'] in ('cure', 'revive'):
+            assert effect['kind'] == 'revive' or effect['cures'], name
+            continue
         if effect['kind'] in ('buff', 'mark'):
             assert effect['buff'] in SPELL_BUFFS and (effect.get('self') or effect.get('targets', 1) >= 1), name
             continue

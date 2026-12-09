@@ -66,9 +66,20 @@ SHIELD_SPELL = 'shield_spell'  # Schild: Reaktion, +5 RK bis zum eigenen nächst
 DARKVISION, TRUESIGHT, SEE_INVISIBLE = 'darkvision', 'truesight', 'see_invisible'  # Sicht aus Zaubern
 LIGHT_ITEM, LIGHT_SPELL = 'light_item', 'light_spell'  # Fackel, Laterne, Kerze bzw. Zauber Licht (core/light.py)
 SUSTAIN = 'sustain'  # Zauber, den der Zaubernde in späteren Zügen weiterführt (Mondstrahl, Geisterwaffe …)
+# Heilung und Schutz (Beistand, Todesschutz, Steinhaut, Schutzbund, Heiligtum …)
+AID, REGENERATE, DEATH_WARD, BEACON = 'aid', 'regenerate', 'death_ward', 'beacon'
+BARKSKIN, STONESKIN, ENERGY_WARD, FIRE_SHIELD = 'barkskin', 'stoneskin', 'energy_ward', 'fire_shield'
+FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL = 'freedom', 'warding_bond', 'sanctuary', 'prot_evil'
+HOLY_AURA, FORESIGHT, RESISTANCE, POISON_WARD = 'holy_aura', 'foresight', 'resistance', 'poison_ward'
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
            HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
-           SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN)
+           SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN, AID, REGENERATE, DEATH_WARD, BEACON, BARKSKIN, STONESKIN,
+           ENERGY_WARD, FIRE_SHIELD, FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL, HOLY_AURA, FORESIGHT, RESISTANCE,
+           POISON_WARD)
+# Schutz vor Bösem und Gutem: Angriffe dieser Kreaturen haben Nachteil
+PROT_EVIL_TYPES = ('aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead')
+FREEDOM_BLOCKS = ('paralyzed', 'restrained', 'grappled')  # Bewegungsfreiheit
+FIRE_SHIELD_OPTIONS = {'warm': ('Kälte', 'Feuer'), 'kalt': ('Feuer', 'Kälte')}  # Resistenz, Schaden für Angreifer
 FONT_COST = {1: 2, 2: 3, 3: 5, 4: 6, 5: 7}  # Flexibles Wirken: Zauberpunkte je Zauberplatz
 PHYSICAL = ('Wucht', 'Stich', 'Hieb')
 
@@ -673,7 +684,27 @@ SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
                INVISIBILITY: ('Unsichtbarkeit', 'unsichtbar, bis das Ziel angreift oder zaubert'),
                DARKVISION: ('Dunkelsicht', 'Dunkelsicht 18 m'),
                TRUESIGHT: ('Wahre Sicht', 'sieht 36 m weit durch Dunkelheit, auch magische, und Unsichtbares'),
-               SEE_INVISIBLE: ('Unsichtbarkeit sehen', 'sieht unsichtbare Kreaturen')}
+               SEE_INVISIBLE: ('Unsichtbarkeit sehen', 'sieht unsichtbare Kreaturen'),
+               AID: ('Beistand', '+5 maximale und aktuelle TP'),
+               REGENERATE: ('Regenerieren', '1 TP zu Beginn jedes Zugs'),
+               DEATH_WARD: ('Todesschutz', 'fällt einmal auf 1 statt auf 0 TP, schützt vor sofortigem Tod'),
+               BEACON: ('Leuchtfeuer der Hoffnung', 'Vorteil bei Weisheits- und Todesrettungswürfen, '
+                                                    'Heilung mit Höchstwert'),
+               BARKSKIN: ('Rindenhaut', 'RK mindestens 16'),
+               STONESKIN: ('Steinhaut', 'resistent gegen nichtmagischen Wucht-, Stich- und Hiebschaden'),
+               ENERGY_WARD: ('Schutz vor Energie', 'resistent gegen die gewählte Schadensart'),
+               FIRE_SHIELD: ('Feuerschild', 'Resistenz, 2W8 Schaden für jeden, der dich aus 1,5 m im Nahkampf trifft'),
+               FREEDOM: ('Bewegungsfreiheit', 'kann nicht gelähmt, festgesetzt oder gepackt werden'),
+               WARDING_BOND: ('Schutzbund', '+1 RK und Rettungswürfe, Resistenz gegen jeden Schaden; der Zaubernde '
+                                            'erleidet denselben Schaden'),
+               SANCTUARY: ('Heiligtum', 'wer angreift, braucht erst einen Weisheitsrettungswurf'),
+               PROT_EVIL: ('Schutz vor Bösem und Gutem', 'Aberrationen, Himmlische, Elementare, Feenwesen, Unholde '
+                                                         'und Untote greifen mit Nachteil an'),
+               HOLY_AURA: ('Heilige Aura', 'Vorteil bei Rettungswürfen, Angriffe gegen dich haben Nachteil'),
+               FORESIGHT: ('Voraussicht', 'Vorteil bei Angriffen und Rettungswürfen, Angriffe gegen dich haben '
+                                          'Nachteil'),
+               RESISTANCE: ('Resistenz', '+1W4 auf einen knapp verfehlten Rettungswurf'),
+               POISON_WARD: ('Schutz vor Gift', 'beendet Vergiftet, Resistenz gegen Gift, Vorteil gegen Vergiftung')}
 MIRROR_IMAGES = 3
 MIRROR_NEEDS = {3: 6, 2: 8, 1: 11}  # Spiegelbild: W20-Wurf, ab dem ein Angriff ein Trugbild trifft
 
@@ -691,10 +722,10 @@ def buff_problem(figure, marker):
     return ''
 
 
-def add_spell_buff(figure, marker, spell, caster, rounds, **extra):
-    """Verstärkung setzen. RK-Boni (Schild des Glaubens, Hast) und Magierrüstung zählen bei Helden über die
-    RK-Berechnung (Felder 'ac' und 'unarmored_base'). Unsichtbarkeit ist ein Zustand, der mit der Konzentration
-    endet."""
+def add_spell_buff(figure, marker, spell, caster, rounds, name=None, **extra):
+    """Verstärkung setzen. RK-Boni (Schild des Glaubens, Hast, Schutzbund), Rindenhaut und Magierrüstung zählen bei
+    Helden über die RK-Berechnung (Felder 'ac', 'ac_min' und 'unarmored_base'), Resistenzen über 'resist'.
+    Unsichtbarkeit ist ein Zustand, der mit der Konzentration endet."""
     if marker == INVISIBILITY:
         conditions.add_from_spell(figure, 'invisible', int(rounds), spell, by=caster)
         return None
@@ -704,7 +735,18 @@ def add_spell_buff(figure, marker, spell, caster, rounds, **extra):
         extra['unarmored_base'] = 13
     elif marker == MIRROR:
         extra['images'] = MIRROR_IMAGES
-    entry = add_effect(figure, SPELL_BUFFS[marker][0], marker, rounds, spell=spell, by=caster, **extra)
+    elif marker == BARKSKIN:
+        extra['ac_min'] = 16
+    elif marker == WARDING_BOND:
+        from core.items import DAMAGE_TYPES
+        extra.update(ac=1, save=1, resist=list(DAMAGE_TYPES))
+    elif marker == POISON_WARD:
+        extra['resist'] = ['Gift']
+        conditions.remove(figure, 'poisoned')
+    elif marker == FREEDOM:
+        for key in FREEDOM_BLOCKS:
+            conditions.remove(figure, key)
+    entry = add_effect(figure, name or SPELL_BUFFS[marker][0], marker, rounds, spell=spell, by=caster, **extra)
     if marker == HEROISM:
         conditions.remove(figure, 'frightened')
     if is_hero(figure) and hasattr(figure, 'refresh_item_effects'):
@@ -717,11 +759,72 @@ def bless_die(figure, rng=random):
     return rng.randint(1, 4) if effect(figure, BLESSED) is not None else 0
 
 
+def _spell_numbers(figure, key):
+    """Summe eines Zahlenfelds ('ac', 'save') über die Zauberwirkungen einer Figur."""
+    total = 0
+    for entry in getattr(figure, 'active_effects', None) or []:
+        if not isinstance(entry, dict) or entry.get('feature') not in SPELL_BUFFS:
+            continue
+        default = 2 if key == 'ac' and entry.get('feature') in (SHIELD_OF_FAITH, HASTE) else 0
+        try:
+            total += int(entry.get(key, default) or 0)
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
 def spell_ac_bonus(figure):
-    """RK-Bonus aus Zaubern für Gegner und NPCs (Schild des Glaubens, Hast je +2); Helden haben ihn schon in der RK."""
-    if is_hero(figure):
+    """RK-Bonus aus Zaubern für Gegner und NPCs (Schild des Glaubens, Hast je +2, Schutzbund +1); Helden haben ihn
+    schon in der RK."""
+    return 0 if is_hero(figure) else _spell_numbers(figure, 'ac')
+
+
+def spell_save_bonus(figure):
+    """Bonus auf Rettungswürfe aus Zaubern für Gegner und NPCs (Schutzbund +1); Helden über die Gegenstandswerte."""
+    return 0 if is_hero(figure) else _spell_numbers(figure, 'save')
+
+
+def ac_floor(figure):
+    """Rindenhaut: Mindest-RK (0 ohne)."""
+    floors = [e.get('ac_min', 0) for e in getattr(figure, 'active_effects', None) or [] if isinstance(e, dict)]
+    return max([f for f in floors if type(f) is int] or [0])
+
+
+def buff_save_advantage(figure, ability, against=()):
+    """Grund für Vorteil auf einen Rettungswurf durch Zauber (alle Figuren) oder ''."""
+    if effect(figure, HOLY_AURA) is not None:
+        return 'Heilige Aura'
+    if effect(figure, FORESIGHT) is not None:
+        return 'Voraussicht'
+    if ability == 'Weisheit' and effect(figure, BEACON) is not None:
+        return 'Leuchtfeuer der Hoffnung'
+    if 'poisoned' in (against or ()) and effect(figure, POISON_WARD) is not None:
+        return 'Schutz vor Gift'
+    return ''
+
+
+def use_resistance(figure, gap, rng=random):
+    """Resistenz (Zaubertrick): 1W4 auf einen Rettungswurf, der um höchstens 4 verfehlt wird; danach endet die
+    Wirkung. Liefert den Wurf oder 0."""
+    if not 1 <= gap <= 4 or effect(figure, RESISTANCE) is None:
         return 0
-    return sum(2 for marker in (SHIELD_OF_FAITH, HASTE) if effect(figure, marker) is not None)
+    remove_effect(figure, RESISTANCE)
+    return rng.randint(1, 4)
+
+
+def option_extra(marker, option):
+    """Zusatzfelder einer gewählten Variante: Schutz vor Energie (Schadensart), Feuerschild (warm oder kalt)."""
+    if marker == ENERGY_WARD and option:
+        return {'resist': [option]}
+    if marker == FIRE_SHIELD and option in FIRE_SHIELD_OPTIONS:
+        resist, dtype = FIRE_SHIELD_OPTIONS[option]
+        return {'resist': [resist], 'type': dtype}
+    return {}
+
+
+def buff_name(marker, option=None):
+    name = SPELL_BUFFS[marker][0]
+    return f'{name} ({option})' if option else name
 
 
 def hasted(figure):

@@ -44,6 +44,14 @@ area {'shape', 'size'}. Dazu:
   self          wirkt nur auf den Zaubernden (kein Zielfeld)
   max_targets   höchstens so viele Kreaturen in der Fläche, die nächsten zur Mitte (Verlangsamen)
   no_cover      Deckung hilft nicht beim Rettungswurf (Heilige Flamme)
+  kind cure     Zustände beenden (cures; cure_one: nur den ersten vorhandenen): Kleine und Mächtige Wiederherstellung
+  kind revive   Wiederbeleben: ein toter Held kehrt mit 1 TP zurück
+  cures         bei Heilung: diese Zustände enden mit (Heilung); heal_pool: ein Vorrat für alle (Massenheilung)
+  regen         Regenerieren: danach 1 TP zu Beginn jedes Zugs (rounds)
+  slow          Wirkzeit 10 Minuten: nur außerhalb des Kampfs (Gebet der Heilung)
+  all           Verstärkung für alle Verbündeten in Reichweite (Leuchtfeuer der Hoffnung, Heilige Aura);
+                others: nicht auf den Zaubernden selbst (Schutzbund)
+  options       Varianten zur Auswahl beim Wirken ((Schlüssel, Beschriftung), …): Schutz vor Energie, Feuerschild
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
@@ -302,6 +310,49 @@ EFFECTS = {
                 'conditions': ('frightened',), 'repeat': True, 'harm': '4d10', 'harm_type': 'Psychisch',
                 'rounds': MINUTE},
     'Machtwort: Tod': {'kind': 'word', 'threshold': 100, 'kill': True, 'range': 12},
+    # -- Heilung und Schutz --
+    'Resistenz': {'kind': 'buff', 'buff': 'resistance', 'range': 1, 'targets': 1, 'rounds': MINUTE,
+                  'note': 'wird von selbst eingesetzt, wenn ein Rettungswurf um höchstens 4 verfehlt wird'},
+    'Heiligtum': {'kind': 'buff', 'buff': 'sanctuary', 'range': 6, 'targets': 1, 'bonus': True, 'rounds': MINUTE,
+                  'note': 'endet, wenn das Ziel angreift oder einen Zauber gegen Gegner wirkt'},
+    'Schutz vor Bösem und Gutem': {'kind': 'buff', 'buff': 'prot_evil', 'range': 1, 'targets': 1, 'rounds': 100,
+                                   'note': 'Schutz vor Bezaubern, Verängstigen und Besessenheit regelt die '
+                                           'Spielleitung'},
+    'Beistand': {'kind': 'buff', 'buff': 'aid', 'range': 6, 'targets': 3, 'rounds': 4800, 'note': '8 Stunden'},
+    'Gebet der Heilung': {'kind': 'heal', 'heal': '2d8+MOD', 'upcast': '1d8', 'self': True, 'side': 'allies',
+                          'area': {'shape': 'kugel', 'size': 6}, 'max_targets': 6, 'slow': True},
+    'Kleine Wiederherstellung': {'kind': 'cure', 'range': 1, 'cures': ('paralyzed', 'blinded', 'poisoned', 'deafened'),
+                                 'cure_one': True},
+    'Rindenhaut': {'kind': 'buff', 'buff': 'barkskin', 'range': 1, 'targets': 1, 'rounds': 600},
+    'Schutz vor Gift': {'kind': 'buff', 'buff': 'poison_ward', 'range': 1, 'targets': 1, 'rounds': 600},
+    'Schutzbund': {'kind': 'buff', 'buff': 'warding_bond', 'range': 1, 'targets': 1, 'others': True, 'rounds': 600,
+                   'note': 'endet, wenn du auf 0 TP fällst'},
+    'Leuchtfeuer der Hoffnung': {'kind': 'buff', 'buff': 'beacon', 'range': 6, 'all': True, 'rounds': MINUTE},
+    'Schutz vor Energie': {'kind': 'buff', 'buff': 'energy_ward', 'range': 1, 'targets': 1, 'rounds': 600,
+                           'options': (('Säure', 'Säure'), ('Kälte', 'Kälte'), ('Feuer', 'Feuer'), ('Blitz', 'Blitz'),
+                                       ('Donner', 'Donner'))},
+    'Wiederbeleben': {'kind': 'revive', 'range': 1,
+                      'note': 'nur innerhalb einer Minute nach dem Tod (prüft die Spielleitung)'},
+    'Todesschutz': {'kind': 'buff', 'buff': 'death_ward', 'range': 1, 'targets': 1, 'rounds': 4800,
+                    'note': '8 Stunden'},
+    'Steinhaut': {'kind': 'buff', 'buff': 'stoneskin', 'range': 1, 'targets': 1, 'rounds': 600},
+    'Feuerschild': {'kind': 'buff', 'buff': 'fire_shield', 'self': True, 'rounds': 100,
+                    'options': (('warm', 'Warm: Kälteresistenz, Feuerschaden'),
+                                ('kalt', 'Kalt: Feuerresistenz, Kälteschaden'))},
+    'Bewegungsfreiheit': {'kind': 'buff', 'buff': 'freedom', 'range': 1, 'targets': 1, 'rounds': 600},
+    'Mächtige Wiederherstellung': {'kind': 'cure', 'range': 1, 'cure_one': True,
+                                   'cures': ('petrified', 'feebleminded', 'charmed', 'exhaustion')},
+    'Heilung': {'kind': 'heal', 'heal': '70', 'upcast': '10', 'range': 12,
+                'cures': ('blinded', 'deafened', 'feebleminded')},
+    'Regenerieren': {'kind': 'heal', 'heal': '4d8+15', 'range': 1, 'regen': True, 'rounds': 600},
+    'Heilige Aura': {'kind': 'buff', 'buff': 'holy_aura', 'range': 6, 'all': True, 'rounds': MINUTE,
+                     'note': 'Unholde und Untote, die im Nahkampf treffen, werden bei misslungenem '
+                             'Konstitutionsrettungswurf blind'},
+    'Massenheilung': {'kind': 'heal', 'heal': '700', 'heal_pool': True, 'self': True, 'side': 'allies',
+                      'area': {'shape': 'kugel', 'size': 12}, 'cures': ('blinded', 'deafened'),
+                      'note': 'die am schwersten Verletzten zuerst'},
+    'Voraussicht': {'kind': 'buff', 'buff': 'foresight', 'range': 1, 'targets': 1, 'rounds': 4800,
+                    'note': '8 Stunden'},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -313,7 +364,8 @@ CONCENTRATION = frozenset({
     'Heldenmut', 'Zeichen des Jägers', 'Magische Waffe', 'Tanzende Lichter', 'Dunkelheit',
     'Windstoß', 'Strahl der Entkräftung', 'Metall erhitzen', 'Graupelsturm', 'Stinkende Wolke', 'Blitz herbeirufen',
     'Phantastischer Mörder', 'Schwarze Tentakel', 'Insektenplage', 'Tödliche Wolke', 'Sonnenstrahl', 'Augenbiss',
-    'Fleisch zu Stein', 'Unwiderstehlicher Tanz', 'Brandwolke', 'Seltsam',
+    'Fleisch zu Stein', 'Unwiderstehlicher Tanz', 'Brandwolke', 'Seltsam', 'Resistenz', 'Schutz vor Bösem und Gutem',
+    'Rindenhaut', 'Leuchtfeuer der Hoffnung', 'Schutz vor Energie', 'Steinhaut', 'Heilige Aura',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild',)
@@ -442,7 +494,7 @@ def _add(dice, extra, times):
         else:
             flat += factor * int(part)
     text = '+'.join(f'{n}d{sides}' for sides, n in sorted(counts.items(), reverse=True) if n > 0)
-    return text + (f'{flat:+d}' if flat else '') + mod
+    return (text + (f'{flat:+d}' if flat else '') + mod).lstrip('+')
 
 
 def build(character, name, slot_level):
@@ -457,7 +509,8 @@ def build(character, name, slot_level):
         raise ValueError('Ungültiger Zaubergrad.')
     bonus, dc, mod = casting_numbers(character, name)
     action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
-                                                           'cantrip_beams', 'upcast_targets', 'upcast_chain')}
+                                                           'cantrip_beams', 'upcast_targets', 'upcast_chain',
+                                                           'options')}
     action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
     if level == 0:
         tier = cantrip_tier(int(getattr(character, 'level', 1) or 1))
@@ -479,10 +532,14 @@ def build(character, name, slot_level):
             action['temp'] = _add(effect['temp'], effect.get('upcast'), slot_level - level)
         if effect.get('buff') == 'magic_weapon':
             action['weapon_bonus'] = 1 + (slot_level >= 4) + (slot_level >= 6)
+        if effect.get('buff') == 'aid':  # Beistand: +5 TP, je höherem Grad 5 mehr
+            action['max_hp'] = 5 * (slot_level - 1)
         if effect.get('chain'):
             action['chain'] = int(effect['chain']) + int(effect.get('upcast_chain', 0)) * (slot_level - level)
         if effect.get('harm') and 'damage' not in effect:  # Phantastischer Mörder: höherer Grad, mehr Schaden
             action['harm'] = _add(effect['harm'], effect.get('upcast'), steps)
+    if effect.get('all'):  # Leuchtfeuer der Hoffnung, Heilige Aura: alle Verbündeten in Reichweite
+        action['targets'] = 99
     if effect.get('conditions') and 'damage' not in action:
         action['damage'] = '0'
     return action
@@ -517,13 +574,21 @@ def summary(character, name, slot_level=None):
         what = 'tötet' if effect.get('kill') else 'wirkt'
         parts.append(f'{what} ohne Rettungswurf' + (f' bei höchstens {limit} TP' if limit else ''))
     elif kind == 'buff':
-        from core.class_features import SPELL_BUFFS
         count = action.get('targets', 1)
-        rule = SPELL_BUFFS[effect['buff']][1]
-        if action.get('weapon_bonus', 1) > 1:
-            rule = rule.replace('+1', f"+{action['weapon_bonus']}")
+        rule = buff_rule(name, action)
         who = '1 Verbündeten' if count == 1 else f'bis zu {count} Verbündete'
+        if effect.get('all'):
+            who = 'alle Verbündeten in Reichweite'
+        elif effect.get('others'):
+            who = 'einen anderen Verbündeten'
         parts.append(rule if effect.get('self') else f'{rule} für {who}')  # „nur du selbst“ folgt unten
+    elif kind == 'cure':
+        from core import conditions
+        names = ', '.join('eine Stufe Erschöpfung' if k == conditions.EXHAUSTION else conditions.name(k)
+                          for k in effect.get('cures', ()))
+        parts.append(('beendet einen davon: ' if effect.get('cure_one') else 'beendet ') + names)
+    elif kind == 'revive':
+        parts.append('ein toter Held kehrt mit 1 TP ins Leben zurück')
     elif kind == 'temp':
         parts.append(f"{_pretty(action['temp'], 0)} temporäre TP für dich")
     elif kind == 'teleport':
@@ -565,7 +630,19 @@ def summary(character, name, slot_level=None):
     if effect.get('sustain'):
         parts.append(sustain_text(name))
     if action.get('heal'):
-        parts.append('heilt ' + _pretty(action['heal'], action.get('mod', 0)))
+        amount = _pretty(action['heal'], action.get('mod', 0))
+        parts.append(f'heilt zusammen bis zu {amount} TP' if effect.get('heal_pool') else f'heilt {amount}')
+        if effect.get('cures'):
+            from core import conditions
+            parts.append('beendet ' + ', '.join(conditions.name(k) for k in effect['cures']))
+    if effect.get('regen'):
+        parts.append('danach 1 TP zu Beginn jedes Zugs (1 Stunde)')
+    if effect.get('slow'):
+        parts.append('Wirkzeit 10 Minuten: nur außerhalb des Kampfs')
+    if effect.get('options'):
+        keys = [k for k, _label in effect['options']]
+        parts.append('Auswahl beim Wirken: ' + (', '.join(keys[:-1]) + ' oder ' + keys[-1] if len(keys) > 1
+                                                else keys[0]))
     if effect.get('conditions') and tuple(effect['conditions']) == ('prone',):
         parts.append('Liegend')
     elif effect.get('conditions'):
@@ -584,7 +661,9 @@ def summary(character, name, slot_level=None):
         parts.append(f"{SHAPES[area['shape']]} {area.get('size', 1)} Felder")
     if effect.get('max_targets'):
         parts.append(f"bis zu {effect['max_targets']} Kreaturen")
-    if effect.get('self'):
+    if effect.get('self') and area.get('shape') in SHAPES:
+        parts.append('um dich herum')
+    elif effect.get('self'):
         parts.append('nur du selbst')
     elif area.get('shape') not in ('kegel', 'linie', 'aura') and kind != 'teleport':
         parts.append('Berührung' if effect.get('range', 1) <= 1 else f"Reichweite {effect.get('range', 1)} Felder")
@@ -601,6 +680,36 @@ def summary(character, name, slot_level=None):
     if effect.get('note'):
         parts.append(effect['note'])
     return ' · '.join(parts)
+
+
+def buff_rule(name, action=None, option=None):
+    """Kurzregel einer Verstärkung mit den Werten dieses Wirkens (Beistand auf Grad 4: +15, Schutz vor Energie:
+    gewählte Art). '' bei anderen Zaubern."""
+    from core.class_features import FIRE_SHIELD_OPTIONS, SPELL_BUFFS
+    effect = EFFECTS.get(name) or {}
+    if effect.get('kind') != 'buff':
+        return ''
+    action = action or {}
+    rule = SPELL_BUFFS[effect['buff']][1]
+    if action.get('weapon_bonus', 1) > 1:
+        rule = rule.replace('+1', f"+{action['weapon_bonus']}")
+    if effect['buff'] == 'aid' and action.get('max_hp', 5) != 5:
+        rule = rule.replace('+5', f"+{action['max_hp']}")
+    if effect['buff'] == 'energy_ward' and option:
+        rule = f'resistent gegen {option}'
+    if effect['buff'] == 'fire_shield' and option in FIRE_SHIELD_OPTIONS:
+        resist, dtype = FIRE_SHIELD_OPTIONS[option]
+        rule = f'resistent gegen {resist}, 2W8 {dtype}schaden für jeden, der dich aus 1,5 m im Nahkampf trifft'
+    return rule
+
+
+def options(name):
+    """[(Schlüssel, Beschriftung)] der Varianten, die man beim Wirken wählt (leer: keine Wahl)."""
+    return [tuple(o) for o in (EFFECTS.get(name) or {}).get('options', ())]
+
+
+def option_keys(name):
+    return [key for key, _label in options(name)]
 
 
 def sustain_text(name):
@@ -635,7 +744,7 @@ def _pretty(dice, mod):
 
 def needs_target(name):
     effect = EFFECTS.get(name, {})
-    return not effect.get('self') and (effect.get('area') or {}).get('shape') != 'aura'
+    return not effect.get('self') and not effect.get('all') and (effect.get('area') or {}).get('shape') != 'aura'
 
 
 def shield_slot(character):

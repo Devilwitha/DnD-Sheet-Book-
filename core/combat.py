@@ -22,12 +22,18 @@ def hp_of(figure):
     return figure.hit_points if is_hero(figure) else getattr(figure, 'hp', 0)
 
 
+def max_hp_of(figure):
+    return conditions.max_hp(figure)
+
+
 def armor_class(figure):
-    """Rüstungsklasse im Kampf: bei Gegnern und NPCs mit Schild des Glaubens und Hast (Helden haben das schon in
-    der RK), bei allen −2 durch Verlangsamen."""
+    """Rüstungsklasse im Kampf: bei Gegnern und NPCs mit Schild des Glaubens, Hast, Schutzbund und Rindenhaut
+    (Helden haben das schon in der RK), bei allen −2 durch Verlangsamen."""
     from core import class_features, conditions
-    return (int(getattr(figure, 'armor_class', 10) or 10) + class_features.spell_ac_bonus(figure)
-            - conditions.ac_penalty(figure))
+    value = int(getattr(figure, 'armor_class', 10) or 10) + class_features.spell_ac_bonus(figure)
+    if not is_hero(figure):
+        value = max(value, class_features.ac_floor(figure))
+    return value - conditions.ac_penalty(figure)
 
 
 def creature_type(figure):
@@ -36,15 +42,23 @@ def creature_type(figure):
 
 # -- Schaden ----------------------------------------------------------------------
 def defenses(figure, magical=False):
-    """(Resistenzen, Immunitäten, Anfälligkeiten) als Mengen deutscher Schadensarten."""
+    """(Resistenzen, Immunitäten, Anfälligkeiten) als Mengen deutscher Schadensarten. Zauber zählen bei allen Figuren
+    (Schutz vor Energie, Schutzbund, Steinhaut gegen nichtmagische Wucht-, Stich- und Hiebangriffe)."""
+    from core import class_features
     if is_hero(figure):
-        return resistances(figure), immunities(figure), set()
-    resist = set(getattr(figure, 'resist', None) or ())
-    immune = set(getattr(figure, 'immune', None) or ())
-    vulnerable = set(getattr(figure, 'vulnerable', None) or ())
-    if not magical:
-        resist |= set(getattr(figure, 'resist_nonmagical', None) or ())
-        immune |= set(getattr(figure, 'immune_nonmagical', None) or ())
+        resist, immune, vulnerable = set(resistances(figure)), immunities(figure), set()
+    else:
+        resist = set(getattr(figure, 'resist', None) or ())
+        immune = set(getattr(figure, 'immune', None) or ())
+        vulnerable = set(getattr(figure, 'vulnerable', None) or ())
+        if not magical:
+            resist |= set(getattr(figure, 'resist_nonmagical', None) or ())
+            immune |= set(getattr(figure, 'immune_nonmagical', None) or ())
+        for entry in getattr(figure, 'active_effects', None) or []:
+            if isinstance(entry, dict) and entry.get('feature') in class_features.SPELL_BUFFS:
+                resist.update(t for t in entry.get('resist') or () if isinstance(t, str))
+    if not magical and class_features.effect(figure, class_features.STONESKIN) is not None:
+        resist |= set(PHYSICAL)
     return resist, immune, vulnerable
 
 
@@ -105,7 +119,11 @@ def kill(figure):
 
 
 def heal(figure, amount):
+    """Heilt bis zu den maximalen TP; Tote (drei Fehlschläge) heilt nur Wiederbeleben. Liefert die geheilten TP."""
     if is_hero(figure):
+        from core.rules import death_status
+        if death_status(figure) == 'dead':
+            return 0
         from core.class_features import heal_wild_shape
         healed = heal_wild_shape(figure, amount)
         if healed is not None:
@@ -120,14 +138,37 @@ def heal(figure, amount):
     return figure.hp - before
 
 
+def cure(figure, keys, one=False):
+    """Zustände beenden (Heilung, Wiederherstellung); 'exhaustion' senkt die Erschöpfung um eine Stufe.
+    one: nur den ersten vorhandenen in der Reihenfolge von ``keys``. Liefert den Hinweis („Blind endet“) oder ''."""
+    stored = {e['key'] for e in conditions.entries(figure)}
+    done = []
+    for key in keys or ():
+        if key == conditions.EXHAUSTION:
+            level = conditions.exhaustion(figure)
+            if not level:
+                continue
+            conditions.set_exhaustion(figure, level - 1)
+            done.append(f'Erschöpfung sinkt auf {level - 1}' if level > 1 else 'Erschöpfung endet')
+        elif key in stored:
+            conditions.remove(figure, key)
+            done.append(f'{conditions.name(key)} endet')
+        else:
+            continue
+        if one:
+            break
+    return ', '.join(done)
+
+
 # -- Rettungswürfe ----------------------------------------------------------------
 def save_bonus(figure, ability):
     if is_hero(figure):
         from core.rules import saving_throw_bonus
         return saving_throw_bonus(figure, ability)
+    from core.class_features import spell_save_bonus
     saves = getattr(figure, 'saves', None) or {}
     try:
-        return int(saves.get(ability, 0))
+        return int(saves.get(ability, 0)) + spell_save_bonus(figure)  # Schutzbund
     except (TypeError, ValueError):
         return 0
 
@@ -142,7 +183,8 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
     reasons = []
     if magical and (getattr(figure, 'traits', None) or {}).get('magic_resistance'):
         reasons.append('Magieresistenz')
-    feature = class_features.save_advantage(figure, ability, against, magical)
+    feature = (class_features.save_advantage(figure, ability, against, magical)
+               or class_features.buff_save_advantage(figure, ability, against))  # Heilige Aura, Voraussicht …
     if feature:
         reasons.append(feature)
     advantage = bool(reasons)
@@ -188,6 +230,12 @@ def roll_save(figure, ability, dc, rng=random, magical=False, bonus=0, against=(
             total += extra
             success = total >= dc
             note = ', '.join(n for n in (note, f'Glück des Dunklen +{extra}') if n)
+    if not success:
+        extra = class_features.use_resistance(figure, dc - total, rng)  # Zaubertrick Resistenz
+        if extra:
+            total += extra
+            success = total >= dc
+            note = ', '.join(n for n in (note, f'Resistenz +{extra}') if n)
     if not success and not is_hero(figure):
         left = getattr(figure, 'legendary_left', None)
         if left is None:
@@ -265,8 +313,11 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             sees=None, cover=None, modes=None):
     """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
 
-    ability: {'kind': attack|save|auto|heal|stabilize|word, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
-              'heal', 'only_vs', 'magical'}
+    ability: {'kind': attack|save|auto|heal|stabilize|word|cure|revive, 'damage', 'type', 'save', 'dc', 'half',
+              'to_hit', 'heal', 'only_vs', 'magical'}
+    Heilung: cures (Zustände, die mit enden), heal_pool (Massenheilung: ein Vorrat, die Verletztesten zuerst);
+    Leuchtfeuer der Hoffnung beim Ziel heilt mit dem Höchstwert. cure: Zustände beenden (cure_one: nur einen);
+    revive: Wiederbeleben (ein toter Held kehrt mit 1 TP zurück).
     Dazu: damage2/type2 (zweite Schadensart, Flammenschlag), always (voller Schaden trotz Rettungswurf),
     rays (Prismatischer Strahl: W8 je Ziel), min_hp (Verletzen: nicht unter 1 TP), kind word (kein Wurf;
     threshold: nur bis zu so vielen TP; kill: das Ziel stirbt). Treffer bei Angriffen tragen 'hit'.
@@ -284,6 +335,11 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
     only_vs = ability.get('only_vs')
     not_vs = ability.get('not_vs') or ()
     mod = int(ability.get('mod', 0) or 0)
+    pool = None
+    top = max_hp_of  # „conditions“ ist in dieser Funktion weiter unten ein lokaler Import
+    if kind == 'heal' and ability.get('heal_pool'):  # Massenheilung: ein Vorrat, die Verletztesten zuerst
+        pool = max(0, roll(ability.get('heal', '0'), rng, mod))
+        targets = sorted(targets, key=lambda t: (hp_of(t[0]) / max(1, top(t[0])), t[0].name))
     for figure, pos in targets:
         entry = {'name': figure.name, 'pos': pos, 'damage': 0, 'healed': 0, 'note': ''}
         if (only_vs and creature_type(figure) not in only_vs) or creature_type(figure) in not_vs:
@@ -291,11 +347,45 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             results.append(entry)
             continue
         if kind == 'heal':
+            from core.rules import death_status
             if creature_type(figure) in ('undead', 'construct'):
                 entry['note'] = 'keine Wirkung'
+            elif is_hero(figure) and death_status(figure) == 'dead':
+                entry.update(note='keine Wirkung (tot)', plain=True)
             else:
-                entry['healed'] = heal(figure, max(0, roll(ability.get('heal', '1d4'), rng, mod)))
+                if pool is not None:
+                    amount = min(pool, max(0, top(figure) - max(0, hp_of(figure))))
+                else:
+                    dice = ability.get('heal', '1d4')
+                    if class_features.effect(figure, class_features.BEACON) is not None:
+                        from core.spells import maximize
+                        dice = maximize(dice)
+                        entry['note'] = 'Höchstwert durch Leuchtfeuer'
+                    amount = max(0, roll(dice, rng, mod))
+                entry['healed'] = heal(figure, amount)
+                if pool is not None:
+                    pool -= entry['healed']
+                cured = cure(figure, ability.get('cures') or ())
+                entry['note'] = ', '.join(n for n in (entry['note'], cured) if n)
+                if not entry['healed']:
+                    entry.update(plain=True, note=entry['note'] or 'schon bei vollen TP')
             entry['hp'] = hp_of(figure)
+            results.append(entry)
+            continue
+        if kind == 'cure':  # Kleine und Mächtige Wiederherstellung
+            entry.update(plain=True, note=cure(figure, ability.get('cures') or (), bool(ability.get('cure_one')))
+                         or 'nichts zu heilen')
+            results.append(entry)
+            continue
+        if kind == 'revive':  # Wiederbeleben: ein toter Held kehrt mit 1 TP zurück
+            from core.rules import death_status
+            entry['plain'] = True
+            if is_hero(figure) and death_status(figure) == 'dead':
+                figure.hit_points = 1
+                figure.death_saves = {'successes': 0, 'failures': 0}
+                entry.update(note='kehrt mit 1 TP ins Leben zurück', revived=True, hp=1)
+            else:
+                entry['note'] = 'keine Wirkung (nicht tot)'
             results.append(entry)
             continue
         if kind == 'stabilize':
@@ -310,6 +400,9 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             limit = ability.get('threshold')
             if limit and hp_of(figure) > int(limit):
                 entry['note'] = f'keine Wirkung (mehr als {limit} TP)'
+            elif ability.get('kill') and class_features.effect(figure, class_features.DEATH_WARD) is not None:
+                class_features.remove_effect(figure, class_features.DEATH_WARD)  # Todesschutz fängt den Tod ab
+                entry['note'] = 'keine Wirkung (Todesschutz)'
             else:
                 entry['saved'] = False
                 if limit:
@@ -442,8 +535,8 @@ def describe_results(name, results):
     parts = []
     for r in results:
         if r.get('healed'):
-            parts.append(f"{r['name']} +{r['healed']} TP")
-        elif r.get('killed') or str(r.get('note', '')).startswith('keine Wirkung'):
+            parts.append(f"{r['name']} +{r['healed']} TP" + (f" ({r['note']})" if r.get('note') else ''))
+        elif r.get('plain') or r.get('killed') or str(r.get('note', '')).startswith('keine Wirkung'):
             parts.append(f"{r['name']}: {r['note']}")
         elif r.get('note') in ('verfehlt', 'keine Wirkung', 'stabilisiert', 'nicht nötig'):
             parts.append(f"{r['name']}: {r['note']}")

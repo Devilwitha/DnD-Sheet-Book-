@@ -50,7 +50,8 @@ CLASS_KEYWORDS = {'bard': 'Barde', 'cleric': 'Kleriker', 'druid': 'Druide', 'pal
                   'ranger': 'Waldläufer', 'sorcerer': 'Zauberer', 'warlock': 'Hexenmeister', 'wizard': 'Magier'}
 SPELLCASTERS = ('Barde', 'Kleriker', 'Druide', 'Paladin', 'Waldläufer', 'Zauberer', 'Hexenmeister', 'Magier')
 PASSIVE_KEYS = ('ac', 'save', 'check', 'ac_unarmored', 'set', 'add', 'resist', 'immune', 'speed_min', 'speed_mult',
-                'unarmored_base', 'ranged_damage', 'spell_attack', 'no_str_req', 'no_stealth_dis', 'crit_immune')
+                'unarmored_base', 'ranged_damage', 'spell_attack', 'no_str_req', 'no_stealth_dis', 'crit_immune',
+                'ac_min')
 _GENERIC_BONUS = re.compile(r'^(Waffe|Rüstung|Geschosse) \+(\d)$')
 _STACK_SUFFIX = re.compile(r' \(\d+\)$')
 _DICE = re.compile(r'^(\d{1,3})d(\d{1,3})$')
@@ -427,6 +428,10 @@ def armor_class(character):
         if bonus:
             ac += bonus
             parts.append(f'{item} {bonus:+d}')
+    floor = max([e['ac_min'] for e in active_effects(character) if type(e.get('ac_min')) is int] or [0])
+    if floor > ac:  # Rindenhaut: RK mindestens 16
+        ac = floor
+        parts.append(f'Rindenhaut: mindestens {floor}')
     return ac, parts
 
 
