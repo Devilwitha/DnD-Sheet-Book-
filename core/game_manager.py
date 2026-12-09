@@ -377,6 +377,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         die = None
         sees = (lambda source: self.sees_figure(attacker_name, source)) if distance is not None else None
         adv, dis = conditions.attack_mode(attacker, target, distance, sees)
+        if distance is not None:  # Licht: Ziel im Dunkeln, Angriff aus dem Dunkeln, Sonnenlicht
+            lit_adv, lit_dis = self.light_modes(attacker, target)
+            adv, dis = adv + lit_adv, dis + lit_dis
         if self._pack_tactics(attacker, target):
             adv.append('Rudeltaktik')
         self.feature_modes(attacker, target, attack_info, opts, adv, dis)
@@ -1002,7 +1005,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                      if chebyshev(pos, hero_pos) <= rng and line_of_sight(self.map_data, pos, hero_pos)]
             if spots:
                 cost, spot = min(spots)
-                key = (cost, self._hp(hero), hero.name)
+                key = (not self.figure_sees(actor, hero), cost, self._hp(hero), hero.name)  # Sichtbare zuerst
                 if best is None or key < best[0]:
                     best = (key, spot)
         if best is not None:

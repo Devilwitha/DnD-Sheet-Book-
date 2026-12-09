@@ -302,7 +302,8 @@ def _active_effects(value):
             item['set'] = {a: _int(v, 1, 30, 'effect set') for a, v in _dict(e['set'], 'effect set').items()
                            if a in ABILITIES}
         for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12), ('bonus', 1, 10),
-                            ('unarmored_base', 10, 20), ('images', 1, 3), ('temp', 0, 30)):
+                            ('unarmored_base', 10, 20), ('images', 1, 3), ('temp', 0, 30), ('bright', 0, 24),
+                            ('dim', 0, 24)):
             if key in e:
                 item[key] = _int(e[key], lo, hi, 'effect ' + key)
         from core.class_features import MARKERS
@@ -426,10 +427,11 @@ def _chars(v, name):
 
 
 def _fog(v, rows, cols):
-    """Sicht der Helden: erkundete und gerade sichtbare Felder, Gegner, die die Helden bemerkt haben."""
+    """Sicht der Helden: erkundete, gerade sichtbare und davon nur schwach sichtbare Felder (dim), Gegner, die die
+    Helden bemerkt haben."""
     d = _dict(v, 'fog')
     out = {}
-    for key in ('explored', 'visible'):
+    for key in ('explored', 'visible', 'dim'):
         if key in d:
             cells = []
             for e in _list(d[key], 'fog.' + key, rows * cols):
@@ -487,6 +489,11 @@ def decode_map(data):
         out['cartography_scale'] = validate_scale(d['cartography_scale'])
     if d.get('look') in ('spiel', 'zeichnung'):
         out['look'] = d['look']
+    from core import light
+    if d.get('light') in light.AMBIENT:
+        out['light'] = d['light']  # Grundlicht: Sonne, hell, dämmrig, dunkel
+    if d.get('lights') is not None:
+        out['lights'] = light.normalize_lights(d['lights'], rows, cols)  # Zauberlicht und magische Dunkelheit
     if d.get('fog') is not None:
         out['fog'] = _fog(d['fog'], rows, cols)
     if 'region_context' in d:
@@ -494,7 +501,7 @@ def decode_map(data):
         out['region_context'] = validate_context(d['region_context'], rows, cols)
     cnt = [0]
     for k, v in d.items():
-        if k not in out and k not in ('format', 'version', 'look', 'fog'):
+        if k not in out and k not in ('format', 'version', 'look', 'fog', 'light', 'lights'):
             out[_str(k, 'key', 1, 120)] = _prim(v, 0, cnt)
     return out
 

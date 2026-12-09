@@ -48,6 +48,9 @@
    "Intelligenz": 8,
    "Weisheit": 6,
    "Charisma": 4
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Acolyte": {
@@ -154,6 +157,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Blue Dragon": {
@@ -226,6 +233,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Brass Dragon": {
@@ -283,6 +294,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Bronze Dragon": {
@@ -340,6 +355,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Copper Dragon": {
@@ -397,6 +416,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Gold Dragon": {
@@ -454,6 +477,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Green Dragon": {
@@ -526,6 +553,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Red Dragon": {
@@ -598,6 +629,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult Silver Dragon": {
@@ -655,6 +690,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Adult White Dragon": {
@@ -727,6 +766,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Air Elemental": {
@@ -775,7 +818,10 @@
   ],
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Ancient Black Dragon": {
   "hp": 367,
@@ -847,6 +893,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Blue Dragon": {
@@ -919,6 +969,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Brass Dragon": {
@@ -976,6 +1030,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Bronze Dragon": {
@@ -1033,6 +1091,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Copper Dragon": {
@@ -1090,6 +1152,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Gold Dragon": {
@@ -1147,6 +1213,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Green Dragon": {
@@ -1219,6 +1289,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Red Dragon": {
@@ -1291,6 +1365,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient Silver Dragon": {
@@ -1348,6 +1426,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ancient White Dragon": {
@@ -1420,6 +1502,10 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Androsphinx": {
@@ -1467,6 +1553,9 @@
   ],
   "traits": {
    "magic_weapons": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Animated Armor": {
@@ -1506,7 +1595,10 @@
   "immune": [
    "Gift",
    "Psychisch"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Ankheg": {
   "hp": 39,
@@ -1553,7 +1645,11 @@
     },
     "recharge": 6
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "tremorsense": 12
+  }
  },
  "Ape": {
   "hp": 19,
@@ -1897,6 +1993,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Balor": {
@@ -1961,6 +2060,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Bandit": {
@@ -2116,7 +2218,11 @@
    "Gift"
   ],
   "traits": {
-   "magic_resistance": true
+   "magic_resistance": true,
+   "devils_sight": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Basilisk": {
@@ -2148,6 +2254,9 @@
    "Intelligenz": -4,
    "Weisheit": -1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Bat": {
@@ -2179,6 +2288,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -3
+  },
+  "senses": {
+   "blindsight": 12
   }
  },
  "Bearded Devil": {
@@ -2238,7 +2350,11 @@
    "Gift"
   ],
   "traits": {
-   "magic_resistance": true
+   "magic_resistance": true,
+   "devils_sight": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Behir": {
@@ -2300,7 +2416,10 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 18
+  }
  },
  "Berserker": {
   "hp": 67,
@@ -2427,7 +2546,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Black Pudding": {
   "hp": 85,
@@ -2464,7 +2587,10 @@
    "Hieb",
    "Kälte",
    "Säure"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Blink Dog": {
   "hp": 22,
@@ -2580,7 +2706,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Boar": {
   "hp": 11,
@@ -2668,7 +2798,11 @@
    "Gift"
   ],
   "traits": {
-   "magic_resistance": true
+   "magic_resistance": true,
+   "devils_sight": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Brass Dragon Wyrmling": {
@@ -2704,7 +2838,11 @@
   },
   "immune": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Bronze Dragon Wyrmling": {
   "hp": 32,
@@ -2739,7 +2877,11 @@
   },
   "immune": [
    "Blitz"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Brown Bear": {
   "hp": 34,
@@ -2825,6 +2967,9 @@
    "Intelligenz": -1,
    "Weisheit": 0,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Bulette": {
@@ -2857,6 +3002,10 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 12,
+   "tremorsense": 12
   }
  },
  "Camel": {
@@ -3022,7 +3171,11 @@
    "Gift"
   ],
   "traits": {
-   "magic_resistance": true
+   "magic_resistance": true,
+   "devils_sight": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Chimera": {
@@ -3089,7 +3242,10 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Chuul": {
   "hp": 93,
@@ -3128,7 +3284,10 @@
   },
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Clay Golem": {
   "hp": 133,
@@ -3178,6 +3337,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Cloaker": {
@@ -3221,6 +3383,9 @@
    "Intelligenz": 1,
    "Weisheit": 1,
    "Charisma": 2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Cloud Giant": {
@@ -3297,6 +3462,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Commoner": {
@@ -3369,6 +3537,9 @@
    "Intelligenz": -5,
    "Weisheit": 0,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 2
   }
  },
  "Copper Dragon Wyrmling": {
@@ -3404,7 +3575,11 @@
   },
   "immune": [
    "Säure"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Couatl": {
   "hp": 97,
@@ -3457,6 +3632,9 @@
   ],
   "traits": {
    "magic_weapons": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Crab": {
@@ -3488,6 +3666,9 @@
    "Intelligenz": -5,
    "Weisheit": -1,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Crocodile": {
@@ -3625,6 +3806,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "blindsight": 12
   }
  },
  "Death Dog": {
@@ -3660,6 +3844,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Deep Gnome (Svirfneblin)": {
@@ -3702,6 +3889,9 @@
    "Intelligenz": 1,
    "Weisheit": 0,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Deer": {
@@ -3783,6 +3973,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Dire Wolf": {
@@ -3861,7 +4054,10 @@
   "immune": [
    "Blitz",
    "Donner"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24
+  }
  },
  "Doppelganger": {
   "hp": 52,
@@ -3897,6 +4093,9 @@
    "Intelligenz": 0,
    "Weisheit": 1,
    "Charisma": 2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Draft Horse": {
@@ -3995,7 +4194,10 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 24
+  }
  },
  "Dragon Wyrmling": {
   "hp": 33,
@@ -4062,7 +4264,10 @@
   ],
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Drider": {
   "hp": 123,
@@ -4119,6 +4324,9 @@
   },
   "traits": {
    "sunlight_sensitivity": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Drow": {
@@ -4165,6 +4373,9 @@
   },
   "traits": {
    "sunlight_sensitivity": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Druid": {
@@ -4237,6 +4448,9 @@
   },
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Duergar": {
@@ -4288,6 +4502,9 @@
   ],
   "traits": {
    "sunlight_sensitivity": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Dust Mephit": {
@@ -4326,7 +4543,10 @@
   ],
   "vulnerable": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Eagle": {
   "hp": 3,
@@ -4403,7 +4623,11 @@
   ],
   "vulnerable": [
    "Donner"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "tremorsense": 12
+  }
  },
  "Efreeti": {
   "hp": 200,
@@ -4451,7 +4675,10 @@
   },
   "immune": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24
+  }
  },
  "Elephant": {
   "hp": 76,
@@ -4590,6 +4817,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Ettercap": {
@@ -4633,6 +4863,9 @@
    "Intelligenz": -2,
    "Weisheit": 1,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Ettin": {
@@ -4679,6 +4912,9 @@
    "Intelligenz": -2,
    "Weisheit": 0,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Fire Elemental": {
@@ -4723,7 +4959,10 @@
   "immune": [
    "Feuer",
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Fire Giant": {
   "hp": 162,
@@ -4820,6 +5059,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Flying Snake": {
@@ -4851,6 +5093,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -3
+  },
+  "senses": {
+   "blindsight": 2
   }
  },
  "Flying Sword": {
@@ -4889,7 +5134,10 @@
   "immune": [
    "Gift",
    "Psychisch"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Frog": {
   "hp": 1,
@@ -4912,6 +5160,9 @@
    "Intelligenz": -5,
    "Weisheit": -1,
    "Charisma": -4
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Frost Giant": {
@@ -5010,7 +5261,10 @@
   ],
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Gelatinous Cube": {
   "hp": 84,
@@ -5056,7 +5310,10 @@
      "size": 1
     }
    }
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Ghast": {
   "hp": 36,
@@ -5100,7 +5357,10 @@
   ],
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Ghost": {
   "hp": 45,
@@ -5148,7 +5408,10 @@
    "Gift",
    "Kälte",
    "Nekrotisch"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Ghoul": {
   "hp": 22,
@@ -5189,7 +5452,10 @@
   },
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Giant Ape": {
   "hp": 157,
@@ -5273,6 +5539,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Giant Bat": {
@@ -5304,6 +5573,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "blindsight": 12
   }
  },
  "Giant Boar": {
@@ -5366,6 +5638,9 @@
    "Intelligenz": -5,
    "Weisheit": -2,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Giant Constrictor Snake": {
@@ -5404,6 +5679,9 @@
    "Intelligenz": -5,
    "Weisheit": 0,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 2
   }
  },
  "Giant Crab": {
@@ -5435,6 +5713,9 @@
    "Intelligenz": -5,
    "Weisheit": -1,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Giant Crocodile": {
@@ -5588,6 +5869,9 @@
    "Intelligenz": -5,
    "Weisheit": -2,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Giant Frog": {
@@ -5620,6 +5904,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -4
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Giant Goat": {
@@ -5713,6 +6000,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Giant Octopus": {
@@ -5745,6 +6035,9 @@
    "Intelligenz": -3,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Giant Owl": {
@@ -5776,6 +6069,9 @@
    "Intelligenz": -1,
    "Weisheit": 1,
    "Charisma": 0
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Giant Poisonous Snake": {
@@ -5807,6 +6103,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 2
   }
  },
  "Giant Rat": {
@@ -5841,6 +6140,9 @@
   },
   "traits": {
    "pack_tactics": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Giant Rat (Diseased)": {
@@ -5875,6 +6177,9 @@
   },
   "traits": {
    "pack_tactics": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Giant Scorpion": {
@@ -5918,6 +6223,9 @@
    "Intelligenz": -5,
    "Weisheit": -1,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 12
   }
  },
  "Giant Sea Horse": {
@@ -5980,6 +6288,9 @@
    "Intelligenz": -5,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "blindsight": 12
   }
  },
  "Giant Spider": {
@@ -6012,6 +6323,10 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
   }
  },
  "Giant Toad": {
@@ -6044,6 +6359,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -4
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Giant Vulture": {
@@ -6151,6 +6469,9 @@
    "Intelligenz": -3,
    "Weisheit": 1,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Giant Wolf Spider": {
@@ -6182,6 +6503,10 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
   }
  },
  "Gibbering Mouther": {
@@ -6217,6 +6542,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Glabrezu": {
@@ -6277,6 +6605,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Gladiator": {
@@ -6376,6 +6707,9 @@
    "Intelligenz": -2,
    "Weisheit": 0,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Goat": {
@@ -6451,6 +6785,9 @@
    "Intelligenz": 0,
    "Weisheit": -1,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Gold Dragon Wyrmling": {
@@ -6486,7 +6823,11 @@
   },
   "immune": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Gorgon": {
   "hp": 114,
@@ -6525,6 +6866,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Gray Ooze": {
@@ -6561,7 +6905,10 @@
    "Feuer",
    "Kälte",
    "Säure"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Green Dragon Wyrmling": {
   "hp": 38,
@@ -6611,7 +6958,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Green Hag": {
   "hp": 82,
@@ -6643,6 +6994,9 @@
    "Intelligenz": 1,
    "Weisheit": 2,
    "Charisma": 2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Grick": {
@@ -6690,7 +7044,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Griffon": {
   "hp": 59,
@@ -6732,6 +7089,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Grimlock": {
@@ -6763,6 +7123,9 @@
    "Intelligenz": -1,
    "Weisheit": -1,
    "Charisma": -2
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Guard": {
@@ -6834,7 +7197,10 @@
   },
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Gynosphinx": {
   "hp": 136,
@@ -6880,6 +7246,9 @@
   ],
   "traits": {
    "magic_weapons": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Half-Red Dragon Veteran": {
@@ -6955,7 +7324,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Harpy": {
   "hp": 38,
@@ -7085,6 +7458,9 @@
   ],
   "traits": {
    "pack_tactics": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Hezrou": {
@@ -7144,6 +7520,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Hill Giant": {
@@ -7275,6 +7654,9 @@
    "Intelligenz": 0,
    "Weisheit": 0,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Homunculus": {
@@ -7309,7 +7691,10 @@
   },
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Horned Devil": {
   "hp": 178,
@@ -7373,7 +7758,11 @@
    "Gift"
   ],
   "traits": {
-   "magic_resistance": true
+   "magic_resistance": true,
+   "devils_sight": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Hunter Shark": {
@@ -7405,6 +7794,9 @@
    "Intelligenz": -5,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Hydra": {
@@ -7439,6 +7831,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Hyena": {
@@ -7535,7 +7930,12 @@
    "Gift"
   ],
   "traits": {
-   "magic_resistance": true
+   "magic_resistance": true,
+   "devils_sight": true
+  },
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 12
   }
  },
  "Ice Mephit": {
@@ -7591,7 +7991,10 @@
     },
     "recharge": 6
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Imp": {
   "hp": 10,
@@ -7637,7 +8040,11 @@
    "Gift"
   ],
   "traits": {
-   "magic_resistance": true
+   "magic_resistance": true,
+   "devils_sight": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Invisible Stalker": {
@@ -7681,7 +8088,10 @@
   ],
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Iron Golem": {
   "hp": 210,
@@ -7753,6 +8163,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Jackal": {
@@ -7818,6 +8231,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "blindsight": 24
   }
  },
  "Knight": {
@@ -7912,6 +8328,9 @@
   "traits": {
    "sunlight_sensitivity": true,
    "pack_tactics": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Kraken": {
@@ -7978,7 +8397,10 @@
      "size": 24
     }
    }
-  ]
+  ],
+  "senses": {
+   "truesight": 24
+  }
  },
  "Lamia": {
   "hp": 97,
@@ -8024,6 +8446,9 @@
    "Intelligenz": 2,
    "Weisheit": 2,
    "Charisma": 3
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Lemure": {
@@ -8062,7 +8487,13 @@
   "immune": [
    "Feuer",
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24
+  },
+  "traits": {
+   "devils_sight": true
+  }
  },
  "Lich": {
   "hp": 135,
@@ -8109,6 +8540,9 @@
   ],
   "traits": {
    "legendary_resistance": 3
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Lion": {
@@ -8181,6 +8615,9 @@
    "Intelligenz": -5,
    "Weisheit": -1,
    "Charisma": -4
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Lizardfolk": {
@@ -8329,7 +8766,10 @@
     },
     "recharge": 6
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Magmin": {
   "hp": 9,
@@ -8368,7 +8808,10 @@
   ],
   "immune": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Mammoth": {
   "hp": 126,
@@ -8456,6 +8899,9 @@
    "Intelligenz": -2,
    "Weisheit": 1,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Marilith": {
@@ -8524,6 +8970,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Mastiff": {
@@ -8609,6 +9058,9 @@
    "Intelligenz": 1,
    "Weisheit": 1,
    "Charisma": 2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Merfolk": {
@@ -8692,6 +9144,9 @@
    "Intelligenz": -1,
    "Weisheit": 0,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Mimic": {
@@ -8733,7 +9188,10 @@
   },
   "immune": [
    "Säure"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Minotaur": {
   "hp": 76,
@@ -8774,6 +9232,9 @@
    "Intelligenz": -2,
    "Weisheit": 3,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Minotaur Skeleton": {
@@ -8821,7 +9282,10 @@
   ],
   "vulnerable": [
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Mule": {
   "hp": 11,
@@ -8899,7 +9363,10 @@
   ],
   "vulnerable": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Mummy Lord": {
   "hp": 97,
@@ -8949,6 +9416,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Nalfeshnee": {
@@ -9009,6 +9479,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Night Hag": {
@@ -9053,6 +9526,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Nightmare": {
@@ -9161,7 +9637,10 @@
   "immune": [
    "Blitz",
    "Hieb"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Octopus": {
   "hp": 3,
@@ -9193,6 +9672,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Ogre": {
@@ -9236,6 +9718,9 @@
    "Intelligenz": -3,
    "Weisheit": -2,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Ogre Zombie": {
@@ -9276,6 +9761,9 @@
   ],
   "traits": {
    "undead_fortitude": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Oni": {
@@ -9327,6 +9815,9 @@
   "traits": {
    "magic_weapons": true,
    "regeneration": 10
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Orc": {
@@ -9370,6 +9861,9 @@
    "Intelligenz": -2,
    "Weisheit": 0,
    "Charisma": 0
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Otyugh": {
@@ -9414,6 +9908,9 @@
    "Intelligenz": -2,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Owl": {
@@ -9445,6 +9942,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Owlbear": {
@@ -9487,6 +9987,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Panther": {
@@ -9587,6 +10090,9 @@
    "Intelligenz": -2,
    "Weisheit": 0,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Pit Fiend": {
@@ -9664,6 +10170,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Planetar": {
@@ -9714,6 +10223,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Plesiosaurus": {
@@ -9776,6 +10288,9 @@
    "Intelligenz": -5,
    "Weisheit": 0,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 2
   }
  },
  "Polar Bear": {
@@ -9925,6 +10440,10 @@
   },
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
   }
  },
  "Purple Worm": {
@@ -9967,6 +10486,10 @@
    "Intelligenz": -5,
    "Weisheit": 4,
    "Charisma": -3
+  },
+  "senses": {
+   "blindsight": 6,
+   "tremorsense": 12
   }
  },
  "Quasit": {
@@ -10015,6 +10538,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Quipper": {
@@ -10046,6 +10572,9 @@
    "Intelligenz": -5,
    "Weisheit": -2,
    "Charisma": -4
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Rakshasa": {
@@ -10086,7 +10615,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Rat": {
   "hp": 1,
@@ -10117,6 +10649,9 @@
    "Intelligenz": -4,
    "Weisheit": 0,
    "Charisma": -3
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Raven": {
@@ -10198,7 +10733,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Reef Shark": {
   "hp": 22,
@@ -10232,6 +10771,9 @@
   },
   "traits": {
    "pack_tactics": true
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Remorhaz": {
@@ -10268,7 +10810,11 @@
   "immune": [
    "Feuer",
    "Kälte"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "tremorsense": 12
+  }
  },
  "Rhinoceros": {
   "hp": 45,
@@ -10407,6 +10953,9 @@
    "Intelligenz": -2,
    "Weisheit": 3,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Rug of Smothering": {
@@ -10435,7 +10984,10 @@
   "immune": [
    "Gift",
    "Psychisch"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Rust Monster": {
   "hp": 27,
@@ -10467,6 +11019,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Saber-Toothed Tiger": {
@@ -10557,6 +11112,9 @@
    "Intelligenz": 1,
    "Weisheit": 1,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Salamander": {
@@ -10613,7 +11171,10 @@
   ],
   "vulnerable": [
    "Kälte"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Satyr": {
   "hp": 31,
@@ -10697,6 +11258,9 @@
    "Intelligenz": -5,
    "Weisheit": -1,
    "Charisma": -4
+  },
+  "senses": {
+   "blindsight": 2
   }
  },
  "Scout": {
@@ -10776,6 +11340,9 @@
    "Intelligenz": 1,
    "Weisheit": 1,
    "Charisma": 1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Sea Horse": {
@@ -10849,7 +11416,10 @@
   ],
   "vulnerable": [
    "Gleißend"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Shambling Mound": {
   "hp": 136,
@@ -10892,7 +11462,10 @@
   ],
   "immune": [
    "Blitz"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Shield Guardian": {
   "hp": 142,
@@ -10933,6 +11506,10 @@
   ],
   "traits": {
    "regeneration": 10
+  },
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
   }
  },
  "Shrieker": {
@@ -10956,6 +11533,9 @@
    "Intelligenz": -5,
    "Weisheit": -4,
    "Charisma": -5
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Silver Dragon Wyrmling": {
@@ -10991,7 +11571,11 @@
   },
   "immune": [
    "Kälte"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Skeleton": {
   "hp": 13,
@@ -11039,7 +11623,10 @@
   ],
   "vulnerable": [
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Solar": {
   "hp": 243,
@@ -11100,6 +11687,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "truesight": 24
   }
  },
  "Specter": {
@@ -11150,6 +11740,9 @@
   ],
   "traits": {
    "sunlight_sensitivity": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Spider": {
@@ -11181,6 +11774,9 @@
    "Intelligenz": -5,
    "Weisheit": 0,
    "Charisma": -4
+  },
+  "senses": {
+   "darkvision": 6
   }
  },
  "Spirit Naga": {
@@ -11215,7 +11811,10 @@
   },
   "immune": [
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Sprite": {
   "hp": 2,
@@ -11356,7 +11955,10 @@
     },
     "recharge": 6
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Stirge": {
   "hp": 2,
@@ -11387,6 +11989,9 @@
    "Intelligenz": -4,
    "Weisheit": -1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Stone Giant": {
@@ -11432,6 +12037,9 @@
    "Intelligenz": 0,
    "Weisheit": 4,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Stone Golem": {
@@ -11481,6 +12089,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Storm Giant": {
@@ -11593,7 +12204,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Swarm of Bats": {
   "hp": 22,
@@ -11629,7 +12243,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "blindsight": 12
+  }
  },
  "Swarm of Beetles": {
   "hp": 22,
@@ -11665,7 +12282,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "blindsight": 2
+  }
  },
  "Swarm of Centipedes": {
   "hp": 22,
@@ -11701,7 +12321,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "blindsight": 2
+  }
  },
  "Swarm of Insects": {
   "hp": 22,
@@ -11737,7 +12360,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "blindsight": 2
+  }
  },
  "Swarm of Poisonous Snakes": {
   "hp": 36,
@@ -11773,7 +12399,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "blindsight": 2
+  }
  },
  "Swarm of Quippers": {
   "hp": 28,
@@ -11809,7 +12438,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Swarm of Rats": {
   "hp": 24,
@@ -11845,7 +12477,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 6
+  }
  },
  "Swarm of Ravens": {
   "hp": 24,
@@ -11917,7 +12552,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "blindsight": 2
+  }
  },
  "Swarm of Wasps": {
   "hp": 22,
@@ -11953,7 +12591,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "blindsight": 2
+  }
  },
  "Tarrasque": {
   "hp": 676,
@@ -12026,6 +12667,9 @@
   "traits": {
    "legendary_resistance": 3,
    "magic_resistance": true
+  },
+  "senses": {
+   "blindsight": 24
   }
  },
  "Thug": {
@@ -12114,6 +12758,9 @@
    "Intelligenz": -4,
    "Weisheit": 1,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Treant": {
@@ -12286,6 +12933,9 @@
   },
   "traits": {
    "regeneration": 10
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Tyrannosaurus Rex": {
@@ -12378,6 +13028,9 @@
   "traits": {
    "magic_resistance": true,
    "magic_weapons": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Vampire Spawn": {
@@ -12431,6 +13084,9 @@
   ],
   "traits": {
    "regeneration": 10
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Vampire, Bat Form": {
@@ -12475,6 +13131,9 @@
   "traits": {
    "legendary_resistance": 3,
    "regeneration": 20
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Vampire, Mist Form": {
@@ -12510,6 +13169,9 @@
   "traits": {
    "legendary_resistance": 3,
    "regeneration": 20
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Vampire, Vampire Form": {
@@ -12561,6 +13223,9 @@
   "traits": {
    "legendary_resistance": 3,
    "regeneration": 20
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Veteran": {
@@ -12652,6 +13317,9 @@
    "Intelligenz": -5,
    "Weisheit": -4,
    "Charisma": -5
+  },
+  "senses": {
+   "blindsight": 6
   }
  },
  "Vrock": {
@@ -12711,6 +13379,9 @@
   ],
   "traits": {
    "magic_resistance": true
+  },
+  "senses": {
+   "darkvision": 24
   }
  },
  "Vulture": {
@@ -12813,7 +13484,10 @@
   ],
   "vulnerable": [
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Water Elemental": {
   "hp": 114,
@@ -12875,7 +13549,10 @@
     },
     "recharge": 4
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Weasel": {
   "hp": 1,
@@ -13327,7 +14004,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Weretiger, Human Form": {
   "hp": 120,
@@ -13378,7 +14058,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Weretiger, Hybrid Form": {
   "hp": 120,
@@ -13443,7 +14126,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Weretiger, Tiger Form": {
   "hp": 120,
@@ -13486,7 +14172,10 @@
    "Hieb",
    "Stich",
    "Wucht"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12
+  }
  },
  "Werewolf, Human Form": {
   "hp": 58,
@@ -13662,7 +14351,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "blindsight": 2
+  }
  },
  "Wight": {
   "hp": 45,
@@ -13730,6 +14423,9 @@
   ],
   "traits": {
    "sunlight_sensitivity": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Will-o'-Wisp": {
@@ -13778,7 +14474,10 @@
   "immune": [
    "Blitz",
    "Gift"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24
+  }
  },
  "Winter Wolf": {
   "hp": 75,
@@ -13896,6 +14595,9 @@
    "Intelligenz": -2,
    "Weisheit": 0,
    "Charisma": -1
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Wraith": {
@@ -13947,6 +14649,9 @@
   ],
   "traits": {
    "sunlight_sensitivity": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Wyvern": {
@@ -13996,6 +14701,9 @@
    "Intelligenz": -3,
    "Weisheit": 1,
    "Charisma": -2
+  },
+  "senses": {
+   "darkvision": 12
   }
  },
  "Xorn": {
@@ -14044,7 +14752,11 @@
   "resist_nonmagical": [
    "Hieb",
    "Stich"
-  ]
+  ],
+  "senses": {
+   "darkvision": 12,
+   "tremorsense": 12
+  }
  },
  "Young Black Dragon": {
   "hp": 127,
@@ -14106,7 +14818,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Blue Dragon": {
   "hp": 152,
@@ -14168,7 +14884,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Brass Dragon": {
   "hp": 110,
@@ -14215,7 +14935,11 @@
   },
   "immune": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Bronze Dragon": {
   "hp": 142,
@@ -14262,7 +14986,11 @@
   },
   "immune": [
    "Blitz"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Copper Dragon": {
   "hp": 119,
@@ -14309,7 +15037,11 @@
   },
   "immune": [
    "Säure"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Gold Dragon": {
   "hp": 178,
@@ -14356,7 +15088,11 @@
   },
   "immune": [
    "Feuer"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Green Dragon": {
   "hp": 136,
@@ -14418,7 +15154,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Red Dragon": {
   "hp": 178,
@@ -14480,7 +15220,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young Silver Dragon": {
   "hp": 168,
@@ -14527,7 +15271,11 @@
   },
   "immune": [
    "Kälte"
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Young White Dragon": {
   "hp": 133,
@@ -14589,7 +15337,11 @@
     },
     "recharge": 5
    }
-  ]
+  ],
+  "senses": {
+   "darkvision": 24,
+   "blindsight": 6
+  }
  },
  "Zombie": {
   "hp": 22,
@@ -14626,6 +15378,9 @@
   ],
   "traits": {
    "undead_fortitude": true
+  },
+  "senses": {
+   "darkvision": 12
   }
  }
 }

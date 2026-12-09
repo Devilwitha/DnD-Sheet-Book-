@@ -32,9 +32,11 @@ DAMAGE_TYPES = ('Wucht', 'Stich', 'Hieb', 'Feuer', 'Kälte', 'Blitz', 'Donner', 
 ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weisheit', 'Charisma')
 SHAPES = ('kugel', 'kegel', 'linie', 'wuerfel', 'aura', 'ziel')
 RULE_FIELDS = ('creature_type', 'faction', 'resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical',
-               'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used', 'conditions')
+               'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used', 'conditions',
+               'senses', 'active_effects')
 TRAIT_KEYS = {'magic_resistance': bool, 'pack_tactics': bool, 'magic_weapons': bool, 'undead_fortitude': bool,
-              'sunlight_sensitivity': bool, 'legendary_resistance': int, 'regeneration': int}
+              'sunlight_sensitivity': bool, 'devils_sight': bool, 'legendary_resistance': int, 'regeneration': int}
+SENSE_KEYS = ('darkvision', 'blindsight', 'truesight', 'tremorsense')  # Felder à 1,5 m (core/light.py)
 
 
 def _int(value, lo, hi):
@@ -92,6 +94,14 @@ def _rule_fields(raw):
     if isinstance(raw.get('special_used'), dict):
         out['special_used'] = {str(k)[:60]: v for k, v in raw['special_used'].items()
                                if type(v) is int and 0 <= v <= 9}
+    if isinstance(raw.get('senses'), dict):
+        out['senses'] = {k: v for k, v in raw['senses'].items() if k in SENSE_KEYS and _int(v, 1, 24)}
+    if isinstance(raw.get('active_effects'), list):  # Zauber und Licht auf Zeit (Hast, Fackel …)
+        from utils.formats import ValidationError, _active_effects
+        try:
+            out['active_effects'] = _active_effects(raw['active_effects'])
+        except ValidationError:
+            pass
     return out
 
 
@@ -123,6 +133,9 @@ class Enemy:
         self.cr_value = clean.get('cr_value', 0.0)
         self.xp = clean.get('xp', 0)
         self.conditions = clean.get('conditions', [])
+        self.senses = clean.get('senses', {})
+        if clean.get('active_effects'):
+            self.active_effects = clean['active_effects']
         if 'legendary_left' in clean:
             self.legendary_left = clean['legendary_left']
         if 'special_used' in clean:
@@ -148,11 +161,11 @@ class Enemy:
     def rule_dict(self):
         out = {'creature_type': getattr(self, 'creature_type', ''), 'faction': getattr(self, 'faction', FOE)}
         for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical', 'loot', 'specials',
-                    'conditions'):
+                    'conditions', 'active_effects'):
             value = getattr(self, key, None)
             if value:
                 out[key] = deepcopy(value)
-        for key in ('saves', 'traits'):
+        for key in ('saves', 'traits', 'senses'):
             value = getattr(self, key, None)
             if value:
                 out[key] = dict(value)

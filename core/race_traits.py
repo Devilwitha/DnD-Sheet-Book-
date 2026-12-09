@@ -7,6 +7,7 @@
   savage(figure)              Wilde Angriffe: ein Schadenswürfel mehr bei kritischen Nahkampftreffern (Halbork)
   endure(figure)              Unerbittliche Ausdauer: einmal pro langer Rast mit 1 TP stehen bleiben (Halbork)
   breath(figure)              Odemwaffe der Drachenblütigen (Fläche, Schaden, Rettungswurf, SG)
+  darkvision(figure)          Dunkelsicht in Feldern (18 m, Dunkelelf 36 m); sunlight_sensitive(figure)
   race_spells(figure)         Zauber aus dem Volk (Tiefling, Dunkelelf, Waldgnom, Hochelf-Zaubertrick)
   pending(figure)             offene Wahlen des Volks: Drachenabstammung, Zaubertrick des Hochelfen
   features(figure)            Einträge für den Charakterbogen (was die App rechnet und was nicht)
@@ -110,6 +111,27 @@ def save_advantage(figure, ability, against=(), magical=False):
 def ignores_magic_sleep(figure):
     """Feenblut: magischer Schlaf wirkt nicht (Elfen und Halbelfen)."""
     return people(figure) == 'Elf' or race(figure) == HALF_ELF
+
+
+# -- Dunkelsicht und Sonnenlicht ------------------------------------------------------------
+DARKVISION_PEOPLE = ('Zwerg', 'Elf', 'Gnom')
+DARKVISION_RACES = (HALF_ELF, HALF_ORC, TIEFLING)
+
+
+def darkvision(figure):
+    """Dunkelsicht in Feldern: 18 m (12 Felder), Dunkelelfen 36 m (24 Felder), sonst 0."""
+    if not _is_hero(figure):
+        return 0
+    if race(figure) == DROW:
+        return 24
+    return 12 if people(figure) in DARKVISION_PEOPLE or race(figure) in DARKVISION_RACES else 0
+
+
+def sunlight_sensitive(figure):
+    """Empfindlichkeit gegen Sonnenlicht: Dunkelelfen; bei Gegnern das Merkmal aus dem SRD."""
+    if _is_hero(figure):
+        return race(figure) == DROW
+    return bool((getattr(figure, 'traits', None) or {}).get('sunlight_sensitivity'))
 
 
 # -- Glückspilz ---------------------------------------------------------------------------
@@ -296,6 +318,13 @@ def features(figure):
         add('Glückspilz', 'Würfelt die App für dich eine 1 auf dem W20 (Angriff, Rettungswurf, Todesrettungswurf, '
             'Initiative, Packen), würfelt sie einmal neu.')
         add('Tapfer', 'Vorteil bei Rettungswürfen gegen Verängstigung. Wird im Kampf gerechnet.')
+    if darkvision(figure):
+        name = 'Überlegene Dunkelsicht' if full == DROW else 'Dunkelsicht'
+        add(name, f'{darkvision(figure) * 1.5:g} m: Dunkelheit wie schwaches Licht. Wird auf der Karte gerechnet '
+            '(Sicht, Nebel, Angriffe).')
+    if full == DROW:
+        add('Empfindlichkeit gegen Sonnenlicht', 'Nachteil bei Angriffen, wenn du oder dein Ziel im Sonnenlicht '
+            'steht. Wird auf Karten mit Sonnenlicht gerechnet.')
     if kin == 'Elf' or full == HALF_ELF:
         add('Feenblut', 'Vorteil bei Rettungswürfen gegen Bezauberung; der Zauber Schlaf wirkt nicht. '
             'Wird im Kampf gerechnet.')

@@ -1,3 +1,15 @@
+0.33.0-local.1 (09.12.2026)
+- Licht, Dunkelheit und Dunkelsicht wirken jetzt auf der Karte:
+  - Die Spielleitung wählt unter „Karte … › Licht“ das Grundlicht: Sonnenlicht, Hell, Dämmrig oder Dunkel. Im Karteneditor steht derselbe Schalter in den Einstellungen. Ältere Karten bleiben hell wie bisher.
+  - Im Dunkeln sehen die Helden nur, was Licht erhellt oder in ihrer Dunkelsicht liegt. Zwerge, Elfen, Gnome, Halbelfen, Halborks und Tieflinge sehen 18 m weit, Dunkelelfen 36 m. Auf der Karte ist schwach Sichtbares etwas dunkler. Gegner im Dunkeln bleiben auf den Spielergeräten verborgen.
+  - Licht geben Fackeln, Laternen, Lampen und Kerzen (unter „Fähigkeit“ anzünden, eine Aktion; aus Entdecker-, Gewölbeforscher-, Priester- und anderen Ausrüstungspaketen ohne Abzug) sowie Wandfackeln, Feuerschalen, Lagerfeuer, Kerzenständer und Schmiedeessen auf der Karte. Wände halten Licht auf.
+  - Gegnern gibt die Spielleitung im Lichtmenü eine Fackel. Gegner haben jetzt ihre Sinne aus dem SRD: 181 mit Dunkelsicht, 83 mit Blindsicht, 13 mit wahrer Sicht, Teufel mit Teufelssicht. Gegner mit Dunkelsicht bemerken Helden mit Fackel schon von Weitem.
+  - Angriffe: Wer sein Ziel im Dunkeln nicht sieht, hat Nachteil; wer selbst nicht zu sehen ist, Vorteil. Das gilt für Waffen und Zauber. Empfindlichkeit gegen Sonnenlicht (Dunkelelfen, Kobolde, Drow …) gibt bei Sonnenlicht Nachteil. Blindsicht, wahre Sicht und „Unsichtbarkeit sehen“ heben Unsichtbarkeit auf.
+- Neue Zauber auf der Karte: Licht (auf einen Verbündeten oder ein Feld), Tanzende Lichter, Ewige Flamme, Dunkelheit (magische Dunkelheit, durch die auch Dunkelsicht nicht sieht; die Spielleitung sieht sie violett), Tageslicht (bannt Dunkelheit), Dunkelsicht, Unsichtbarkeit sehen und Wahre Sicht. Feenfeuer lässt die Ziele im Dunkeln leuchten.
+- Hexenmeister mit der Invokation Teufelssicht sehen 36 m weit durch normale und magische Dunkelheit.
+- Fackeln und Zauber auf Gegnern laufen jetzt mit den Runden ab und bleiben beim Speichern erhalten.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.32.0-local.1 (09.12.2026)
 - Weitere Zauber wirken direkt auf der Karte (Zauberfenster in der Sitzung):
   - Schild: Die App wirkt ihn von selbst als Reaktion, wenn ein Angriff deinen Helden nur knapp trifft (Gesamtwurf unter RK + 5) und noch ein Zauberplatz frei ist. Dann verfehlt der Angriff, und +5 RK gelten bis zum Beginn deines nächsten Zugs. Gegen klare Treffer und kritische Treffer verschwendet die App keinen Platz.

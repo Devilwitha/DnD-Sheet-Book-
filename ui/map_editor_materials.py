@@ -88,6 +88,27 @@ class MaterialTools:
         button = getattr(self, '_look_button', None)
         if button is not None and getattr(self, 'atlas', None):
             button.text = self.look_title()
+        light_button = getattr(self, '_light_button', None)
+        if light_button is not None and getattr(self, 'atlas', None):
+            light_button.text = self.light_title()
+
+    def light_title(self):
+        from core import light
+        return f'Licht: {light.AMBIENT_LABELS[light.ambient(getattr(self, "map_data", None) or {})]}'
+
+    def cycle_light(self):
+        """Grundlicht der Karte: Sonnenlicht, hell, dämmrig, dunkel (core/light.py)."""
+        from core import light
+
+        def step():
+            data = self._m()
+            order = list(light.AMBIENT)
+            data['light'] = order[(order.index(light.ambient(data)) + 1) % len(order)]
+        if self._txn(step):
+            button = getattr(self, '_light_button', None)
+            if button is not None:
+                button.text = self.light_title()
+            self.status = f"{self.light_title()}: {light.AMBIENT_HINTS[light.ambient(self._m())]}."
 
     def toggle_look(self):
         """Wechselt zwischen Steinboden wie in der Sitzung und gezeichnetem Pergament als Boden."""

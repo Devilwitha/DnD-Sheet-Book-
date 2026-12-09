@@ -18,6 +18,9 @@ area {'shape', 'size'}. Dazu:
   kind temp     temporäre TP (temp, upcast je Grad)
   kind teleport Teleport auf ein freies Feld in Sicht (Nebelschritt), löst keine Gelegenheitsangriffe aus
   kind mark     markiert eine gegnerische Kreatur (Zeichen des Jägers: buff auf dem Zaubernden mit dem Ziel)
+  kind light    Licht (light = (hell, schwach) in Feldern, core/light.py) auf einer Figur der eigenen Seite oder einem
+                Feld; point: nur auf einem Feld; one: ein neues Wirken beendet das alte (Licht)
+  kind darkness magische Dunkelheit (radius Felder) um ein Feld; bannt Lichtzauber bis Grad 2
   self          wirkt nur auf den Zaubernden (kein Zielfeld)
   max_targets   höchstens so viele Kreaturen in der Fläche, die nächsten zur Mitte (Verlangsamen)
   no_cover      Deckung hilft nicht beim Rettungswurf (Heilige Flamme)
@@ -46,6 +49,10 @@ EFFECTS = {
     'Böser Spott': {'kind': 'save', 'save': 'Weisheit', 'damage': '1d4', 'type': 'Psychisch', 'range': 12,
                     'note': 'Nachteil beim nächsten Angriff des Ziels nicht berechnet'},
     'Die Sterbenden schonen': {'kind': 'stabilize', 'range': 1},
+    'Licht': {'kind': 'light', 'light': (4, 4), 'range': 1, 'rounds': 600, 'one': True,
+              'note': 'auf eine Figur der eigenen Seite oder ein Feld'},
+    'Tanzende Lichter': {'kind': 'light', 'light': (0, 3), 'range': 24, 'rounds': MINUTE, 'point': True,
+                         'note': 'die vier Lichter schweben zusammen über dem Feld'},
     # -- Grad 1 --
     'Magisches Geschoss': {'kind': 'auto', 'damage': '3d4+3', 'type': 'Energie', 'range': 24, 'upcast': '1d4+1',
                            'note': 'alle Geschosse auf ein Ziel'},
@@ -115,7 +122,15 @@ EFFECTS = {
                        'rounds': 600, 'note': '+2 ab Grad 4, +3 ab Grad 6'},
     'Geisterwaffe': {'kind': 'attack', 'damage': '1d8+MOD', 'type': 'Energie', 'range': 12, 'bonus': True,
                      'upcast': '1d8', 'upcast_every': 2, 'note': 'ein Angriff beim Wirken'},
+    'Dunkelheit': {'kind': 'darkness', 'radius': 3, 'range': 12, 'rounds': 100,
+                   'note': 'Dunkelsicht sieht nicht hindurch, bannt Lichtzauber bis Grad 2'},
+    'Ewige Flamme': {'kind': 'light', 'light': (4, 4), 'range': 1, 'rounds': 0,
+                     'note': 'auf einer Figur bis zur langen Rast'},
+    'Dunkelsicht': {'kind': 'buff', 'buff': 'darkvision', 'range': 1, 'targets': 1, 'rounds': 4800},
+    'Unsichtbarkeit sehen': {'kind': 'buff', 'buff': 'see_invisible', 'self': True, 'rounds': 600},
     # -- Grad 3 --
+    'Tageslicht': {'kind': 'light', 'light': (12, 12), 'range': 12, 'rounds': 600, 'point': True,
+                   'note': 'bannt Dunkelheit bis Grad 3'},
     'Feuerball': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '8d6', 'type': 'Feuer',
                   'area': {'shape': 'kugel', 'size': 4}, 'range': 30, 'upcast': '1d6'},
     'Blitz': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '8d6', 'type': 'Blitz',
@@ -145,6 +160,8 @@ EFFECTS = {
                            'rounds': MINUTE, 'repeat': True},
     'Massen-Wundenheilen': {'kind': 'heal', 'heal': '3d8+MOD', 'range': 12, 'area': {'shape': 'kugel', 'size': 6},
                             'side': 'allies', 'upcast': '1d8'},
+    # -- Grad 6 --
+    'Wahre Sicht': {'kind': 'buff', 'buff': 'truesight', 'range': 1, 'targets': 1, 'rounds': 600},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -153,7 +170,7 @@ CONCENTRATION = frozenset({
     'Abscheuliches Lachen', 'Verstricken', 'Mondstrahl', 'Flammende Kugel', 'Person festhalten', 'Netz',
     'Geisterwächter', 'Furcht', 'Hypnotisches Muster', 'Monster festhalten', 'Segen', 'Schild des Glaubens',
     'Fluch', 'Unsichtbarkeit', 'Hast', 'Verlangsamen', 'Fliegen', 'Verschwimmen', 'Feenfeuer', 'Göttliche Gunst',
-    'Heldenmut', 'Zeichen des Jägers', 'Magische Waffe',
+    'Heldenmut', 'Zeichen des Jägers', 'Magische Waffe', 'Tanzende Lichter', 'Dunkelheit',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild',)
@@ -358,6 +375,13 @@ def summary(character, name, slot_level=None):
         parts.append(f"Teleport bis {effect.get('range', 6)} Felder")
     elif kind == 'mark':
         parts.append('+1W6 Schaden mit Waffen gegen das markierte Ziel')
+    elif kind == 'light':
+        from core import light
+        bright, dim = effect['light']
+        parts.append(f'{light.light_text(bright, dim)} für {light.duration_text(effect.get("rounds", 0))}')
+    elif kind == 'darkness':
+        from core import light
+        parts.append(f"magische Dunkelheit im Umkreis von {light.meters(effect.get('radius', 3))}")
     dice = action.get('damage')
     if dice and dice != '0':
         text = _pretty(dice, action.get('mod', 0))

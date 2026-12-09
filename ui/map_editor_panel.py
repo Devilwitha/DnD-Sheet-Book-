@@ -188,9 +188,11 @@ class EditorPanel:
         cols_in = Label(text='32', font_size='16sp')
         self.ids.rows_input, self.ids.cols_input = rows_in, cols_in
         self._look_button = btn(self.look_title(), self.toggle_look)
+        self._light_button = btn(self.light_title(), self.cycle_light)
         settings_widgets = [
             scale_button,
             self._look_button,
+            self._light_button,
             btn('Karte umbenennen', self.rename_map),
             btn('Speichern unter …', self.save_as),
             btn('Hintergrund färben', self.set_background),

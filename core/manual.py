@@ -212,6 +212,15 @@ CHAPTERS = [
         ('p', '**Überraschung:** Gegner, die die Helden beim Kampfbeginn noch nicht bemerkt haben, setzen ihren ersten '
               'Zug aus und haben bis dahin keine Reaktion. Wählst du beim Würfeln **Hinterhalt**, sind stattdessen die '
               'Helden überrascht.'),
+        ('h', 'Licht und Dunkelheit'),
+        ('p', 'Unter **Karte … › Licht** wählst du das Grundlicht: **Sonnenlicht**, **Hell** (wie bisher), '
+              '**Dämmrig** oder **Dunkel**. Im Karteneditor steht derselbe Schalter unter den Einstellungen. Im Dunkeln '
+              'sehen die Helden nur, was Fackeln, Laternen, Lagerfeuer, Wandfackeln, Feuerschalen und Lichtzauber '
+              'erhellen, oder was in ihrer Dunkelsicht liegt. Schwach Sichtbares ist auf der Karte etwas dunkler.'),
+        ('p', 'Spieler zünden ihre Fackel unter **Fähigkeit** an (Aktion), auch aus der Entdeckerausrüstung. Für '
+              'Gegner tippst du die Figur an und wählst im Lichtmenü **Fackel anzünden**. Wer sein Ziel im Dunkeln '
+              'nicht sieht, greift mit Nachteil an; wer selbst nicht zu sehen ist, mit Vorteil. Gegner mit Dunkelsicht '
+              'bemerken Helden mit Fackel schon von Weitem. Magische Dunkelheit zeigt die Karte dir violett.'),
         ('h', 'Die Figurenkarte'),
         ('p', 'Rechts oben steht die gewählte Figur mit Bild, TP-Balken, RK, Bewegung und Angriffen. Eine Figur wählst du '
               'durch Antippen auf der Karte, in der Initiativeleiste oder über **Figur wählen**. Darunter:'),
@@ -339,6 +348,10 @@ CHAPTERS = [
                   'Unsichtbarkeit (endet beim Angreifen oder Zaubern), Spiegelbild, Heldenmut, Magische Waffe und '
                   'Zeichen des Jägers. **Schild** wirkt die App von selbst als Reaktion, wenn ein Angriff nur knapp '
                   'trifft und noch ein Zauberplatz frei ist.',
+                  'Licht und Sicht: Grundlicht der Karte, Fackeln, Laternen und Kerzen, Dunkelsicht der Völker, '
+                  'Blindsicht und wahre Sicht der Gegner aus dem SRD, Empfindlichkeit gegen Sonnenlicht und die Zauber '
+                  'Licht, Tanzende Lichter, Dunkelheit, Ewige Flamme, Tageslicht, Dunkelsicht, Unsichtbarkeit sehen und '
+                  'Wahre Sicht.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '

@@ -65,9 +65,10 @@ class MapGridWidget(Widget):
     # ------------------------------------------------------------------ daten
     def set_data(self, map_data, highlighted_tiles, current_turn_pos, selected_pos=None, *, figures=None,
                  target_tiles=None, highlight_style='move', fog=None):
-        """fog: {'mode': 'player'|'dm', 'visible': Felder, 'explored': Felder}. Spieler: Unerkundetes bleibt
-        schwarz, Erkundetes außer Sicht wird abgedunkelt, fremde Figuren außer Sicht fehlen. Spielleitung: Felder
-        außerhalb der Heldensicht sind nur leicht abgedunkelt."""
+        """fog: {'mode': 'player'|'dm', 'visible': Felder, 'explored': Felder, 'dim': Felder, 'dark': Felder}.
+        Spieler: Unerkundetes bleibt schwarz, Erkundetes außer Sicht wird abgedunkelt, fremde Figuren außer Sicht
+        fehlen. Spielleitung: Felder außerhalb der Heldensicht sind nur leicht abgedunkelt. dim: sichtbar, aber nur
+        schwach (schwaches Licht, Dunkelsicht), etwas dunkler; dark: magische Dunkelheit (nur Spielleitung)."""
         if map_data is not self.map_data:
             self._textures = {}
         self.map_data = map_data
@@ -334,13 +335,17 @@ class MapGridWidget(Widget):
         visible = fog['visible']
         player = fog.get('mode') == 'player'
         explored = fog.get('explored') or set()
+        faint = fog.get('dim') or set()
+        dark = fog.get('dark') or set()
         dim = 0.55 if player else 0.28
         for r in range(rows):
             y = (rows - 1 - r) * bs
             start, alpha = 0, None
             for c in range(cols + 1):
-                if c == cols or (r, c) in visible:
+                if c == cols:
                     a = None
+                elif (r, c) in visible:
+                    a = (0.3 if player else 0.14) if (r, c) in faint else None
                 elif player and (r, c) not in explored:
                     a = 1.0
                 else:
@@ -350,6 +355,11 @@ class MapGridWidget(Widget):
                         Color(0.02, 0.02, 0.04, alpha)
                         Rectangle(pos=(start * bs, y), size=((c - start) * bs, bs))
                     start, alpha = c, a
+        if dark and not player:  # magische Dunkelheit: violetter Schleier, nur bei der Spielleitung
+            Color(0.18, 0.05, 0.28, 0.45)
+            for r, c in dark:
+                if 0 <= r < rows and 0 <= c < cols:
+                    Rectangle(pos=(c * bs, (rows - 1 - r) * bs), size=(bs, bs))
 
     def _draw_highlights(self, rows, bs):
         soft = self.highlight_style == 'soft'

@@ -109,9 +109,10 @@ class AbilityRules:
         from utils.cover import cover_bonus
         source = target_pos if area.get('shape') in ('kugel', 'wuerfel') else origin  # Ursprung der Fläche
         shelter = (lambda pos: cover_bonus(md, source, pos)) if md.get('tiles') else None
+        modes = (lambda figure: self.light_modes(actor, figure)) if md.get('tiles') else None
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
                                  spell=bool(ability.get('spell')), origin=origin, save_mods=self.save_modifiers,
-                                 sees=sees, cover=shelter)
+                                 sees=sees, cover=shelter, modes=modes)
         defeated, victory = [], False
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -232,9 +233,11 @@ class AbilityRules:
         aims = [target_pos] + ([tuple(twin_pos)] if meta == 'twinned' else [])
         outcome, results, defeated, victory, missed = None, [], [], False, ''
         beams = max(1, action.pop('beams', 1))
-        special = effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark')
+        special = effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness')
         if special:  # Schlaf, Verstärkungen, Teleport …: eigene Zielwahl, kein Wurf gegen die Ziele
-            if effect['kind'] == 'teleport':
+            if effect['kind'] in ('light', 'darkness'):
+                outcome = self._light_target(actor, effect, action, target_pos)
+            elif effect['kind'] == 'teleport':
                 outcome = self._teleport_spell(actor, action, target_pos)
             elif effect['kind'] == 'temp':
                 outcome = self._temp_spell(actor, action, rng)
@@ -278,6 +281,8 @@ class AbilityRules:
         if effect.get('kind') == 'mark':
             cf.add_spell_buff(actor, effect['buff'], spell_name, actor_name, (rounds or spells.MINUTE) + 1,
                               target=results[0]['name'])
+        if effect.get('kind') in ('light', 'darkness'):  # nach dem Konzentrationsbeginn (wie Verstärkungen)
+            self._place_light(actor, spell_name, effect, outcome, results, max(level, slot_level or 0), rounds)
         applied = []
         for entry in results:
             figure = self.get_character_or_enemy_by_name(entry['name'])
@@ -346,7 +351,7 @@ class AbilityRules:
             cost = max(1, slot_level or 0)
             if area != 'ziel' or int(effect.get('beams', 1)) > 1 or effect.get('cantrip_beams') \
                     or spell_name == 'Magisches Geschoss' or int(effect.get('targets', 1)) > 1 \
-                    or effect.get('self') or kind in ('temp', 'teleport', 'mark'):
+                    or effect.get('self') or kind in ('temp', 'teleport', 'mark', 'light', 'darkness'):
                 return None, 0, f'{name} geht nur mit Zaubern, die genau eine Kreatur treffen.'
             if not isinstance(twin_pos, (tuple, list)) or len(twin_pos) != 2 or target_pos is None \
                     or tuple(twin_pos) == tuple(target_pos):
@@ -424,7 +429,7 @@ class AbilityRules:
             names = ', '.join(r['name'] + (f" ({r['note']})" if str(r.get('note', '')).startswith('keine Wirkung')
                                            else '') for r in results)
             return f"{actor_name} – {title}: {names} ({cf.SPELL_BUFFS[effect['buff']][1]})."
-        if effect.get('kind') in ('temp', 'teleport', 'mark'):
+        if effect.get('kind') in ('temp', 'teleport', 'mark', 'light', 'darkness'):
             return f"{actor_name} – {title}: {results[0]['note']}."
         if effect.get('kind') == 'sleep':
             parts = [f"{r['name']}: {r['note']}" for r in results]
@@ -560,6 +565,76 @@ class AbilityRules:
                                           'note': note}], [origin, target_pos], target_pos)
         out['origin'] = origin
         return out
+
+    def _light_target(self, actor, effect, action, target_pos):
+        """Ziel eines Licht- oder Dunkelheitszaubers prüfen: ein Feld in Reichweite und Sicht; Licht auch auf einer
+        Figur der eigenen Seite (nicht auf Gegnern). Gesetzt wird es erst in _place_light."""
+        md = self.map_data or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2 or tuple(target_pos) not in md.get('tiles', {}):
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        target_pos = tuple(target_pos)
+        if chebyshev(origin, target_pos) > int(action.get('range', 1) or 1):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if not line_of_sight(md, origin, target_pos):
+            return {'success': False, 'reason': 'No line of sight.'}
+        holder = None
+        if effect['kind'] == 'light' and not effect.get('point'):
+            here = [f for f, _p in self.figures_at([target_pos])]
+            if here and self.is_opponent(actor, here[0]):
+                return {'success': False, 'reason': 'Licht nur auf eine Figur der eigenen Seite oder ein freies Feld.'}
+            holder = here[0].name if here else None
+        out = self._spell_result(actor, [{'name': holder or actor.name, 'pos': target_pos, 'damage': 0, 'healed': 0,
+                                          'note': ''}], [target_pos], target_pos)
+        out['holder'] = holder
+        return out
+
+    def _place_light(self, actor, spell_name, effect, outcome, results, level, rounds):
+        """Licht auf eine Figur oder ein Feld setzen bzw. magische Dunkelheit ausbreiten (core/light.py)."""
+        from core import light, spells
+        md = self.map_data
+        pos, holder = outcome['target'], outcome.get('holder')
+        if effect.get('one'):  # Licht: ein neues Wirken beendet das alte
+            light.remove_map_lights(md, spell_name, actor.name)
+            for figure in self.all_figures():
+                cf.end_spell_buffs(figure, spell_name, actor.name)
+        lasting = rounds + (1 if spell_name in spells.CONCENTRATION else 0)
+        if effect['kind'] == 'darkness':
+            radius = int(effect.get('radius', 3))
+            entry = light.add_map_light(md, pos, radius, 0, dark=True, spell=spell_name, by=actor.name, level=level,
+                                        rounds=lasting)
+            note = f'magische Dunkelheit im Umkreis von {light.meters(radius)}'
+        else:
+            bright, dim = effect['light']
+            note = light.light_text(bright, dim)
+            if holder:
+                figure = self.get_character_or_enemy_by_name(holder)
+                cf.add_effect(figure, spell_name, cf.LIGHT_SPELL, lasting or 100000, bright=bright, dim=dim,
+                              spell=spell_name, by=actor.name)
+                note = f'{holder} leuchtet ({note})'
+                entry = None
+            else:
+                entry = light.add_map_light(md, pos, bright, dim, spell=spell_name, by=actor.name, level=level,
+                                            rounds=lasting)
+                note = f'{note} um das Feld'
+        gone = [(e.get('spell') or 'Licht', e.get('by')) for e in light.dispel_overlaps(md, entry)] if entry else []
+        if effect['kind'] == 'darkness':  # auch Licht auf Figuren (Licht, Ewige Flamme: höchstens Grad 2)
+            area = light.darkness_tiles(md.get('tiles') or {}, tuple(pos), int(effect.get('radius', 3)))
+            for figure in self.all_figures():
+                lit, spot = cf.effect(figure, cf.LIGHT_SPELL), self.find_object_pos(figure.name)
+                reach = int((lit or {}).get('bright', 0)) + int((lit or {}).get('dim', 0))
+                if lit and spot is not None and any(light.in_radius(spot, p, reach) for p in area):
+                    cf.remove_effect(figure, cf.LIGHT_SPELL)
+                    gone.append((lit.get('spell') or 'Licht', lit.get('by')))
+        if gone:
+            note += f"; bannt {', '.join(dict.fromkeys(name for name, _by in gone))}"
+            for name, by in gone:  # mit dem Zauber endet auch die Konzentration darauf
+                caster = self.get_character_or_enemy_by_name(by) if by else None
+                if caster is not None and (getattr(caster, 'concentration', None) or {}).get('spell') == name:
+                    caster.concentration = {}
+        results[0]['note'] = note
 
     def _temp_spell(self, actor, action, rng):
         """Falsches Leben: temporäre TP (zählen nicht zusammen, der höhere Wert gilt)."""
@@ -716,12 +791,22 @@ class AbilityRules:
         return released + ended
 
     def tick_round(self):
-        """Neue Runde: Tränke, Kampfrausch und andere Wirkungen auf Zeit laufen ab, ebenso Konzentration."""
+        """Neue Runde: Tränke, Kampfrausch und andere Wirkungen auf Zeit laufen ab, ebenso Konzentration und
+        Zauberlicht auf der Karte."""
+        from core import light
         for character in self.all_characters():
             ended = items.tick(character, 1)
             if ended:
                 character.refresh_item_effects()
                 self.logger(f"{character.name}: {', '.join(ended)} endet.")
+        for enemy in self.enemies:  # Fackeln und Zauber auf Gegnern und NPCs
+            if getattr(enemy, 'active_effects', None):
+                ended = items.tick(enemy, 1)
+                if ended:
+                    self.logger(f"{enemy.name}: {', '.join(ended)} endet.")
+        ended = light.tick_map_lights(self.map_data)
+        if ended:
+            self.logger(f"Karte: {', '.join(ended)} endet.")
         self.tick_concentration()
 
     # -- Beute ---------------------------------------------------------------------------

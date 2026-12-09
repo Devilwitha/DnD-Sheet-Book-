@@ -134,7 +134,7 @@ def get_data_from_db():
                 entry['routine'] = json.loads(row['routine'])
             # Regeldaten (Resistenzen, Rettungswürfe, Spezialangriffe, Merkmale, Beute) als JSON-Spalten
             for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical', 'saves',
-                        'specials', 'traits', 'loot'):
+                        'specials', 'traits', 'loot', 'senses'):
                 if row.get(key):
                     try:
                         entry[key] = json.loads(row[key])

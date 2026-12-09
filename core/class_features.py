@@ -63,8 +63,11 @@ BLESSED, SHIELD_OF_FAITH = 'blessed', 'shield_of_faith'  # Verstärkungen aus Za
 MAGE_ARMOR, BLUR, MIRROR, HEROISM, HASTE = 'mage_armor', 'blur', 'mirror_image', 'heroism', 'haste'
 MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, INVISIBILITY = 'magic_weapon', 'divine_favor', 'hunters_mark', 'invisibility'
 SHIELD_SPELL = 'shield_spell'  # Schild: Reaktion, +5 RK bis zum eigenen nächsten Zug
+DARKVISION, TRUESIGHT, SEE_INVISIBLE = 'darkvision', 'truesight', 'see_invisible'  # Sicht aus Zaubern
+LIGHT_ITEM, LIGHT_SPELL = 'light_item', 'light_spell'  # Fackel, Laterne, Kerze bzw. Zauber Licht (core/light.py)
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
-           HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL)
+           HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
+           SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL)
 FONT_COST = {1: 2, 2: 3, 3: 5, 4: 6, 5: 7}  # Flexibles Wirken: Zauberpunkte je Zauberplatz
 PHYSICAL = ('Wucht', 'Stich', 'Hieb')
 
@@ -650,7 +653,10 @@ SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
                MAGIC_WEAPON: ('Magische Waffe', 'Waffenangriffe +1 auf Angriff und Schaden, magisch'),
                DIVINE_FAVOR: ('Göttliche Gunst', '+1W4 gleißender Schaden mit Waffen'),
                HUNTERS_MARK: ('Zeichen des Jägers', '+1W6 Schaden mit Waffen gegen das markierte Ziel'),
-               INVISIBILITY: ('Unsichtbarkeit', 'unsichtbar, bis das Ziel angreift oder zaubert')}
+               INVISIBILITY: ('Unsichtbarkeit', 'unsichtbar, bis das Ziel angreift oder zaubert'),
+               DARKVISION: ('Dunkelsicht', 'Dunkelsicht 18 m'),
+               TRUESIGHT: ('Wahre Sicht', 'sieht 36 m weit durch Dunkelheit, auch magische, und Unsichtbares'),
+               SEE_INVISIBLE: ('Unsichtbarkeit sehen', 'sieht unsichtbare Kreaturen')}
 MIRROR_IMAGES = 3
 MIRROR_NEEDS = {3: 6, 2: 8, 1: 11}  # Spiegelbild: W20-Wurf, ab dem ein Angriff ein Trugbild trifft
 
@@ -1169,9 +1175,20 @@ def actions(figure):
         out.append(_entry('move_mark', 'Zeichen des Jägers versetzen', BONUS,
                           'Ist das markierte Ziel gefallen, markierst du eine andere Kreatur (ohne Zauberplatz).',
                           target='foe'))
+    from core import light
+    lit = effect(figure, LIGHT_ITEM)
+    if lit is not None:
+        out.append(_entry('light_off', f"{lit['name']} löschen", FREE,
+                          'Die Lichtquelle geht aus. Eine Fackel oder Kerze ist danach verbraucht.'))
+    else:
+        for option, (name, bright, dim, rounds, fuel, pack) in enumerate(light.carried_lights(figure)):
+            used = f'verbraucht 1× {fuel}' if fuel else f'aus der {pack}'
+            out.append(_entry('light_on', f'{name} anzünden', ACTION,
+                              f'{light.light_text(bright, dim)[0].upper()}{light.light_text(bright, dim)[1:]}, '
+                              f'{light.duration_text(rounds)}; {used}.', option=option))
     if wild_shape(figure):
         out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge',
-                                              'haste_action')]
+                                              'haste_action', 'light_off')]
     return out
 
 

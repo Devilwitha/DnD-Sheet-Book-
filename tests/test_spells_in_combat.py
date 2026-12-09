@@ -63,7 +63,8 @@ def session(*figures):
 # -- Daten und Werte -------------------------------------------------------------------
 def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
     from core.class_features import SPELL_BUFFS
-    kinds = {'attack', 'save', 'auto', 'heal', 'stabilize', 'sleep', 'buff', 'temp', 'teleport', 'mark'}
+    kinds = {'attack', 'save', 'auto', 'heal', 'stabilize', 'sleep', 'buff', 'temp', 'teleport', 'mark', 'light',
+             'darkness'}
     for name, effect in spells.EFFECTS.items():
         assert name in SPELL_DATA, name
         assert effect['kind'] in kinds, name
@@ -76,6 +77,13 @@ def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
             continue
         if effect['kind'] in ('temp', 'teleport'):
             assert effect.get('temp') or effect.get('range'), name
+            continue
+        if effect['kind'] == 'light':
+            bright, dim = effect['light']
+            assert bright + dim > 0 and effect.get('range'), name
+            continue
+        if effect['kind'] == 'darkness':
+            assert effect['radius'] > 0 and effect.get('range'), name
             continue
         if effect['kind'] == 'sleep':
             assert effect['pool'] and effect['area'], name
@@ -115,11 +123,11 @@ def test_higher_slots_add_dice_or_rays():
     with pytest.raises(ValueError):
         spells.build(wizard, 'Feuerball', 2)
     with pytest.raises(ValueError):
-        spells.build(wizard, 'Licht', 0)
+        spells.build(wizard, 'Thaumaturgie', 0)
 
 
 def test_castable_lists_only_known_combat_spells_with_free_slots():
-    wizard = caster(spells_known={0: ['Feuerpfeil', 'Licht'], 1: ['Magisches Geschoss', 'Schild']})
+    wizard = caster(spells_known={0: ['Feuerpfeil', 'Thaumaturgie'], 1: ['Magisches Geschoss', 'Schild']})
     wizard.current_spell_slots = {'1': 0, '2': 1}
     listed = {e['name']: e['slots'] for e in spells.castable(wizard)}
     assert listed == {'Feuerpfeil': [0], 'Magisches Geschoss': [2]}

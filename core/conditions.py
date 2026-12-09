@@ -304,13 +304,14 @@ def attack_mode(attacker, target, distance=None, sees=None):
             dis.append(f'{name(key)} ({attacker.name})')
     if exhaustion(attacker) >= 3:
         dis.append(f'{EXHAUSTION_NAME} {exhaustion(attacker)} ({attacker.name})')
-    if 'invisible' in own:
+    from core.light import sees_invisible
+    if 'invisible' in own and not sees_invisible(target, distance):
         adv.append(f'Unsichtbar ({attacker.name})')
     for key in _TARGET_ADV:
         if key in theirs:
             adv.append(f'{name(key)} ({target.name})')
-    if 'invisible' in theirs and 'outlined' not in theirs:  # Feenfeuer verrät Unsichtbare
-        dis.append(f'Unsichtbar ({target.name})')
+    if 'invisible' in theirs and 'outlined' not in theirs and not sees_invisible(attacker, distance):
+        dis.append(f'Unsichtbar ({target.name})')  # Feenfeuer, Blindsicht und wahre Sicht verraten Unsichtbare
     if _marker(target, 'blur'):
         dis.append(f'Verschwimmen ({target.name})')
     if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)

@@ -91,7 +91,8 @@ class PlayerMapScreen(Screen):
         if not isinstance(fog, dict) or 'visible' not in fog:
             return None
         return {'mode': 'player', 'visible': {tuple(p) for p in fog['visible']},
-                'explored': {tuple(p) for p in fog.get('explored', [])}}
+                'explored': {tuple(p) for p in fog.get('explored', [])},
+                'dim': {tuple(p) for p in fog.get('dim', [])}}
 
     def set_map_data(self, map_data):
         old_map = self.map_data

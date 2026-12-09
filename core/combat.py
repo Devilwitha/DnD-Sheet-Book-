@@ -252,7 +252,7 @@ def in_range(origin, target, ability):
 
 # -- Auflösung --------------------------------------------------------------------
 def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, origin=None, save_mods=None,
-            sees=None, cover=None):
+            sees=None, cover=None, modes=None):
     """Wendet eine Fähigkeit auf die Ziele an. targets: [(Figur, Feld)]. Liefert Ergebnisse je Ziel.
 
     ability: {'kind': attack|save|auto|heal|stabilize, 'damage', 'type', 'save', 'dc', 'half', 'to_hit',
@@ -260,6 +260,7 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
     save_mods(figure, attribut) liefert einen Bonus auf Rettungswürfe (Aura des Schutzes).
     sees(Name) -> bool: Sichtlinie des Handelnden zu einer Figur (für „Verängstigt“).
     cover(Feld) -> 0, 2 oder 5: Deckung des Ziels (RK bei Angriffen, Geschicklichkeitsrettungswürfe; utils/cover.py).
+    modes(Figur) -> (Vorteilsgründe, Nachteilsgründe) zusätzlich zu den Zuständen (Licht, core/game_vision.py).
     """
     from utils.cover import describe as cover_text
     from core import class_features
@@ -298,6 +299,9 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             from core import conditions
             distance = _cheb(origin, pos) if origin is not None and pos is not None else None
             adv, dis = conditions.attack_mode(actor, figure, distance, sees) if actor is not None else ([], [])
+            if modes is not None and actor is not None:
+                more_adv, more_dis = modes(figure)
+                adv, dis = adv + more_adv, dis + more_dis
             mode = conditions.combine(adv, dis)
             from core import race_traits
             die, again = race_traits.d20(actor, rng, mode)  # Glückspilz: eine 1 neu würfeln

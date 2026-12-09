@@ -173,6 +173,9 @@ class FeatureRules:
             return []
         caster.concentration = {}
         ended = []
+        from core import light
+        if light.remove_map_lights(self.map_data, conc['spell'], caster.name):  # Dunkelheit, Tanzende Lichter
+            ended.append(f"Karte: {conc['spell']}")
         for figure in self.all_figures():
             names = conditions.end_concentration(figure, conc['spell'], caster.name)
             buffs = cf.end_spell_buffs(figure, conc['spell'], caster.name)
@@ -633,6 +636,26 @@ class FeatureRules:
         if result.get('success') and state is self.turn_action_state:
             state['haste_used'] = True
         return result
+
+    def _feature_light_on(self, actor, entry, option, pos, dm_override, rng):
+        """Fackel, Laterne, Lampe oder Kerze anzünden (Aktion): Licht um die Figur (core/light.py)."""
+        from core import light
+        sources = light.carried_lights(actor)
+        if type(option) is not int or not 0 <= option < len(sources):
+            return self._fail('Diese Lichtquelle hast du nicht dabei.')
+        name, bright, dim, rounds, fuel, _pack = sources[option]
+        if fuel:
+            light.consume(actor, fuel)
+        cf.add_effect(actor, name, cf.LIGHT_ITEM, rounds, bright=bright, dim=dim)
+        return {'success': True, 'text': f'{actor.name} zündet eine {name} an ({light.light_text(bright, dim)}, '
+                                         f'{light.duration_text(rounds)}).'}
+
+    def _feature_light_off(self, actor, entry, option, pos, dm_override, rng):
+        lit = cf.effect(actor, cf.LIGHT_ITEM)
+        if lit is None:
+            return self._fail('Du trägst kein brennendes Licht.')
+        cf.remove_effect(actor, cf.LIGHT_ITEM)
+        return {'success': True, 'text': f"{actor.name} löscht die {lit['name']}."}
 
     def _feature_move_mark(self, actor, entry, option, pos, dm_override, rng):
         """Zeichen des Jägers auf eine neue Kreatur, wenn das alte Ziel gefallen ist."""

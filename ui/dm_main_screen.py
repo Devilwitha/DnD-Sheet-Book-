@@ -403,8 +403,15 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 figures=self.figure_infos(),
                 target_tiles=getattr(self, 'target_tiles', []),
                 highlight_style=getattr(self, 'highlight_style', 'move'),
-                fog={'mode': 'dm', 'visible': self.game_manager.party_visible()},
+                fog=self.dm_fog(),
             )
+
+    def dm_fog(self):
+        """Nebel der Spielleitung: Heldensicht, davon schwach Sichtbares, magische Dunkelheit."""
+        gm = self.game_manager
+        visible, dim = gm.party_sight()
+        dark = gm.light_field().magic_dark if (gm.map_data or {}).get('tiles') else set()
+        return {'mode': 'dm', 'visible': visible, 'dim': dim, 'dark': dark}
 
     # ---------- 2D-Spielansicht ----------
     def _map_widget(self):
@@ -1233,6 +1240,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.network_manager.broadcast_message('MAP_DATA', encode_map(self.setup_player_map()))
             return
         visible, known = self.party_known()
+        dim = self.game_manager.party_dim() & visible
         explored = self.game_manager.explored() | visible
         tiles = {}
         for pos, tile in (md.get('tiles') or {}).items():
@@ -1247,7 +1255,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             'cols': md.get('cols'),
             'enemies': [],
             'tiles': tiles,
-            'fog': {'explored': [list(p) for p in sorted(explored)], 'visible': [list(p) for p in sorted(visible)]},
+            'fog': {'explored': [list(p) for p in sorted(explored)], 'visible': [list(p) for p in sorted(visible)],
+                    'dim': [list(p) for p in sorted(dim)]},
         }
         if hasattr(self, '_feed_lines'):
             found = self.game_manager.pop_sightings()
@@ -1341,6 +1350,9 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         else:
             self.ids.dm_map_status.text = ('Freies Spiel – Initiative würfeln startet den Kampf. '
                                            'Der DM darf jederzeit handeln.')
+        from core import light
+        if gm.map_data and light.ambient(gm.map_data) != light.BRIGHT_AMBIENT and not self.in_map_setup():
+            self.ids.dm_map_status.text += f' · Licht: {light.AMBIENT_LABELS[light.ambient(gm.map_data)]}'
         item_name = (getattr(self, '_item_choice', None) or {}).get('name', 'Gegenstand')
         hint = {'inspect': 'Figur antippen, um sie auszuwählen. Gold: am Zug. Akzentfarbe: Auswahl.',
                 'move': 'DM-Bewegung: freies markiertes Feld antippen. Andere Figur = neue Auswahl.',
@@ -1352,6 +1364,13 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                          '(Kegel und Linie: Richtung).',
                 'feature': f"{(getattr(self, '_feature_choice', None) or {}).get('name', 'Fähigkeit')}: "
                            'Verbündeten antippen.'}.get(self.action_mode, '')
+        if self.action_mode == 'inspect' and figure is not None:
+            from core import class_features as cf
+            sight = light.senses_text(light.figure_senses(figure))
+            lit = cf.effect(figure, cf.LIGHT_ITEM) or cf.effect(figure, cf.LIGHT_SPELL)
+            extra = ', '.join(t for t in (sight, f"trägt {lit['name']}" if lit else '') if t)
+            if extra:
+                hint += f' {name}: {extra}.'
         if rules and self.action_mode == 'move':
             hint = (f"{name}: markiertes Feld antippen ({state.get('movement_left', 0)} Felder übrig)."
                     + (' Rot markierte Gegner antippen = Angriff.' if gm.can_attack_now() else ''))
@@ -2038,7 +2057,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def open_map_menu(self):
         """Karte der Sitzung: neu im Editor, aktuelle bearbeiten, gespeicherte laden oder bearbeiten."""
         box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(8))
-        popup = create_styled_popup(title='Karte der Sitzung', content=box, size_hint=(0.9, None), height=dp(390))
+        popup = create_styled_popup(title='Karte der Sitzung', content=box, size_hint=(0.9, None), height=dp(450))
         has_map = bool((self.game_manager.map_data or {}).get('tiles'))
         from utils.map_templates import start_tiles
         has_starts = bool(start_tiles(self.game_manager.map_data))
@@ -2047,13 +2066,78 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                     lambda: self._editor_callback(None, map_data=self.game_manager.map_data), has_map),
                    ('Gespeicherte Karte laden', self.load_map_popup, True),
                    ('Gespeicherte Karte bearbeiten', self.edit_existing_map, True),
-                   ('Helden auf Startfelder setzen', self.place_party_from_menu, has_starts)]
+                   ('Helden auf Startfelder setzen', self.place_party_from_menu, has_starts),
+                   (self.light_menu_title(), self.open_light_menu, has_map)]
         for title, action, enabled in entries:
             button = Button(text=title, size_hint_y=None, height=dp(52), disabled=not enabled)
             button.bind(on_release=lambda _b, fn=action: (popup.dismiss(), fn()))
             box.add_widget(button)
         popup.open()
         return popup
+
+    def light_menu_title(self):
+        from core import light
+        return f'Licht: {light.AMBIENT_LABELS[light.ambient(self.game_manager.map_data)]} …'
+
+    def open_light_menu(self):
+        """Grundlicht der Karte wählen; eine Fackel für die gewählte Figur an- oder ausmachen."""
+        from core import light
+        from core import class_features as cf
+        gm = self.game_manager
+        box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(8))
+        popup = create_styled_popup(title='Licht auf der Karte', content=box, size_hint=(0.9, None), height=dp(470))
+        current = light.ambient(gm.map_data)
+        for key in light.AMBIENT:
+            mark = '● ' if key == current else ''
+            button = Button(text=f'{mark}{light.AMBIENT_LABELS[key]}: {light.AMBIENT_HINTS[key]}', size_hint_y=None,
+                            height=dp(56), halign='center', valign='middle')
+            button.bind(size=lambda b, *_: setattr(b, 'text_size', (b.width - dp(16), None)))
+            button.bind(on_release=lambda _b, k=key: (popup.dismiss(), self.set_ambient_light(k)))
+            box.add_widget(button)
+        figure = gm.get_character_or_enemy_by_name(self.dm_selected_attacker) if self.dm_selected_attacker else None
+        if figure is not None:
+            lit = cf.effect(figure, cf.LIGHT_ITEM)
+            text = f"{figure.name}: {lit['name']} löschen" if lit else f'{figure.name}: Fackel anzünden'
+            button = Button(text=text, size_hint_y=None, height=dp(52))
+            button.bind(on_release=lambda _b: (popup.dismiss(), self.toggle_figure_light(figure.name)))
+            box.add_widget(button)
+        hint = Label(text='Fackeln, Laternen und Lichtzauber erhellen ihre Umgebung. Dunkelsicht hilft im Dunkeln. '
+                          'Wer nicht zu sehen ist, greift mit Vorteil an.' if figure is not None else
+                          'Tipp: Figur auf der Karte wählen, um ihr eine Fackel zu geben (z. B. Gegnern).',
+                     size_hint_y=None, height=dp(64), halign='center', valign='middle')
+        hint.bind(size=lambda l, *_: setattr(l, 'text_size', (l.width, None)))
+        box.add_widget(hint)
+        popup.open()
+        return popup
+
+    def set_ambient_light(self, key):
+        from core import light
+        md = self.game_manager.map_data
+        if not isinstance(md, dict) or key not in light.AMBIENT:
+            return
+        md['light'] = key
+        self.log_message(f'Licht auf der Karte: {light.AMBIENT_LABELS[key]}.')
+        self.update_ui()
+        self.broadcast_map_data()
+
+    def toggle_figure_light(self, name):
+        """Spielleitung: Fackel für eine Figur (auch Gegner) an oder aus; kostet nichts."""
+        from core import class_features as cf
+        from core import light
+        figure = self.game_manager.get_character_or_enemy_by_name(name)
+        if figure is None:
+            return
+        lit = cf.effect(figure, cf.LIGHT_ITEM)
+        if lit:
+            cf.remove_effect(figure, cf.LIGHT_ITEM)
+            self.log_message(f"{name} löscht die {lit['name']}.")
+        else:
+            bright, dim, rounds, _fuel = light.ITEM_LIGHT['Fackel']
+            cf.add_effect(figure, 'Fackel', cf.LIGHT_ITEM, rounds, bright=bright, dim=dim)
+            self.log_message(f'{name} trägt eine brennende Fackel.')
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
 
     def edit_existing_map(self):
         self.select_map_to_edit_popup(self._editor_callback)
