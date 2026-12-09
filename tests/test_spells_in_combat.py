@@ -114,7 +114,7 @@ def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
                                        and ray['save'] in conditions.SAVE_ABILITIES), name
         assert (effect.get('damage') or effect.get('heal') or effect.get('conditions') or effect.get('push')
                 or effect.get('tiers') or effect.get('kill') or effect['kind'] == 'stabilize'
-                or effect.get('silence') or effect.get('banish') or effect.get('barrier')), name
+                or effect.get('silence') or effect.get('banish') or effect.get('barrier') or effect.get('globe')), name
     assert spells.CONCENTRATION <= set(SPELL_DATA)  # Namen wie in der Zauberliste
 
 

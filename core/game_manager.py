@@ -104,6 +104,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 self.surprised = set()
                 self.tick_round()
             return self.get_current_turn_info()
+        stop = class_features.effect(self.get_character_or_enemy_by_name(ending), class_features.TIME_STOP)
+        if stop is not None:  # Zeitstopp: noch ein Zug für denselben, ohne dass eine Runde vergeht
+            left = int(stop.get('turns', 0) or 0)
+            if left > 0:
+                stop['turns'] = left - 1
+                self.logger(f"Zeitstopp: {ending} ist gleich noch einmal am Zug"
+                            + (f" (danach noch {left - 1})." if left > 1 else ' (der letzte Zug).'))
+                return self.start_next_turn()
+            class_features.remove_effect(self.get_character_or_enemy_by_name(ending), class_features.TIME_STOP)
+            self.logger('Zeitstopp endet: Die Zeit läuft für alle weiter.')
         self.current_turn_index = (self.current_turn_index + 1) % len(self.initiative_order)
         if self.current_turn_index <= previous:
             self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
@@ -331,12 +341,19 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         if class_features.unreachable(target):
             where = ('verbannt' if conditions.has(target, 'banished') else 'nicht zu verletzen (Treuer Hund)'
                      if (getattr(target, 'summon', None) or {}).get('untouchable')
+                     else 'in einer Kugel eingeschlossen' if conditions.has(target, 'enclosed')
+                     else 'auf der Ätherebene (Ätherischsein)'
+                     if class_features.effect(target, class_features.ETHEREAL) is not None
                      else 'gerade auf der Ätherebene (Blinzeln)')
             return {'success': False, 'reason': f'{target.name} ist {where}.'}
         if conditions.has(attacker, 'polymorphed'):
             return {'success': False, 'reason': f'{attacker.name} ist verwandelt und kann nicht angreifen.'}
         if conditions.has(attacker, 'enclosed'):
             return {'success': False, 'reason': f'{attacker.name} ist in einer Kugel eingeschlossen.'}
+        if class_features.effect(attacker, class_features.GASEOUS) is not None:
+            return {'success': False, 'reason': f'{attacker.name} ist gasförmig und kann nicht angreifen.'}
+        if class_features.effect(attacker, class_features.ETHEREAL) is not None:
+            return {'success': False, 'reason': f'{attacker.name} ist auf der Ätherebene und erreicht niemanden.'}
         if not dm_override and not conditions.can_act(attacker):
             return {'success': False, 'reason': f"{attacker.name} kann nicht handeln ({', '.join(conditions.labels(attacker, False))})."}
         if not dm_override and not bonus_strike and not opportunity:
@@ -617,6 +634,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                     self.spend_action()
         if outcome.get('hit'):  # Feuerschild, Heilige Aura (erst jetzt: fällt der Angreifer, endet sein Zug)
             self.retaliate(attacker, target, attack_info, distance, outcome, rng)
+        self.time_stop_touch(attacker, [target.name])  # ein Angriff im Zeitstopp beendet ihn
         return outcome
 
     @staticmethod

@@ -76,16 +76,21 @@ HOLY_AURA, FORESIGHT, RESISTANCE, POISON_WARD = 'holy_aura', 'foresight', 'resis
 TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY = 'true_strike', 'shillelagh', 'greater_invisibility'
 LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY = 'longstrider', 'retreat', 'blink', 'branding', 'fly'
 DISPEL_EVIL = 'dispel_evil'  # Böses und Gutes bannen
+# Letzte Kampfzauber (Heldenmahl, Gedankenleere, Fähigkeit verbessern, Gasförmige Gestalt, Ätherischsein, Zeitstopp)
+HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS = 'heroes_feast', 'mind_blank', 'enhance', 'gaseous'
+ETHEREAL, TIME_STOP = 'ethereal', 'time_stop'
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
            HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
            SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN, AID, REGENERATE, DEATH_WARD, BEACON, BARKSKIN, STONESKIN,
            ENERGY_WARD, FIRE_SHIELD, FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL, HOLY_AURA, FORESIGHT, RESISTANCE,
            POISON_WARD, TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY, LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY,
-           DISPEL_EVIL)
+           DISPEL_EVIL, HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS, ETHEREAL, TIME_STOP)
 DISPEL_EVIL_TYPES = ('celestial', 'elemental', 'fey', 'fiend', 'undead')
 SHILLELAGH_WEAPONS = re.compile(r'(^|\s)(Keule|Kampfstab)(\s|$)')
 LONGSTRIDER_TILES = 2  # Langschritt: +3 m
 FLY_TILES = 12  # Fliegen: 18 m
+GASEOUS_TILES = 2  # Gasförmige Gestalt: fliegt mit 3 m
+GASEOUS_SAVES = ('Stärke', 'Geschicklichkeit', 'Konstitution')
 BLINK_AWAY = 11  # Blinzeln: ab diesem W20-Wurf am Zugende auf der Ätherebene
 # Schutz vor Bösem und Gutem: Angriffe dieser Kreaturen haben Nachteil
 PROT_EVIL_TYPES = ('aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead')
@@ -728,7 +733,17 @@ SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
                                                   'wird sichtbar'),
                FLY: ('Fliegen', 'Bewegung mindestens 18 m, fliegt über Fallen hinweg'),
                DISPEL_EVIL: ('Böses und Gutes bannen', 'Himmlische, Elementare, Feenwesen, Unholde und Untote '
-                                                       'greifen mit Nachteil an')}
+                                                       'greifen mit Nachteil an'),
+               HEROES_FEAST: ('Heldenmahl', 'mehr maximale TP, immun gegen Gift, Vergiftet und Verängstigt, Vorteil '
+                                            'bei Weisheitsrettungswürfen'),
+               MIND_BLANK: ('Gedankenleere', 'immun gegen psychischen Schaden und Bezaubert'),
+               ENHANCE: ('Fähigkeit verbessern', 'Vorteil bei Würfen auf das gewählte Attribut (regelt die '
+                                                 'Spielleitung); Bärenausdauer: 2W6 temporäre TP'),
+               GASEOUS: ('Gasförmige Gestalt', 'fliegt mit 3 m, resistent gegen nichtmagischen Schaden, Vorteil bei '
+                                               'ST-, GE- und KO-Rettungswürfen; kann nicht angreifen oder zaubern'),
+               ETHEREAL: ('Ätherischsein', 'auf der Ätherebene: unangreifbar, greift niemanden an und zaubert nur '
+                                           'auf sich selbst'),
+               TIME_STOP: ('Zeitstopp', 'weitere Züge direkt nacheinander, bis du auf eine andere Kreatur wirkst')}
 MIRROR_IMAGES = 3
 MIRROR_NEEDS = {3: 6, 2: 8, 1: 11}  # Spiegelbild: W20-Wurf, ab dem ein Angriff ein Trugbild trifft
 
@@ -770,6 +785,13 @@ def add_spell_buff(figure, marker, spell, caster, rounds, name=None, **extra):
     elif marker == FREEDOM:
         for key in FREEDOM_BLOCKS:
             conditions.remove(figure, key)
+    elif marker == HEROES_FEAST:
+        extra['immune'] = ['Gift']
+        for key in ('poisoned', 'frightened'):
+            conditions.remove(figure, key)
+    elif marker == MIND_BLANK:
+        extra['immune'] = ['Psychisch']
+        conditions.remove(figure, 'charmed')
     entry = add_effect(figure, name or SPELL_BUFFS[marker][0], marker, rounds, spell=spell, by=caster, **extra)
     if marker == HEROISM:
         conditions.remove(figure, 'frightened')
@@ -824,6 +846,10 @@ def buff_save_advantage(figure, ability, against=()):
         return 'Leuchtfeuer der Hoffnung'
     if 'poisoned' in (against or ()) and effect(figure, POISON_WARD) is not None:
         return 'Schutz vor Gift'
+    if ability == 'Weisheit' and effect(figure, HEROES_FEAST) is not None:
+        return 'Heldenmahl'
+    if ability in GASEOUS_SAVES and effect(figure, GASEOUS) is not None:
+        return 'Gasförmige Gestalt'
     return ''
 
 
@@ -861,11 +887,18 @@ def spell_speed(figure, speed):
         speed += LONGSTRIDER_TILES
     if effect(figure, FLY) is not None:
         speed = max(speed, FLY_TILES)
+    if effect(figure, GASEOUS) is not None:
+        speed = GASEOUS_TILES
     return speed
 
 
 def flying(figure):
-    return effect(figure, FLY) is not None
+    return effect(figure, FLY) is not None or effect(figure, GASEOUS) is not None
+
+
+def ethereal(figure):
+    """Auf der Ätherebene: Blinzeln (bis zum eigenen Zug) oder Ätherischsein."""
+    return blinked_away(figure) or effect(figure, ETHEREAL) is not None
 
 
 def blinked_away(figure):
@@ -880,7 +913,7 @@ def unreachable(figure):
     if (getattr(figure, 'summon', None) or {}).get('untouchable'):
         return True
     keys = conditions.active_keys(figure)
-    return blinked_away(figure) or 'banished' in keys or 'enclosed' in keys  # Elastische Kugel
+    return ethereal(figure) or 'banished' in keys or 'enclosed' in keys  # Elastische Kugel
 
 
 def shillelagh_weapon(name):
@@ -1374,6 +1407,8 @@ def actions(figure):
             out.append(_entry('light_on', f'{name} anzünden', ACTION,
                               f'{light.light_text(bright, dim)[0].upper()}{light.light_text(bright, dim)[1:]}, '
                               f'{light.duration_text(rounds)}; {used}.', option=option))
+    if effect(figure, ETHEREAL) is not None:
+        out.append(_entry('ethereal_end', 'Ätherischsein beenden', ACTION, 'Zurück auf die materielle Ebene.'))
     if wild_shape(figure):
         out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge',
                                               'haste_action', 'light_off', 'retreat_dash')]
@@ -1405,6 +1440,8 @@ def status_labels(figure):
         if isinstance(entry, dict) and entry.get('feature') in MARKERS:
             die = f" W{entry['die']}" if entry.get('feature') == BARDIC and entry.get('die') else ''
             away = ' (Ätherebene)' if entry.get('feature') == BLINK and entry.get('away') else ''
+            if entry.get('feature') == TIME_STOP and entry.get('turns'):
+                away = f" (noch {entry['turns']} {'Zug' if entry['turns'] == 1 else 'Züge'})"
             out.append(f"{entry.get('name', '')}{die}{away}")
     conc = getattr(figure, 'concentration', None) or {}
     if conc.get('spell'):

@@ -76,6 +76,11 @@ area {'shape', 'size'}. Dazu:
   per_step      'enter' wirkt auf jedem Feld, das eine Kreatur darin betritt (Stachelwuchs)
   wind          Fernkampfangriffe mit Waffen durch die Fläche verfehlen (Windwall)
   no_magic      wie silence, aber als antimagisches Feld (Antimagisches Feld)
+  revive_hp     'full': der Held kehrt mit allen TP zurück (Wiederauferstehung); revive_clean: alle Zustände enden
+  zone_damage   Schaden der Fläche in späteren Zügen, wenn er vom Schaden beim Wirken abweicht; zone_type: seine
+                Art; zone_auto: ohne Rettungswurf und ohne neue Zustände (Sturm der Vergeltung: Säureregen)
+  globe         Kugel der Unverwundbarkeit: Zauber bis zu diesem Grad (je höherem Grad einer mehr) von außerhalb
+                erreichen niemanden in der Fläche
   note          Vereinfachung, die im Auswahlfenster steht
 Reine Funktionen ohne Kivy.
 """
@@ -551,6 +556,47 @@ EFFECTS = {
                            'zone_color': (0.5, 0.5, 0.6, 0.26),
                            'note': 'darin kann niemand zaubern; Zauberwirkungen und magische Gegenstände darin regelt '
                                    'die Spielleitung'},
+    # Letzte Kampfzauber: Zeit, Ebenen, Schutz und Wiederauferstehung
+    'Zeitstopp': {'kind': 'buff', 'buff': 'time_stop', 'self': True, 'rounds': MINUTE,
+                  'note': '1W4+1 weitere Züge direkt nacheinander; ein Angriff oder Zauber auf eine andere Kreatur '
+                          'beendet ihn'},
+    'Ätherischsein': {'kind': 'buff', 'buff': 'ethereal', 'self': True, 'rounds': 4800,
+                      'note': '8 Stunden; beenden über „Fähigkeit“ (Aktion); weitere Kreaturen auf höherem Grad und '
+                              'Bewegung durch Wände regelt die Spielleitung'},
+    'Gasförmige Gestalt': {'kind': 'buff', 'buff': 'gaseous', 'range': 1, 'targets': 1, 'rounds': 600,
+                           'note': 'nur für die eigene Seite'},
+    'Gedankenleere': {'kind': 'buff', 'buff': 'mind_blank', 'range': 1, 'targets': 1, 'rounds': 14400,
+                      'note': '24 Stunden; Schutz vor Gedankenlesen und Erkenntniszaubern regelt die Spielleitung'},
+    'Heldenmahl': {'kind': 'buff', 'buff': 'heroes_feast', 'range': 6, 'all': True, 'rounds': 14400,
+                   'slow': '10 Minuten', 'note': '24 Stunden; die maximalen TP steigen für alle um denselben Wurf 2W10'},
+    'Fähigkeit verbessern': {'kind': 'buff', 'buff': 'enhance', 'range': 1, 'targets': 1, 'upcast_targets': 1,
+                             'rounds': 600,
+                             'options': (('Bär', 'Bärenausdauer: 2W6 temporäre TP, Vorteil bei Konstitutionswürfen'),
+                                         ('Stier', 'Stierkraft: Vorteil bei Stärkewürfen'),
+                                         ('Katze', 'Katzenanmut: Vorteil bei Geschicklichkeitswürfen'),
+                                         ('Adler', 'Adlerpracht: Vorteil bei Charismawürfen'),
+                                         ('Eule', 'Eulenweisheit: Vorteil bei Weisheitswürfen'),
+                                         ('Fuchs', 'Fuchslist: Vorteil bei Intelligenzwürfen'))},
+    'Kugel der Unverwundbarkeit': {'kind': 'auto', 'self': True, 'area': {'shape': 'aura', 'size': 2},
+                                   'rounds': MINUTE, 'zone': ('globe',), 'anchor': True, 'instant': False, 'globe': 5,
+                                   'zone_color': (0.98, 0.86, 0.45, 0.22),
+                                   'note': 'nur Zauber von außerhalb; Flächen, die schon liegen, regelt die '
+                                           'Spielleitung'},
+    'Sturm der Vergeltung': {'kind': 'save', 'save': 'Konstitution', 'damage': '2d6', 'type': 'Donner', 'range': 100,
+                             'area': {'shape': 'kugel', 'size': 20}, 'conditions': ('deafened',), 'rounds': MINUTE,
+                             'zone': ('start',), 'zone_damage': '1d6', 'zone_type': 'Säure', 'zone_auto': True,
+                             'held_damage': True, 'zone_color': (0.35, 0.4, 0.5, 0.28),
+                             'note': 'danach Säureregen zu Beginn jedes Zugs; Blitze, Hagel und Sturm ab der dritten '
+                                     'Runde regelt die Spielleitung'},
+    'Tote erwecken': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde',
+                      'note': 'Tod höchstens 10 Tage her; −4 auf Würfe bis zu vier langen Rasten regelt die '
+                              'Spielleitung'},
+    'Wiederauferstehung': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde', 'revive_hp': 'full',
+                           'note': 'Tod höchstens 100 Jahre her'},
+    'Wahre Wiederauferstehung': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde', 'revive_hp': 'full',
+                                 'revive_clean': True, 'note': 'auch ohne Körper; alle Zustände enden'},
+    'Reinkarnation': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde', 'revive_hp': 'full',
+                      'note': 'neuer Körper: das neue Volk würfelt die Spielleitung'},
 }
 
 # Zauber aus dem Volk (Hochelf-Zaubertrick, Tiefling, Dunkelelf) nutzen dieses Attribut, wenn die Klasse keines hat.
@@ -571,7 +617,8 @@ CONCENTRATION = frozenset({
     'Elementar herbeizaubern', 'Fee herbeizaubern', 'Gegenstände beleben', 'Arkanes Schwert', 'Arkane Hand',
     'Riesisch Insect', 'Conjure Celestisch', 'Stachelwuchs', 'Windwall', 'Feuerwand', 'Klingenschranke',
     'Dornenwand', 'Kraftwand', 'Steinwand', 'Erdbeben', 'Schweben', 'Schwerkraft umkehren', 'Elastische Kugel',
-    'Antimagisches Feld',
+    'Antimagisches Feld', 'Gasförmige Gestalt', 'Fähigkeit verbessern', 'Kugel der Unverwundbarkeit',
+    'Sturm der Vergeltung',
 })
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild', 'Höllischer Tadel')
@@ -806,7 +853,8 @@ def summary(character, name, slot_level=None):
                           for k in effect.get('cures', ()))
         parts.append(('beendet einen davon: ' if effect.get('cure_one') else 'beendet ') + names)
     elif kind == 'revive':
-        parts.append('ein toter Held kehrt mit 1 TP ins Leben zurück')
+        parts.append('ein toter Held kehrt mit ' + ('allen TP' if effect.get('revive_hp') == 'full' else '1 TP')
+                     + ' ins Leben zurück')
     elif kind == 'temp':
         parts.append(f"{_pretty(action['temp'], 0)} temporäre TP für dich")
     elif kind == 'teleport':
@@ -861,6 +909,9 @@ def summary(character, name, slot_level=None):
         parts.append('trifft je Feld, das eine Kreatur darin geht')
     if effect.get('silence'):
         parts.append('bleibt liegen: darin kann niemand zaubern')
+    elif effect.get('globe'):
+        top = int(effect['globe']) + max(0, int(slot_level or 0) - level)
+        parts.append(f'begleitet dich: Zauber bis Grad {top} von außerhalb erreichen niemanden darin')
     elif effect.get('zone'):
         when = {'start': 'zu Zugbeginn darin', 'enter': 'beim Betreten', 'end': 'am Zugende darin'}
         triggers = [when[t] for t in effect['zone'] if t in when]  # Wände: nur 'wall'/'wind', ohne Auslöser
@@ -946,6 +997,12 @@ def buff_rule(name, action=None, option=None):
         rule = rule.replace('+2W6', f"+{action['dice']}W6")
     if effect['buff'] == 'energy_ward' and option:
         rule = f'resistent gegen {option}'
+    if effect['buff'] == 'heroes_feast' and action.get('max_hp'):
+        rule = rule.replace('mehr maximale TP', f"+{action['max_hp']} maximale TP")
+    if effect['buff'] == 'time_stop' and action.get('turns'):
+        rule = f"{action['turns']} weitere Züge direkt nacheinander, bis du auf eine andere Kreatur wirkst"
+    if effect['buff'] == 'enhance' and option:
+        rule = dict(options(name)).get(option, rule).split(': ', 1)[-1]
     if effect['buff'] == 'fire_shield' and option in FIRE_SHIELD_OPTIONS:
         resist, dtype = FIRE_SHIELD_OPTIONS[option]
         rule = f'resistent gegen {resist}, 2W8 {dtype}schaden für jeden, der dich aus 1,5 m im Nahkampf trifft'

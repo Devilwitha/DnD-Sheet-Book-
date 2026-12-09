@@ -1,3 +1,17 @@
+0.41.0-local.1 (09.12.2026)
+- Die letzten Kampfzauber wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
+  - Zeitstopp: Nach „Zug beenden“ bist du gleich noch einmal am Zug, insgesamt 1W4+1 weitere Züge. Die anderen reagieren in dieser Zeit nicht. Greifst du eine andere Kreatur an oder verzauberst sie, endet der Zeitstopp.
+  - Ätherischsein: Du bist auf der Ätherebene, niemand kann dich angreifen, und du greifst niemanden an und zauberst nur auf dich selbst. Unter „Fähigkeit“ kehrst du zurück (Aktion).
+  - Gasförmige Gestalt: Der Verbündete fliegt mit 3 m, ist resistent gegen nichtmagischen Schaden und hat Vorteil bei Stärke-, Geschicklichkeits- und Konstitutionsrettungswürfen. Er kann nicht angreifen und nicht zaubern.
+  - Gedankenleere: immun gegen psychischen Schaden und Bezaubert, 24 Stunden.
+  - Heldenmahl (10 Minuten, nur außerhalb des Kampfs): Alle Verbündeten in der Nähe bekommen 2W10 maximale und aktuelle TP. Sie sind immun gegen Gift, Vergiftet und Verängstigt und haben Vorteil bei Weisheitsrettungswürfen.
+  - Fähigkeit verbessern: Du wählst das Tier beim Wirken. Bärenausdauer gibt 2W6 temporäre TP. Auf höherem Grad wirkt der Zauber auf mehr Verbündete.
+  - Kugel der Unverwundbarkeit: Zauber bis Grad 5 von außerhalb erreichen niemanden in der Kugel, je höherem Grad einer mehr. Von innen wirkt alles.
+  - Sturm der Vergeltung: Konstitutionsrettungswurf gegen 2W6 Donner und Taubheit, danach 1W6 Säure zu Beginn jedes Zugs in der Fläche.
+  - Tote erwecken (mit 1 TP), Wiederauferstehung, Reinkarnation und Wahre Wiederauferstehung (mit allen TP) dauern eine Stunde und gehen nur außerhalb des Kampfs. Wahre Wiederauferstehung beendet auch alle Zustände.
+- Alle übrigen Zauber ohne Kampfwirkung bleiben im Charakterbogen.
+- Wichtig für Runden: Alle Geräte brauchen diese Version, die App lehnt den Beitritt mit unterschiedlicher Version ab.
+
 0.40.0-local.1 (09.12.2026)
 - Wände und Gelände wirken jetzt auf der Karte (Zauberfenster in der Sitzung):
   - Neue Flächenform „Wand“: Sie verläuft quer zur Linie von dir zum angetippten Feld.

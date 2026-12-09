@@ -59,8 +59,12 @@ def defenses(figure, magical=False):
         for entry in getattr(figure, 'active_effects', None) or []:
             if isinstance(entry, dict) and entry.get('feature') in class_features.SPELL_BUFFS:
                 resist.update(t for t in entry.get('resist') or () if isinstance(t, str))
+                immune.update(t for t in entry.get('immune') or () if isinstance(t, str))  # Gedankenleere
     if not magical and class_features.effect(figure, class_features.STONESKIN) is not None:
         resist |= set(PHYSICAL)
+    if not magical and class_features.effect(figure, class_features.GASEOUS) is not None:
+        from core.items import DAMAGE_TYPES
+        resist |= set(DAMAGE_TYPES)  # Gasförmige Gestalt: jeder nichtmagische Schaden
     return resist, immune, vulnerable
 
 
@@ -401,13 +405,17 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
                          or 'nichts zu heilen')
             results.append(entry)
             continue
-        if kind == 'revive':  # Wiederbeleben: ein toter Held kehrt mit 1 TP zurück
+        if kind == 'revive':  # Wiederbeleben: ein toter Held kehrt mit 1 TP zurück (Wiederauferstehung: alle TP)
             from core.rules import death_status
             entry['plain'] = True
             if is_hero(figure) and death_status(figure) == 'dead':
-                figure.hit_points = 1
+                if ability.get('revive_clean'):  # Wahre Wiederauferstehung: alle Leiden enden
+                    figure.conditions = []
+                full = ability.get('revive_hp') == 'full'
+                figure.hit_points = max_hp_of(figure) if full else 1
                 figure.death_saves = {'successes': 0, 'failures': 0}
-                entry.update(note='kehrt mit 1 TP ins Leben zurück', revived=True, hp=1)
+                entry.update(note='kehrt mit allen TP ins Leben zurück' if full else 'kehrt mit 1 TP ins Leben zurück',
+                             revived=True, hp=figure.hit_points)
             else:
                 entry['note'] = 'keine Wirkung (nicht tot)'
             results.append(entry)

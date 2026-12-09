@@ -479,7 +479,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         from core import class_features, conditions
         if conditions.has(figure, 'banished'):
             return 'verbannt'
-        return 'Äther' if class_features.blinked_away(figure) else ''
+        return 'Äther' if class_features.ethereal(figure) else ''  # Blinzeln, Ätherischsein
 
     def _count_hits(self, name, hp):
         """Zählt Treffer je Figur (für die Trefferanzeige der Spieler, ohne Lebenspunkte zu verraten)."""

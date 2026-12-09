@@ -77,7 +77,32 @@ class FeatureRules:
     def reaction_used(self, figure):
         """Reaktion verbraucht, (überrascht) noch nicht verfügbar oder durch Verlangsamen gesperrt."""
         return (figure.name in getattr(self, 'reactions', {}) or figure.name in getattr(self, 'surprised', ())
-                or conditions.has(figure, 'slowed') or conditions.has(figure, 'confused'))
+                or conditions.has(figure, 'slowed') or conditions.has(figure, 'confused') or self.time_frozen(figure))
+
+    def time_stopper(self):
+        """Figur, die gerade im Zeitstopp ihre Züge nacheinander nimmt, oder None."""
+        name = self.get_current_turn_info().get('name') if self.initiative_order else None
+        actor = self.get_character_or_enemy_by_name(name) if name else None
+        return actor if actor is not None and cf.effect(actor, cf.TIME_STOP) is not None else None
+
+    def time_frozen(self, figure):
+        """Zeitstopp: Für alle anderen steht die Zeit still, sie reagieren nicht."""
+        stopper = self.time_stopper()
+        return stopper is not None and figure is not stopper
+
+    def end_time_stop(self, actor, reason):
+        """Zeitstopp endet vorzeitig (der Zaubernde wirkt auf eine andere Kreatur). True, wenn er lief."""
+        if cf.effect(actor, cf.TIME_STOP) is None:
+            return False
+        cf.remove_effect(actor, cf.TIME_STOP)
+        self.logger(f'Zeitstopp endet: {actor.name} {reason}.')
+        return True
+
+    def time_stop_touch(self, actor, names):
+        """Nach einer Aktion im Zeitstopp: Hat sie eine andere Kreatur getroffen, endet der Zeitstopp."""
+        others = [n for n in names if n and n != getattr(actor, 'name', None)]
+        if others and actor is not None:
+            self.end_time_stop(actor, f'wirkt auf {others[0]}')
 
     def reveal(self, figure):
         """Unsichtbarkeit (Zauber) endet, wenn die Figur angreift oder zaubert. True, wenn sie unsichtbar war."""
@@ -116,6 +141,10 @@ class FeatureRules:
         """Grund, warum ein Zustand bei dieser Figur nicht wirkt, sonst ''."""
         if key in cf.FREEDOM_BLOCKS and cf.effect(figure, cf.FREEDOM) is not None:
             return 'Bewegungsfreiheit'
+        if key in ('poisoned', 'frightened') and cf.effect(figure, cf.HEROES_FEAST) is not None:
+            return 'Heldenmahl'
+        if key == 'charmed' and cf.effect(figure, cf.MIND_BLANK) is not None:
+            return 'Gedankenleere'
         if not isinstance(figure, Character):
             return ''
         if key == 'frightened' and cf.effect(figure, cf.HEROISM) is not None:
@@ -753,6 +782,10 @@ class FeatureRules:
         if freed:
             text += f" – nicht mehr {', '.join(freed)}"
         return {'success': True, 'text': text + '.'}
+
+    def _feature_ethereal_end(self, actor, entry, option, pos, dm_override, rng):
+        cf.remove_effect(actor, cf.ETHEREAL)
+        return {'success': True, 'text': f'{actor.name} kehrt von der Ätherebene zurück.'}
 
     def _feature_end_rage(self, actor, entry, option, pos, dm_override, rng):
         note = cf.end_rage(actor)

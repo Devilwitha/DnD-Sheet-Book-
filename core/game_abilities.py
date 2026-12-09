@@ -99,6 +99,11 @@ class AbilityRules:
                 tiles = sorted(set(tiles) | {p for _f, p in more})
         actor = self.get_character_or_enemy_by_name(actor_name)
         side = ability.get('side')
+        if ability.get('shielded'):  # Kugel der Unverwundbarkeit: Zauber von außen erreichen niemanden darin
+            single = area.get('shape', 'ziel') == 'ziel' and bool(targets)
+            targets = [(f, p) for f, p in targets if f.name not in ability['shielded']]
+            if single and not targets:
+                return {'success': False, 'reason': 'Die Kugel der Unverwundbarkeit hält den Zauber ab.'}
         if side in ('foes', 'allies') and actor is not None:
             single = area.get('shape', 'ziel') == 'ziel' and bool(targets)
             targets = [(f, p) for f, p in targets
@@ -258,6 +263,10 @@ class AbilityRules:
         if not dm_override and conditions.has(actor, 'enclosed') and not effect.get('self'):
             return {'success': False, 'reason': f'{actor_name} ist in einer Kugel eingeschlossen: kein Zauber kommt '
                                                 'hinaus.'}
+        if not dm_override and cf.effect(actor, cf.GASEOUS) is not None:
+            return {'success': False, 'reason': f'{actor_name} ist gasförmig und kann nicht zaubern.'}
+        if not dm_override and cf.effect(actor, cf.ETHEREAL) is not None and not effect.get('self'):
+            return {'success': False, 'reason': f'{actor_name} ist auf der Ätherebene: nur Zauber auf sich selbst.'}
         choices = spells.option_keys(spell_name)
         if not choices:
             option = None
@@ -293,6 +302,9 @@ class AbilityRules:
         if option and effect.get('option_field'):  # Fluch: gewählte Wirkung
             action[effect['option_field']] = option
         once = self._spell_features(actor, spell_name, level, slot_level, action)
+        guarded = self.globe_shielded(actor, max(level, slot_level or 0))
+        if guarded:
+            action['shielded'] = sorted(guarded)
         rounds = int(effect.get('rounds', 0) or 0)
         if meta:
             rounds = self._metamagic_apply(actor, meta, action, target_pos, rounds)
@@ -373,6 +385,12 @@ class AbilityRules:
                      cf.SANCTUARY: {'dc': int(action['dc'])},
                      cf.HOLY_AURA: {'dc': int(action['dc'])},
                      cf.BRANDING: {'dice': int(action.get('dice', 2))}}.get(effect['buff'], {})
+            if effect['buff'] == cf.HEROES_FEAST:  # Heldenmahl: ein Wurf für alle
+                extra = {'max_hp': rng.randint(1, 10) + rng.randint(1, 10)}
+                action['max_hp'] = extra['max_hp']
+            elif effect['buff'] == cf.TIME_STOP:  # Zeitstopp: 1W4+1 weitere Züge
+                extra = {'turns': rng.randint(1, 4) + 1}
+                action['turns'] = extra['turns']
             extra.update(cf.option_extra(effect['buff'], option))
             # eine Runde länger als die Konzentration: deren Ende räumt auf (Lethargie nach Hast)
             lasting = (rounds or spells.MINUTE) + (1 if spell_name in spells.CONCENTRATION else 0)
@@ -383,8 +401,12 @@ class AbilityRules:
                     before = self.movement_tiles(figure) if moving else 0
                     cf.add_spell_buff(figure, effect['buff'], spell_name, actor_name, lasting,
                                       name=cf.buff_name(effect['buff'], option), **extra)
-                    if effect['buff'] == cf.AID:  # Beistand: auch die aktuellen TP steigen
+                    if effect['buff'] in (cf.AID, cf.HEROES_FEAST):  # Beistand, Heldenmahl: auch die aktuellen TP
                         combat.heal(figure, extra['max_hp'])
+                    if effect['buff'] == cf.ENHANCE and option == 'Bär' and isinstance(figure, Character):
+                        bear = rng.randint(1, 6) + rng.randint(1, 6)  # Bärenausdauer: 2W6 temporäre TP
+                        figure.temp_hp = max(int(getattr(figure, 'temp_hp', 0) or 0), bear)
+                        entry['note'] = f'{bear} temporäre TP'
                     gained = self.movement_tiles(figure) - before if moving else 0
                     if gained > 0:  # Langschritt, Fliegen: gilt schon in diesem Zug
                         gained = int(gained * (2 if cf.hasted(figure) else 1) * conditions.speed_factor(figure))
@@ -470,8 +492,33 @@ class AbilityRules:
                 text = text[:-1] + f" (für {outcome['short']} weitere ist kein Platz)."
 
         self.logger(text)
+        if effect.get('buff') != cf.TIME_STOP:
+            self.time_stop_touch(actor, [r['name'] for r in results])
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def globe_shielded(self, caster, level):
+        """Namen der Figuren in einer Kugel der Unverwundbarkeit, die ein Zauber dieses Grads von außen nicht
+        erreicht (bis Grad 5, je höherem Grad der Kugel einer mehr)."""
+        from core import spells, zones
+        md = self.map_data or {}
+        if not md.get('zones'):
+            return set()
+        here = self.find_object_pos(caster.name)
+        out = set()
+        for zone in zones.map_zones(md):
+            info = zones.effect(zone['spell']) or {}
+            if not info.get('globe'):
+                continue
+            limit = int(info['globe']) + max(0, int(zone.get('level', 0) or 0) - (spells.spell_level(zone['spell']) or 0))
+            cells = set(zones.zone_tiles(md, zone))
+            middle = zones.anchor_pos(md, zone.get('by')) if info.get('anchor') else None
+            if middle is not None:
+                cells.add(tuple(middle))  # der Zaubernde steht mitten in seiner Kugel
+            if level > limit or (here is not None and here in cells):
+                continue  # stärkere Zauber und Zauber von innen wirken
+            out.update(f.name for f, _p in self.figures_at(cells))
+        return out
 
     def silenced(self, figure):
         """Name der Zauberfläche, in der die Figur nicht zaubern kann (Stille, Antimagisches Feld), sonst ''.
@@ -738,7 +785,8 @@ class AbilityRules:
         tiles = [] if effect.get('anchor') else outcome.get('tiles') or []
         span = int(effect.get('duration', 0) or 0) or rounds or spells.MINUTE
         zone = zones.add_zone(self.map_data, spell_name, actor.name, center, tiles, rounds=span,
-                              dc=int(action.get('dc', 10) or 10), damage=str(action.get('damage') or ''), level=level)
+                              dc=int(action.get('dc', 10) or 10),
+                              damage=str(effect.get('zone_damage') or action.get('damage') or ''), level=level)
         if effect.get('barrier'):  # Kraftwand, Steinwand, Eiswand: die Felder werden gesperrt
             zones.raise_wall(self.map_data, zone, effect['barrier'] == 'opaque')
         hits = getattr(self, 'zone_hits', None) or set()
@@ -788,11 +836,13 @@ class AbilityRules:
         keys = ('save', 'half', 'type', 'damage2', 'type2', 'not_vs', 'only_vs', 'always', 'repeat_save', 'need',
                 'worse', 'harm', 'harm_type')
         ability = {k: info[k] for k in keys if k in info}
-        ability.update(kind='auto' if held or not info.get('save') else 'save', dc=zone.get('dc', 10),
-                       damage=zone.get('damage') or '0', magical=True, spell=True)
+        ability.update(kind='auto' if held or not info.get('save') or info.get('zone_auto') else 'save',
+                       dc=zone.get('dc', 10), damage=zone.get('damage') or '0', magical=True, spell=True)
+        if info.get('zone_type'):  # Sturm der Vergeltung: Säureregen statt Donner
+            ability['type'] = info['zone_type']
         results = combat.resolve(caster, ability, [(figure, pos)], rng, spell=True, save_mods=self.save_modifiers)
         defeated, victory = self._settle(caster, ability, results, rng)
-        if not held and info.get('conditions'):
+        if not held and info.get('conditions') and not info.get('zone_auto'):
             self._apply_spell_conditions(caster, spell, info, ability, results, int(info.get('rounds', 0) or 0))
         text = self._spell_text(caster.name, spell, results, dict(info, kind='save'), 0)
         if info.get('zone_pool'):  # Glaubenswächter: verschwindet, nachdem er genug Schaden verteilt hat

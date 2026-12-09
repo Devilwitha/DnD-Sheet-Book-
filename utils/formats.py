@@ -298,6 +298,8 @@ def _active_effects(value):
                 'rounds': _int(e.get('rounds', 10), 0, 100000, 'effect rounds')}
         if 'resist' in e:
             item['resist'] = [t for t in _slist(e['resist'], 'effect resist', 13, 20) if t in DAMAGE_TYPES]
+        if 'immune' in e:  # Gedankenleere, Heldenmahl
+            item['immune'] = [t for t in _slist(e['immune'], 'effect immune', 13, 20) if t in DAMAGE_TYPES]
         if e.get('type') in DAMAGE_TYPES:  # Feuerschild: Schaden für Angreifer
             item['type'] = e['type']
         if 'set' in e:
@@ -306,7 +308,7 @@ def _active_effects(value):
         for key, lo, hi in (('ac', -10, 10), ('speed_mult', 1, 4), ('save', -10, 10), ('die', 4, 12), ('bonus', 1, 10),
                             ('unarmored_base', 10, 20), ('images', 1, 3), ('temp', 0, 30), ('bright', 0, 24),
                             ('dim', 0, 24), ('level', 0, 9), ('ac_min', 10, 30), ('max_hp', 0, 100), ('dc', 1, 30),
-                            ('round', 0, 100000), ('dice', 1, 12)):
+                            ('round', 0, 100000), ('dice', 1, 12), ('turns', 0, 5)):
             if key in e:
                 item[key] = _int(e[key], lo, hi, 'effect ' + key)
         from core.class_features import MARKERS

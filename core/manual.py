@@ -405,6 +405,13 @@ CHAPTERS = [
                   'Eis- und Prismatische Wand sind echte Mauern. Felder, auf denen Figuren stehen, bleiben frei. '
                   'Schweben, Schwerkraft umkehren, Elastische Kugel und Kraftkäfig halten Figuren fest; in der Kugel '
                   'kann niemand angreifen oder angegriffen werden. Im Antimagischen Feld kann niemand zaubern.',
+                  'Zeit, Ebenen und Schutz: Mit Zeitstopp bist du nach **Zug beenden** gleich noch einmal am Zug '
+                  '(1W4+1 Züge), bis du eine andere Kreatur angreifst oder verzauberst. Ätherischsein macht dich '
+                  'unangreifbar, du greifst aber auch niemanden an; beenden kannst du es unter **Fähigkeit**. '
+                  'Gasförmige Gestalt, Gedankenleere, Fähigkeit verbessern und Heldenmahl verstärken Verbündete. Die '
+                  'Kugel der Unverwundbarkeit hält schwächere Zauber von außen ab, der Sturm der Vergeltung macht '
+                  'taub und lässt danach Säure regnen. Tote erwecken, Wiederauferstehung, Wahre Wiederauferstehung '
+                  'und Reinkarnation dauern eine Stunde und gehen deshalb nur außerhalb des Kampfs.',
                   'Kurze und lange Rast mit Trefferwürfeln und allen Ressourcen.',
                   'Erfahrungspunkte und Stufen nach der Tabelle der Grundregeln.']),
         ('tip', 'Die Spielleitung hat immer das letzte Wort: Mit ausgeschaltetem **Regeln prüfen** und den TP-Knöpfen '
