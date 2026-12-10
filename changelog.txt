@@ -1,3 +1,25 @@
+0.49.0-local.1 (10.12.2026)
+- Reisen nach den Grundregeln. Im Reiter „Leitung“ gibt es den neuen Knopf „Reise“. Die Spielleitung stellt Tempo, Stunden am Tag, Anzahl der Tage, Gelände, Nahrung und Wasser ein und sieht vorher die Strecke.
+  - Tempo: schnell 6 km je Stunde (−5 auf passive Wahrnehmung), normal 4,5 km, langsam 3 km (heimlich reisen möglich). Schwieriges Gelände halbiert die Strecke, beritten schafft eine Stunde Galopp 12 km.
+  - Gewaltmarsch: Ab der 9. Stunde am Tag würfelt jeder Konstitution gegen SG 10 + 1 je Stunde über 8, sonst gibt es eine Stufe Erschöpfung.
+  - Nahrung: Jeder isst täglich eine „Ration (1 Tag)“ aus dem Inventar. Ohne Essen hält man 3 + KON Tage durch, danach kostet jeder Tag eine Stufe Erschöpfung.
+  - Wasser: Mit der halben Menge würfelt man Konstitution gegen SG 15, ohne Wasser gibt es die Stufe ohne Wurf. Wer schon erschöpft ist, bekommt zwei Stufen.
+  - Futtersuche: Bei normalem oder langsamem Tempo sucht der Beste in Überleben (SG 10, 15 oder 20 je nach Gegend) und findet 1W6 + WEI Tagesmengen Essen und Wasser.
+  - Wer höchstens 16 Stunden reist, macht nachts eine lange Rast. Sie senkt die Erschöpfung nur, wenn man gegessen und getrunken hat.
+  - Alle Spieler bekommen den Reisebericht mit jedem Tag.
+- Freizeit zwischen den Abenteuern: Mit dem Knopf „Freizeit“ verbringt ein Held Tage in der Stadt. Das Fenster bleibt offen, damit die Spielleitung einen Helden nach dem anderen einträgt.
+  - Jeder Tag ist eine lange Rast und kostet den Lebensstil, von elend (nichts) bis aristokratisch (10 GM). Die App zieht das Geld ab und gibt Wechselgeld.
+  - Herstellen: Rohstoffe kosten den halben Preis, jeder Tag bringt 5 GM Fortschritt, bescheiden lebt man umsonst. Ist der Gegenstand fertig, liegt er im Inventar.
+  - Beruf ausüben: bescheiden umsonst, mit Übung in Auftreten auch wohlhabend.
+  - Genesen ab 3 Tagen: Ein Konstitutionsrettungswurf gegen SG 15 beendet eine Vergiftung.
+  - Forschen kostet 1 GM am Tag.
+  - Ausbilden: Eine neue Sprache oder ein Werkzeug braucht 250 Tage zu je 1 GM.
+  - Herstellen und Ausbilden gehen über mehrere Freizeiten weiter, der Fortschritt bleibt am Helden.
+- Reise und Freizeit gehen nur außerhalb des Kampfs.
+- Korrektur: Erschöpfung Stufe 6 bedeutet jetzt wirklich den Tod.
+- Korrektur: Eine Rast (auch die Gruppenrast) holt keine Toten mehr zurück, das kann nur Wiederbeleben.
+- Alle Geräte brauchen 0.49, weil Helden jetzt ihre Tage ohne Essen und ihre Vorhaben speichern.
+
 0.48.0-local.1 (10.12.2026)
 - Berittener Kampf nach den Grundregeln. Unter „Fähigkeit“ gibt es „Aufsitzen“: auf ein williges Reittier neben dir, das mindestens eine Größe größer ist. Halblinge und Gnome sind klein und können Ponys reiten. Aufsitzen und Absitzen kosten je die halbe Bewegung, beim Absitzen tippst du das Feld an.
 - Gelenktes Reittier (Schlachtross, Pony, „Ross finden“): Es handelt in deinem Zug. Du ziehst mit seiner Bewegung, auch in dem Zug, in dem du aufsitzt. Als Aktion hat es nur Spurt, Rückzug oder Ausweichen, einmal pro Zug unter „Fähigkeit“.

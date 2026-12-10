@@ -48,6 +48,8 @@ class Character:
         self.half_elf_bonuses = {}
         self.death_saves = {'successes': 0, 'failures': 0}
         self.temp_hp = 0
+        self.fasting_days = 0  # Tage ohne Essen (core/travel.py)
+        self.projects = {}  # Herstellen und Ausbilden in der Freizeit (core/downtime.py)
         self.active_effects = []  # Tränke u. Ä. auf Zeit (core/items.py)
         self.conditions = []  # Zustände wie Vergiftet oder Liegend (core/conditions.py)
         self.experience = 0  # Erfahrungspunkte (core/experience.py)
@@ -147,7 +149,10 @@ class Character:
         self.current_spell_slots = self.max_spell_slots.copy()
 
     def long_rest(self):
-        """Führt eine lange Rast aus."""
+        """Führt eine lange Rast aus. Tote (drei Fehlschläge) haben nichts davon, nur Wiederbeleben hilft."""
+        from core.rules import death_status
+        if death_status(self) == 'dead':
+            return
         from core import class_features as cf
         cf.end_wild_shape(self)  # höchstens Druidenstufe/2 Stunden
         self.current_spell_slots = self.max_spell_slots.copy()
@@ -479,6 +484,8 @@ class Character:
             'feats': list(getattr(self, 'feats', None) or []),
             'multiclass': dict(getattr(self, 'multiclass', None) or {}),
             'wild_shape': dict(self.wild_shape) if isinstance(getattr(self, 'wild_shape', None), dict) else None,
+            'fasting_days': int(getattr(self, 'fasting_days', 0) or 0),
+            'projects': copy.deepcopy(getattr(self, 'projects', None) or {}),
         }
 
     @classmethod
@@ -499,7 +506,7 @@ class Character:
             'fighting_style', 'selected_skills', 'selected_languages', 'half_elf_bonuses',
             'death_saves', 'appearance', 'temp_hp', 'active_effects', 'conditions', 'experience', 'race_hp',
             'used_resources', 'concentration', 'inspiration', 'subclasses', 'class_choices', 'feats', 'multiclass',
-            'wild_shape',
+            'wild_shape', 'fasting_days', 'projects',
         ]
         for key in fields:
             if key in data:

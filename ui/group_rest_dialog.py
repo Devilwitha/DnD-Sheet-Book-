@@ -38,7 +38,11 @@ def plan_rest(heroes, kind, dice=None):
     changes, notes = [], []
     singer = max((class_features.song_die(class_features.level_in(h, class_features.BARD)) for h in heroes
                   if class_features.level_in(h, class_features.BARD) and h.hit_points > 0), default=0)
+    from core.rules import death_status
     for hero in heroes:
+        if death_status(hero) == 'dead':
+            notes.append(f'{hero.name} ist tot und rastet nicht.')
+            continue
         if kind == 'long':
             changed, message = apply_character_action(hero, 'long_rest', {})
         else:

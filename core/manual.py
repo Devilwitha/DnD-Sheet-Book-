@@ -255,6 +255,12 @@ CHAPTERS = [
                   '**Begegnung einschätzen**: wie gefährlich der laufende Kampf für die Gruppe ist, von sehr leicht '
                   'bis tödlich.',
                   '**Gruppenrast**: kurze oder lange Rast für alle Helden.',
+                  '**Reise**: die Gruppe reist Tage über Land. Tempo, Stunden am Tag, Gelände, Nahrung und Wasser '
+                  'einstellen; die App rechnet Strecke, Gewaltmarsch, Rationen, Futtersuche und Erschöpfung aus und '
+                  'schickt allen den Reisebericht.',
+                  '**Freizeit**: Tage zwischen den Abenteuern für einen Helden nach dem anderen: ausruhen, herstellen, '
+                  'Beruf ausüben, genesen, forschen oder eine Sprache oder ein Werkzeug lernen. Lebensstil und Kosten '
+                  'zieht die App vom Geld ab.',
                   '**Sitzung speichern** sichert den Stand, **Ganze Sitzung beenden** schließt den Abend.',
                   '**Sitzungsarchiv und DM-Notizen**: Notizen und das vollständige Journal.']),
         ('p', 'Im Reiter Spiel zeigt **Ereignisse** die letzten Würfe und Aktionen.'),
@@ -416,6 +422,21 @@ CHAPTERS = [
                   'angreift oder verzaubert, wählt zwischen Reiter und Reittier. Die Spielleitung setzt Figuren mit '
                   '**Platzieren** auf ein Reittier, wählt das Reittier mit einem zweiten Antippen des Reiters und '
                   'trennt beide, indem sie eine Figur woanders hinstellt.',
+                  'Reisen (Spielleitung, **Reise**): Schnell 6 km je Stunde (−5 auf passive Wahrnehmung), normal '
+                  '4,5 km, langsam 3 km (heimlich möglich); schwieriges Gelände halbiert die Strecke, eine Stunde '
+                  'Galopp schafft 12 km. Ab der 9. Stunde am Tag: Konstitution gegen SG 10 + 1 je Stunde über 8, sonst '
+                  'eine Stufe Erschöpfung. Jeder isst täglich eine **Ration (1 Tag)** aus dem Inventar; ohne Essen hält '
+                  'man 3 + KON Tage durch, danach kostet jeder Tag eine Stufe. Halbe Wassermenge: Konstitution gegen '
+                  'SG 15, ohne Wasser die Stufe ohne Wurf (zwei, wenn man schon erschöpft ist). Bei normalem oder '
+                  'langsamem Tempo sucht der Beste in Überleben Nahrung (SG 10, 15 oder 20 je nach Gegend) und findet '
+                  '1W6 + WEI Tagesmengen. Wer höchstens 16 Stunden reist, rastet nachts lang; die Erschöpfung sinkt '
+                  'nur mit Essen und Trinken.',
+                  'Freizeit (Spielleitung, **Freizeit**): Jeder Tag ist eine lange Rast und kostet den Lebensstil '
+                  '(elend nichts bis aristokratisch 10 GM). Herstellen: Rohstoffe für den halben Preis, 5 GM '
+                  'Fortschritt am Tag, bescheiden umsonst. Beruf: bescheiden umsonst, mit Auftreten wohlhabend. '
+                  'Genesen ab 3 Tagen: Konstitution gegen SG 15 beendet eine Vergiftung. Forschen kostet 1 GM am Tag. '
+                  'Ausbilden: 250 Tage zu je 1 GM für eine Sprache oder ein Werkzeug. Herstellen und Ausbilden '
+                  'gehen über mehrere Freizeiten weiter.',
                   'Kampf mit zwei Waffen: Eine leichte Nahkampfwaffe kommt im Inventar mit **2. Hand** in die zweite '
                   'Hand. Nach dem Angriff gibt es unter **Fähigkeit** den Bonusangriff **Zweitwaffe**, ohne '
                   'Attributsbonus auf den Schaden (mit dem Kampfstil mit).',

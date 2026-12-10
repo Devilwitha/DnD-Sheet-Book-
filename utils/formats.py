@@ -141,6 +141,25 @@ def _slots(v, name):
     return out
 
 
+def _projects(value):
+    """Freizeitprojekte (core/downtime.py): Herstellen {'item', 'price', 'done'} und Ausbilden {'name', 'kind', 'days'}.
+    Kaputte Einträge fallen weg, statt den Charakter abzulehnen."""
+    out = {}
+    if not isinstance(value, dict):
+        return out
+    craft = value.get('craft')
+    if isinstance(craft, dict) and isinstance(craft.get('item'), str) and 0 < len(craft['item']) <= 120:
+        price, done = craft.get('price'), craft.get('done')
+        if type(price) is int and type(done) is int and 0 < price <= 10 ** 9 and 0 <= done <= price:
+            out['craft'] = {'item': craft['item'], 'price': price, 'done': done}
+    train = value.get('train')
+    if isinstance(train, dict) and isinstance(train.get('name'), str) and 0 < len(train['name']) <= 60:
+        days = train.get('days')
+        if train.get('kind') in ('Sprache', 'Werkzeug') and type(days) is int and 0 <= days <= 250:
+            out['train'] = {'name': train['name'], 'kind': train['kind'], 'days': days}
+    return out
+
+
 def validate_character(data):
     d = _dict(data, 'character')
     stored_class = d.get('char_class')  # für die Ersatz-ID alter Spielstände: der Name wie gespeichert
@@ -233,6 +252,8 @@ def validate_character(data):
     from core.conditions import normalize as normalize_conditions
     out['conditions'] = normalize_conditions(_list(g('conditions', []), 'conditions', 40))
     out['experience'] = _int(g('experience', 0), 0, 10 ** 7, 'experience')
+    out['fasting_days'] = _int(g('fasting_days', 0), 0, 1000, 'fasting_days')  # Reisen (core/travel.py)
+    out['projects'] = _projects(g('projects', {}))
     out['race_hp'] = _int(g('race_hp', 0), 0, 40, 'race_hp')  # TP aus dem Volk, schon im Maximum enthalten
     from core.class_features import RESOURCES
     used = _dict(g('used_resources', {}), 'used_resources')

@@ -955,6 +955,86 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                 size_hint=(0.8, 0.4)).open()
         return None
 
+    def _between_fights(self, title):
+        """Reisen und Freizeit gibt es nur außerhalb des Kampfs und mit Helden; sonst ein Hinweis und False."""
+        text = ''
+        if self.game_manager.initiative_order:
+            text = 'Erst den Kampf beenden.'
+        elif not self.game_manager.all_characters():
+            text = 'Noch keine Helden in der Sitzung.'
+        if text:
+            note = Label(text=text, halign='center', valign='middle')
+            note.bind(size=lambda w, v: setattr(w, 'text_size', v))
+            create_styled_popup(title=title, content=note, size_hint=(0.7, 0.3)).open()
+        return not text
+
+    def open_travel(self):
+        """Reise der ganzen Gruppe (Tempo, Gewaltmarsch, Nahrung und Wasser)."""
+        from ui.travel_dialog import open_travel
+        if not self._between_fights('Reise'):
+            return None
+        return open_travel(self.game_manager.all_characters(), self.travel)
+
+    def travel(self, opts):
+        """Reise ausführen; liefert einen Fehlertext oder None."""
+        from core import travel
+        if self.game_manager.initiative_order:
+            return 'Erst den Kampf beenden.'
+        changes, lines, km = travel.plan_travel(self.game_manager.all_characters(), opts)
+        if changes is None:
+            return lines[0]
+        notes = []
+        for changed, message in changes:
+            try:
+                self.commit_character(changed, f'Reise: {message}')
+            except ValueError as exc:
+                notes.append(f'{changed.name}: {exc}')
+        for line in lines:
+            self.log_message(line)
+        self.feed(f'Die Gruppe reist {travel.km_text(km)}.')
+        self.broadcast_map_data()
+        report = '\n'.join(lines + notes)
+        self.share_with_players('Reise', report)
+        create_styled_popup(title='Reisebericht', content=self._report_view(report), size_hint=(0.9, 0.8)).open()
+        return None
+
+    @staticmethod
+    def _report_view(text):
+        from kivy.uix.scrollview import ScrollView
+        body = Label(text=text, size_hint_y=None, halign='left', valign='top')
+        body.bind(width=lambda w, v: setattr(w, 'text_size', (v - dp(12), None)),
+                  texture_size=lambda w, s: setattr(w, 'height', s[1] + dp(12)))
+        scroll = ScrollView(do_scroll_x=False, bar_width=dp(6))
+        scroll.add_widget(body)
+        return scroll
+
+    def open_downtime(self):
+        """Freizeit zwischen den Abenteuern, ein Held nach dem anderen."""
+        from ui.downtime_dialog import open_downtime
+        if not self._between_fights('Freizeit'):
+            return None
+        return open_downtime(self.game_manager.all_characters, self.downtime)
+
+    def downtime(self, name, opts):
+        """Freizeit eines Helden ausführen; liefert (erfolgreich, Meldung)."""
+        from core import downtime
+        if self.game_manager.initiative_order:
+            return False, 'Erst den Kampf beenden.'
+        hero = next((h for h in self.game_manager.all_characters() if h.name == name), None)
+        if hero is None:
+            return False, f'{name} ist nicht mehr in der Sitzung.'
+        changed, text = downtime.plan_downtime(hero, opts)
+        if changed is None:
+            return False, text
+        try:
+            self.commit_character(changed, f'Freizeit: {text}')
+        except ValueError as exc:
+            return False, str(exc)
+        self.feed(text)
+        self.broadcast_map_data()
+        self.share_with_players('Freizeit', text)
+        return True, text
+
     def edit_selected_conditions(self):
         """Zustände der gewählten Figur setzen (Vergiftet, Liegend, Erschöpfung …)."""
         name = self.dm_selected_attacker
