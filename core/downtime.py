@@ -177,8 +177,14 @@ def plan_downtime(hero, opts, rng=random):
     if not pay(out.currency, cost):
         return None, (f'{hero.name} hat nicht genug Geld: {money_text(cost)} nötig, vorhanden '
                       f'{money_text(purse(hero.currency))}.')
-    for _ in range(min(days, 6)):  # jeder Tag eine lange Rast (Erschöpfung sinkt je Rast um eine Stufe)
+    sick = any(e['key'] == 'diseased' or e.get('daily') for e in conditions.entries(out))
+    rests = days if sick else min(days, 6)  # jeder Tag eine lange Rast (Krankheiten verlaufen je Rast)
+    conditions.pass_hours(out, 24 * days - 8 * rests)  # Gifte u. Ä. laufen ab
+    notes = []
+    for _ in range(rests):
         out.long_rest()
+        notes += getattr(out, 'last_rest_notes', None) or []
+    parts += notes
     out.fasting_days = 0
     out.projects = projects
     label = ACTIVITIES[activity]

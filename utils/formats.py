@@ -344,6 +344,10 @@ def _active_effects(value):
             for key, size in (('spell', 60), ('by', 120), ('target', 120)):  # Zauber: endet mit der Konzentration
                 if isinstance(e.get(key), str) and 0 < len(e[key]) <= size:
                     item[key] = e[key]
+        from core.afflictions import POISONS
+        if e.get('poison') in POISONS:  # Gift auf der Waffe (core/game_afflictions.py)
+            item['poison'] = e['poison']
+            item['hits'] = _int(e.get('hits', 1), 1, 3, 'effect hits')
         out.append(item)
     return out
 

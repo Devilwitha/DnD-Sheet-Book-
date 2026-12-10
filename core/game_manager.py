@@ -11,6 +11,7 @@ from core import combat, conditions, items
 from core import class_features, terrain
 from core.game_abilities import AbilityRules
 from core.game_actions import StandardActions
+from core.game_afflictions import AfflictionRules
 from core.game_monsters import MonsterRules
 from core.game_mounts import MountRules, settles
 from core.game_features import FeatureRules
@@ -20,7 +21,7 @@ from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
-                  TerrainRules, MountRules):
+                  TerrainRules, MountRules, AfflictionRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -507,6 +508,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             if baned:
                 final_roll -= baned
                 detail += f' | Verderben −{baned} = {final_roll}'
+            blurred = combat.sight_penalty(attacker)
+            if blurred:
+                final_roll -= blurred
+                detail += f' | Augenfäule −{blurred} = {final_roll}'
         if adv or dis:
             label = {conditions.ADVANTAGE: 'Vorteil', conditions.DISADVANTAGE: 'Nachteil'}.get(mode, 'Vorteil und Nachteil heben sich auf')
             detail += f" | {label} ({', '.join(adv + dis)})"
@@ -625,6 +630,14 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
                 self.open_hand_technique(attacker, target, opts['open_hand'], notes, rng)
             if attack_info.get('on_hit') and outcome['target_hp'] > 0:  # Gift, Lähmung, Packen …
                 notes += self.apply_on_hit(attacker, target, attack_info, rng)
+            if isinstance(attacker, Character) and outcome['target_hp'] > 0:  # Gift auf der Waffe
+                note, extra = self.weapon_poison_hit(attacker, target, attack_info, rng)
+                if note:
+                    notes.append(note)
+                if extra:
+                    combat.apply_damage(target, extra)
+                    damage += extra
+                    outcome['target_hp'] = self._hp(target)
             if own_turn and not dm_override:
                 state['hit_list'] = list(state.get('hit_list', ())) + [target_name]
             outcome['hit'] = True

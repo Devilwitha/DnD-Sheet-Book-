@@ -167,7 +167,18 @@ class Character:
         class_features.recover(self, class_features.LONG)
         self.concentration = {}
         self.refresh_item_effects()
-        self.hit_points = conditions.max_hp(self)  # nach der Rast gilt die um eine Stufe gesenkte Erschöpfung
+        from core import afflictions
+        notes = afflictions.disease_after_rest(self)  # Krankheiten verlaufen am Ende der Rast
+        poison_notes, poison_damage = afflictions.daily_poison(self)
+        self.last_rest_notes = notes + poison_notes
+        if death_status(self) == 'dead':  # Erschöpfung 6 durch die Kanalpest
+            return
+        if afflictions.blocks_rest_healing(self):
+            self.last_rest_notes.append('Kanalpest: die Rast heilt keine TP')
+        else:
+            self.hit_points = conditions.max_hp(self)  # nach der Rast gilt die um eine Stufe gesenkte Erschöpfung
+        if poison_damage:
+            self.hit_points = max(0, self.hit_points - poison_damage)
 
     def short_rest(self, dice_to_spend):
         """Führt eine kurze Rast aus und gibt die Menge der geheilten HP zurück.
@@ -175,6 +186,8 @@ class Character:
         Klassenressourcen wie Ki, Zweite Luft oder Aktionsschub kommen zurück, Hexenmeister erhalten ihre
         Zauberplätze und Magier nutzen Arkane Erholung (einmal pro Tag, automatisch)."""
         self.last_rest_notes = self.rest_features()
+        from core import conditions
+        conditions.pass_hours(self, 1)  # eine Stunde vergeht: Gifte u. Ä. laufen ab
         if self.hit_dice <= 0:
             return 0
 
@@ -188,6 +201,9 @@ class Character:
             hit_die_type = available[index] if index < len(available) else available[-1] if available else 8
             roll = random.randint(1, hit_die_type)
             healed_amount += max(0, roll + con_modifier) # Heilung kann nicht negativ sein
+        from core import afflictions
+        if afflictions.halves_hit_dice(self):  # Kanalpest: Trefferwürfel heilen nur halb
+            healed_amount //= 2
 
         before = self.hit_points
         from core import conditions

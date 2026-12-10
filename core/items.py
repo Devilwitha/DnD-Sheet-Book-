@@ -51,7 +51,7 @@ CLASS_KEYWORDS = {'bard': 'Barde', 'cleric': 'Kleriker', 'druid': 'Druide', 'pal
 SPELLCASTERS = ('Barde', 'Kleriker', 'Druide', 'Paladin', 'Waldläufer', 'Zauberer', 'Hexenmeister', 'Magier')
 PASSIVE_KEYS = ('ac', 'save', 'check', 'ac_unarmored', 'set', 'add', 'resist', 'immune', 'speed_min', 'speed_mult',
                 'unarmored_base', 'ranged_damage', 'spell_attack', 'no_str_req', 'no_stealth_dis', 'crit_immune',
-                'ac_min', 'swim', 'swim_easy', 'water_breathing', 'feather_fall', 'free_movement')
+                'ac_min', 'swim', 'swim_easy', 'water_breathing', 'feather_fall', 'free_movement', 'disease_immune')
 # Geländeregeln magischer Gegenstände (core/terrain.py); der Katalog in core/item_data.py bleibt unberührt
 TERRAIN_EFFECTS = {
     'Ring des Schwimmens': {'swim': True},
@@ -60,7 +60,26 @@ TERRAIN_EFFECTS = {
     'Ring des Federfalls': {'feather_fall': True},
     'Ring der Bewegungsfreiheit': {'free_movement': True},
     'Trank der Wasseratmung': {'timed': {'rounds': 600, 'water_breathing': True}},
+    'Talisman der Gesundheit': {'disease_immune': True},
 }
+
+
+_POISON_ACTIONS = {}
+
+
+def _poison_actions():
+    """Gifte (core/afflictions.py): Verletzungs- und Kontaktgifte auf die Waffe auftragen, Atemgifte freisetzen.
+    Speisegifte verabreicht die Spielleitung. Erst beim ersten Gebrauch gebaut (core.afflictions braucht items)."""
+    if _POISON_ACTIONS:
+        return _POISON_ACTIONS
+    from core.afflictions import INHALED, POISONS, WEAPON_KINDS
+    out = _POISON_ACTIONS
+    for name, info in POISONS.items():
+        if info['kind'] in WEAPON_KINDS:
+            out[name] = {'action': {'kind': 'coat', 'poison': name, 'consume': True}}
+        elif info['kind'] == INHALED:
+            out[name] = {'action': {'kind': 'poison_cloud', 'poison': name, 'range': 1, 'consume': True}}
+    return out
 _GENERIC_BONUS = re.compile(r'^(Waffe|Rüstung|Geschosse) \+(\d)$')
 _STACK_SUFFIX = re.compile(r' \(\d+\)$')
 _DICE = re.compile(r'^(\d{1,3})d(\d{1,3})$')
@@ -165,6 +184,7 @@ def resolve(entry):
     base = lookup(entry.get('base') or (item or {}).get('base'))
     effects = dict((item or {}).get('effects') or {})
     effects.update(TERRAIN_EFFECTS.get((item or {}).get('name'), {}))
+    effects.update(_poison_actions().get((item or {}).get('name'), {}))
     if not item and isinstance(entry.get('healing'), dict):
         h = entry['healing']
         effects['heal'] = f"{h.get('count', 1)}d{h.get('dice', 4)}"

@@ -131,6 +131,9 @@ def apply_character_action(character, action, args):
     elif action == 'long_rest':
         changed.long_rest()
         message = f'{changed.name} macht eine lange Rast.'
+        notes = getattr(changed, 'last_rest_notes', None) or []
+        if notes:
+            message += ' ' + '; '.join(notes) + '.'
     elif action == 'class_choices':
         from core.subclasses import choice_label
         picked = changed.apply_pending_choices(args.get('choices'))

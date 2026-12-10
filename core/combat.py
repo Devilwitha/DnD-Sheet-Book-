@@ -158,9 +158,20 @@ def cure(figure, keys, one=False):
                 continue
             conditions.set_exhaustion(figure, level - 1)
             done.append(f'Erschöpfung sinkt auf {level - 1}' if level > 1 else 'Erschöpfung endet')
+        elif key == conditions.BRIEF_MADNESS:  # Kleine Wiederherstellung: nicht der unbefristete Wahnsinn
+            mad = next((e for e in conditions.entries(figure) if e['key'] == 'mad'), None)
+            if mad is None or mad['madness'] == 'indefinite':
+                continue
+            conditions.remove(figure, 'mad')
+            done.append('Wahnsinn endet')
         elif key in stored:
             conditions.remove(figure, key)
             done.append(f'{conditions.name(key)} endet')
+            if key == 'poisoned' and 'venom' in stored:  # das Gift ist neutralisiert
+                conditions.remove(figure, 'venom')
+        elif key == 'poisoned' and 'venom' in stored:
+            conditions.remove(figure, 'venom')
+            done.append('Vergiftung endet')
         else:
             continue
         if one:
@@ -179,6 +190,12 @@ def save_bonus(figure, ability):
         return int(saves.get(ability, 0)) + spell_save_bonus(figure)  # Schutzbund
     except (TypeError, ValueError):
         return 0
+
+
+def sight_penalty(figure):
+    """Augenfäule: −1 bis −4 auf Angriffe."""
+    from core import afflictions
+    return afflictions.sight_penalty(figure) if figure is not None else 0
 
 
 def bane_die(figure, rng=random):
@@ -463,13 +480,15 @@ def resolve(actor, ability, targets, rng=random, attack_bonus=0, spell=False, or
             bonus = int(ability.get('to_hit', attack_bonus) or 0)
             blessed = class_features.bless_die(actor, rng) if actor is not None else 0
             baned = bane_die(actor, rng)
-            total = die + bonus + blessed - baned
+            blurred = sight_penalty(actor)
+            total = die + bonus + blessed - baned - blurred
             shelter = cover(pos) if cover is not None and pos is not None else 0
             ac = armor_class(figure) + shelter
             hit = die == 20 or (die != 1 and total >= ac)
             critical = die == 20 or (hit and conditions.auto_critical(figure, distance))
             entry['roll'] = f'W20 {die} {bonus:+d}' + (f' +{blessed} Segen' if blessed else '') + \
-                (f' −{baned} Verderben' if baned else '') + f' = {total} gegen RK {ac}'
+                (f' −{baned} Verderben' if baned else '') + (f' −{blurred} Augenfäule' if blurred else '') + \
+                f' = {total} gegen RK {ac}'
             if mode != conditions.NORMAL:
                 entry['roll'] += f" ({'Vorteil' if mode == conditions.ADVANTAGE else 'Nachteil'}: {', '.join(adv + dis)})"
             if again:

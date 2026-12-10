@@ -177,11 +177,14 @@ def plan_travel(heroes, opts, rng=random):
                     tire(hero, levels, f"zu wenig Wasser (Rettungswurf {save['total']} gegen SG 15)", today)
             elif water == 'keins':
                 tire(hero, levels, 'kein Wasser', today)
-            if opts['rest'] and hours <= REST_HOURS and able(hero):
+            resting = opts['rest'] and hours <= REST_HOURS and able(hero)
+            conditions.pass_hours(hero, 16 if resting else 24)  # Gifte u. Ä. laufen ab (die Rast zählt 8 Stunden)
+            if resting:
                 level = conditions.exhaustion(hero)
                 hero.long_rest()
+                today += [f'{hero.name}: {note}.' for note in getattr(hero, 'last_rest_notes', None) or []]
                 if not ate or water == 'keins':  # die Rast senkt die Erschöpfung nur mit Essen und Trinken
-                    conditions.set_exhaustion(hero, level)
+                    conditions.set_exhaustion(hero, max(level, conditions.exhaustion(hero)))
         lines.append(f'Tag {day}: {km_text(km)}.')
         lines.extend(f'  • {event}' for event in today)
     lines.append(f'Strecke insgesamt: {km_text(total)}.')

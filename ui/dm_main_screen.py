@@ -1043,7 +1043,22 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.map_feedback('Zuerst eine Figur mit Kampfwerten wählen.')
             return None
         from ui.conditions_dialog import open_conditions_editor
-        return open_conditions_editor(figure, lambda entries: self.set_conditions(name, entries))
+        return open_conditions_editor(figure, lambda entries: self.set_conditions(name, entries),
+                                      on_afflict=lambda kind, key: self.afflict(name, kind, key))
+
+    def afflict(self, name, kind, key):
+        """Gift verabreichen, anstecken oder Wahnsinn auslösen; liefert einen Fehlertext oder None."""
+        result = self.game_manager.afflict(name, kind, key)
+        if not result.get('success'):
+            return result.get('reason')
+        self.feed(result['text'])
+        self.map_feedback(result['text'])
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
+        if getattr(self.game_manager, 'end_turn_outcome', None) == 'VICTORY':
+            self.announce_victory()
+        return None
 
     def set_conditions(self, name, entries):
         """Neue Zustandsliste übernehmen; liefert einen Fehlertext oder None."""

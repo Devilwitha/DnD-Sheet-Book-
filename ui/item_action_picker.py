@@ -23,6 +23,11 @@ def action_summary(action):
     kind = action.get('kind')
     if kind == 'stabilize':
         parts.append('stabilisiert eine sterbende Figur')
+    if kind in ('coat', 'poison_cloud'):
+        from core.afflictions import POISONS, poison_text
+        if action.get('poison') in POISONS:
+            parts.append(poison_text(action['poison']))
+        parts.append('auf die geführte Waffe, Aktion' if kind == 'coat' else 'Aktion, auf ein Feld neben dir')
     if kind == 'self' and isinstance(action.get('timed'), dict):
         timed = action['timed']
         if timed.get('speed_mult'):
@@ -37,7 +42,7 @@ def action_summary(action):
         parts.append('Angriffswurf')
     elif kind == 'auto':
         parts.append('trifft automatisch')
-    if kind != 'self':
+    if kind not in ('self', 'coat', 'poison_cloud'):
         shape = area.get('shape')
         parts.append('Richtung wählen' if shape in ('kegel', 'linie') else f"Reichweite {action.get('range', 1)}")
     if action.get('consume'):
@@ -48,7 +53,7 @@ def action_summary(action):
 
 
 def needs_target(action):
-    return action.get('kind') != 'self'
+    return action.get('kind') not in ('self', 'coat')
 
 
 def open_item_action_picker(character, on_pick, title='Gegenstand einsetzen'):

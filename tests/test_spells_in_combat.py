@@ -73,7 +73,7 @@ def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
         for key in effect.get('conditions', ()):
             assert key in conditions.CONDITIONS, name
         for key in effect.get('cures', ()):
-            assert key in conditions.CONDITIONS or key == conditions.EXHAUSTION, name
+            assert key in conditions.CONDITIONS or key in (conditions.EXHAUSTION, conditions.BRIEF_MADNESS), name
         for key, label in effect.get('options', ()):
             assert key and label, name
         if effect['kind'] == 'dispel':

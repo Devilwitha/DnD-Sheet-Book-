@@ -788,6 +788,7 @@ def add_spell_buff(figure, marker, spell, caster, rounds, name=None, **extra):
     elif marker == POISON_WARD:
         extra['resist'] = ['Gift']
         conditions.remove(figure, 'poisoned')
+        conditions.remove(figure, 'venom')
     elif marker == FREEDOM:
         for key in FREEDOM_BLOCKS:
             conditions.remove(figure, key)
@@ -1294,6 +1295,9 @@ def actions(figure):
         out.append(_entry('lay_on_hands', 'Handauflegen', ACTION,
                           'Heilt eine berührte Figur (oder dich) so weit wie nötig aus dem Vorrat.',
                           target='ally', cost=f'{pool}/{5 * paladin} TP im Vorrat'))
+        out.append(_entry('lay_on_hands', 'Handauflegen: Gift oder Krankheit', ACTION,
+                          'Für 5 TP aus dem Vorrat: neutralisiert ein Gift oder heilt eine Krankheit einer berührten '
+                          'Figur (oder von dir).', option=1, target='ally', cost=f'5 von {pool} TP im Vorrat'))
         if has_sub(figure, PALADIN, 'devotion', 3):
             bonus = max(1, _mod(figure, 'Charisma'))
             out.append(_entry('sacred_weapon', 'Heilige Waffe', ACTION,

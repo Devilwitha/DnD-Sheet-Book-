@@ -265,6 +265,7 @@ class FeatureRules:
             self.logger(f'{figure.name} ist nicht mehr besänftigt (Schaden).')
         self.end_polymorph(figure)
         self.domination_save(figure, rng)
+        self.affliction_after_damage(figure, rng)  # Gackerfieber, Verwirrung im Wahnsinn
         self.death_ward(figure)
         self.share_bond(figure, damage, rng)
         if not isinstance(figure, Character):
@@ -964,8 +965,20 @@ class FeatureRules:
             return self._fail(problem)
         if combat.creature_type(target) in ('undead', 'construct'):
             return self._fail('Handauflegen wirkt nicht bei Untoten und Konstrukten.')
-        missing = conditions.max_hp(target) - max(0, combat.hp_of(target))
         pool = cf.resource_left(actor, 'lay_on_hands')
+        if option == 1:  # 5 TP: ein Gift neutralisieren oder eine Krankheit heilen
+            if pool < 5:
+                return self._fail('Dafür braucht es 5 TP im Vorrat.')
+            note = combat.cure(target, ('poisoned', 'diseased'), one=True)
+            if not note:
+                return self._fail(f'{target.name} ist weder vergiftet noch krank.')
+            cf.spend(actor, 'lay_on_hands', 5)
+            return {'success': True, 'target': self.find_object_pos(target.name),
+                    'text': f"{actor.name} legt {target.name} die Hände auf: {note} "
+                            f"(Vorrat {cf.resource_left(actor, 'lay_on_hands')}).",
+                    'results': [{'name': target.name, 'pos': self.find_object_pos(target.name), 'healed': 0,
+                                 'damage': 0, 'note': note, 'hp': combat.hp_of(target)}]}
+        missing = conditions.max_hp(target) - max(0, combat.hp_of(target))
         if missing <= 0:
             return self._fail(f'{target.name} hat volle TP.')
         if pool <= 0:

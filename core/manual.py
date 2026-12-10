@@ -437,6 +437,24 @@ CHAPTERS = [
                   'Genesen ab 3 Tagen: Konstitution gegen SG 15 beendet eine Vergiftung. Forschen kostet 1 GM am Tag. '
                   'Ausbilden: 250 Tage zu je 1 GM für eine Sprache oder ein Werkzeug. Herstellen und Ausbilden '
                   'gehen über mehrere Freizeiten weiter.',
+                  'Gifte: Verletzungs- und Kontaktgifte trägst du mit **Gegenstand** als Aktion auf deine Waffe auf; '
+                  'sie wirken 1 Minute lang beim nächsten Treffer (Fernkampfwaffen: bei den nächsten drei Geschossen). '
+                  'Atemgifte wie Bosheit setzt du auf einem Feld neben dir frei. Speisegifte verabreicht die '
+                  'Spielleitung über **Zustände › Gift …**. Der Rettungswurf ist Konstitution; je nach Gift gibt es '
+                  'Schaden, Vergiftet für Minuten oder Stunden und dazu Bewusstlos (Schaden weckt), Gelähmt, Blind oder '
+                  'Kampfunfähig. Lange Wirkungen laufen über Rasten, Reisen und Freizeit ab. Kleine Wiederherstellung, '
+                  'Schutz vor Gift und Handauflegen (5 TP) neutralisieren ein Gift.',
+                  'Krankheiten (Spielleitung, **Zustände › Krankheit …**): Gackerfieber (eine Stufe Erschöpfung bis zur '
+                  'Heilung, Lachanfälle bei Schaden, nach drei verpatzten Rettungswürfen Wahnsinn), Kanalpest (bricht '
+                  'nach der nächsten langen Rast aus, keine TP aus langen Rasten, Trefferwürfel heilen halb, '
+                  'Erschöpfung steigt oder sinkt nach jeder Rast) und Augenfäule (−1 auf Angriffe, nach jeder Rast '
+                  'schlimmer, bei −5 blind). Kleine Wiederherstellung, Heilung und Handauflegen (5 TP) heilen sie.',
+                  'Wahnsinn (Spielleitung, **Zustände › Wahnsinn …**): kurzzeitig (1W10 Minuten), langzeitig '
+                  '(1W10 × 10 Stunden) oder unbefristet; die App würfelt auf der W100-Tabelle. Je nach Wurf ist die '
+                  'Figur gelähmt (Schaden beendet es), verängstigt, betäubt, bewusstlos, blind oder taub, kann nicht '
+                  'sprechen und zaubern, zittert (Nachteil bei Angriffen und Stärke- und Geschicklichkeitswürfen) oder '
+                  'wird bei Schaden verwirrt. Kleine Wiederherstellung heilt kurz- und langzeitigen, Mächtige '
+                  'Wiederherstellung jeden Wahnsinn.',
                   'Kampf mit zwei Waffen: Eine leichte Nahkampfwaffe kommt im Inventar mit **2. Hand** in die zweite '
                   'Hand. Nach dem Angriff gibt es unter **Fähigkeit** den Bonusangriff **Zweitwaffe**, ohne '
                   'Attributsbonus auf den Schaden (mit dem Kampfstil mit).',

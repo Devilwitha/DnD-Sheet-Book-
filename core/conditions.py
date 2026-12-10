@@ -58,10 +58,24 @@ CONDITIONS = {
     'dominated': ('Beherrscht', 'Kämpft für den Zaubernden. Neuer Weisheitsrettungswurf bei jedem Schaden.'),
     'levitated': ('Schwebend', 'Schwebt in der Luft: kann sich nicht aus eigener Kraft bewegen.'),
     'enclosed': ('Eingeschlossen', 'In einer Kugel aus Kraft: nichts kommt hinein oder heraus, keine Bewegung.'),
+    'venom': ('Vergiftung', 'Ein Gift wirkt weiter: neuer Konstitutionsrettungswurf am Ende jedes Zugs, ein Fehlschlag '
+                            'kostet TP.'),
+    'diseased': ('Krank', 'Eine Krankheit (was sie bewirkt, steht dabei). Kleine Wiederherstellung, Heilung oder '
+                          'Handauflegen (5 TP) heilen sie.'),
+    'mad': ('Wahnsinn', 'Wahnsinn (was er bewirkt, steht dabei). Kleine Wiederherstellung heilt kurz- und langzeitigen, '
+                        'Mächtige Wiederherstellung jeden Wahnsinn.'),
     'caged': ('Gefangen', 'In einem Kraftkäfig: kann sich nicht hinausbewegen.'),
 }
 # Zustände, deren Rettungswurf-SG ohne Wurf am Zugende gespeichert wird (Beherrschen: neuer Wurf bei Schaden)
 HOLD_DC = ('dominated',)
+# Gifte, Krankheiten und Wahnsinn (core/afflictions.py): diese Zustände setzt nur die Regel, nicht der Zustandsdialog
+AFFLICTIONS = ('venom', 'diseased', 'mad')
+WITH_KEYS = ('paralyzed', 'unconscious', 'blinded', 'deafened', 'incapacitated', 'stunned', 'frightened')
+DISEASE_KEYS = ('cackle', 'sewer', 'sight')
+MADNESS_KINDS = ('short', 'long', 'indefinite')
+BRIEF_MADNESS = 'mad_brief'  # Kleine Wiederherstellung: nur kurz- und langzeitiger Wahnsinn
+MAX_HOURS = 240
+ROUNDS_PER_HOUR = 600
 HIDDEN = 'hidden'  # Verstecken: 'dc' = Wurf auf Heimlichkeit
 EXHAUSTION = 'exhaustion'
 EXHAUSTION_NAME = 'Erschöpfung'
@@ -96,6 +110,8 @@ _FAIL_STR_DEX = ('paralyzed', 'petrified', 'stunned', 'unconscious')
 def name(key):
     if key == EXHAUSTION:
         return EXHAUSTION_NAME
+    if key == BRIEF_MADNESS:
+        return 'kurz- oder langzeitiger Wahnsinn'
     return CONDITIONS.get(key, (key, ''))[0]
 
 
@@ -142,6 +158,10 @@ def normalize(value):
             dc = raw.get('dc')
             if type(dc) is int and 1 <= dc <= 40:
                 entry['dc'] = dc
+        extra = _affliction_fields(key, raw)
+        if extra is None:
+            continue
+        entry.update(extra)
         out.append(entry)
         seen.add(key)
     return out[:MAX_ENTRIES]
@@ -158,11 +178,56 @@ def _repeat_fields(raw):
             out['harm_type'] = kind
     for field, low in (('need', 1), ('wins', 0), ('fails', 0)):
         value = raw.get(field)
-        if type(value) is int and low <= value <= 5:
+        if type(value) is int and low <= value <= 7:
             out[field] = value
     if raw.get('worse') in CONDITIONS:
         out['worse'] = raw['worse']
     return out
+
+
+def _affliction_fields(key, raw):
+    """Zusatzfelder für Gifte, Krankheiten und Wahnsinn (geprüft); None = Eintrag ungültig."""
+    out = {}
+    if raw.get('with') in WITH_KEYS and raw.get('with') != key:
+        out['with'] = raw['with']  # wirkt, solange dieser Zustand besteht (z. B. bewusstlos durch Drowgift)
+        if raw.get('wakes') is True:
+            out['wakes'] = True  # Schaden beendet es
+    hours = raw.get('hours')
+    if type(hours) is int and 1 <= hours <= MAX_HOURS:
+        out['hours'] = hours
+    poison = raw.get('poison')
+    if isinstance(poison, str) and 0 < len(poison) <= 60:
+        out['poison'] = poison
+    daily = raw.get('daily')
+    if type(daily) is int and 1 <= daily <= 7 and isinstance(raw.get('harm'), str) and _HARM.match(raw['harm']):
+        out.update(daily=daily, harm=raw['harm'], harm_type='Gift')  # Rettungswurf nach jeder langen Rast
+        dc = raw.get('dc')
+        out['dc'] = dc if type(dc) is int and 1 <= dc <= 30 else 10
+        wins = raw.get('wins')
+        if type(wins) is int and 0 <= wins <= 7:
+            out['wins'] = wins
+    if key == 'diseased':
+        if raw.get('disease') not in DISEASE_KEYS:
+            return None
+        out['disease'] = raw['disease']
+        dc = raw.get('dc')
+        out['dc'] = dc if type(dc) is int and 0 <= dc <= 30 else 10
+        for field, top in (('stage', 5), ('count', 3)):
+            value = raw.get(field)
+            if type(value) is int and 0 <= value <= top:
+                out[field] = value
+    if key == 'mad':
+        if raw.get('madness') not in MADNESS_KINDS:
+            return None
+        out['madness'] = raw['madness']
+        effect = raw.get('effect')
+        out['effect'] = effect if type(effect) is int and 0 <= effect <= 11 else 0
+    return out
+
+
+def put(figure, entry):
+    """Einen Eintrag setzen (ersetzt einen gleichen Zustand)."""
+    figure.conditions = normalize([e for e in entries(figure) if e['key'] != entry['key']] + [entry])
 
 
 def entries(figure):
@@ -175,7 +240,9 @@ def _is_hero(figure):
 
 def active_keys(figure):
     """Alle wirksamen Zustände inklusive mitgebrachter (Gelähmt → Kampfunfähig) und Bewusstlos bei 0 TP."""
-    keys = {e['key'] for e in entries(figure) if e['key'] != EXHAUSTION}
+    stored = entries(figure)
+    keys = {e['key'] for e in stored if e['key'] != EXHAUSTION}
+    keys.update(e['with'] for e in stored if e.get('with'))  # bewusstlos durch Gift, gelähmt im Wahnsinn …
     if _is_hero(figure) and int(getattr(figure, 'hit_points', 1) or 0) <= 0:
         keys.add('unconscious')
     for key in list(keys):
@@ -274,13 +341,22 @@ SLEEP_SPELLS = (SLEEP_SPELL, 'Augenbiss')  # magischer Schlaf, den Schaden beend
 
 
 def wake(figure):
-    """Magischer Schlaf endet (z. B. durch Schaden); die Figur bleibt liegen. True, wenn sie geschlafen hat."""
-    before = entries(figure)
-    kept = [e for e in before if not (e['key'] == 'unconscious' and e.get('spell') in SLEEP_SPELLS)]
-    if len(kept) == len(before):
-        return False
-    figure.conditions = kept
-    return True
+    """Magischer Schlaf endet (z. B. durch Schaden), ebenso Bewusstlosigkeit durch Gift und die Lähmung im Wahnsinn;
+    die Figur bleibt liegen. True, wenn sie geschlafen hat."""
+    kept, woke = [], False
+    for e in entries(figure):
+        if e['key'] == 'unconscious' and e.get('spell') in SLEEP_SPELLS:
+            woke = True
+            continue
+        if e.get('wakes') and e.get('with'):
+            woke = True
+            if e['key'] == 'mad':
+                continue  # Schaden beendet diesen Wahnsinn
+            e = {k: v for k, v in e.items() if k not in ('with', 'wakes')}  # vergiftet bleibt sie
+        kept.append(e)
+    if woke:
+        figure.conditions = kept
+    return woke
 
 
 def end_concentration(figure, spell, caster):
@@ -446,6 +522,9 @@ def attack_mode(attacker, target, distance=None, sees=None):
         from core.combat import creature_type
         if creature_type(attacker) in DISPEL_EVIL_TYPES:
             dis.append(f'Böses und Gutes bannen ({target.name})')
+    from core import afflictions
+    if afflictions.madness_flag(attacker) == 'tremor':
+        dis.append(f'Zittern im Wahnsinn ({attacker.name})')
     if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)
         (adv if distance <= 1 else dis).append(f'Liegend ({target.name})')
     return adv, dis
@@ -474,6 +553,10 @@ def save_effect(figure, ability):
         return 'disadvantage'
     if ability == 'Stärke' and 'reduced' in keys:  # Verkleinert
         return 'disadvantage'
+    if ability in ('Stärke', 'Geschicklichkeit'):
+        from core import afflictions
+        if afflictions.madness_flag(figure) == 'tremor':  # Zittern im Wahnsinn
+            return 'disadvantage'
     curse = curse_of(figure)
     if curse and curse[0] == ability:  # Fluch auf dieses Attribut
         return 'disadvantage'
@@ -505,13 +588,40 @@ def stand_up(figure):
 
 
 def long_rest(figure):
-    """Eine lange Rast senkt die Erschöpfung um eine Stufe (danach die TP mit max_hp() auffüllen). Wer lag (z. B.
-    bewusstlos vom Reittier gefallen), steht in den acht Stunden auf."""
+    """Eine lange Rast senkt die Erschöpfung um eine Stufe (danach die TP mit max_hp() auffüllen), außer Gackerfieber
+    oder Kanalpest halten sie. Wer lag (z. B. bewusstlos vom Reittier gefallen), steht in den acht Stunden auf.
+    Acht Stunden vergehen: Gifte und andere Zustände mit Dauer laufen ab."""
+    from core import afflictions
     level = exhaustion(figure)
-    if level:
+    if level and not afflictions.holds_exhaustion(figure):
         set_exhaustion(figure, level - 1)
     remove(figure, 'prone')
+    pass_hours(figure, 8)
     return level
+
+
+def pass_hours(figure, hours):
+    """Zeit vergeht außerhalb des Kampfs (Rast, Reise, Freizeit): Zustände mit Dauer in Runden oder Stunden laufen
+    ab. Liefert die Namen der beendeten Zustände."""
+    if hours <= 0:
+        return []
+    kept, ended = [], []
+    for e in entries(figure):
+        if e.get('hours'):
+            left = e['hours'] - hours
+            if left <= 0:
+                ended.append(name(e['key']))
+                continue
+            e = dict(e, hours=left)
+        elif e['key'] != EXHAUSTION and e.get('rounds'):
+            if e['rounds'] <= hours * ROUNDS_PER_HOUR:
+                ended.append(name(e['key']))
+                continue
+            e = dict(e, rounds=e['rounds'] - hours * ROUNDS_PER_HOUR)
+        kept.append(e)
+    if kept != entries(figure):
+        figure.conditions = kept
+    return ended
 
 
 def rounds_text(rounds):
@@ -526,13 +636,54 @@ def rounds_text(rounds):
     return f"{hours} {'Stunde' if hours == 1 else 'Stunden'}"
 
 
+def _base_label(entry):
+    """Name mit Einzelheiten: „Vergiftet + Bewusstlos“, „Krank: Kanalpest“, „Wahnsinn (kurzzeitig)“."""
+    key = entry['key']
+    if key == 'diseased':
+        from core import afflictions
+        text = f"Krank: {afflictions.DISEASES[entry['disease']]['name']}"
+        stage = entry.get('stage', 0)
+        if not stage:
+            return text + ' (noch ohne Anzeichen)'
+        if entry['disease'] == 'sight':
+            return text + (' (blind)' if stage >= afflictions.SIGHT_BLIND else f' (−{stage})')
+        return text
+    if key == 'mad':
+        from core import afflictions
+        return f"Wahnsinn ({afflictions.MADNESS_NAMES[entry['madness']]})" + \
+            (f" + {name(entry['with'])}" if entry.get('with') else '')
+    if key == 'venom':
+        return f"Vergiftung: {entry.get('poison') or entry.get('spell') or 'Gift'}"
+    text = name(key)
+    if entry.get('with'):
+        text += f" + {name(entry['with'])}"
+    return text
+
+
 def entry_label(entry, with_rounds=True):
     if entry['key'] == EXHAUSTION:
         return f"{EXHAUSTION_NAME} {entry['level']}"
-    rounds = entry.get('rounds', 0)
+    rounds, hours = entry.get('rounds', 0), entry.get('hours', 0)
+    text = _base_label(entry)
+    if with_rounds and hours:
+        return f"{text} ({hours} {'Stunde' if hours == 1 else 'Stunden'})"
     if with_rounds and rounds:
-        return f"{name(entry['key'])} ({rounds_text(rounds)})"
-    return name(entry['key'])
+        return f"{text} ({rounds_text(rounds)})"
+    return text
+
+
+def entry_rule(entry):
+    """Regeltext eines Eintrags; bei Gift, Krankheit und Wahnsinn die genaue Wirkung."""
+    key = entry['key']
+    from core import afflictions
+    if key == 'diseased':
+        return afflictions.DISEASES[entry['disease']]['text']
+    if key == 'mad':
+        return afflictions.madness_text(entry)
+    poison = entry.get('poison')
+    if poison in afflictions.POISONS:
+        return f"{poison}: {afflictions.POISONS[poison]['text']}"
+    return rule_text(key)
 
 
 def labels(figure, with_rounds=True):
@@ -546,9 +697,11 @@ def labels(figure, with_rounds=True):
 
 
 def apply_selection(old, selected, rounds=0, exhaustion_level=0):
-    """Neue Liste aus der Auswahl im Dialog: bestehende Zustände behalten ihre Dauer, neue bekommen ``rounds``."""
+    """Neue Liste aus der Auswahl im Dialog: bestehende Zustände behalten ihre Dauer, neue bekommen ``rounds``.
+    Gift, Krankheit und Wahnsinn lassen sich hier nur beenden, nicht neu setzen."""
     keep = {e['key']: e for e in normalize(old)}
-    out = [keep.get(key) or {'key': key, 'rounds': rounds} for key in CONDITIONS if key in selected]
+    out = [keep.get(key) or {'key': key, 'rounds': rounds} for key in CONDITIONS
+           if key in selected and (key in keep or key not in AFFLICTIONS)]
     if exhaustion_level:
         out.append({'key': EXHAUSTION, 'level': exhaustion_level})
     return normalize(out)

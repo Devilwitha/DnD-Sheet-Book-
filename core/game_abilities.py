@@ -248,6 +248,10 @@ class AbilityRules:
         action = dict(entry['action'])
         if action.get('kind') == 'self':
             return self._self_item_action(actor, index, entry, action, dm_override)
+        if action.get('kind') == 'coat':  # Gift auf die Waffe (core/game_afflictions.py)
+            return self.coat_weapon(actor, index, entry, action, dm_override)
+        if action.get('kind') == 'poison_cloud':
+            return self.poison_cloud(actor, index, entry, action, target_pos, dm_override, rng)
         action.setdefault('magical', items.resolve(actor.inventory[index])['magic'])
         outcome = self._resolve_ability(actor_name, action, target_pos, entry['name'], rng)
         if not outcome.get('success'):
@@ -298,6 +302,9 @@ class AbilityRules:
             return {'success': False, 'reason': 'In Tiergestalt kannst du nicht zaubern (erst ab Druidenstufe 18).'}
         if not dm_override and conditions.has(actor, 'feebleminded'):
             return {'success': False, 'reason': f'{actor_name} ist schwachsinnig und kann keine Zauber wirken.'}
+        from core import afflictions
+        if not dm_override and afflictions.madness_flag(actor) == 'mute':
+            return {'success': False, 'reason': f'{actor_name} kann im Wahnsinn nicht sprechen und nicht zaubern.'}
         silent = '' if dm_override else self.silenced(actor)
         if silent:
             where = 'in der Stille' if silent == 'Stille' else 'in einem antimagischen Feld'
@@ -1754,8 +1761,10 @@ class AbilityRules:
         for spell, (ability, dc) in conditions.repeat_saves(actor).items():
             against = tuple(e.get('key') for e in getattr(actor, 'conditions', None) or []
                             if isinstance(e, dict) and e.get('spell') == spell)
-            save = combat.roll_save(actor, ability, dc, rng, magical=True, bonus=self.save_modifiers(actor, ability),
-                                    against=against)
+            magical = not any(e.get('poison') or e.get('spell') == 'Gackerfieber'
+                              for e in conditions.entries(actor) if e.get('spell') == spell)  # Gift ist nicht magisch
+            save = combat.roll_save(actor, ability, dc, rng, magical=magical,
+                                    bonus=self.save_modifiers(actor, ability), against=against)
             state, names, harm = conditions.record_save(actor, spell, save['success'])
             roll = f"Rettungswurf {save['total']} gegen SG {dc}"
             if state == 'ended':

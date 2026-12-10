@@ -1,3 +1,23 @@
+0.50.0-local.1 (10.12.2026)
+- Gifte nach den Grundregeln. Im Gegenstandskatalog gibt es alle 14 Gifte aus dem Grundregelwerk, von Schlangengift bis Purpurwurmgift.
+  - Verletzungs- und Kontaktgifte trägst du unter „Gegenstand“ als Aktion auf deine Waffe auf. Sie wirken 1 Minute lang beim nächsten Treffer, mit Bogen oder Armbrust bei den nächsten drei Geschossen. Das Einfache Gift wirkt jetzt so.
+  - Atemgifte (Bosheit, Ätheressenz, Brennender Othurrauch) setzt du auf einem Feld neben dir frei.
+  - Speisegifte wie Assassinenblut oder Wahrheitsserum verabreicht die Spielleitung.
+  - Je nach Gift gibt es Schaden und Vergiftet für Minuten oder Stunden. Dazu kommt Bewusstlos (Schaden weckt), Gelähmt, Blind oder Kampfunfähig, solange die Vergiftung anhält. Othurrauch schadet jede Runde, bis drei Rettungswürfe gelingen.
+  - Kleine Wiederherstellung, Schutz vor Gift und Handauflegen (neu: 5 TP für „Gift oder Krankheit“) neutralisieren ein Gift.
+- Krankheiten: Gackerfieber, Kanalpest und Augenfäule mit Ansteckung, Ausbruch und Verlauf am Ende jeder langen Rast.
+  - Kanalpest: keine TP aus der langen Rast, Trefferwürfel heilen nur halb.
+  - Gackerfieber: Lachanfälle bei Schaden, nach drei verpatzten Würfen unbefristeter Wahnsinn.
+  - Augenfäule: ein wachsender Malus auf Angriffe, bei −5 blind.
+  - Kleine Wiederherstellung, Heilung und Handauflegen heilen eine Krankheit. Der Talisman der Gesundheit schützt davor.
+- Wahnsinn: kurzzeitig, langzeitig oder unbefristet, mit den W100-Tabellen aus dem Grundregelwerk.
+  - Je nach Wurf ist die Figur gelähmt, verängstigt, betäubt, bewusstlos, blind oder taub.
+  - Andere Würfe: Sie kann nicht sprechen und nicht zaubern, sie zittert (Nachteil bei Angriffen und bei Stärke- und Geschicklichkeitswürfen) oder sie wird bei Schaden verwirrt.
+  - Kleine Wiederherstellung heilt kurz- und langzeitigen, Mächtige Wiederherstellung jeden Wahnsinn.
+- Für die Spielleitung: Im Fenster „Zustände“ gibt es oben „Gift …“, „Krankheit …“ und „Wahnsinn …“. Die App würfelt den Rettungswurf und setzt die Wirkung. Gift, Krankheit und Wahnsinn lassen sich dort auch wieder beenden.
+- Zustände mit Dauer laufen jetzt auch bei Rasten, Reisen und Freizeit ab: Eine Stunde Vergiftung ist nach einer kurzen Rast vorbei.
+- Alle Geräte brauchen 0.50, weil Zustände neue Angaben zu Gift, Krankheit und Wahnsinn mitbringen.
+
 0.49.0-local.1 (10.12.2026)
 - Reisen nach den Grundregeln. Im Reiter „Leitung“ gibt es den neuen Knopf „Reise“. Die Spielleitung stellt Tempo, Stunden am Tag, Anzahl der Tage, Gelände, Nahrung und Wasser ein und sieht vorher die Strecke.
   - Tempo: schnell 6 km je Stunde (−5 auf passive Wahrnehmung), normal 4,5 km, langsam 3 km (heimlich reisen möglich). Schwieriges Gelände halbiert die Strecke, beritten schafft eine Stunde Galopp 12 km.
