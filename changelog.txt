@@ -1,3 +1,20 @@
+0.51.0-local.1 (10.12.2026)
+- Wetter auf der Karte: Unter „Karte … › Wetter“ schaltet die Spielleitung „Starker Wind“ und „Starker Regen oder Schneefall“ an und aus. Das Wetter steht in der Statuszeile, auch bei den Spielern.
+  - Starker Wind: Fernkampfangriffe mit Waffen haben Nachteil. Nebelwolke, Stinkende Wolke und Tödliche Wolke verwehen. Wer nur mit Flügeln fliegt, muss landen und stürzt über einem Abgrund. Fliegen per Zauber geht weiter.
+  - Starker Regen oder Schneefall: Wahrnehmung hat Nachteil, die passive Wahrnehmung sinkt um 5 (Verstecken, Fallen bemerken, Suchen).
+  - Beide löschen Fackeln, Kerzen und Lampen und lassen sie nicht neu anzünden. Laternen brennen weiter.
+- Neue Böden im Karteneditor:
+  - Tiefer Schnee ist schwieriges Gelände.
+  - Glattes Eis ist schwieriges Gelände. Wer es in einem Zug zum ersten Mal betritt, würfelt Akrobatik gegen SG 10, sonst liegt er am Boden und bleibt stehen.
+  - Dünnes Eis trägt 3W10 × 5 kg je 3 × 3 m. Helden wiegen mit ihrem Gepäck, Gegner nach ihrer Größe. Wird es zu schwer, bricht es, und alle darauf fallen ins eiskalte Wasser.
+  - Eiskaltes Wasser ist tiefes Wasser. Nach so vielen Minuten, wie der Konstitutionswert beträgt, kostet jede weitere Minute einen Konstitutionswurf gegen SG 10 oder eine Stufe Erschöpfung. Resistenz gegen Kälte schützt.
+  - Die Stiefel der Winterlande lassen über Eis und Schnee gehen, ohne zu rutschen.
+- Reisen mit Klima und Höhe:
+  - Klirrende Kälte: Konstitution gegen SG 10 je Reisestunde, sonst eine Stufe Erschöpfung. Warme Winterkleidung oder Resistenz gegen Kälte schützen.
+  - Gluthitze: Nur wer nicht genug Wasser hat, würfelt jede Stunde Konstitution gegen SG 5, +1 je weitere Stunde. In mittelschwerer oder schwerer Rüstung mit Nachteil, Resistenz gegen Feuer schützt.
+  - Große Höhe: Jede Reisestunde zählt für den Gewaltmarsch doppelt, außer die Gruppe hat sich eingewöhnt.
+- Alle Geräte brauchen 0.51, weil Karten Wetter und neue Böden mitbringen.
+
 0.50.0-local.1 (10.12.2026)
 - Gifte nach den Grundregeln. Im Gegenstandskatalog gibt es alle 14 Gifte aus dem Grundregelwerk, von Schlangengift bis Purpurwurmgift.
   - Verletzungs- und Kontaktgifte trägst du unter „Gegenstand“ als Aktion auf deine Waffe auf. Sie wirken 1 Minute lang beim nächsten Treffer, mit Bogen oder Armbrust bei den nächsten drei Geschossen. Das Einfache Gift wirkt jetzt so.

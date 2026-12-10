@@ -895,6 +895,10 @@ class FeatureRules:
         if type(option) is not int or not 0 <= option < len(sources):
             return self._fail('Diese Lichtquelle hast du nicht dabei.')
         name, bright, dim, rounds, fuel, _pack = sources[option]
+        from core import environment
+        if environment.open_flame(name) and environment.douses(self.map_data):
+            return self._fail(f'Bei {environment.weather_text(self.map_data)} brennt keine {name}. '
+                              'Eine Laterne hält die Flamme geschützt.')
         if fuel:
             light.consume(actor, fuel)
         cf.add_effect(actor, name, cf.LIGHT_ITEM, rounds, bright=bright, dim=dim)

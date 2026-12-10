@@ -24,7 +24,7 @@ Mixin für core.game_manager.GameManager (ohne Kivy).
 import functools
 import random
 
-from core import class_features as cf, combat, conditions, race_traits, terrain
+from core import class_features as cf, combat, conditions, environment, race_traits, terrain
 from core.character import Character
 from utils.map_actions import chebyshev
 
@@ -97,10 +97,11 @@ class MountRules:
         """In der Luft: fliegt selbst oder sitzt auf einem fliegenden Reittier."""
         if figure is None:
             return False
-        if terrain.airborne(figure):
+        weather = environment.weather(self.map_data)  # starker Wind hält Flügel am Boden (core/environment.py)
+        if terrain.airborne(figure) and not terrain.wind_grounded(figure, weather):
             return True
         mount = self.get_character_or_enemy_by_name(self.mount_of(figure.name)) if self.ride_of(figure.name) else None
-        return mount is not None and terrain.airborne(mount)
+        return mount is not None and terrain.airborne(mount) and not terrain.wind_grounded(mount, weather)
 
     def pick_in_stack(self, figures, fits=None):
         """Eine Figur aus einem Gespann (mehrere auf einem Feld): die ausdrücklich gewählte (focus_name, vom Gerät

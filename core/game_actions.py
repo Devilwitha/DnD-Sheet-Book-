@@ -157,13 +157,26 @@ class StandardActions:
         total = die + bonus
         roll = f"Heimlichkeit {die} {bonus:+d} = {total}" + (' (Nachteil durch Rüstung)' if clumsy else '')
         spotter = max(watchers, key=passive_perception, default=None)
-        if spotter is not None and passive_perception(spotter) >= total:
+        if spotter is not None and self.passive_of(spotter) >= total:
             conditions.remove(actor, conditions.HIDDEN)
             return {'success': True, 'text': f'{actor.name} versucht sich zu verstecken ({roll}), aber '
                                              f'{spotter.name} bemerkt die Figur (passive Wahrnehmung '
-                                             f'{passive_perception(spotter)}).'}
+                                             f'{self.passive_of(spotter)}).'}
         conditions.hide(actor, total)
         return {'success': True, 'text': f'{actor.name} versteckt sich ({roll}).'}
+
+    def passive_of(self, figure):
+        """Passive Wahrnehmung auf dieser Karte: Starker Regen oder Schneefall gibt Nachteil (−5)."""
+        from core import environment
+        return passive_perception(figure) - (environment.RAIN_PASSIVE if environment.rainy(self.map_data) else 0)
+
+    def perception_die(self, rng=random):
+        """W20 für einen Wurf auf Wahrnehmung: bei starkem Regen oder Schneefall mit Nachteil. Liefert (Wurf, Text)."""
+        from core import environment
+        if not environment.rainy(self.map_data):
+            return rng.randint(1, 20), ''
+        first, second = rng.randint(1, 20), rng.randint(1, 20)
+        return min(first, second), f' (Nachteil durch Regen: {first}/{second})'
 
     def unhide(self, figure, reason):
         if conditions.remove(figure, conditions.HIDDEN):
@@ -185,10 +198,10 @@ class StandardActions:
     # -- Suchen ---------------------------------------------------------------------------------
     def _feature_search(self, actor, entry, option, pos, dm_override, rng):
         bonus = perception_bonus(actor)
-        die = rng.randint(1, 20)
+        die, note = self.perception_die(rng)
         total = die + bonus
         found = self.search_around(actor, total)
-        roll = f'Wahrnehmung {die} {bonus:+d} = {total}'
+        roll = f'Wahrnehmung {die} {bonus:+d} = {total}{note}'
         if not found:
             return {'success': True, 'text': f'{actor.name} sucht ({roll}) und findet nichts.'}
         return {'success': True, 'text': f"{actor.name} sucht ({roll}) und findet: {', '.join(found)}."}
@@ -225,7 +238,7 @@ class StandardActions:
         if not isinstance(figure, Character):
             return []
         tiles = (self.map_data or {}).get('tiles') or {}
-        passive = passive_perception(figure)
+        passive = self.passive_of(figure)
         out = []
         for spot, tile in tiles.items():
             furniture = tile.get('furniture') if isinstance(tile, dict) else None
@@ -241,7 +254,7 @@ class StandardActions:
     def seek_hidden(self, actor, rng=random):
         """Gegner-KI: Sieht sie keinen Helden, sucht sie die Versteckten (Aktion). Liefert gefundene Namen."""
         bonus = perception_bonus(actor)
-        die = rng.randint(1, 20)
+        die, _note = self.perception_die(rng)
         found = self.search_around(actor, die + bonus, reach=0)
         self.turn_action_state.update(action_used=True, attacks_left=0)
         self.logger(f'{actor.name} sucht (Wahrnehmung {die} {bonus:+d} = {die + bonus})'
@@ -294,7 +307,7 @@ class StandardActions:
         rolls = [conditions.stealth_of(f) for f in party]
         if any(r is None for r in rolls):
             return False
-        return passive_perception(enemy) < min(rolls)
+        return self.passive_of(enemy) < min(rolls)
 
     # -- Bereithalten ---------------------------------------------------------------------------
     def _feature_ready(self, actor, entry, option, pos, dm_override, rng):

@@ -1534,6 +1534,9 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         from core import light
         if gm.map_data and light.ambient(gm.map_data) != light.BRIGHT_AMBIENT and not self.in_map_setup():
             self.ids.dm_map_status.text += f' · Licht: {light.AMBIENT_LABELS[light.ambient(gm.map_data)]}'
+        from core import environment
+        if environment.weather(gm.map_data) and not self.in_map_setup():
+            self.ids.dm_map_status.text += f' · Wetter: {environment.weather_short(gm.map_data)}'
         from core import zones
         active = zones.map_zones(gm.map_data) if gm.map_data and not self.in_map_setup() else []
         if active:  # Wolken, Geisterwächter, Mondstrahl …
@@ -2338,14 +2341,17 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 if hurt:
                     widget.burst(pos, theme.DANGER, delay=delay)
                 label = {'fall': f'Sturz! −{hurt}' if hurt else 'Sanft gelandet', 'drown': 'Erstickt!',
-                         'breath': 'Luft anhalten', 'mount': 'Im Sattel' if event.get('kept') else 'Abgeworfen!' if event.get('prone') else 'Abgesprungen'
+                         'breath': 'Luft anhalten', 'slip': 'Ausgerutscht!', 'ice': 'Eis bricht!',
+                         'chill': 'Unterkühlt!', 'mount': 'Im Sattel' if event.get('kept') else 'Abgeworfen!' if event.get('prone') else 'Abgesprungen'
                          }.get(kind, '')
                 if label:
                     widget.float_text(pos, label, theme.DANGER if hurt else theme.GOLD, delay=delay, big=bool(hurt))
             tail = ' – besiegt!' if event.get('defeated') else ' – K.O.!' if hurt and event.get('hp', 1) <= 0 else ''
             if hasattr(self, '_feed_lines'):
-                color = 'ef5b6b' if hurt or kind == 'drown' else 'f5b942' if kind in ('fall', 'mount') else '7fb8e8'
-                head = {'fall': 'Sturz', 'mount': 'Reiten'}.get(kind, 'Unter Wasser')
+                color = ('ef5b6b' if hurt or kind in ('drown', 'chill') else 'f5b942' if kind in ('fall', 'mount', 'slip')
+                         else '7fb8e8')
+                head = {'fall': 'Sturz', 'mount': 'Reiten', 'slip': 'Glattes Eis', 'ice': 'Dünnes Eis',
+                        'chill': 'Eiskaltes Wasser'}.get(kind, 'Unter Wasser')
                 self.feed(f"[color={color}][b]{head}:[/b][/color] {event.get('text', '')}{tail}")
             victory = victory or event.get('combat_result') == 'VICTORY'
         if victory:
@@ -2415,7 +2421,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def open_map_menu(self):
         """Karte der Sitzung: neu im Editor, aktuelle bearbeiten, gespeicherte laden oder bearbeiten."""
         box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(8))
-        popup = create_styled_popup(title='Karte der Sitzung', content=box, size_hint=(0.9, None), height=dp(450))
+        popup = create_styled_popup(title='Karte der Sitzung', content=box, size_hint=(0.9, None), height=dp(510))
         has_map = bool((self.game_manager.map_data or {}).get('tiles'))
         from utils.map_templates import start_tiles
         has_starts = bool(start_tiles(self.game_manager.map_data))
@@ -2425,7 +2431,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                    ('Gespeicherte Karte laden', self.load_map_popup, True),
                    ('Gespeicherte Karte bearbeiten', self.edit_existing_map, True),
                    ('Helden auf Startfelder setzen', self.place_party_from_menu, has_starts),
-                   (self.light_menu_title(), self.open_light_menu, has_map)]
+                   (self.light_menu_title(), self.open_light_menu, has_map),
+                   (self.weather_menu_title(), self.open_weather_menu, has_map)]
         for title, action, enabled in entries:
             button = Button(text=title, size_hint_y=None, height=dp(52), disabled=not enabled)
             button.bind(on_release=lambda _b, fn=action: (popup.dismiss(), fn()))
@@ -2467,6 +2474,62 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         box.add_widget(hint)
         popup.open()
         return popup
+
+    def weather_menu_title(self):
+        from core import environment
+        return f'Wetter: {environment.weather_text(self.game_manager.map_data)} …'
+
+    def open_weather_menu(self):
+        """Wetter der Karte: starker Wind und starker Regen oder Schneefall an- und ausschalten."""
+        from core import environment
+        from ui.travel_dialog import switch
+        gm = self.game_manager
+        chosen = set(environment.weather(gm.map_data))
+        box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(8))
+        popup = create_styled_popup(title='Wetter auf der Karte', content=box, size_hint=(0.92, None), height=dp(420))
+
+        def toggle(key, active):
+            if active:
+                chosen.add(key)
+            else:
+                chosen.discard(key)
+
+        for key in environment.WEATHER:
+            box.add_widget(switch(environment.WEATHER_LABELS[key], key in chosen,
+                                  lambda active, k=key: toggle(k, active)))
+            hint = Label(text=environment.WEATHER_HINTS[key] + '.', size_hint_y=None, height=dp(40),
+                         halign='center', valign='middle', font_size='13sp', color=(0.8, 0.82, 0.88, 1))
+            hint.bind(size=lambda l, *_: setattr(l, 'text_size', (l.width, None)))
+            box.add_widget(hint)
+        note = Label(text='Eis, dünnes Eis, tiefer Schnee und eiskaltes Wasser malst du im Karteneditor als Boden.',
+                     size_hint_y=None, height=dp(44), halign='center', valign='middle', font_size='13sp')
+        note.bind(size=lambda l, *_: setattr(l, 'text_size', (l.width, None)))
+        box.add_widget(note)
+        row = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
+        cancel = Button(text='Abbrechen')
+        cancel.bind(on_release=lambda _b: popup.dismiss())
+        apply = Button(text='Übernehmen')
+        apply.bind(on_release=lambda _b: (popup.dismiss(), self.set_weather(sorted(chosen))))
+        row.add_widget(cancel)
+        row.add_widget(apply)
+        box.add_widget(row)
+        popup.open()
+        return popup
+
+    def set_weather(self, keys):
+        """Wetter übernehmen: Folgen ins Protokoll, Karte und Spielstand an die Spieler."""
+        from core import environment
+        gm = self.game_manager
+        if not isinstance(gm.map_data, dict):
+            return []
+        lines = gm.set_weather(keys)  # schreibt selbst ins Protokoll
+        if not lines:
+            self.log_message(f'Wetter auf der Karte: {environment.weather_text(gm.map_data)}.')
+        self.show_terrain_events()
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
+        return lines
 
     def set_ambient_light(self, key):
         from core import light

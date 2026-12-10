@@ -544,6 +544,10 @@ def decode_map(data):
         out['light'] = d['light']  # Grundlicht: Sonne, hell, dämmrig, dunkel
     if d.get('lights') is not None:
         out['lights'] = light.normalize_lights(d['lights'], rows, cols)  # Zauberlicht und magische Dunkelheit
+    from core import environment
+    weather = environment.normalize_weather(d.get('weather'))
+    if weather:
+        out['weather'] = weather  # starker Wind, starker Regen (core/environment.py)
     from core import zones
     if d.get('zones') is not None:
         out['zones'] = zones.normalize_zones(d['zones'], rows, cols)  # Zauberflächen (Wolken, Geisterwächter …)
@@ -555,7 +559,7 @@ def decode_map(data):
         out['region_context'] = validate_context(d['region_context'], rows, cols)
     cnt = [0]
     for k, v in d.items():
-        if k not in out and k not in ('format', 'version', 'look', 'fog', 'light', 'lights', 'zones'):
+        if k not in out and k not in ('format', 'version', 'look', 'fog', 'light', 'lights', 'zones', 'weather'):
             out[_str(k, 'key', 1, 120)] = _prim(v, 0, cnt)
     return out
 

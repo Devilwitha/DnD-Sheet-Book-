@@ -1735,6 +1735,7 @@ class AbilityRules:
         hit = actor is not None and self.zone_triggers(actor, 'start', rng)  # Wolken, Geisterwächter …
         if actor is not None and self.alive(actor):
             lines += self.breath_turn(actor)  # unter Wasser: Luft anhalten, ersticken (core/game_terrain.py)
+            lines += self.chill_turn(actor, rng)  # eiskaltes Wasser: Erschöpfung nach KON-Wert Minuten
             hit = hit or combat.hp_of(actor) <= 0
         if hit:
             from core import conditions
@@ -1857,6 +1858,7 @@ class AbilityRules:
         if ended:
             self.logger(f"Karte: {', '.join(ended)} endet.")
         self.tick_concentration()
+        self.weather_round()  # Wind und Regen: Fackeln erlöschen, Wolken verwehen (core/game_terrain.py)
 
     # -- Beute ---------------------------------------------------------------------------
     def drop_loot(self, enemy, pos, rng=random):

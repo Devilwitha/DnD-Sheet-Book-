@@ -51,7 +51,8 @@ CLASS_KEYWORDS = {'bard': 'Barde', 'cleric': 'Kleriker', 'druid': 'Druide', 'pal
 SPELLCASTERS = ('Barde', 'Kleriker', 'Druide', 'Paladin', 'Waldläufer', 'Zauberer', 'Hexenmeister', 'Magier')
 PASSIVE_KEYS = ('ac', 'save', 'check', 'ac_unarmored', 'set', 'add', 'resist', 'immune', 'speed_min', 'speed_mult',
                 'unarmored_base', 'ranged_damage', 'spell_attack', 'no_str_req', 'no_stealth_dis', 'crit_immune',
-                'ac_min', 'swim', 'swim_easy', 'water_breathing', 'feather_fall', 'free_movement', 'disease_immune')
+                'ac_min', 'swim', 'swim_easy', 'water_breathing', 'feather_fall', 'free_movement', 'disease_immune',
+                'ice_walk')
 # Geländeregeln magischer Gegenstände (core/terrain.py); der Katalog in core/item_data.py bleibt unberührt
 TERRAIN_EFFECTS = {
     'Ring des Schwimmens': {'swim': True},
@@ -61,6 +62,7 @@ TERRAIN_EFFECTS = {
     'Ring der Bewegungsfreiheit': {'free_movement': True},
     'Trank der Wasseratmung': {'timed': {'rounds': 600, 'water_breathing': True}},
     'Talisman der Gesundheit': {'disease_immune': True},
+    'Stiefel der Winterlande': {'ice_walk': True},  # Eis und tiefer Schnee behindern nicht (core/environment.py)
 }
 
 

@@ -296,6 +296,9 @@ class PlayerMapScreen(Screen):
                       + (' | Bonusaktion verbraucht' if state.get('bonus_used') else ''))
         else:
             status = f'Am Zug: {self.current_turn_name}'
+        from core import environment
+        if self.map_data and environment.weather(self.map_data) and not getattr(self, 'map_setup', False):
+            status += f' | Wetter: {environment.weather_short(self.map_data)}'
         self.ids.turn_status_label.text = status
         down = self.is_down()
         active = self.is_my_turn and pos is not None and not self._pending
@@ -403,7 +406,8 @@ class PlayerMapScreen(Screen):
             return {key: True for key in ride.split()}  # beritten: Wege des Reittiers (core/game_mounts.py)
         from core import terrain
         try:
-            return terrain.profile_for(character)
+            from core import environment
+            return terrain.profile_for(character, weather=environment.weather(self.map_data))
         except (AttributeError, TypeError, ValueError):
             return None
 

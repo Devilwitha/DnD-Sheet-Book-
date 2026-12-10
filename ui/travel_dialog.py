@@ -7,7 +7,7 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.togglebutton import ToggleButton
 
-from core import conditions, travel
+from core import conditions, environment, travel
 from ui.group_rest_dialog import _big_button, _wrapped
 from utils.helpers import create_styled_popup
 
@@ -91,6 +91,17 @@ def preview(opts):
         notes.append('keine lange Rast in der Nacht')
     if opts['food'] == 'jagen' and not travel.can_forage(opts['pace']):
         notes.append('beim schnellen Tempo keine Futtersuche')
+    tally = environment.march_hours(opts['hours'], opts['altitude'])
+    if opts['altitude'] == 'hoch' and tally > travel.MARCH_HOURS:
+        notes.append(f'große Höhe: die Stunden zählen doppelt ({tally} für den Gewaltmarsch)')
+    if opts['climate'] == 'kalt':
+        notes.append('warm gekleidet: keine Gefahr durch Kälte' if opts['warm'] else
+                     f"klirrende Kälte: {opts['hours']} Konstitutionswürfe (SG 10) am Tag, Resistenz gegen Kälte "
+                     'schützt')
+    if opts['climate'] == 'heiss':
+        notes.append('Gluthitze: mit genug Wasser keine Gefahr' if opts['water'] == 'genug' else
+                     f"Gluthitze ohne genug Wasser: Konstitutionswürfe SG 5 bis {environment.heat_dc(opts['hours'])}, "
+                     'Nachteil in mittelschwerer oder schwerer Rüstung')
     return text + (''.join(f'\n• {n}' for n in notes) if notes else '')
 
 
@@ -99,7 +110,8 @@ def open_travel(heroes, on_done):
     (Fenster bleibt offen) oder None."""
     from ui.session_archive_dialog import column, heading
     opts = {'pace': 'normal', 'hours': travel.MARCH_HOURS, 'days': 1, 'difficult': False, 'gallop': False,
-            'land': 'karg', 'food': 'rationen', 'water': 'genug', 'rest': True}
+            'land': 'karg', 'food': 'rationen', 'water': 'genug', 'rest': True, 'climate': 'mild',
+            'altitude': 'normal', 'warm': False}
     page = column()
     page.add_widget(_wrapped(TRAVEL_INFO, 60))
     for hero in heroes:
@@ -124,6 +136,10 @@ def open_travel(heroes, on_done):
     page.add_widget(switch('Schwieriges Gelände (halbe Strecke)', opts['difficult'], pick('difficult')))
     page.add_widget(switch('Beritten: eine Stunde Galopp', opts['gallop'], pick('gallop')))
     page.add_widget(chips(list(LAND_LABELS.items()), opts['land'], pick('land')))
+    page.add_widget(heading('Klima und Höhe'))
+    page.add_widget(chips(list(environment.CLIMATE_LABELS.items()), opts['climate'], pick('climate')))
+    page.add_widget(switch('Warme Winterkleidung für alle', opts['warm'], pick('warm')))
+    page.add_widget(chips(list(environment.ALTITUDE_LABELS.items()), opts['altitude'], pick('altitude')))
     page.add_widget(heading('Nahrung und Wasser'))
     page.add_widget(chips(list(FOOD_LABELS.items()), opts['food'], pick('food')))
     page.add_widget(chips(list(WATER_LABELS.items()), opts['water'], pick('water')))

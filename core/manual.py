@@ -225,6 +225,13 @@ CHAPTERS = [
               'Gegner tippst du die Figur an und wählst im Lichtmenü **Fackel anzünden**. Wer sein Ziel im Dunkeln '
               'nicht sieht, greift mit Nachteil an; wer selbst nicht zu sehen ist, mit Vorteil. Gegner mit Dunkelsicht '
               'bemerken Helden mit Fackel schon von Weitem. Magische Dunkelheit zeigt die Karte dir violett.'),
+        ('h', 'Wetter'),
+        ('p', 'Unter **Karte … › Wetter** schaltest du **Starken Wind** und **Starken Regen oder Schneefall** an und '
+              'aus. Bei Wind haben Fernkampfangriffe mit Waffen Nachteil, Nebelwolke, Stinkende Wolke und Tödliche '
+              'Wolke verwehen, und wer nur mit Flügeln fliegt, muss landen (über einem Abgrund stürzt er). Fliegen per '
+              'Zauber geht weiter. Bei Regen ist alles leicht verschleiert: Wahrnehmung hat Nachteil, die passive '
+              'Wahrnehmung sinkt um 5. Beide löschen Fackeln, Kerzen und Lampen. Laternen brennen weiter. Das Wetter '
+              'steht in der Statuszeile und gilt auch auf den Geräten der Spieler.'),
         ('h', 'Die Figurenkarte'),
         ('p', 'Rechts oben steht die gewählte Figur mit Bild, TP-Balken, RK, Bewegung und Angriffen. Eine Figur wählst du '
               'durch Antippen auf der Karte, in der Initiativeleiste oder über **Figur wählen**. Darunter:'),
@@ -278,8 +285,10 @@ CHAPTERS = [
                   'oder Gegner, die die Helden nicht erreichen können.',
                   '**Gelände** malst du unter **Spielfelder** mit einem Material: **Geröll**, **Schlamm**, **Dickicht** '
                   'und **Seichtes Wasser** sind schwieriges Gelände (doppelte Bewegung). **Tiefes Wasser** heißt '
-                  'schwimmen und tauchen, **Grube** (3 m) und **Abgrund** (30 m) lassen stürzen. Die Regeln rechnet die '
-                  'App im Spiel, „Ansehen“ erklärt sie.',
+                  'schwimmen und tauchen, **Grube** (3 m) und **Abgrund** (30 m) lassen stürzen. **Tiefer Schnee** und '
+                  '**Glattes Eis** sind schwieriges Gelände, auf Eis droht Ausrutschen. **Dünnes Eis** bricht unter zu '
+                  'viel Gewicht, darunter liegt **Eiskaltes Wasser**. Die Regeln rechnet die App im Spiel, „Ansehen“ '
+                  'erklärt sie.',
                   '**Speichern** legt die Karte ab; **Bibliothek** und **Atlas** verwalten Karten und Kampagnenwelten.',
                   'In der Sitzung öffnest du eine Karte mit **Karte … › Karte laden**, stellst die Helden auf und tippst '
                   '**Karte freigeben**. Was die Helden nicht sehen, bleibt für die Spieler im Nebel.']),
@@ -430,7 +439,17 @@ CHAPTERS = [
                   'SG 15, ohne Wasser die Stufe ohne Wurf (zwei, wenn man schon erschöpft ist). Bei normalem oder '
                   'langsamem Tempo sucht der Beste in Überleben Nahrung (SG 10, 15 oder 20 je nach Gegend) und findet '
                   '1W6 + WEI Tagesmengen. Wer höchstens 16 Stunden reist, rastet nachts lang; die Erschöpfung sinkt '
-                  'nur mit Essen und Trinken.',
+                  'nur mit Essen und Trinken. Klirrende Kälte: Konstitution gegen SG 10 je Reisestunde (warme '
+                  'Winterkleidung oder Resistenz gegen Kälte schützen). Gluthitze ohne genug Wasser: SG 5, +1 je '
+                  'weitere Stunde, Nachteil in mittelschwerer oder schwerer Rüstung, Resistenz gegen Feuer schützt. '
+                  'Große Höhe: Jede Reisestunde zählt für den Gewaltmarsch doppelt, außer die Gruppe ist eingewöhnt.',
+                  'Eis und Kälte auf der Karte: Tiefer Schnee und glattes Eis sind schwieriges Gelände. Wer glattes Eis '
+                  'in einem Zug zum ersten Mal betritt, würfelt Geschicklichkeit (Akrobatik) gegen SG 10, sonst liegt er '
+                  'am Boden und bleibt stehen. Dünnes Eis trägt 3W10 × 5 kg je 3 × 3 m (Helden wiegen mit Gepäck, '
+                  'Gegner nach Größe). Wird es zu schwer, bricht es, und alle darauf fallen ins eiskalte Wasser. Darin '
+                  'hält man so viele Minuten aus, wie der Konstitutionswert beträgt, danach kostet jede Minute einen '
+                  'Wurf auf Konstitution gegen SG 10 oder eine Stufe Erschöpfung (Resistenz gegen Kälte schützt). Die '
+                  'Stiefel der Winterlande lassen über Eis und Schnee gehen, ohne zu rutschen.',
                   'Freizeit (Spielleitung, **Freizeit**): Jeder Tag ist eine lange Rast und kostet den Lebensstil '
                   '(elend nichts bis aristokratisch 10 GM). Herstellen: Rohstoffe für den halben Preis, 5 GM '
                   'Fortschritt am Tag, bescheiden umsonst. Beruf: bescheiden umsonst, mit Auftreten wohlhabend. '

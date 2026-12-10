@@ -131,6 +131,10 @@ class ReactionRules:
                 if hit and (not self.alive(mover) or self.find_object_pos(name) is None
                             or conditions.speed_factor(mover) == 0):
                     return i + 1, events
+            if mover is not None and self.ice_step(mover, path[i + 1], rng or random):
+                return i + 1, events  # auf glattem Eis ausgerutscht (core/game_terrain.py)
+            if mover is not None and self.check_thin_ice(rng or random) and self.underwater(mover):
+                return i + 1, events  # durchs dünne Eis gebrochen
             noticed = self.notice_traps(mover, path[i + 1]) if isinstance(mover, Character) else []
             if path[-1] in noticed and i + 1 < len(path) - 1:  # Ziel ist die eben bemerkte Falle
                 self.logger(f'{name} bleibt vor der Falle stehen.')

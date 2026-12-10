@@ -14,11 +14,16 @@ Futtersuche   Bei normalem oder langsamem Tempo sucht der beste Überlebensküns
               ebenso viele Tagesmengen Wasser.
 Nachtruhe     Wer höchstens 16 Stunden reist, macht nachts eine lange Rast. Sie senkt die Erschöpfung nur, wenn man an
               dem Tag gegessen und getrunken hat.
+Klima         Klirrende Kälte: am Ende jeder Reisestunde Konstitution gegen SG 10, sonst eine Stufe Erschöpfung (warme
+              Kleidung oder Resistenz gegen Kälte schützen). Gluthitze: Wer nicht genug Wasser hat, würfelt jede
+              Stunde Konstitution gegen SG 5, +1 je weitere Stunde (Nachteil in mittelschwerer oder schwerer Rüstung,
+              Resistenz gegen Feuer schützt). Große Höhe: Jede Reisestunde zählt für den Gewaltmarsch doppelt, außer
+              die Gruppe hat sich eingewöhnt (30 Tage). Regeldaten in core/environment.py.
 """
 import copy
 import random
 
-from core import combat, conditions
+from core import combat, conditions, environment
 from core.rules import ability_modifier, skill_bonus
 
 PACES = {'schnell': 6.0, 'normal': 4.5, 'langsam': 3.0}  # km je Stunde
@@ -86,6 +91,46 @@ def tire(hero, levels, why, lines):
     return after - before
 
 
+def shielded(hero, damage_type):
+    """Resistenz oder Immunität gegen die Schadensart (Kälte, Feuer)?"""
+    resist, immune, _vulnerable = combat.defenses(hero)
+    return damage_type in resist or damage_type in immune
+
+
+def heavy_clad(hero):
+    """Trägt der Held mittelschwere oder schwere Rüstung? (Nachteil gegen Gluthitze)"""
+    from core import items
+    _index, entry = items.equipped(hero, 'ruestung')
+    return bool(entry) and (items.resolve(entry)['armor'] or {}).get('type') in ('mittel', 'schwer')
+
+
+def weather_hours(hero, opts, water, rng, lines):
+    """Kälte oder Hitze eines Reisetags: Rettungswürfe je Reisestunde, Erschöpfung bei Fehlschlägen."""
+    climate, hours = opts['climate'], opts['hours']
+    if climate == 'kalt':
+        if opts['warm'] or shielded(hero, 'Kälte'):
+            return
+        for hour in range(1, hours + 1):
+            if not able(hero):
+                return
+            save = combat.roll_save(hero, 'Konstitution', environment.COLD_DC, rng)
+            if not save['success']:
+                tire(hero, 1, f"klirrende Kälte, Stunde {hour} (Rettungswurf {save['total']} gegen SG "
+                              f'{environment.COLD_DC})', lines)
+    elif climate == 'heiss' and water != 'genug':
+        if shielded(hero, 'Feuer'):
+            return
+        clad = heavy_clad(hero)
+        for hour in range(1, hours + 1):
+            if not able(hero):
+                return
+            dc = environment.heat_dc(hour)
+            save = combat.roll_save(hero, 'Konstitution', dc, rng, disadvantage=clad)
+            if not save['success']:
+                tire(hero, 1, f"Gluthitze ohne genug Wasser, Stunde {hour} (Rettungswurf {save['total']} gegen SG {dc}"
+                              + (', Nachteil durch Rüstung' if clad else '') + ')', lines)
+
+
 def able(hero):
     return conditions.exhaustion(hero) < 6 and int(getattr(hero, 'hit_points', 0) or 0) > 0
 
@@ -106,9 +151,13 @@ def check_options(opts):
     land = opts.get('land', 'karg')
     if land not in FORAGE_DC:
         return None, 'Unbekannte Gegend.'
+    climate, altitude = opts.get('climate', 'mild'), opts.get('altitude', 'normal')
+    if climate not in environment.CLIMATES or altitude not in environment.ALTITUDES:
+        return None, 'Unbekanntes Klima oder unbekannte Höhe.'
     return {'pace': pace, 'hours': hours, 'days': days, 'water': water, 'food': food, 'land': land,
             'difficult': bool(opts.get('difficult')), 'gallop': bool(opts.get('gallop')),
-            'rest': opts.get('rest', True) is not False}, ''
+            'rest': opts.get('rest', True) is not False, 'climate': climate, 'altitude': altitude,
+            'warm': bool(opts.get('warm'))}, ''
 
 
 def plan_travel(heroes, opts, rng=random):
@@ -121,7 +170,10 @@ def plan_travel(heroes, opts, rng=random):
     lines, total = [], 0.0
     pace, hours = opts['pace'], opts['hours']
     notes = [n for n in (PACE_NOTES[pace], 'schwieriges Gelände' if opts['difficult'] else '',
-                         'mit Galopp' if opts['gallop'] else '') if n]
+                         'mit Galopp' if opts['gallop'] else '', environment.CLIMATE_NOTES[opts['climate']],
+                         'warm gekleidet' if opts['climate'] == 'kalt' and opts['warm'] else '',
+                         {'hoch': 'große Höhe', 'gewohnt': 'große Höhe, eingewöhnt'}.get(opts['altitude'], ''))
+             if n]
     lines.append(f"Reise: {opts['days']} {'Tag' if opts['days'] == 1 else 'Tage'} zu {hours} Stunden, Tempo {pace}"
                  + (f" ({', '.join(notes)})" if notes else '') + '.')
     before = {h.name: conditions.exhaustion(h) for h in party}
@@ -130,14 +182,16 @@ def plan_travel(heroes, opts, rng=random):
         km = day_distance(pace, hours, opts['difficult'], opts['gallop'])
         total += km
         today = []
-        for hour in range(MARCH_HOURS + 1, hours + 1):  # Gewaltmarsch
+        thin = opts['altitude'] == 'hoch'  # große Höhe: jede Stunde zählt doppelt
+        for hour in range(MARCH_HOURS + 1, environment.march_hours(hours, opts['altitude']) + 1):  # Gewaltmarsch
             dc = 10 + hour - MARCH_HOURS
             for hero in party:
                 if not able(hero):
                     continue
                 save = combat.roll_save(hero, 'Konstitution', dc, rng)
                 if not save['success']:
-                    tire(hero, 1, f"Gewaltmarsch, Stunde {hour} (Rettungswurf {save['total']} gegen SG {dc})", today)
+                    tire(hero, 1, f"Gewaltmarsch{' in großer Höhe' if thin else ''}, Stunde {hour} "
+                                  f"(Rettungswurf {save['total']} gegen SG {dc})", today)
         food_found = water_found = 0
         if opts['food'] == 'jagen':
             if can_forage(pace):
@@ -177,6 +231,7 @@ def plan_travel(heroes, opts, rng=random):
                     tire(hero, levels, f"zu wenig Wasser (Rettungswurf {save['total']} gegen SG 15)", today)
             elif water == 'keins':
                 tire(hero, levels, 'kein Wasser', today)
+            weather_hours(hero, opts, water, rng, today)  # klirrende Kälte, Gluthitze
             resting = opts['rest'] and hours <= REST_HOURS and able(hero)
             conditions.pass_hours(hero, 16 if resting else 24)  # Gifte u. Ä. laufen ab (die Rast zählt 8 Stunden)
             if resting:

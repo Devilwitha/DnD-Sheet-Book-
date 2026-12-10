@@ -15,7 +15,8 @@ FLOOR_STYLES = {
     'wasser': 'Seichtes Wasser', 'moos': 'Moos', 'teppich': 'Teppichboden',
     # mit Geländeregeln (core/terrain.py)
     'geroell': 'Geröll', 'schlamm': 'Schlamm', 'dickicht': 'Dickicht', 'tiefwasser': 'Tiefes Wasser',
-    'grube': 'Grube', 'abgrund': 'Abgrund',
+    'grube': 'Grube', 'abgrund': 'Abgrund', 'tiefschnee': 'Tiefer Schnee', 'eis': 'Glattes Eis',
+    'duennes_eis': 'Dünnes Eis', 'eiswasser': 'Eiskaltes Wasser',
 }
 WALL_STYLES = {
     'stein': 'Steinmauer', 'ziegel': 'Ziegelmauer', 'holz': 'Holzwand', 'fels': 'Felswand', 'hecke': 'Hecke',
@@ -201,6 +202,64 @@ def _tiefwasser(rng, v):
     return rows
 
 
+def _tiefschnee(rng, v):
+    base = _c('f2f6fb')
+    rows = _blank(base)
+    _noise(rows, rng, base, 0.025)
+    for y in (4, 10):  # Schneewehen
+        start = (v * 4 + y) % 6
+        for x in range(start, min(16, start + 9)):
+            _put(rows, x, y, _c('c9d8ea'))
+            _put(rows, x, y - 1, _c('ffffff'))
+    for _ in range(3):
+        _put(rows, rng.randrange(16), rng.randrange(16), _c('b4c6dc'))
+    return rows
+
+
+def _eis(rng, v):
+    base = _c('a9d4ee')
+    rows = _blank(base)
+    _noise(rows, rng, base, 0.03)
+    for i in range(5):  # Glanzlichter
+        x, y = (v * 5 + i * 7) % 14, (i * 3 + v) % 15
+        _put(rows, x, y, _c('f2fbff'))
+        _put(rows, x + 1, y, _c('dff1fb'))
+    for i in range(4):
+        _put(rows, (v + i * 4 + 2) % 16, (i * 4 + 9) % 16, _c('86b8da'))
+    return rows
+
+
+def _duennes_eis(rng, v):
+    base = _c('8fbedd')
+    rows = _blank(base)
+    _noise(rows, rng, base, 0.04)
+    x, y = rng.randrange(3, 13), rng.randrange(3, 13)
+    crack = _c('4f86b4')
+    for _ in range(9):  # ein Riss quer übers Feld
+        _put(rows, x, y, crack)
+        x += rng.choice((-1, 1))
+        y += rng.choice((-1, 0, 1))
+    for _ in range(2):
+        _put(rows, rng.randrange(16), rng.randrange(16), _c('e4f4fc'))
+    return rows
+
+
+def _eiswasser(rng, v):
+    base = _c('2a5d86')
+    rows = _blank(base)
+    _noise(rows, rng, base, 0.05)
+    for y in (3, 9, 14):
+        start = (v * 3 + y) % 9
+        for x in range(start, min(16, start + 3)):
+            _put(rows, x, y, _c('5f95c0'))
+    for _ in range(3):  # Eisschollen
+        cx, cy = rng.randrange(1, 14), rng.randrange(1, 14)
+        for dx in (0, 1):
+            _put(rows, cx + dx, cy, _c('d6ecf8'))
+        _put(rows, cx, cy + 1, _c('b8daf0'))
+    return rows
+
+
 def _geroell(rng, v):
     base = _c('5d564e')
     rows = _blank(base)
@@ -379,7 +438,8 @@ def _wall_eis(rng, v):
 FLOOR_DRAW = {'stein': _stein, 'kopfstein': _kopfstein, 'holz': _holz, 'fliesen': _fliesen, 'marmor': _marmor,
               'erde': _erde, 'gras': _gras, 'sand': _sand, 'schnee': _schnee, 'hoehle': _hoehle, 'wasser': _wasser,
               'moos': _moos, 'teppich': _teppich, 'tiefwasser': _tiefwasser, 'geroell': _geroell,
-              'schlamm': _schlamm, 'dickicht': _dickicht, 'grube': _grube, 'abgrund': _abgrund}
+              'schlamm': _schlamm, 'dickicht': _dickicht, 'grube': _grube, 'abgrund': _abgrund,
+              'tiefschnee': _tiefschnee, 'eis': _eis, 'duennes_eis': _duennes_eis, 'eiswasser': _eiswasser}
 WALL_DRAW = {'stein': _wall_stein, 'ziegel': _wall_ziegel, 'holz': _wall_holz, 'fels': _wall_fels,
              'hecke': _wall_hecke, 'palisade': _wall_palisade, 'eis': _wall_eis}
 _CACHE = {}

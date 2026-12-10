@@ -844,6 +844,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             'readied': getattr(self, 'readied', {}),
             'fallen': list(getattr(self, 'fallen', ())),
             'breath': getattr(self, 'breath', {}),
+            'chill': getattr(self, 'chill', {}),
+            'ice_limits': getattr(self, 'ice_limits', {}),
             'mounts': getattr(self, 'mounts', {}),
         })
     def restore_snapshot(self, snap):
@@ -864,6 +866,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.readied = snap.get('readied', {})
         self.fallen = list(snap.get('fallen', []))
         self.breath = snap.get('breath', {})
+        self.chill = snap.get('chill', {})
+        self.ice_limits = snap.get('ice_limits', {})
         self.mounts = snap.get('mounts', {})
 
     def find_object_pos(self, name):
