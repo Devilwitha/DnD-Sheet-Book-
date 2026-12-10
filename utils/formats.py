@@ -318,6 +318,8 @@ def _active_effects(value):
                 item['frenzy'] = True
             if e.get('away') is True:  # Blinzeln: gerade auf der Ätherebene
                 item['away'] = True
+            if e.get('independent') is True:  # Beritten: eigenständiges Reittier (core/game_mounts.py)
+                item['independent'] = True
             for key, size in (('spell', 60), ('by', 120), ('target', 120)):  # Zauber: endet mit der Konzentration
                 if isinstance(e.get(key), str) and 0 < len(e[key]) <= size:
                     item[key] = e[key]
@@ -371,6 +373,9 @@ def _tile(t):
             fur['contents'] = normalize_contents(_dict(f['contents'], 'furniture.contents'))
     out = {'type': ty, 'object': _opt_str(d.get('object'), 'object', 120), 'furniture': fur,
            'trigger_message': _opt_str(d.get('trigger_message'), 'trigger_message')}
+    mount = _opt_str(d.get('mount'), 'mount', 120)
+    if mount and out['object'] and mount != out['object']:
+        out['mount'] = mount  # Reittier unter dem Reiter (core/game_mounts.py)
     if ty == 'Door' and d.get('open') is True:
         out['open'] = True  # offene Tür: man sieht hindurch
     barrier = d.get('barrier')

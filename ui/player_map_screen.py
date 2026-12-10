@@ -9,6 +9,7 @@ from utils.helpers import apply_background, apply_styles_to_widget, create_style
 from utils.formats import decode_map
 from utils.map_actions import reachable_tiles, action_reason, find_path, chebyshev
 from utils.visibility import line_of_sight
+from ui.stack_choice import pick_stack_target, single_target_spell, stack_names
 
 MAX_FIGURES = 400
 
@@ -79,8 +80,13 @@ class PlayerMapScreen(Screen):
 
     @staticmethod
     def _positions(map_data):
-        return {tile.get('object'): pos for pos, tile in ((map_data or {}).get('tiles') or {}).items()
-                if isinstance(tile, dict) and tile.get('object')}
+        out = {}
+        for pos, tile in ((map_data or {}).get('tiles') or {}).items():
+            if isinstance(tile, dict) and tile.get('object'):
+                out[tile['object']] = pos
+                if tile.get('mount'):  # Reittier unter dem Reiter (core/game_mounts.py)
+                    out[tile['mount']] = pos
+        return out
 
     def _map_widget(self):
         ids = getattr(self, 'ids', None)
@@ -392,6 +398,9 @@ class PlayerMapScreen(Screen):
         character = getattr(self.app, 'character', None)
         if character is None:
             return None
+        ride = (self.turn_action_state or {}).get('ride_profile')
+        if (self.turn_action_state or {}).get('riding') and isinstance(ride, str):
+            return {key: True for key in ride.split()}  # beritten: Wege des Reittiers (core/game_mounts.py)
         from core import terrain
         try:
             return terrain.profile_for(character)
@@ -429,29 +438,31 @@ class PlayerMapScreen(Screen):
             return
         if self.action_mode == 'inspect' or not self.is_my_turn:
             from core import map_look
-            self._feedback = tile.get('object') or map_look.describe(tile, dm=False)
+            self._feedback = (f"{tile['object']} auf {tile['mount']}" if tile.get('object') and tile.get('mount')
+                              else tile.get('object') or map_look.describe(tile, dm=False))
             self.update_ui()
             return
         pos = self.my_position()
         if pos is None:
             self.update_ui()
             return
+        me = self.app.character.name
         if self.action_mode == 'move' and tile.get('object') and (row, col) in self.attack_targets(pos):
-            self.open_attack_popup(tile['object'], pos, (row, col))
+            pick_stack_target(tile, me, lambda target: self.open_attack_popup(target, pos, (row, col)))
         elif self.action_mode == 'move':
             self._send('MOVE_OBJECT', {'name': self.app.character.name, 'to_pos': [row, col]})
         elif self.action_mode == 'attack':
             target = tile.get('object')
-            if not target or target == self.app.character.name:
+            if not target or target == me:
                 self.show_action_result('Wähle eine andere Figur als Angriffsziel.')
             else:
-                self.open_attack_popup(target, pos, (row, col))
+                pick_stack_target(tile, me, lambda chosen: self.open_attack_popup(chosen, pos, (row, col)))
         elif self.action_mode == 'interact':
             self._send('INTERACT_WITH_OBJECT', {'pos': [row, col]})
         elif self.action_mode == 'item' and getattr(self, '_item_choice', None):
             choice = self._item_choice
-            self._send('USE_ITEM_ACTION', {'index': choice['index'], 'name': choice['name'], 'pos': [row, col]})
-            self.action_mode = 'inspect'
+            self._aim(tile, True, lambda extra: self._send('USE_ITEM_ACTION', {
+                'index': choice['index'], 'name': choice['name'], 'pos': [row, col], **extra}))
         elif self.action_mode == 'spell' and getattr(self, '_spell_choice', None):
             choice = self._spell_choice
             if choice.get('metamagic') == 'twinned' and 'first' not in choice:
@@ -459,12 +470,25 @@ class PlayerMapScreen(Screen):
                 self._feedback = 'Doppelter Zauber: jetzt das zweite Ziel antippen.'
                 self.update_ui()
                 return
-            self._send('CAST_SPELL', spell_payload(choice, [row, col]))
-            self.action_mode = 'inspect'
+            ask = 'first' not in choice and single_target_spell(choice.get('name'))
+            self._aim(tile, ask, lambda extra: self._send('CAST_SPELL', {**spell_payload(choice, [row, col]), **extra}))
         elif self.action_mode == 'feature' and getattr(self, '_feature_choice', None):
             choice = self._feature_choice
-            self._send('USE_FEATURE', {'feature': choice['key'], 'option': choice['option'], 'pos': [row, col]})
+            self._aim(tile, choice.get('target') in ('foe', 'ally'), lambda extra: self._send('USE_FEATURE', {
+                'feature': choice['key'], 'option': choice['option'], 'pos': [row, col], **extra}))
+
+    def _aim(self, tile, ask, send):
+        """Gespann auf dem Zielfeld (core/game_mounts.py): erst fragen, ob Reiter oder Reittier gemeint ist, dann
+        senden (mit 'focus')."""
+        def go(extra):
+            send(extra)
             self.action_mode = 'inspect'
+            self.update_ui()
+        self.action_mode = 'inspect'
+        if ask and stack_names(tile):
+            pick_stack_target(tile, None, lambda name: go({'focus': name}), verb='meinen')
+        else:
+            go({})
 
     def _send(self, kind, payload):
         if self._pending:

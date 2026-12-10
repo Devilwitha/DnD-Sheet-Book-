@@ -496,7 +496,7 @@ def test_new_fields_survive_saving_and_reject_bad_values():
 def test_feature_list_and_sheet_summary():
     monk = hero('Mo', 'Mönch', level=5)
     keys = [e['key'] for e in cf.actions(monk)]
-    assert keys[:4] == ['martial_arts', 'flurry', 'patient_defense', 'step_of_wind'] and keys[-7:] == ['dash', 'disengage', 'dodge', 'help', 'hide', 'search', 'ready']
+    assert keys[:4] == ['martial_arts', 'flurry', 'patient_defense', 'step_of_wind'] and keys[-9:] == ['dash', 'disengage', 'dodge', 'help', 'hide', 'search', 'ready', 'mount', 'mount']
     lines = cf.summary_lines(monk)
     assert 'Ki-Punkte: 5/5' in lines and 'Zusätzlicher Angriff: 2 Angriffe je Aktion' in lines
     assert 'Kampfkünste: 1W6' in lines

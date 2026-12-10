@@ -34,7 +34,8 @@ SHAPES = ('kugel', 'kegel', 'linie', 'wuerfel', 'aura', 'ziel')
 RULE_FIELDS = ('creature_type', 'faction', 'resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical',
                'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used', 'conditions',
                'senses', 'active_effects', 'summon', 'passive_perception', 'perception', 'stealth', 'presence',
-               'legendary', 'spellcasting', 'condition_immune', 'flies', 'swims')
+               'legendary', 'spellcasting', 'condition_immune', 'flies', 'swims', 'size')
+SIZES = ('Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan')  # Größe für das Reiten (core/game_mounts.py)
 SPARE_KINDS = ('elf', 'undead', 'construct')  # Ausnahmen bei Zusatzwirkungen (Ghul: außer Elfen und Untoten)
 TRAIT_KEYS = {'magic_resistance': bool, 'pack_tactics': bool, 'magic_weapons': bool, 'undead_fortitude': bool,
               'sunlight_sensitivity': bool, 'devils_sight': bool, 'legendary_resistance': int, 'regeneration': int}
@@ -200,6 +201,8 @@ def _rule_fields(raw):
     for key in ('flies', 'swims'):  # Flug- und Schwimmbewegung (core/terrain.py)
         if raw.get(key) is True:
             out[key] = True
+    if raw.get('size') in SIZES:
+        out['size'] = raw['size']
     for key, lo, hi in (('passive_perception', 1, 40), ('perception', -10, 30), ('stealth', -10, 30)):
         if _int(raw.get(key), lo, hi) is not None:
             out[key] = raw[key]  # Wahrnehmung und Heimlichkeit aus dem Werteblock (core/game_actions.py)
@@ -262,6 +265,7 @@ class Enemy:
         self.senses = clean.get('senses', {})
         self.flies = clean.get('flies', False)
         self.swims = clean.get('swims', False)
+        self.size = clean.get('size', 'Medium')
         if clean.get('active_effects'):
             self.active_effects = clean['active_effects']
         if 'legendary_left' in clean:
@@ -306,6 +310,8 @@ class Enemy:
         for key in ('flies', 'swims'):
             if getattr(self, key, False):
                 out[key] = True
+        if getattr(self, 'size', 'Medium') in SIZES and self.size != 'Medium':
+            out['size'] = self.size
         for key in ('passive_perception', 'perception', 'stealth'):
             if getattr(self, key, None) is not None:
                 out[key] = getattr(self, key)

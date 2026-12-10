@@ -46,6 +46,7 @@ class MapGridWidget(Widget):
         self.tile_size = 32
         self._base = 32.0
         self._objects = []
+        self._stacks = {}  # Feld -> (Reiter, Reittier): Gespann auf einem Feld (core/game_mounts.py)
         self._textures = {}
         self._label_cache = {}
         self._anims = {}
@@ -85,8 +86,15 @@ class MapGridWidget(Widget):
             self.figures = figures
             self._textures = {}
         self.fog = fog if isinstance(fog, dict) and isinstance(fog.get('visible'), (set, frozenset)) else None
-        self._objects = [(pos, tile.get('object')) for pos, tile in ((map_data or {}).get('tiles') or {}).items()
-                         if isinstance(tile, dict) and tile.get('object')]
+        tiles = ((map_data or {}).get('tiles') or {}).items()
+        self._stacks = {pos: (tile['object'], tile['mount']) for pos, tile in tiles
+                        if isinstance(tile, dict) and tile.get('object') and tile.get('mount')}
+        self._objects = []
+        for pos, tile in tiles:
+            if isinstance(tile, dict) and tile.get('object'):
+                if tile.get('mount') and pos in self._stacks:
+                    self._objects.append((pos, tile['mount']))  # Reittier zuerst, der Reiter obendrauf
+                self._objects.append((pos, tile['object']))
         if self.fog is not None and self.fog.get('mode') == 'player':
             seen = self.fog['visible']
             self._objects = [(pos, name) for pos, name in self._objects
@@ -454,8 +462,15 @@ class MapGridWidget(Widget):
                 info = self.figure_info(name)
                 active = pos == self.current_turn_pos
                 selected = pos == self.selected_pos
+                stack = self._stacks.get(pos)
+                size = ts
+                if stack:  # Gespann: Reittier groß und leicht versetzt, Reiter kleiner obendrauf
+                    if name == stack[1]:
+                        cx, cy, size, active, selected = cx - ts * 0.15, cy - ts * 0.13, ts * 0.86, False, False
+                    else:
+                        cx, cy, size = cx + ts * 0.18, cy + ts * 0.18, ts * 0.62
                 selected_drawn = selected_drawn or selected
-                self._draw_token(name, info, cx, cy, ts, active, selected, pos in self.target_tiles, pulse)
+                self._draw_token(name, info, cx, cy, size, active, selected, pos in self.target_tiles, pulse)
             if self.selected_pos is not None and not selected_drawn:
                 x, y, _ = self.tile_rect(*self.selected_pos)
                 Color(*theme.color('ACCENT'))
@@ -464,8 +479,12 @@ class MapGridWidget(Widget):
                 self._draw_look_ring(pos, ts, pulse)
             for pos, name in self._objects:
                 if pos in (self.current_turn_pos, self.selected_pos) and ts >= dp(26):
+                    stack = self._stacks.get(pos)
+                    if stack and name == stack[1]:
+                        continue  # beim Gespann steht nur der Name des Reiters dran
                     cx, cy = self._figure_center(name, pos, now)
-                    self._draw_name(name, cx, cy + ts * 0.56, ts)
+                    label = f'{name} auf {stack[1]}' if stack else name
+                    self._draw_name(label, cx, cy + ts * 0.56 + (ts * 0.16 if stack else 0), ts)
             for effect in self._effects:
                 self._draw_effect(effect, now, ts)
             StencilUnUse()
@@ -486,6 +505,9 @@ class MapGridWidget(Widget):
 
     def _figure_center(self, name, pos, now):
         anim = self._anims.get(name)
+        stack = self._stacks.get(pos)
+        if anim is None and stack:  # Reiter und Reittier laufen gemeinsam
+            anim = self._anims.get(stack[0] if name == stack[1] else stack[1])
         if anim:
             path, t0, duration = anim
             progress = _clamp((now - t0) / duration, 0, 1) if duration > 0 else 1

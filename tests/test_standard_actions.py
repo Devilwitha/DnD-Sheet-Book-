@@ -24,7 +24,7 @@ def trap(gm, spot, dc=None, found=False):
 
 def test_standard_actions_are_listed_for_every_hero():
     keys = [e['key'] for e in cf.actions(hero())]
-    assert keys[-4:] == ['help', 'hide', 'search', 'ready']
+    assert keys[-6:] == ['help', 'hide', 'search', 'ready', 'mount', 'mount']
     rogue = [e['key'] for e in cf.actions(hero('Rin', 'Schurke', level=2))]
     assert 'cunning_hide' in rogue
 

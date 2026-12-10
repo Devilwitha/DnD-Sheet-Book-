@@ -56,6 +56,8 @@ class VisionRules:
                 continue
             if tile.get('object'):
                 positions[tile['object']] = pos
+            if tile.get('mount'):  # Reittier unter dem Reiter (core/game_mounts.py)
+                positions[tile['mount']] = pos
             furn = tile.get('furniture')
             if isinstance(furn, dict) and furn.get('type'):
                 radius = light.FURNITURE_LIGHT.get(item_key(furn['type']))

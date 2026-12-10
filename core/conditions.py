@@ -505,10 +505,12 @@ def stand_up(figure):
 
 
 def long_rest(figure):
-    """Eine lange Rast senkt die Erschöpfung um eine Stufe (danach die TP mit max_hp() auffüllen)."""
+    """Eine lange Rast senkt die Erschöpfung um eine Stufe (danach die TP mit max_hp() auffüllen). Wer lag (z. B.
+    bewusstlos vom Reittier gefallen), steht in den acht Stunden auf."""
     level = exhaustion(figure)
     if level:
         set_exhaustion(figure, level - 1)
+    remove(figure, 'prone')
     return level
 
 

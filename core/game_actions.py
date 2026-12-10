@@ -360,7 +360,7 @@ class StandardActions:
         if pos is None:
             return None
         found = self.figures_at([tuple(pos)])
-        return found[0][0] if found else None
+        return self.pick_in_stack([f for f, _p in found]) if found else None  # Gespann: core/game_mounts.py
 
     def standard_start_of_turn(self, actor):
         """Zu Beginn des eigenen Zugs: Ablenkung (Helfen) und bereitgehaltener Angriff enden."""

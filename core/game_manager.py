@@ -12,6 +12,7 @@ from core import class_features, terrain
 from core.game_abilities import AbilityRules
 from core.game_actions import StandardActions
 from core.game_monsters import MonsterRules
+from core.game_mounts import MountRules, settles
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_terrain import TerrainRules
@@ -19,7 +20,7 @@ from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
-                  TerrainRules):
+                  TerrainRules, MountRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -44,6 +45,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.fallen = []  # liegen schon unten in ihrer Grube (core/game_terrain.py)
         self.breath = {}  # Name -> Runden unter Wasser
         self.terrain_events = []  # Stürze und Ersticken für die Karte
+        self.mounts = {}  # Reiter -> {'mount': Reittier, 'mode': 'gelenkt'|'eigenständig'} (core/game_mounts.py)
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -78,6 +80,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             self.initiative_order.append((roll, enemy.name))
 
         self.initiative_order.sort(key=lambda x: x[0], reverse=True)
+        self.controlled_mounts_leave_order()  # gelenkte Reittiere handeln im Zug ihres Reiters
         self.logger('Initiative has been rolled.')
         self.reactions = {}
         self.castings = {}
@@ -101,6 +104,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
 
         return self.initiative_order
 
+    @settles
     def end_turn(self):
         """Ends the current turn and proceeds to the next in the initiative order."""
         if not self.initiative_order:
@@ -109,6 +113,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         ending = self.get_current_turn_info()['name']
         self.end_turn_outcome = None
         self.end_of_turn_effects(self.get_character_or_enemy_by_name(ending))
+        self.end_ride_turn(self.get_character_or_enemy_by_name(ending))  # Zustände des gelenkten Reittiers
         self.tidy_grapples(self.get_character_or_enemy_by_name(ending))
         self.after_terrain_move()  # wer liegt oder gepackt ist, stürzt aus der Luft in die Grube
         self.legendary_events = self.legendary_after_turn(ending)  # legendäre Aktionen (core/game_monsters.py)
@@ -180,6 +185,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
                 self.zone_hits = set()  # Zauberflächen wirken je Zug einmal beim Betreten (core/zones.py)
                 self.start_of_turn_features(actor)
                 self.start_of_turn_effects(actor)
+                self.start_ride_turn(actor)  # Reiter: Bewegung des gelenkten Reittiers (core/game_mounts.py)
                 return self.get_current_turn_info()
             self.logger(f'Character {name} not found, advancing turn.')
             self.current_turn_index = (self.current_turn_index + 1) % n
@@ -223,6 +229,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         spot = self.find_object_pos(source) if source else None
         return spot is None or chebyshev(to_pos, spot) >= chebyshev(from_pos, spot)
 
+    @settles
     def move_object(self, obj_name, to_pos, *, dm_override=False, rng=random):
         """Validates fully, then moves. Returns (success, reason); failures change nothing."""
         actor = self.get_character_or_enemy_by_name(obj_name)
@@ -276,8 +283,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             path = [from_pos] + path
         events = []
         if dm_override:
-            tiles[from_pos]['object'] = None
-            target['object'] = obj_name
+            self.carry(from_pos, to_pos)  # mit Reiter oder Reittier (core/game_mounts.py)
             stop = len(path) - 1
         else:
             stop, events = self.walk_path(obj_name, path, rng)  # Gelegenheitsangriffe unterwegs
@@ -309,7 +315,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         if not isinstance(furniture, dict) or item_key(furniture.get('type')) != 'trap':
             return None
         figure = self.get_character_or_enemy_by_name(name)
-        if figure is not None and terrain.airborne(figure):
+        if figure is not None and self.aloft(figure):
             return None  # in der Luft: die Falle bleibt verborgen
         furniture['type'] = 'trap_sprung'
         furniture['is_mimic'] = False
@@ -332,6 +338,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.trap_events = list(getattr(self, 'trap_events', []))[-7:] + [event]
         return event
 
+    @settles
     def handle_attack(self, attacker_name, target_name, attack_roll=None, damage_roll=None, attack_name=None, *,
                       dm_override=False, natural_roll=None, options=None, rng=random, profile=None,
                       opportunity=False, readied=False):
@@ -698,6 +705,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
                 self.turn_action_state.update(movement_left=0, attacks_left=0)
             return 'INCAPACITATED'
         self.logger(f'{character_name} has been defeated!')
+        spot = self.find_object_pos(character_name)
+        self.release_figure(character_name)  # Reittier bleibt stehen, Reiter stürzt herab (core/game_mounts.py)
         active_name = self.get_current_turn_info()['name']
         defeated_index = -1
         for i, item in enumerate(self.initiative_order):
@@ -706,7 +715,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
                 break
         obj = self.get_character_or_enemy_by_name(character_name)
         if isinstance(obj, Enemy) and obj in self.enemies:
-            self.drop_loot(obj, self.find_object_pos(character_name))
+            self.drop_loot(obj, spot)
             self.enemies.remove(obj)
             if getattr(obj, 'faction', None) != ALLY:
                 self.xp_pool = min(10 ** 7, int(getattr(self, 'xp_pool', 0) or 0) + int(getattr(obj, 'xp', 0) or 0))
@@ -797,6 +806,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.initiative_order = order
         self.current_turn_index = idx
         self.turn_action_state = dict(state)
+        self.rebuild_mounts()  # Reiter und Reittiere stehen auf der Karte (core/game_mounts.py)
         rnd = session.get('round_number')
         if isinstance(rnd, bool) or not isinstance(rnd, int) or rnd < 0:
             rnd = 1 if idx >= 0 else 0
@@ -821,6 +831,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             'readied': getattr(self, 'readied', {}),
             'fallen': list(getattr(self, 'fallen', ())),
             'breath': getattr(self, 'breath', {}),
+            'mounts': getattr(self, 'mounts', {}),
         })
     def restore_snapshot(self, snap):
         snap = copy.deepcopy(snap)
@@ -840,29 +851,46 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.readied = snap.get('readied', {})
         self.fallen = list(snap.get('fallen', []))
         self.breath = snap.get('breath', {})
+        self.mounts = snap.get('mounts', {})
 
     def find_object_pos(self, name):
         md = self.map_data
         if not md or not isinstance(md.get('tiles'), dict):
             return None
         for pos, tile in md['tiles'].items():
-            if isinstance(tile, dict) and tile.get('object') == name:
-                return pos
+            if isinstance(tile, dict) and (tile.get('object') == name or tile.get('mount') == name):
+                return pos  # 'mount': Reittier unter seinem Reiter (core/game_mounts.py)
         return None
     def _path_cost(self, start, goal, budget, profile=None):
         return reachable_tiles(self.map_data, start, budget, profile).get(goal)
 
+    @settles
     def place_object(self, name, position):
-        """Explicit DM placement, separate from turn-based movement; never exposed as a client action."""
-        if self.get_character_or_enemy_by_name(name) is None and self.find_object_pos(name) is None:
+        """Explicit DM placement, separate from turn-based movement; never exposed as a client action.
+        Auf ein williges Reittier gestellt, sitzt die Figur auf (gelenkt); wer allein versetzt wird, sitzt ab."""
+        figure = self.get_character_or_enemy_by_name(name)
+        if figure is None and self.find_object_pos(name) is None:
             return False, 'Figur nicht in dieser Sitzung vorhanden.'
         tiles = (self.map_data or {}).get('tiles', {})
         tile = tiles.get(position)
+        other = self.get_character_or_enemy_by_name(tile.get('object')) if isinstance(tile, dict) else None
+        if other is not None and other is not figure and figure is not None and not tile.get('mount')                 and not self.partner_of(name):
+            if not self.mount_problem(figure, other, dm_override=True):
+                self.mount_up(figure, other, pos=position)
+                self.logger(f'DM: {name} sitzt auf {other.name} auf.')
+                return True, f'{name} sitzt auf {other.name} auf.'
+            if not self.mount_problem(other, figure, dm_override=True):
+                self.mount_up(other, figure, pos=position)
+                self.logger(f'DM: {other.name} sitzt auf {name} auf.')
+                return True, f'{other.name} sitzt auf {name} auf.'
         if not tile or tile_blocks(tile):
             return False, 'Bitte ein freies, begehbares Feld wählen.'
         previous = self.find_object_pos(name)
         if previous is not None:
-            tiles[previous]['object'] = None
+            if tiles[previous].get('mount') == name:  # das Reittier allein wegstellen: der Reiter bleibt zurück
+                tiles[previous].pop('mount', None)
+            else:
+                tiles[previous]['object'] = None
         tile['object'] = name
         self.settle_in_pit(name)  # in eine Grube gestellt: liegt schon unten
         self.refresh_terrain()
@@ -879,6 +907,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         enemy = next((e for e in self.enemies if e.name == name), None)
         if enemy is None:
             return False
+        self.release_figure(name)
         active = self.get_current_turn_info()['name']
         index = next((i for i, (_roll, n) in enumerate(self.initiative_order) if n == name), -1)
         self.enemies.remove(enemy)
@@ -1105,6 +1134,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         move = getattr(self, 'last_move', None) or {}
         return [{'type': 'move', 'name': actor.name, 'path': move.get('path') or [start, destination]}] + move.get('events', [])
 
+    @settles
     def auto_turn(self):
         """Zug des aktiven Gegners: Furchterregende Präsenz, lohnender Zauber aus dem Werteblock, sonst wie bisher
         Spezialangriff, Bewegung und Angriffe (_auto_turn_core)."""

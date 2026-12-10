@@ -405,6 +405,17 @@ CHAPTERS = [
                   'Federfall wirkt ihn von selbst als Reaktion (ab 6 m oder wenn der Sturz gefährlich wird), der Ring '
                   'des Federfalls verhindert jeden Sturzschaden, Mönche ab Stufe 4 mildern ihn mit Langsamem Fall. Die '
                   'Spielleitung lässt Figuren mit **Betrag › Sturz (m)** beliebig tief fallen.',
+                  'Reiten: **Fähigkeit › Aufsitzen** auf ein williges Reittier neben dir, das mindestens eine Größe '
+                  'größer ist (Halblinge und Gnome sind klein), kostet die halbe Bewegung, **Absitzen** auf ein freies '
+                  'Feld daneben ebenso. **Gelenkt** handelt das Reittier in deinem Zug: Du ziehst mit seiner Bewegung, '
+                  'es hat nur Spurt, Rückzug oder Ausweichen (einmal pro Zug). **Eigenständig** behält es seinen '
+                  'Platz in der Initiative und trägt dich in seinem Zug. Ein fliegendes Reittier trägt dich über '
+                  'Gruben und Wasser. Wirst du umgeworfen oder das Reittier weggestoßen: Geschicklichkeit gegen SG 10, '
+                  'sonst fällst du liegend daneben. Stürzt das Reittier, springst du mit der Reaktion ab, sonst liegst '
+                  'du. Gelegenheitsangriffe treffen das leichter zu treffende Ziel des Gespanns. Wer ein Gespann '
+                  'angreift oder verzaubert, wählt zwischen Reiter und Reittier. Die Spielleitung setzt Figuren mit '
+                  '**Platzieren** auf ein Reittier, wählt das Reittier mit einem zweiten Antippen des Reiters und '
+                  'trennt beide, indem sie eine Figur woanders hinstellt.',
                   'Kampf mit zwei Waffen: Eine leichte Nahkampfwaffe kommt im Inventar mit **2. Hand** in die zweite '
                   'Hand. Nach dem Angriff gibt es unter **Fähigkeit** den Bonusangriff **Zweitwaffe**, ohne '
                   'Attributsbonus auf den Schaden (mit dem Kampfstil mit).',

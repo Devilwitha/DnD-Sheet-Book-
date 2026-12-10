@@ -1,3 +1,22 @@
+0.48.0-local.1 (10.12.2026)
+- Berittener Kampf nach den Grundregeln. Unter „Fähigkeit“ gibt es „Aufsitzen“: auf ein williges Reittier neben dir, das mindestens eine Größe größer ist. Halblinge und Gnome sind klein und können Ponys reiten. Aufsitzen und Absitzen kosten je die halbe Bewegung, beim Absitzen tippst du das Feld an.
+- Gelenktes Reittier (Schlachtross, Pony, „Ross finden“): Es handelt in deinem Zug. Du ziehst mit seiner Bewegung, auch in dem Zug, in dem du aufsitzt. Als Aktion hat es nur Spurt, Rückzug oder Ausweichen, einmal pro Zug unter „Fähigkeit“.
+- Eigenständiges Reittier (kluge Tiere wie Pegasus oder Riesenadler): Es behält seinen Platz in der Initiative, handelt selbst und trägt dich in seinem Zug mit.
+- Ein fliegendes Reittier trägt dich über Gruben, Abgründe und Wasser. Verliert es den Flug, stürzt ihr beide.
+- Stürze vom Reittier:
+  - Wirst du umgeworfen oder das Reittier weggestoßen, würfelst du Geschicklichkeit gegen SG 10, sonst fällst du liegend auf ein Feld daneben.
+  - Stürzt das Reittier, ist es außer Gefecht oder fällt es, springst du mit deiner Reaktion ab und landest auf den Füßen, sonst liegst du.
+  - Bewusstlos fällst du herunter.
+- Gelegenheitsangriffe gegen ein Gespann treffen das leichter zu treffende Ziel. Wer ein Gespann angreift, ein Einzelziel verzaubert oder eine Fähigkeit darauf richtet, wählt im Fenster „Reiter oder Reittier?“. So heilt der Paladin auch sein Ross, auf dem er sitzt. Bisher hätte ein Einzelzielzauber dort beide getroffen.
+- Auf der Karte steht das Reittier groß unter dem Feld, der Reiter kleiner obendrauf. Beide ziehen gemeinsam.
+- Für die Spielleitung:
+  - Mit „Platzieren“ setzt du eine Figur auf ein williges Reittier, z. B. einen Goblin auf einen Worg. Das Reittier ist dann gelenkt.
+  - Ein zweites Antippen des Reiters wählt das Reittier.
+  - „Bewegen“ zieht das ganze Gespann. Wird eine Figur allein woanders hingestellt, sitzt sie ab.
+- Gespeicherte Sitzungen behalten ihre Gespanne. Gelenkte Reittiere würfeln keine eigene Initiative.
+- Korrektur: Nach einer langen Rast liegt niemand mehr am Boden.
+- Alle Geräte brauchen 0.48, weil Karten jetzt Reittiere unter ihren Reitern enthalten.
+
 0.47.0-local.1 (10.12.2026)
 - Gelände nach den Grundregeln. Im Karteneditor gibt es unter „Spielfelder“ neue Materialien: Geröll, Schlamm, Dickicht, Tiefes Wasser, Grube (3 m) und Abgrund (30 m).
 - Schwieriges Gelände kostet doppelte Bewegung. Das gilt für Geröll, Schlamm, Dickicht und seichtes Wasser, ebenso für die Zauberflächen Netz, Stachelwuchs, Graupelsturm, Schwarze Tentakel, Insektenplage, Erdbeben und Klingenschranke. Durch die Dornenwand kostet jedes Feld das Vierfache, Geisterwächter bremsen Gegner. Fliegende, Bewegungsfreiheit (Zauber und Ring) und Schritt des Landes (Druide des Landes 6, Waldläufer 8) ignorieren es. Die grünen Felder, die Wege und die Gegner-KI rechnen damit und gehen um Geröll herum, wenn das kürzer ist.

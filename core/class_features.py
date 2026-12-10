@@ -80,12 +80,14 @@ DISPEL_EVIL = 'dispel_evil'  # Böses und Gutes bannen
 HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS = 'heroes_feast', 'mind_blank', 'enhance', 'gaseous'
 ETHEREAL, TIME_STOP = 'ethereal', 'time_stop'
 WATER_BREATHING, WATER_WALK = 'water_breathing', 'water_walk'  # Gelände (core/terrain.py)
+MOUNTED = 'mounted'  # sitzt auf einem Reittier (core/game_mounts.py)
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
            HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
            SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN, AID, REGENERATE, DEATH_WARD, BEACON, BARKSKIN, STONESKIN,
            ENERGY_WARD, FIRE_SHIELD, FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL, HOLY_AURA, FORESIGHT, RESISTANCE,
            POISON_WARD, TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY, LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY,
-           DISPEL_EVIL, HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS, ETHEREAL, TIME_STOP, WATER_BREATHING, WATER_WALK)
+           DISPEL_EVIL, HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS, ETHEREAL, TIME_STOP, WATER_BREATHING, WATER_WALK,
+           MOUNTED)
 DISPEL_EVIL_TYPES = ('celestial', 'elemental', 'fey', 'fiend', 'undead')
 SHILLELAGH_WEAPONS = re.compile(r'(^|\s)(Keule|Kampfstab)(\s|$)')
 LONGSTRIDER_TILES = 2  # Langschritt: +3 m
@@ -735,6 +737,7 @@ SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
                FLY: ('Fliegen', 'Bewegung mindestens 18 m, fliegt über Fallen, Gruben und Wasser hinweg'),
                WATER_BREATHING: ('Wasseratmung', 'atmet unter Wasser, muss die Luft nicht anhalten'),
                WATER_WALK: ('Wasserwandeln', 'geht über tiefes Wasser wie über festen Boden'),
+               MOUNTED: ('Beritten', 'sitzt auf einem Reittier'),
                DISPEL_EVIL: ('Böses und Gutes bannen', 'Himmlische, Elementare, Feenwesen, Unholde und Untote '
                                                        'greifen mit Nachteil an'),
                HEROES_FEAST: ('Heldenmahl', 'mehr maximale TP, immun gegen Gift, Vergiftet und Verängstigt, Vorteil '
@@ -1427,10 +1430,36 @@ def actions(figure):
                               f'{light.duration_text(rounds)}; {used}.', option=option))
     if effect(figure, ETHEREAL) is not None:
         out.append(_entry('ethereal_end', 'Ätherischsein beenden', ACTION, 'Zurück auf die materielle Ebene.'))
+    out += _ride_entries(figure)
     if wild_shape(figure):
         out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge',
                                               'haste_action', 'light_off', 'retreat_dash', 'help', 'hide',
                                               'search', 'ready')]
+    return out
+
+
+def _ride_entries(figure):
+    """Berittener Kampf (core/game_mounts.py): Aufsitzen oder Absitzen und die Aktionen des gelenkten Reittiers."""
+    ride = effect(figure, MOUNTED)
+    if ride is None:
+        return [_entry('mount', 'Aufsitzen (gelenkt)', FREE,
+                       'Auf ein williges Reittier neben dir steigen, das mindestens eine Größe größer ist (kostet die '
+                       'halbe Bewegung). Es handelt in deinem Zug mit seiner Bewegung; als Aktion hat es nur Spurt, '
+                       'Rückzug oder Ausweichen.', option=0, target='ally'),
+                _entry('mount', 'Aufsitzen (eigenständig)', FREE,
+                       'Wie oben, aber das Reittier behält seinen Platz in der Initiative und handelt selbst (kluge '
+                       'Reittiere). Du reitest in seinem Zug mit.', option=1, target='ally')]
+    steed = ride.get('target') or 'Reittier'
+    out = [_entry('dismount', 'Absitzen', FREE,
+                  f'Von {steed} auf ein freies Feld daneben steigen (kostet die halbe eigene Bewegung).',
+                  target='tile')]
+    if not ride.get('independent'):
+        out += [_entry('mount_dash', f'{steed}: Spurt', FREE,
+                       'Das Reittier rennt: seine Bewegung noch einmal. Einmal pro Zug eine Aktion des Reittiers.'),
+                _entry('mount_disengage', f'{steed}: Rückzug', FREE,
+                       'Das Gespann löst in diesem Zug keine Gelegenheitsangriffe aus.'),
+                _entry('mount_dodge', f'{steed}: Ausweichen', FREE,
+                       'Bis zu deinem nächsten Zug haben Angriffe gegen das Reittier Nachteil.')]
     return out
 
 

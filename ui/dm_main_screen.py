@@ -29,6 +29,7 @@ from utils.data_manager import ENEMY_DATA
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.gridlayout import GridLayout
 from ui.archive_controller import ArchiveController
+from ui.stack_choice import pick_stack_target, single_target_spell, stack_names
 from ui.character_authority import CharacterAuthority
 from ui.dm_map_setup import MapSetupMixin, SETUP_ACTIONS, SETUP_WAIT
 from ui.character_approval import ask_dm, character_summary
@@ -512,6 +513,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         for pos, tile in ((gm.map_data or {}).get('tiles') or {}).items():
             if pos in visible and isinstance(tile, dict) and tile.get('object'):
                 names.add(tile['object'])
+                if tile.get('mount'):  # Reittier unter dem Reiter (core/game_mounts.py)
+                    names.add(tile['mount'])
         return visible, names
 
     def _rules_actor(self, name):
@@ -1306,6 +1309,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         md = self.game_manager.map_data
         if not md:
             return
+        if getattr(self.game_manager, 'mounts', None):
+            self.game_manager.check_mounts()  # Reiter und Reittiere abgleichen (core/game_mounts.py)
         if getattr(self.game_manager, 'terrain_events', None):
             self.show_terrain_events()  # Stürze und Ersticken (core/game_terrain.py), bevor die Karte rausgeht
         if self.in_map_setup():
@@ -1321,6 +1326,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             tile = copy.deepcopy(tile)
             if tile.get('object') and tile['object'] not in known:
                 tile['object'] = None
+                tile.pop('mount', None)
             tiles[pos] = tile
         player_map = {
             'rows': md.get('rows'),
@@ -1378,8 +1384,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             if not gm.get_character_or_enemy_by_name(char.name):
                 gm.disconnected_players[char.name] = char
         definitions = {e['name']: e for e in md.get('enemies', []) if isinstance(e, dict)}
-        for tile in md.get('tiles', {}).values():
-            name = tile.get('object')
+        for name in [n for tile in md.get('tiles', {}).values() for n in (tile.get('object'), tile.get('mount'))]:
             if not name or gm.get_character_or_enemy_by_name(name):
                 continue
             data = definitions.get(name) or ENEMY_DATA.get(name.split('#')[0].strip())
@@ -1395,7 +1400,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         names = list(dict.fromkeys(
             [p.name for p in gm.online_players.values()] + list(gm.disconnected_players)
             + [p.name for p in gm.offline_players] + [e.name for e in gm.enemies]
-            + [t['object'] for t in (gm.map_data or {}).get('tiles', {}).values() if t.get('object')]))
+            + [t[k] for t in (gm.map_data or {}).get('tiles', {}).values() for k in ('object', 'mount') if t.get(k)]))
         current = gm.get_current_turn_info()['name']
         if self.dm_selected_attacker not in names:
             placed = [n for n in names if gm.find_object_pos(n) is not None]
@@ -1628,10 +1633,27 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return
         name = self.dm_selected_attacker
         target = tile.get('object')
+        gm = self.game_manager
         if (target and target != name and self.action_mode in ('move', 'attack') and self._rules_actor(name)
                 and (row, col) in self.game_manager.attack_targets(name)
                 and self.game_manager.can_attack_now()):
-            self.dm_attack(name, target)
+            pick_stack_target(tile, name, lambda chosen: self.dm_attack(name, chosen))  # Gespann: Reiter oder Tier
+        elif (self.action_mode == 'place' and name and target and target != name and not tile.get('mount')
+              and not gm.partner_of(name) and gm.get_character_or_enemy_by_name(name) is not None
+              and gm.get_character_or_enemy_by_name(target) is not None
+              and (not gm.mount_problem(gm.get_character_or_enemy_by_name(name),
+                                        gm.get_character_or_enemy_by_name(target), dm_override=True)
+                   or not gm.mount_problem(gm.get_character_or_enemy_by_name(target),
+                                           gm.get_character_or_enemy_by_name(name), dm_override=True))):
+            success, message = gm.place_object(name, (row, col))  # auf ein Reittier gestellt: sitzt auf
+            self.map_feedback(message)
+            if success:
+                self.action_mode = 'inspect'
+                self.broadcast_map_data()
+                self.broadcast_game_state()
+                self.update_ui()
+        elif tile.get('mount') and name == target and self.action_mode in ('inspect', 'move', 'place'):
+            self.select_map_actor(tile['mount'])  # zweites Antippen des Reiters wählt das Reittier
         elif self.action_mode == 'look':
             self.look_at((row, col))
         elif self.action_mode == 'inspect' and not tile.get('object'):
@@ -1663,11 +1685,13 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.map_feedback(message)
             self.broadcast_game_state()
         elif self.action_mode == 'item' and name and getattr(self, '_item_choice', None):
-            self.dm_use_item(name, (row, col))
+            self._dm_aim(tile, True, lambda: self.dm_use_item(name, (row, col)))
         elif self.action_mode == 'spell' and name and getattr(self, '_spell_choice', None):
-            self.dm_cast_spell(name, (row, col))
+            self._dm_aim(tile, single_target_spell((self._spell_choice or {}).get('name')),
+                         lambda: self.dm_cast_spell(name, (row, col)))
         elif self.action_mode == 'feature' and name and getattr(self, '_feature_choice', None):
-            self.dm_use_feature(name, (row, col))
+            self._dm_aim(tile, (self._feature_choice or {}).get('target') in ('foe', 'ally'),
+                         lambda: self.dm_use_feature(name, (row, col)))
         elif tile.get('object'):
             self.select_map_actor(tile['object'])
         else:
@@ -1824,12 +1848,33 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.announce_victory()
         return result
 
+    def _dm_aim(self, tile, ask, run):
+        """Gespann auf dem Zielfeld (core/game_mounts.py): erst fragen, ob Reiter oder Reittier gemeint ist."""
+        gm = self.game_manager
+
+        def go(name=None):
+            gm.focus_name = name
+            try:
+                run()
+            finally:
+                gm.focus_name = None
+        if ask and stack_names(tile):
+            pick_stack_target(tile, None, go, verb='meinen')
+        else:
+            go()
+
+    def _take_focus(self, payload):
+        """Ziel, das der Spieler bei einem Gespann gewählt hat (Reiter oder Reittier)."""
+        focus = payload.get('focus')
+        self.game_manager.focus_name = focus if isinstance(focus, str) and 0 < len(focus) <= 120 else None
+
     def handle_right_click(self, row, col):
-        target = (self.game_manager.map_data or {}).get('tiles', {}).get((row, col), {}).get('object')
-        if not self.dm_selected_attacker or not target:
+        tile = (self.game_manager.map_data or {}).get('tiles', {}).get((row, col), {})
+        if not self.dm_selected_attacker or not tile.get('object'):
             self.map_feedback('Zuerst eine Figur wählen, dann eine Zielfigur antippen.')
             return
-        self.dm_attack(self.dm_selected_attacker, target)
+        attacker = self.dm_selected_attacker
+        pick_stack_target(tile, attacker, lambda target: self.dm_attack(attacker, target))
 
     def dm_attack(self, attacker_name, target_name):
         attacker = self.game_manager.get_character_or_enemy_by_name(attacker_name)
@@ -2198,14 +2243,15 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 if hurt:
                     widget.burst(pos, theme.DANGER, delay=delay)
                 label = {'fall': f'Sturz! −{hurt}' if hurt else 'Sanft gelandet', 'drown': 'Erstickt!',
-                         'breath': 'Luft anhalten'}.get(kind, '')
+                         'breath': 'Luft anhalten', 'mount': 'Im Sattel' if event.get('kept') else 'Abgeworfen!' if event.get('prone') else 'Abgesprungen'
+                         }.get(kind, '')
                 if label:
                     widget.float_text(pos, label, theme.DANGER if hurt else theme.GOLD, delay=delay, big=bool(hurt))
             tail = ' – besiegt!' if event.get('defeated') else ' – K.O.!' if hurt and event.get('hp', 1) <= 0 else ''
             if hasattr(self, '_feed_lines'):
-                color = 'ef5b6b' if hurt or kind == 'drown' else 'f5b942' if kind == 'fall' else '7fb8e8'
-                self.feed(f"[color={color}][b]{'Sturz' if kind == 'fall' else 'Unter Wasser'}:[/b]"
-                          f"[/color] {event.get('text', '')}{tail}")
+                color = 'ef5b6b' if hurt or kind == 'drown' else 'f5b942' if kind in ('fall', 'mount') else '7fb8e8'
+                head = {'fall': 'Sturz', 'mount': 'Reiten'}.get(kind, 'Unter Wasser')
+                self.feed(f"[color={color}][b]{head}:[/b][/color] {event.get('text', '')}{tail}")
             victory = victory or event.get('combat_result') == 'VICTORY'
         if victory:
             Clock.schedule_once(lambda _dt: self.announce_victory(), 0)
@@ -2660,6 +2706,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 send(source, 'ERROR', 'Der Gegenstand hat sich geändert. Bitte Inventar prüfen.')
                 return
             pos = self._parse_pos(payload.get('pos')) or self.game_manager.find_object_pos(actor)
+            self._take_focus(payload)
             result = self.game_manager.use_item_action(actor, index, pos)
             if result.get('success'):
                 self._ability_effect(result)
@@ -2688,6 +2735,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             if option is not None and (not isinstance(option, str) or len(option) > 40):
                 send(source, 'ERROR', 'Ungültige Auswahl.')
                 return
+            self._take_focus(payload)
             result = self.game_manager.cast_spell_action(actor, spell, level, pos, metamagic=meta, twin_pos=twin,
                                                          option=option, ritual=payload.get('ritual') is True)
             if result.get('success'):
@@ -2709,6 +2757,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 send(source, 'ERROR', 'Ungültige Fähigkeit.')
                 return
             pos = self._parse_pos(payload.get('pos')) if payload.get('pos') is not None else None
+            self._take_focus(payload)
             result = self.game_manager.use_feature(actor, key, option, pos)
             if result.get('success'):
                 self._ability_effect(result)

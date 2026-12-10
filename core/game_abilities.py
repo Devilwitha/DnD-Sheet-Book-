@@ -8,6 +8,7 @@ from core import class_features as cf
 from core import combat, items, loot, race_traits
 from core.character import Character
 from core.enemy import ALLY, FOE, NEUTRAL, Enemy
+from core.game_mounts import settles
 from utils.map_actions import chebyshev
 from utils.map_templates import item_key
 from utils.visibility import line_of_sight
@@ -51,6 +52,8 @@ class AbilityRules:
             pos = self.find_object_pos(figure.name)
             if pos is not None and pos in tiles and not cf.unreachable(figure):  # Blinzeln, Verbannung
                 out.append((figure, pos))
+        if getattr(self, 'mounts', None):  # Gespann: Einzelziele treffen den Reiter (core/game_mounts.py)
+            out.sort(key=lambda pair: bool(self.rider_of(pair[0].name)))
         return out
 
     def spell_targets(self, actor_name, spell_name):
@@ -111,6 +114,14 @@ class AbilityRules:
             targets = [(f, p) for f, p in targets if p == target_pos]
             if not targets:
                 return {'success': False, 'reason': 'Auf dem Zielfeld steht keine Figur.'}
+            if len(targets) > 1:  # Gespann (core/game_mounts.py): nur eines der beiden ist das Ziel
+                me, want = self.get_character_or_enemy_by_name(actor_name), ability.get('side')
+                if kind in ('heal', 'stabilize', 'cure', 'revive'):
+                    want = 'allies'
+                fits = None if me is None or want not in ('foes', 'allies') else (
+                    (lambda f: self.is_opponent(me, f)) if want == 'foes' else (lambda f: self.side_of(f) == self.side_of(me)))
+                chosen = self.pick_in_stack([f for f, _p in targets], fits)
+                targets = [(f, p) for f, p in targets if f is chosen]
             if kind in ('heal', 'stabilize', 'cure', 'revive') and self.side_of(targets[0][0]) != self.side_of(
                     self.get_character_or_enemy_by_name(actor_name)):
                 return {'success': False, 'reason': 'Heilung nur für die eigene Seite.'}
@@ -215,6 +226,7 @@ class AbilityRules:
         return self.handle_character_death(figure.name)
 
     # -- Gegenstandsaktionen der Helden ------------------------------------------------
+    @settles
     def use_item_action(self, actor_name, index, target_pos, *, dm_override=False, rng=random):
         """Zauberstab, Wurfgegenstand, Heilerset … im eigenen Zug benutzen (verbraucht die Aktion)."""
         actor = self.get_character_or_enemy_by_name(actor_name)
@@ -249,6 +261,7 @@ class AbilityRules:
         return outcome
 
     # -- Zauber der Helden ---------------------------------------------------------------
+    @settles
     def cast_spell_action(self, actor_name, spell_name, slot_level, target_pos, *, dm_override=False, rng=random,
                           metamagic=None, twin_pos=None, option=None, ritual=False, finish=False):
         """Zauber im eigenen Zug wirken: verbraucht Aktion (oder Bonusaktion, Reaktion) und den Zauberplatz.
@@ -632,7 +645,8 @@ class AbilityRules:
         self.castings[actor.name] = {
             'spell': spell_name, 'slot': slot_level, 'option': option, 'metamagic': meta,
             'target': list(target_pos) if target_pos is not None else None,
-            'target_name': here[0][0].name if here else None, 'left': spells.LONG_COMBAT_TURNS - 1}
+            'target_name': self.pick_in_stack([f for f, _p in here]).name if here else None,
+            'left': spells.LONG_COMBAT_TURNS - 1}
         if cost:
             cf.spend(actor, 'sorcery', cost)
         self.spend_action()
@@ -750,7 +764,7 @@ class AbilityRules:
         if not line_of_sight(md, origin, target_pos):
             return {'success': False, 'reason': 'No line of sight.'}
         here = [f for f, _p in self.figures_at([target_pos])]
-        figure = here[0] if here else None
+        figure = self.pick_in_stack(here)
         found = {}  # (Zauber, Zaubernder) -> Grad
         if figure is not None:
             for entry in conditions.entries(figure):
@@ -892,6 +906,7 @@ class AbilityRules:
 
     def remove_figure(self, figure):
         """Figur ohne Beute, Erfahrung und Siegprüfung aus Kampf und Karte nehmen."""
+        self.release_figure(figure.name)  # Reittier bleibt stehen, Reiter stürzt herab (core/game_mounts.py)
         active = self.get_current_turn_info()['name']
         if figure in self.enemies:
             self.enemies.remove(figure)
@@ -932,8 +947,8 @@ class AbilityRules:
             return {'success': False, 'reason': 'Ziel außer Reichweite.'}
         if not line_of_sight(self.map_data or {}, origin, target_pos):
             return {'success': False, 'reason': 'No line of sight.'}
-        return self._spell_result(actor, [{'name': here[0].name, 'pos': target_pos, 'damage': 0, 'healed': 0,
-                                           'saved': False}], [target_pos], target_pos)
+        return self._spell_result(actor, [{'name': self.pick_in_stack(here).name, 'pos': target_pos, 'damage': 0,
+                                           'healed': 0, 'saved': False}], [target_pos], target_pos)
 
     def _push_targets(self, actor, effect, results):
         """Windstoß, Donnerwelle: wer den Rettungswurf verfehlt, wird vom Zaubernden weggestoßen."""
@@ -1261,7 +1276,7 @@ class AbilityRules:
             action['empowered'] = cha
         elif key == 'heightened':
             here = self.figures_at([tuple(target_pos)]) if target_pos is not None else []
-            action['heightened'] = here[0][0].name if here else ''
+            action['heightened'] = self.pick_in_stack([f for f, _p in here]).name if here else ''
         elif key == 'extended':
             rounds *= 2
         return rounds
@@ -1383,7 +1398,8 @@ class AbilityRules:
                                                     + (' Der Zauber wirkt nicht auf dich selbst.'
                                                        if effect.get('others') else '')}
             name = cf.SPELL_BUFFS[effect['buff']][0]
-            chosen = sorted(allies, key=lambda a: (a[0], a[1]))[:max(1, int(action.get('targets', 1)))]
+            focus = getattr(self, 'focus_name', None)  # Gespann: das angetippte Ziel zuerst (core/game_mounts.py)
+            chosen = sorted(allies, key=lambda a: (a[0], a[1] != focus, a[1]))[:max(1, int(action.get('targets', 1)))]
             if twin_pos is not None:  # Doppelter Zauber: zweiter Verbündeter genau auf dem zweiten Feld
                 twin = [a for a in allies if a[3] == tuple(twin_pos) and a not in chosen]
                 if not twin:
@@ -1490,10 +1506,10 @@ class AbilityRules:
             return {'success': False, 'reason': 'No line of sight.'}
         holder = None
         if effect['kind'] == 'light' and not effect.get('point'):
-            here = [f for f, _p in self.figures_at([target_pos])]
-            if here and self.is_opponent(actor, here[0]):
+            one = self.pick_in_stack([f for f, _p in self.figures_at([target_pos])])
+            if one is not None and self.is_opponent(actor, one):
                 return {'success': False, 'reason': 'Licht nur auf eine Figur der eigenen Seite oder ein freies Feld.'}
-            holder = here[0].name if here else None
+            holder = one.name if one is not None else None
         out = self._spell_result(actor, [{'name': holder or actor.name, 'pos': target_pos, 'damage': 0, 'healed': 0,
                                           'note': ''}], [target_pos], target_pos)
         out['holder'] = holder
@@ -1573,7 +1589,7 @@ class AbilityRules:
         here = [f for f, _p in self.figures_at([target_pos]) if self.alive(f)]
         if not here:
             return {'success': False, 'reason': 'Auf dem Zielfeld steht keine Figur.'}
-        target = here[0]
+        target = self.pick_in_stack(here, lambda f: self.is_opponent(actor, f))
         if not self.is_opponent(actor, target):
             return {'success': False, 'reason': 'Bitte eine gegnerische Kreatur markieren.'}
         if chebyshev(origin, target_pos) > int(action.get('range', 18) or 18):
@@ -1653,6 +1669,7 @@ class AbilityRules:
                     best = (score, special, pos)
         return (best[1], best[2]) if best and best[0] > 0 else (None, None)
 
+    @settles
     def use_special(self, enemy_name, special, target_pos, rng=random):
         enemy = self.get_character_or_enemy_by_name(enemy_name)
         ability = {'kind': 'save', 'save': special['save'], 'dc': special['dc'], 'damage': special['damage'],

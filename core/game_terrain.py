@@ -24,6 +24,9 @@ class TerrainRules:
         """Bewegungsprofil der Figur (core/terrain.profile_for) mit den Geisterwächtern ihrer Gegner."""
         if figure is None:
             return {}
+        steed = self.get_character_or_enemy_by_name(self.mount_of(figure.name)) if self.ride_of(figure.name) else None
+        if steed is not None:  # beritten: Wege des Reittiers (Fliegen, Schwimmen …), core/game_mounts.py
+            figure = steed
         from core import zones
         hindered = set()
         for zone in zones.map_zones(self.map_data):
@@ -42,7 +45,7 @@ class TerrainRules:
 
     def underwater(self, figure):
         """Im tiefen Wasser untergetaucht? (nicht, wer darüber fliegt oder mit Wasserwandeln darauf geht)"""
-        return (figure is not None and terrain.deep_water(self._tile_of(figure)) and not terrain.airborne(figure)
+        return (figure is not None and terrain.deep_water(self._tile_of(figure)) and not self.aloft(figure)
                 and not terrain.water_walking(figure))
 
     def refresh_terrain(self):
@@ -177,16 +180,16 @@ class TerrainRules:
         before = set(getattr(self, 'fallen', None) or ())
         fallen, new = set(), []
         for pos, tile in list(tiles.items()):
-            name = tile.get('object') if isinstance(tile, dict) else None
             depth = terrain.pit_depth(tile)
-            if not name or not depth:
+            if not depth:
                 continue
-            figure = self.get_character_or_enemy_by_name(name)
-            if figure is None or terrain.airborne(figure):
-                continue
-            fallen.add(name)
-            if name not in before:
-                new.append((figure, depth))
+            for name in (tile.get('mount'), tile.get('object')):  # Reittier zuerst, dann sein Reiter
+                figure = self.get_character_or_enemy_by_name(name) if name else None
+                if figure is None or self.aloft(figure):
+                    continue
+                fallen.add(name)
+                if name not in before:
+                    new.append((figure, depth))
         self.fallen = sorted(fallen)  # vor dem Sturz merken: ein Sieg oder Zugwechsel prüft erneut
         events = []
         for figure, depth in new:

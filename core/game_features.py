@@ -8,6 +8,7 @@ import random
 from core import class_features as cf
 from core import combat, conditions, race_traits
 from core.character import Character
+from core.game_mounts import settles
 from utils.map_actions import chebyshev
 from utils.visibility import line_of_sight
 
@@ -663,15 +664,23 @@ class FeatureRules:
         dr = (here[0] > start[0]) - (here[0] < start[0])
         dc = (here[1] > start[1]) - (here[1] < start[1])
         moved, pos = 0, here
+        steed = board[here].get('mount') == target.name  # Reittier: der Reiter wird mitgestoßen
         for _ in range(tiles):
             nxt = (pos[0] + dr, pos[1] + dc)
             tile = board.get(nxt)
             if (not isinstance(tile, dict) or tile.get('type') == 'Wall' or tile.get('object')
                     or tile_blocks(tile)):
                 break
-            board[pos]['object'] = None
-            tile['object'] = target.name
+            if steed:
+                self.carry(pos, nxt)
+            else:
+                board[pos]['object'] = None
+                if board[pos].get('mount'):  # vom Reittier gestoßen: es bleibt allein stehen
+                    board[pos]['object'] = board[pos].pop('mount')
+                tile['object'] = target.name
             pos, moved = nxt, moved + 1
+        if moved and steed:
+            self.jostled(target.name)  # Rettungswurf SG 10, sonst fällt der Reiter (core/game_mounts.py)
         if moved:
             self.after_terrain_move()  # in eine Grube gestoßen? (core/game_terrain.py)
         return moved
@@ -705,6 +714,7 @@ class FeatureRules:
             notes.append(f"Lähmschlag: {target.name} ist betäubt (Rettungswurf {save['total']} gegen SG {dc})")
 
     # -- Klassenaktionen ---------------------------------------------------------------------------
+    @settles
     def use_feature(self, actor_name, key, option=None, target_pos=None, *, dm_override=False, rng=random):
         """Klassenaktion ausführen (Zweite Luft, Kampfrausch, Schlaghagel, Handauflegen …)."""
         actor = self.get_character_or_enemy_by_name(actor_name)
@@ -849,7 +859,9 @@ class FeatureRules:
             return self._fail(f'{actor.name} kann sich nicht bewegen.')
         gained = int(gained * conditions.speed_factor(actor))
         if self._ruled(dm_override):
-            self.turn_action_state['movement_left'] = self.turn_action_state.get('movement_left', 0) + gained
+            state = self.turn_action_state  # beritten: die eigene Bewegung (zum Absitzen) wächst
+            key = 'own_movement' if 'own_movement' in state and self.ride_of(actor.name) else 'movement_left'
+            state[key] = state.get(key, 0) + gained
         return {'success': True, 'text': f'{actor.name}: {label} (+{gained} Felder Bewegung).'}
 
     def _feature_dash(self, actor, entry, option, pos, dm_override, rng):
@@ -934,8 +946,7 @@ class FeatureRules:
     def _ally_at(self, actor, pos, reach, dm_override, allow_self=True):
         if pos is None:
             return None, 'Ziel antippen.'
-        target = (((self.map_data or {}).get('tiles') or {}).get(pos) or {}).get('object')
-        figure = self.get_character_or_enemy_by_name(target) if target else None
+        figure = self.figure_on(pos, lambda f: self.side_of(f) == self.side_of(actor) and (allow_self or f is not actor))
         if figure is None:
             return None, 'Auf dem Zielfeld steht keine Figur.'
         if figure is actor and not allow_self:
@@ -1048,8 +1059,7 @@ class FeatureRules:
     def _foe_at(self, actor, pos, reach, dm_override):
         if pos is None:
             return None, 'Ziel antippen.'
-        target = (((self.map_data or {}).get('tiles') or {}).get(pos) or {}).get('object')
-        figure = self.get_character_or_enemy_by_name(target) if target else None
+        figure = self.figure_on(pos, lambda f: f is not actor and self.is_opponent(actor, f))
         if figure is None or figure is actor:
             return None, 'Auf dem Zielfeld steht kein Gegner.'
         if not self.is_opponent(actor, figure) or not self.alive(figure):

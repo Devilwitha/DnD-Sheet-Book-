@@ -193,7 +193,7 @@ def find(map_data, spell, by):
 
 def anchor_pos(map_data, name):
     for pos, tile in ((map_data or {}).get('tiles') or {}).items():
-        if isinstance(tile, dict) and tile.get('object') == name:
+        if isinstance(tile, dict) and name in (tile.get('object'), tile.get('mount')):
             return tuple(pos)
     return None
 

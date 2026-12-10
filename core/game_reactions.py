@@ -90,23 +90,26 @@ class ReactionRules:
         mover = self.get_character_or_enemy_by_name(name)
         events = []
         free = (self.turn_action_state or {}).get('disengaged') and self.get_current_turn_info()['name'] == name
+        partner = self.partner_of(name)  # Gespann: Reiter und Reittier bewegen sich zusammen (core/game_mounts.py)
         for i in range(len(path) - 1):
             if not free and mover is not None:
                 for other, profile in self.opportunity_attackers(mover, path[i], path[i + 1]):
                     self.use_reaction(other)
-                    result = self.handle_attack(other.name, name, dm_override=True, profile=profile, opportunity=True,
-                                                rng=rng or random)
+                    victim = self.stack_target(other, name) if partner else name
+                    result = self.handle_attack(other.name, victim, dm_override=True, profile=profile,
+                                                opportunity=True, rng=rng or random)
                     if not result.get('success'):
                         continue
                     result['attack_name'] = profile.get('name')
-                    events.append({'type': 'attack', 'attacker': other.name, 'target': name, 'pos': path[i],
+                    events.append({'type': 'attack', 'attacker': other.name, 'target': victim, 'pos': path[i],
                                    'result': result, 'opportunity': True})
-                    if not self.alive(mover) or self.find_object_pos(name) is None:
+                    if not self.alive(mover) or self.find_object_pos(name) != path[i]:
                         return i, events
                     if conditions.speed_factor(mover) == 0:
                         return i, events  # z. B. gepackt oder festgesetzt
-            tiles[path[i]]['object'] = None
-            tiles[path[i + 1]]['object'] = name
+                    if partner and self.partner_of(name) != partner:
+                        return i, events  # das Reittier ist gefallen oder der Reiter herunter
+            self.carry(path[i], path[i + 1])
             if mover is not None and getattr(self, 'readied', None):  # Bereithalten: betritt die Reichweite
                 for other, profile in self.readied_attackers(mover, path[i], path[i + 1]):
                     self.use_reaction(other)
