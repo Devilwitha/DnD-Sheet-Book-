@@ -1,12 +1,13 @@
 """Ansehen und Durchsuchen auf der Spielkarte: welche Felder grün markiert werden und was man beim Antippen erfährt.
 
-Reine Logik ohne Kivy. Die Spielleitung sieht alles (Inhalt, Mimics, verborgene Fallen, Auslöser). Spieler sehen nur,
-was auf ihrer Karte liegt: Der Host entfernt Inhalt, Mimic und verborgene Fallen, bevor er die Karte sendet.
+Reine Logik ohne Kivy. dm=True: Wissen der Spielleitung (Inhalt, Mimics, verborgene Fallen, Auslöser). dm=False: was
+eine Figur weiß, also nur Sichtbares ohne Geheimnisse. So sehen es auch die Spieler; der Host entfernt Inhalt, Mimic und
+verborgene Fallen ohnehin, bevor er die Karte sendet.
 """
 from core import loot
 from core.game_abilities import AUTO_FILL
 from utils.map_actions import chebyshev
-from utils.map_templates import TRAP_DAMAGE, furniture_type, item_key, item_label
+from utils.map_templates import TRAP_DAMAGE, furniture_type, item_hidden, item_key, item_label
 
 # Möbel ohne Beute, die trotzdem etwas bedeuten (Hebel, Treppe, Fallen)
 NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung')
@@ -15,18 +16,21 @@ USABLE = ('lever',)
 REACH = 1  # Benutzen: benachbartes Feld (auch schräg)
 
 
-def _furniture(tile):
+def _furniture(tile, dm=True):
+    """Möbelstück des Felds; ohne Spielleitungswissen fehlen verborgene Fallen."""
     furniture = tile.get('furniture') if isinstance(tile, dict) else None
-    return furniture if isinstance(furniture, dict) else None
+    if not isinstance(furniture, dict) or (not dm and item_hidden(furniture.get('type'))):
+        return None
+    return furniture
 
 
-def searchable(tile):
-    """Kann man hier etwas durchsuchen? Truhen, Regale … (Zufallsbeute beim ersten Öffnen), Beutehaufen und alles
-    mit festgelegtem Inhalt. Spieler kennen den Inhalt nicht; für sie zählen nur die Behälterarten."""
-    furniture = _furniture(tile)
+def searchable(tile, dm=True):
+    """Kann man hier etwas durchsuchen? Truhen, Regale … (Zufallsbeute beim ersten Öffnen), Beutehaufen und, für die
+    Spielleitung, alles mit festgelegtem Inhalt. Figuren kennen den Inhalt nicht; für sie zählen nur die Behälterarten."""
+    furniture = _furniture(tile, dm)
     if furniture is None:
         return False
-    return ('contents' in furniture or item_key(furniture.get('type')) in AUTO_FILL
+    return ((dm and 'contents' in furniture) or item_key(furniture.get('type')) in AUTO_FILL
             or item_key(furniture.get('type')) == loot.LOOT_PILE)
 
 
@@ -38,19 +42,19 @@ def lookable(tile, *, dm=True):
     """Lohnt das Ansehen? Türen, Durchsuchbares, Hebel, Treppen, Fallen; für die Spielleitung auch Auslöser."""
     if not isinstance(tile, dict):
         return False
-    if is_door(tile) or searchable(tile):
+    if is_door(tile) or searchable(tile, dm):
         return True
     if dm and tile.get('type') == 'Trigger':
         return True
-    furniture = _furniture(tile)
+    furniture = _furniture(tile, dm)
     return furniture is not None and item_key(furniture.get('type')) in NOTABLE
 
 
-def usable(tile):
+def usable(tile, dm=True):
     """Spricht „Benutzen“ das Feld an? Türen öffnen und schließen, Behälter durchsuchen, Hebel umlegen."""
-    furniture = _furniture(tile)
-    return is_door(tile) or searchable(tile) or (furniture is not None
-                                                 and item_key(furniture.get('type')) in USABLE)
+    furniture = _furniture(tile, dm)
+    return is_door(tile) or searchable(tile, dm) or (furniture is not None
+                                                     and item_key(furniture.get('type')) in USABLE)
 
 
 def _tiles(map_data, seen=None):
@@ -60,15 +64,15 @@ def _tiles(map_data, seen=None):
 
 
 def look_tiles(map_data, *, dm=True, seen=None):
-    """Felder, die „Ansehen“ grün markiert. seen: nur diese Felder (Spieler: was ihre Figur sieht oder kennt)."""
+    """Felder, die „Ansehen“ grün markiert. seen: nur diese Felder (was die Figur gerade sieht)."""
     return sorted(pos for pos, tile in _tiles(map_data, seen) if lookable(tile, dm=dm))
 
 
-def use_tiles(map_data, origin=None, *, seen=None):
+def use_tiles(map_data, origin=None, *, seen=None, dm=True):
     """Felder, die „Benutzen“ grün markiert: mit origin nur die benachbarten (Regeln), sonst alle (Spielleitung)."""
     out = []
     for pos, tile in _tiles(map_data, seen):
-        if usable(tile) and (origin is None or chebyshev(tuple(origin), pos) <= REACH):
+        if usable(tile, dm) and (origin is None or chebyshev(tuple(origin), pos) <= REACH):
             out.append(pos)
     return sorted(out)
 
@@ -83,7 +87,7 @@ def describe(tile, *, dm=True):
         if tile.get('open'):
             return 'Tür: offen. Benutzen (daneben stehen): schließen.'
         return 'Tür: geschlossen, man sieht nicht hindurch. Benutzen (daneben stehen): öffnen.'
-    furniture = _furniture(tile)
+    furniture = _furniture(tile, dm)
     if furniture is None:
         if dm and tile.get('type') == 'Trigger':
             message = str(tile.get('trigger_message') or '').strip()
@@ -103,7 +107,7 @@ def describe(tile, *, dm=True):
         return f'{label}: Benutzen (daneben stehen) legt ihn um. Was dann passiert, entscheidet die Spielleitung.'
     if kind == 'stairs':
         return f'{label}: führt in einen anderen Bereich. Wohin, entscheidet die Spielleitung.'
-    if searchable(tile):
+    if searchable(tile, dm):
         search = 'Benutzen (daneben stehen): durchsuchen und alles mitnehmen.'
         if kind == loot.LOOT_PILE and not dm:
             return f'{label}: Beute eines besiegten Gegners. Benutzen (daneben stehen): aufnehmen.'
@@ -116,3 +120,27 @@ def describe(tile, *, dm=True):
             return f'{label}: leer.'
         return f'{label}: enthält {loot.describe(contents)}. {search}'
     return f'{label}.'
+
+
+SIDES = {'player': 'Held', 'ally': 'Verbündeter', 'neutral': 'Neutral', 'enemy': 'Gegner'}
+
+
+def describe_figure(name, info):
+    """Kurzbeschreibung einer Figur beim Ansehen: eigene Gruppe mit Trefferpunkten, andere nur, wie verletzt sie
+    aussehen (die genauen Werte kennt die Figur nicht)."""
+    info = info if isinstance(info, dict) else {}
+    side = info.get('side') or ('enemy' if '#' in str(name) else 'neutral')
+    parts = []
+    hp, top = info.get('hp'), info.get('max_hp')
+    if isinstance(hp, int) and isinstance(top, int) and top > 0:
+        if side in ('player', 'ally'):
+            parts.append(f'{max(0, hp)}/{top} TP')
+        else:
+            parts.append('unverletzt' if hp >= top else 'leicht verletzt' if hp * 2 > top
+                         else 'schwer verletzt' if hp > 0 else 'kampfunfähig')
+    if info.get('down'):
+        parts.append('K.O.')
+    parts += [str(c) for c in (info.get('conditions') or [])[:3]]
+    if info.get('away'):
+        parts.append(str(info['away']))
+    return f"{name} ({SIDES.get(side, 'Figur')})" + (': ' + ', '.join(parts) if parts else '') + '.'

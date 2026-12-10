@@ -111,6 +111,17 @@ class VisionRules:
         self._remember(visible, field, scan[2], observers)
         return visible, dim
 
+    def figure_view(self, name):
+        """Felder, die eine einzelne Figur gerade selbst sieht (Sichtlinie, Licht, Sinne, Blindheit), für „Ansehen“.
+        None: keine Karte, keine Kampfwerte oder nicht auf der Karte."""
+        tiles = (self.map_data or {}).get('tiles') if isinstance(self.map_data, dict) else None
+        figure = self.get_character_or_enemy_by_name(name) if name else None
+        pos = self.find_object_pos(name) if figure is not None else None
+        if not isinstance(tiles, dict) or not tiles or pos is None:
+            return None
+        blinded = 'blinded' in conditions.active_keys(figure)
+        return light.view(tiles, [(pos, light.figure_senses(figure), blinded)], self.light_field())[0]
+
     def _remember(self, visible, field=None, positions=None, observers=()):
         fog = self._fog()
         if fog is None:

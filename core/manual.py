@@ -239,9 +239,9 @@ CHAPTERS = [
                   '**Fähigkeit**: Klassenmerkmale wie Kampfrausch, Zweite Luft, Göttlicher Schlag oder Tiergestalt.',
                   '**Gegenstand**: Tränke und Gegenstände einsetzen. **Benutzen**: Türen, Truhen und Hebel; grün '
                   'markiert ist, was die Figur gerade erreicht.',
-                  '**Platzieren** stellt Figuren auf. **Ansehen** markiert grün, was es auf der Karte zu sehen gibt '
-                  '(Truhe, Tür, Falle, Auslöser). Antippen sagt, was es ist, z. B. was in einer Truhe liegt oder dass '
-                  'sie ein Mimic ist.',
+                  '**Platzieren** stellt Figuren auf. **Ansehen** markiert grün, was die gewählte Figur gerade sieht '
+                  '(Truhe, Tür, Hebel …); Antippen sagt, was es ist. Mit „Regeln prüfen“ bleibt Geheimes verborgen, '
+                  'ohne siehst du als Spielleitung alles, auch Fallen, Auslöser, Mimics und Truheninhalte.',
                   '**Regeln prüfen**: Ist es an, achtet die App auf Reichweite, Bewegung und Aktionen. Ausgeschaltet darf '
                   'die Spielleitung alles frei bewegen und auslösen.']),
         ('h', 'Weitere Werkzeuge im Reiter Leitung'),

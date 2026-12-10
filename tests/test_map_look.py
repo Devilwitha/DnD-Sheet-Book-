@@ -73,26 +73,66 @@ def look_screen():
     return dm, gm
 
 
-def test_dm_look_marks_green_and_explains_on_tap():
+def test_dm_look_shows_what_the_chosen_figure_sees():
     dm, gm = look_screen()
-    assert dm.marked_look_tiles('Nara', (7, 10), True) == map_look.look_tiles(gm.map_data, dm=True)
-    dm.handle_left_click(8, 4)  # Mimic-Truhe: nur ansehen, kein Kampf
-    assert 'Mimic' in dm._map_feedback and dm.action_mode == 'look'
+    # Regeln an: nur, was Nara in der Halle sieht; Nebenraum mit Mimic und Auslöser bleibt verborgen
+    assert dm.marked_look_tiles('Nara', (7, 10), True) == [(2, 9), (3, 6), (7, 11), (7, 12), (8, 6), (9, 12)]
+    assert 'Nara' in dm.look_hint('Nara')
+    dm.handle_left_click(8, 4)
+    assert dm._map_feedback.startswith('Nara sieht dieses Feld nicht') and dm.action_mode == 'look'
+    dm.handle_left_click(9, 12)
+    assert dm._map_feedback.startswith('Truhe: kann durchsucht werden')  # Inhalt kennt Nara nicht
     assert dm.show_map_toast.call_args.args[0] == dm._map_feedback
+    dm.handle_left_click(4, 14)  # Figur: beschreiben, nicht auswählen (sonst wechselt die Sicht)
+    assert dm._map_feedback == 'Goblin #1 (Gegner): unverletzt.' and dm.dm_selected_attacker == 'Nara'
+    # Ohne Regeln: Die Spielleitung sieht alles, auch den Mimic, und nichts wird ausgelöst
+    dm.rules_mode = False
+    assert dm.marked_look_tiles('Nara', (7, 10), False) == map_look.look_tiles(gm.map_data, dm=True)
+    dm.handle_left_click(8, 4)
+    assert 'Mimic' in dm._map_feedback and dm.action_mode == 'look'
     assert gm.map_data['tiles'][(8, 4)]['furniture']['is_mimic'] and not gm.find_object_pos('Mimic #1')
-    dm.handle_left_click(4, 14)  # Figur: auswählen, Ansehen bleibt aktiv
-    assert dm.dm_selected_attacker == 'Goblin #1' and dm.action_mode == 'look'
     dm.action_mode = 'interact'
-    assert dm.marked_look_tiles('Nara', (7, 10), True) == [(7, 11)]  # Regeln: nur daneben
     assert len(dm.marked_look_tiles('Nara', (7, 10), False)) == 8  # freie DM-Steuerung: alles Benutzbare
+    dm.rules_mode = True
+    assert dm.marked_look_tiles('Nara', (7, 10), True) == [(7, 11)]  # Regeln: nur daneben
     dm.action_mode = 'move'
     assert dm.marked_look_tiles('Nara', (7, 10), True) == []
     dm.action_mode = 'inspect'
-    dm.handle_left_click(3, 6)  # auch ohne „Ansehen“: Tür antippen erklärt sie
+    dm.handle_left_click(3, 6)  # auch ohne „Ansehen“: Tür in Sicht antippen erklärt sie
     assert dm._map_feedback.startswith('Tür: geschlossen')
+    dm.handle_left_click(8, 4)  # außer Sicht: nichts verraten
+    assert dm._map_feedback.startswith('Zuerst eine Figur')
     dm.map_setup = True
     dm.action_mode = 'look'
     assert dm.marked_look_tiles('Nara', (7, 10), True) == []  # Aufstellung: keine Kreise
+
+
+def test_closed_door_hides_the_hall_from_lyra():
+    """Probe-Abenteuer: Lyra steht vor der geschlossenen Tür und sieht das Bücherregal in der Halle nicht."""
+    from core.game_manager import GameManager
+    from utils.quick_encounter import build_quick_encounter
+    gm = GameManager(lambda m: None)
+    build_quick_encounter(gm)
+    assert gm.move_object('Lyra', (3, 5), dm_override=True)[0]
+    seen = gm.figure_view('Lyra')
+    assert (3, 6) in seen and (2, 9) not in seen  # die Tür selbst ja, dahinter nichts
+    assert map_look.look_tiles(gm.map_data, dm=False, seen=seen) == [(3, 6), (6, 2)]
+    gm.map_data['tiles'][(3, 6)]['open'] = True
+    assert (2, 9) in map_look.look_tiles(gm.map_data, dm=False, seen=gm.figure_view('Lyra'))
+    assert gm.figure_view('Niemand') is None
+
+
+def test_figure_knowledge_hides_secrets():
+    trap = {'type': 'Floor', 'furniture': {'type': 'trap', 'is_mimic': False}}
+    assert map_look.lookable(trap) and not map_look.lookable(trap, dm=False)
+    assert map_look.describe(trap, dm=False) == 'Freies Feld.'
+    table = {'type': 'Floor', 'furniture': {'type': 'Table', 'contents': {'items': [], 'coins': {'GM': 1}}}}
+    assert map_look.usable(table) and not map_look.usable(table, dm=False)
+    assert map_look.describe(table, dm=False) == 'Tisch.'
+    assert map_look.describe_figure('Brann', {'side': 'player', 'hp': 5, 'max_hp': 12}) == 'Brann (Held): 5/12 TP.'
+    assert map_look.describe_figure('Ork', {'side': 'enemy', 'hp': 4, 'max_hp': 15, 'conditions': ['Vergiftet']}) == (
+        'Ork (Gegner): schwer verletzt, Vergiftet.')
+    assert map_look.describe_figure('Goblin #2', None) == 'Goblin #2 (Gegner).'
 
 
 def test_player_use_marks_and_german_descriptions():

@@ -1396,8 +1396,6 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         item_name = (getattr(self, '_item_choice', None) or {}).get('name', 'Gegenstand')
         spell_name = (getattr(self, '_spell_choice', None) or {}).get('name')
         hint = {'inspect': 'Figur antippen, um sie auszuwählen. Gold: am Zug. Akzentfarbe: Auswahl.',
-                'look': 'Ansehen: grün markierte Truhe, Tür, Falle … antippen, um zu sehen, was es ist. '
-                        'Figur antippen = auswählen.',
                 'move': 'DM-Bewegung: freies markiertes Feld antippen. Andere Figur = neue Auswahl.',
                 'attack': 'DM-Angriff: Zielfigur antippen. Spieleraktionen werden nicht verbraucht.',
                 'place': 'Ein freies Feld antippen. Die ausgewählte Figur wird dort platziert.',
@@ -1408,6 +1406,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                            + {'foe': 'Ziel antippen.', 'tile': 'Feld antippen.'}.get(feature_target,
                                                                                     'Verbündeten antippen.')
                 }.get(self.action_mode, '')
+        if self.action_mode == 'look':
+            hint = self.look_hint(name)
         if self.action_mode in ('inspect', 'look') and figure is not None:
             from core import class_features as cf
             sight = light.senses_text(light.figure_senses(figure))
@@ -1471,31 +1471,56 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                          'eine Truhe oder ein Hebel.')
         self.refresh_hud()
 
+    def look_view(self, name):
+        """Aus wessen Sicht „Ansehen“ zeigt: (sichtbare Felder oder None = alle, Spielleitungswissen, Betrachter).
+        Mit „Regeln prüfen“ die gewählte Figur: nur, was sie gerade sieht, ohne Geheimnisse (Mimic, verborgene Falle,
+        Auslöser, Inhalt). Kartenfiguren ohne Werte: Sicht der Gruppe. Ohne Regeln: die Spielleitung sieht alles."""
+        gm = self.game_manager
+        if not getattr(self, 'rules_mode', False):
+            return None, True, None
+        seen = gm.figure_view(name)
+        if seen is None:
+            return gm.party_sight()[0], False, None
+        return seen, False, name
+
+    def look_hint(self, name):
+        seen, _dm, viewer = self.look_view(name)
+        if seen is None:
+            return ('Ansehen (Spielleitung): alles ist grün markiert, auch Verborgenes wie Fallen, Auslöser und Mimics. '
+                    'Antippen erklärt es.')
+        who = viewer or 'die Gruppe'
+        return (f'Ansehen aus Sicht von {who}: grün ist, was {who} gerade sieht. Antippen erklärt es. '
+                'Alles sehen: „Regeln prüfen“ ausschalten.')
+
     def marked_look_tiles(self, name, position, rules):
-        """Grüne Kreise: Ansehen markiert alles Sehenswerte (auch verborgene Fallen und Auslöser), Benutzen nur, was
-        die Figur gerade erreicht (Regeln: daneben; freie DM-Steuerung: überall)."""
+        """Grüne Kreise: Ansehen markiert, was der Betrachter sieht (siehe look_view), Benutzen nur, was die Figur
+        gerade erreicht (Regeln: daneben; freie DM-Steuerung: überall)."""
         from core import map_look
         md = self.game_manager.map_data
         if not (md or {}).get('tiles') or self.in_map_setup():
             return []
         if self.action_mode == 'look':
-            return map_look.look_tiles(md, dm=True)
+            seen, dm, _viewer = self.look_view(name)
+            return map_look.look_tiles(md, dm=dm, seen=seen)
         if self.action_mode == 'interact' and name and position is not None:
-            return map_look.use_tiles(md, position if rules else None)
+            return map_look.use_tiles(md, position, dm=False) if rules else map_look.use_tiles(md)
         return []
 
     def look_at(self, pos):
-        """Ansehen: Figur auswählen (Ansehen bleibt aktiv), sonst sagen, was auf dem Feld ist und wie man es nutzt."""
+        """Ansehen: sagen, was auf dem Feld ist und wie man es nutzt, aus Sicht der gewählten Figur (look_view).
+        Figuren werden beschrieben, nicht ausgewählt, damit die Sicht nicht wechselt."""
         from core import map_look
         tile = ((self.game_manager.map_data or {}).get('tiles') or {}).get(pos)
         if not tile:
             return
-        if tile.get('object'):
-            self.select_map_actor(tile['object'])
-            self.action_mode = 'look'
-            self.update_map_view()
-            return
-        text = map_look.describe(tile, dm=True)
+        seen, dm, viewer = self.look_view(self.dm_selected_attacker)
+        if seen is not None and pos not in seen:
+            text = (f"{viewer or 'Die Gruppe'} sieht dieses Feld nicht. Wände, geschlossene Türen und Dunkelheit "
+                    'verdecken die Sicht.')
+        elif tile.get('object'):
+            text = map_look.describe_figure(tile['object'], self.figure_infos().get(tile['object']))
+        else:
+            text = map_look.describe(tile, dm=dm)
         self._map_feedback = text
         self.update_map_view()
         self.show_map_toast(text, seconds=6.0)
@@ -1563,8 +1588,9 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.look_at((row, col))
         elif self.action_mode == 'inspect' and not tile.get('object'):
             from core import map_look
-            if map_look.lookable(tile, dm=True):  # Truhe, Tür … auch ohne „Ansehen“ erklären
-                self.look_at((row, col))
+            seen, dm, _viewer = self.look_view(name)
+            if map_look.lookable(tile, dm=dm) and (seen is None or (row, col) in seen):
+                self.look_at((row, col))  # Truhe, Tür … auch ohne „Ansehen“ erklären
             else:
                 self.map_feedback('Zuerst eine Figur und eine Aktion wählen. '
                                   '„Ansehen“ markiert, was es zu sehen gibt.')

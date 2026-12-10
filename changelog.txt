@@ -1,3 +1,10 @@
+0.43.1-local.1 (10.12.2026)
+- „Ansehen“ zeigt jetzt nur, was die gewählte Figur gerade selbst sieht. Steht Lyra vor der geschlossenen Tür, ist das Bücherregal in der Halle nicht mehr markiert. Erst wenn die Tür offen ist, sieht sie es. Wände, geschlossene Türen und Dunkelheit verdecken die Sicht, wie beim Zielen.
+- Mit „Regeln prüfen“ bleibt dabei Geheimes verborgen: Die Mimic-Truhe ist eine gewöhnliche Truhe, verborgene Fallen und Auslöser erscheinen nicht, und den Inhalt einer Truhe erfährt man erst beim Durchsuchen. Ohne „Regeln prüfen“ sieht die Spielleitung wie bisher alles.
+- Ein Feld außer Sicht antippen ergibt nur: „Lyra sieht dieses Feld nicht.“
+- Eine Figur antippen beschreibt sie (eigene Gruppe mit Trefferpunkten, Gegner mit „leicht verletzt“ o. Ä.), statt sie auszuwählen. So bleibt die Sicht bei der gewählten Figur.
+- Geräte mit 0.42 und 0.43 können weiter zusammen spielen.
+
 0.43.0-local.1 (10.12.2026)
 - Spielleitung: „Ansehen“ zeigt jetzt, was es auf der Karte zu sehen gibt. Truhen, Kisten, Fässer, Regale, Beutehaufen, Türen, Hebel, Treppen, Fallen und Auslöser bekommen einen grünen Kreis, so wie Gegner beim Angreifen einen roten.
 - Antippen sagt, was es ist und wie man es benutzt:
