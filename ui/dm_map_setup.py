@@ -174,7 +174,7 @@ class MapSetupMixin:
         if self.in_map_setup() and mode == 'place' and getattr(self, 'dm_selected_attacker', None) in self.unplaced_heroes():
             self.log_message(f'{name} ist beigetreten und wartet auf einen Platz.')
             return True  # die Spielleitung stellt gerade jemand anderen auf
-        if self.in_map_setup() or mode == 'inspect':
+        if self.in_map_setup() or mode in ('inspect', 'look'):
             self.dm_selected_attacker = name
             self.action_mode = 'place'
             self._map_feedback = f'{name} ist beigetreten: Feld antippen, um {name} aufzustellen.'

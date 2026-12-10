@@ -315,7 +315,8 @@ class PlayerMapScreen(Screen):
         instructions = {'inspect': 'Aktion wählen oder eine Figur antippen.',
                         'move': 'Bewegen: Ein markiertes Feld antippen.',
                         'attack': 'Angreifen: Eine rot markierte Zielfigur antippen.',
-                        'interact': 'Benutzen: Benachbarte Tür oder Gegenstand antippen (Truhe, Regal, Beute …).',
+                        'interact': 'Benutzen: grün markierte Tür oder Gegenstand daneben antippen (Truhe, Regal, '
+                                    'Beute …).',
                         'item': f"{choice.get('name', 'Gegenstand')}: Zielfeld antippen.",
                         'spell': f"{(getattr(self, '_spell_choice', None) or {}).get('name', 'Zauber')}: Ziel antippen "
                                  '(Kegel und Linie: Richtung).',
@@ -327,6 +328,8 @@ class PlayerMapScreen(Screen):
             from core import spells
             if spells.target_side(spell) and not self.spell_targets(pos):  # z. B. Tür zu: nicht stumm bleiben
                 hint = spells.no_target_text(spell)
+        if self.action_mode == 'interact' and self.is_my_turn and not self._feedback and not self.use_targets(pos):
+            hint = 'Benutzen: Daneben ist nichts. Grün markiert wäre eine Tür, eine Truhe oder ein Hebel.'
         self.ids.action_hint.text = self._feedback or hint
 
     def can_attack(self):
@@ -373,6 +376,15 @@ class PlayerMapScreen(Screen):
                 out.append(other)
         return out
 
+    def use_targets(self, pos):
+        """Felder neben der eigenen Figur, die „Benutzen“ anspricht (Tür, Truhe, Hebel …): grüne Kreise."""
+        if pos is None or not self.is_my_turn or self.action_mode != 'interact':
+            return []
+        from core import map_look
+        fog = getattr(self, '_fog', None) or {}
+        seen = set(fog.get('visible') or ()) | set(fog.get('explored') or ()) if fog else None
+        return map_look.use_tiles(self.map_data, pos, seen=seen)
+
     def update_map_widget(self):
         pos = self.my_position()
         self.highlighted_tiles = list(reachable_tiles(self.map_data, pos,
@@ -382,7 +394,7 @@ class PlayerMapScreen(Screen):
             targets = self.spell_targets(pos)
         self.ids.player_map_grid.set_data(self.map_data, self.highlighted_tiles, self.current_turn_pos, selected_pos=pos,
                                           figures=self.figures, target_tiles=targets,
-                                          fog=getattr(self, '_fog', None))
+                                          fog=getattr(self, '_fog', None), look_tiles=self.use_targets(pos))
 
     def select_action(self, mode):
         if self._pending:
@@ -403,7 +415,8 @@ class PlayerMapScreen(Screen):
         if not tile or self._pending:
             return
         if self.action_mode == 'inspect' or not self.is_my_turn:
-            self._feedback = tile.get('object') or (tile.get('furniture') or {}).get('type') or 'Freies Feld'
+            from core import map_look
+            self._feedback = tile.get('object') or map_look.describe(tile, dm=False)
             self.update_ui()
             return
         pos = self.my_position()

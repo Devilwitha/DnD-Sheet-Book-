@@ -136,6 +136,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.auto_enemies = True      # Gegner-KI spielt Gegnerzüge selbst
         self.highlight_style = 'move'
         self.target_tiles = []
+        self.look_tiles = []          # grüne Kreise: Ansehen (alles Sehenswerte) und Benutzen (in Reichweite)
         self.pending_intro = None
         self._auto_event = None
         self._feed_lines = []
@@ -404,6 +405,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 target_tiles=getattr(self, 'target_tiles', []),
                 highlight_style=getattr(self, 'highlight_style', 'move'),
                 fog=self.dm_fog(),
+                look_tiles=getattr(self, 'look_tiles', []),
             )
 
     def dm_fog(self):
@@ -1394,17 +1396,19 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         item_name = (getattr(self, '_item_choice', None) or {}).get('name', 'Gegenstand')
         spell_name = (getattr(self, '_spell_choice', None) or {}).get('name')
         hint = {'inspect': 'Figur antippen, um sie auszuwählen. Gold: am Zug. Akzentfarbe: Auswahl.',
+                'look': 'Ansehen: grün markierte Truhe, Tür, Falle … antippen, um zu sehen, was es ist. '
+                        'Figur antippen = auswählen.',
                 'move': 'DM-Bewegung: freies markiertes Feld antippen. Andere Figur = neue Auswahl.',
                 'attack': 'DM-Angriff: Zielfigur antippen. Spieleraktionen werden nicht verbraucht.',
                 'place': 'Ein freies Feld antippen. Die ausgewählte Figur wird dort platziert.',
-                'interact': 'DM-Interaktion: Gegenstand antippen; Entfernung spielt keine Rolle.',
+                'interact': 'DM-Interaktion: grün markierten Gegenstand antippen; Entfernung spielt keine Rolle.',
                 'item': f'{item_name}: Zielfeld antippen (Kegel und Linie: Richtung).',
                 'spell': f"{spell_name or 'Zauber'}: Ziel antippen (Kegel und Linie: Richtung).",
                 'feature': f"{(getattr(self, '_feature_choice', None) or {}).get('name', 'Fähigkeit')}: "
                            + {'foe': 'Ziel antippen.', 'tile': 'Feld antippen.'}.get(feature_target,
                                                                                     'Verbündeten antippen.')
                 }.get(self.action_mode, '')
-        if self.action_mode == 'inspect' and figure is not None:
+        if self.action_mode in ('inspect', 'look') and figure is not None:
             from core import class_features as cf
             sight = light.senses_text(light.figure_senses(figure))
             lit = cf.effect(figure, cf.LIGHT_ITEM) or cf.effect(figure, cf.LIGHT_SPELL)
@@ -1420,7 +1424,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             hint = (f'{name}: rot markiertes Ziel in Reichweite antippen.' if gm.can_attack_now()
                     else f'{name} hat in diesem Zug keinen Angriff mehr.')
         elif rules and self.action_mode == 'interact':
-            hint = f'{name}: benachbarten Gegenstand antippen (Truhe, Tür, Fass …).'
+            hint = f'{name}: grün markierten Gegenstand daneben antippen (Truhe, Tür, Fass …).'
         if name and position is None and self.action_mode != 'place':
             hint = f'{name} fehlt auf der Karte. Mit Platzieren ein freies Feld wählen.'
         elif name and gm.get_character_or_enemy_by_name(name) is None:
@@ -1433,7 +1437,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             active_color = (0.25, 0.65, 1, 1)
         for ident, mode in (('dm_move_button', 'move'), ('dm_attack_button', 'attack'), ('dm_place_button', 'place'),
                             ('dm_interact_button', 'interact'), ('dm_item_button', 'item'),
-                            ('dm_spell_button', 'spell'), ('dm_feature_button', 'feature')):
+                            ('dm_spell_button', 'spell'), ('dm_feature_button', 'feature'), ('dm_look_button', 'look')):
             if ident in self.ids:
                 self.ids[ident].background_color = active_color if mode == self.action_mode else (1, 1, 1, 1)
         spent = bool(current) and state.get('movement_left', 0) <= 0 and not gm.can_attack_now()
@@ -1460,7 +1464,41 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 self.ids.dm_map_hint.text = spells.no_target_text(spell_name)
         else:
             self.target_tiles = []
+        self.look_tiles = self.marked_look_tiles(name, position, rules)
+        if (rules and self.action_mode == 'interact' and position is not None and not self.look_tiles
+                and not self._map_feedback):
+            self.ids.dm_map_hint.text = (f'{name}: Daneben ist nichts zum Benutzen. Grün markiert wäre eine Tür, '
+                                         'eine Truhe oder ein Hebel.')
         self.refresh_hud()
+
+    def marked_look_tiles(self, name, position, rules):
+        """Grüne Kreise: Ansehen markiert alles Sehenswerte (auch verborgene Fallen und Auslöser), Benutzen nur, was
+        die Figur gerade erreicht (Regeln: daneben; freie DM-Steuerung: überall)."""
+        from core import map_look
+        md = self.game_manager.map_data
+        if not (md or {}).get('tiles') or self.in_map_setup():
+            return []
+        if self.action_mode == 'look':
+            return map_look.look_tiles(md, dm=True)
+        if self.action_mode == 'interact' and name and position is not None:
+            return map_look.use_tiles(md, position if rules else None)
+        return []
+
+    def look_at(self, pos):
+        """Ansehen: Figur auswählen (Ansehen bleibt aktiv), sonst sagen, was auf dem Feld ist und wie man es nutzt."""
+        from core import map_look
+        tile = ((self.game_manager.map_data or {}).get('tiles') or {}).get(pos)
+        if not tile:
+            return
+        if tile.get('object'):
+            self.select_map_actor(tile['object'])
+            self.action_mode = 'look'
+            self.update_map_view()
+            return
+        text = map_look.describe(tile, dm=True)
+        self._map_feedback = text
+        self.update_map_view()
+        self.show_map_toast(text, seconds=6.0)
 
     def select_map_actor(self, name):
         if getattr(self, '_selector_updating', True):
@@ -1521,6 +1559,15 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 and (row, col) in self.game_manager.attack_targets(name)
                 and self.game_manager.can_attack_now()):
             self.dm_attack(name, target)
+        elif self.action_mode == 'look':
+            self.look_at((row, col))
+        elif self.action_mode == 'inspect' and not tile.get('object'):
+            from core import map_look
+            if map_look.lookable(tile, dm=True):  # Truhe, Tür … auch ohne „Ansehen“ erklären
+                self.look_at((row, col))
+            else:
+                self.map_feedback('Zuerst eine Figur und eine Aktion wählen. '
+                                  '„Ansehen“ markiert, was es zu sehen gibt.')
         elif tile.get('object') and self.action_mode in ('inspect', 'move', 'place'):
             self.select_map_actor(tile['object'])
         elif self.action_mode == 'place' and name:

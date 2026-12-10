@@ -38,6 +38,7 @@ class MapGridWidget(Widget):
         self.current_turn_pos = None
         self.selected_pos = None
         self.target_tiles = []
+        self.look_tiles = []
         self.figures = {}
         self.highlight_style = 'move'
         self.fog = None
@@ -64,12 +65,13 @@ class MapGridWidget(Widget):
 
     # ------------------------------------------------------------------ daten
     def set_data(self, map_data, highlighted_tiles, current_turn_pos, selected_pos=None, *, figures=None,
-                 target_tiles=None, highlight_style='move', fog=None):
+                 target_tiles=None, highlight_style='move', fog=None, look_tiles=None):
         """fog: {'mode': 'player'|'dm', 'visible': Felder, 'explored': Felder, 'dim': Felder, 'dark': Felder}.
         Spieler: Unerkundetes bleibt schwarz, Erkundetes außer Sicht wird abgedunkelt, fremde Figuren außer Sicht
         fehlen. Spielleitung: Felder außerhalb der Heldensicht sind nur leicht abgedunkelt. dim: sichtbar, aber nur
         schwach (schwaches Licht, Dunkelsicht), etwas dunkler; dark: magische Dunkelheit, mist: Nebelwolke (beides nur
-        Spielleitung). Figuren mit 'away' (verbannt, Ätherebene) erscheinen verblasst."""
+        Spielleitung). Figuren mit 'away' (verbannt, Ätherebene) erscheinen verblasst.
+        look_tiles: Felder mit grünem Kreis (Ansehen und Benutzen: Truhe, Tür, Hebel …)."""
         if map_data is not self.map_data:
             self._textures = {}
         self.map_data = map_data
@@ -77,6 +79,7 @@ class MapGridWidget(Widget):
         self.current_turn_pos = tuple(current_turn_pos) if current_turn_pos is not None else None
         self.selected_pos = tuple(selected_pos) if selected_pos is not None else None
         self.target_tiles = [tuple(p) for p in (target_tiles or [])]
+        self.look_tiles = [tuple(p) for p in (look_tiles or [])]
         self.highlight_style = highlight_style
         if figures is not None:
             self.figures = figures
@@ -267,7 +270,8 @@ class MapGridWidget(Widget):
         now = time.monotonic()
         self._anims = {k: v for k, v in self._anims.items() if now - v[1] <= v[2]}
         self._effects = [e for e in self._effects if now - e['t0'] <= e['dur']]
-        if not self._anims and not self._effects and self.current_turn_pos is None and not self.target_tiles:
+        if (not self._anims and not self._effects and self.current_turn_pos is None and not self.target_tiles
+                and not self.look_tiles):
             self._clock.cancel()
             self._clock = None
         if self.get_root_window() is not None:
@@ -326,7 +330,7 @@ class MapGridWidget(Widget):
             Rectangle(pos=self.pos, size=self.size)
             StencilPop()
         self._draw_dynamic()
-        if self.current_turn_pos is not None or self.target_tiles:
+        if self.current_turn_pos is not None or self.target_tiles or self.look_tiles:
             self._ensure_clock()
 
     def _draw_zones(self, rows, cols, bs):
@@ -456,6 +460,8 @@ class MapGridWidget(Widget):
                 x, y, _ = self.tile_rect(*self.selected_pos)
                 Color(*theme.color('ACCENT'))
                 Line(rounded_rectangle=(x + 2, y + 2, ts - 4, ts - 4, ts * 0.15), width=dp(2))
+            for pos in self.look_tiles:
+                self._draw_look_ring(pos, ts, pulse)
             for pos, name in self._objects:
                 if pos in (self.current_turn_pos, self.selected_pos) and ts >= dp(26):
                     cx, cy = self._figure_center(name, pos, now)
@@ -465,6 +471,18 @@ class MapGridWidget(Widget):
             StencilUnUse()
             Rectangle(pos=self.pos, size=self.size)
             StencilPop()
+
+    def _draw_look_ring(self, pos, ts, pulse):
+        """Grüner Kreis um etwas, das man ansehen oder benutzen kann (wie der rote Zielkreis beim Angriff)."""
+        try:
+            cx, cy = self.tile_center(pos)
+        except (TypeError, ValueError):
+            return
+        radius = ts * (0.42 + 0.04 * pulse)
+        Color(*theme.with_alpha(theme.SUCCESS, 0.12 + 0.1 * pulse))
+        Ellipse(pos=(cx - radius, cy - radius), size=(2 * radius, 2 * radius))
+        Color(*theme.with_alpha(theme.SUCCESS, 0.65 + 0.35 * pulse))
+        Line(circle=(cx, cy, radius), width=max(1.6, ts * 0.055))
 
     def _figure_center(self, name, pos, now):
         anim = self._anims.get(name)

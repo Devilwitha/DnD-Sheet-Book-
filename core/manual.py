@@ -237,8 +237,11 @@ CHAPTERS = [
                   '**Zauber**: Zauber und Grad wählen, dann Ziel oder Feld antippen. Ziele in Sicht und '
                   'Reichweite sind rot markiert; Wände und geschlossene Türen verdecken die Sicht.',
                   '**Fähigkeit**: Klassenmerkmale wie Kampfrausch, Zweite Luft, Göttlicher Schlag oder Tiergestalt.',
-                  '**Gegenstand**: Tränke und Gegenstände einsetzen. **Benutzen**: Türen, Truhen und Hebel.',
-                  '**Platzieren** stellt Figuren auf, **Ansehen** zeigt Werte, ohne etwas zu tun.',
+                  '**Gegenstand**: Tränke und Gegenstände einsetzen. **Benutzen**: Türen, Truhen und Hebel; grün '
+                  'markiert ist, was die Figur gerade erreicht.',
+                  '**Platzieren** stellt Figuren auf. **Ansehen** markiert grün, was es auf der Karte zu sehen gibt '
+                  '(Truhe, Tür, Falle, Auslöser). Antippen sagt, was es ist, z. B. was in einer Truhe liegt oder dass '
+                  'sie ein Mimic ist.',
                   '**Regeln prüfen**: Ist es an, achtet die App auf Reichweite, Bewegung und Aktionen. Ausgeschaltet darf '
                   'die Spielleitung alles frei bewegen und auslösen.']),
         ('h', 'Weitere Werkzeuge im Reiter Leitung'),
@@ -303,7 +306,8 @@ CHAPTERS = [
                   '**Nebelschritt** tippst du das freie Feld an, auf das du dich teleportierst.',
                   '**Fähigkeit**: Klassenmerkmale. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie oft es '
                   'noch geht und warum ein Eintrag gesperrt ist.',
-                  '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen.',
+                  '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen; '
+                  'grün markiert ist, was neben dir liegt.',
                   '**Zug beenden**, wenn du fertig bist.']),
         ('pair', 'phone_player_attack', 'phone_player_features',
          'Angreifen: automatisch würfeln oder eigene Würfel eintragen (links). Fähigkeiten mit Aktionsart, Kosten '

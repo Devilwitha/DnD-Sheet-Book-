@@ -1,0 +1,118 @@
+"""Ansehen und Durchsuchen auf der Spielkarte: welche Felder grün markiert werden und was man beim Antippen erfährt.
+
+Reine Logik ohne Kivy. Die Spielleitung sieht alles (Inhalt, Mimics, verborgene Fallen, Auslöser). Spieler sehen nur,
+was auf ihrer Karte liegt: Der Host entfernt Inhalt, Mimic und verborgene Fallen, bevor er die Karte sendet.
+"""
+from core import loot
+from core.game_abilities import AUTO_FILL
+from utils.map_actions import chebyshev
+from utils.map_templates import TRAP_DAMAGE, furniture_type, item_key, item_label
+
+# Möbel ohne Beute, die trotzdem etwas bedeuten (Hebel, Treppe, Fallen)
+NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung')
+# Möbel, die „Benutzen“ ohne Beute anspricht
+USABLE = ('lever',)
+REACH = 1  # Benutzen: benachbartes Feld (auch schräg)
+
+
+def _furniture(tile):
+    furniture = tile.get('furniture') if isinstance(tile, dict) else None
+    return furniture if isinstance(furniture, dict) else None
+
+
+def searchable(tile):
+    """Kann man hier etwas durchsuchen? Truhen, Regale … (Zufallsbeute beim ersten Öffnen), Beutehaufen und alles
+    mit festgelegtem Inhalt. Spieler kennen den Inhalt nicht; für sie zählen nur die Behälterarten."""
+    furniture = _furniture(tile)
+    if furniture is None:
+        return False
+    return ('contents' in furniture or item_key(furniture.get('type')) in AUTO_FILL
+            or item_key(furniture.get('type')) == loot.LOOT_PILE)
+
+
+def is_door(tile):
+    return isinstance(tile, dict) and tile.get('type') == 'Door' and not _furniture(tile)
+
+
+def lookable(tile, *, dm=True):
+    """Lohnt das Ansehen? Türen, Durchsuchbares, Hebel, Treppen, Fallen; für die Spielleitung auch Auslöser."""
+    if not isinstance(tile, dict):
+        return False
+    if is_door(tile) or searchable(tile):
+        return True
+    if dm and tile.get('type') == 'Trigger':
+        return True
+    furniture = _furniture(tile)
+    return furniture is not None and item_key(furniture.get('type')) in NOTABLE
+
+
+def usable(tile):
+    """Spricht „Benutzen“ das Feld an? Türen öffnen und schließen, Behälter durchsuchen, Hebel umlegen."""
+    furniture = _furniture(tile)
+    return is_door(tile) or searchable(tile) or (furniture is not None
+                                                 and item_key(furniture.get('type')) in USABLE)
+
+
+def _tiles(map_data, seen=None):
+    for pos, tile in ((map_data or {}).get('tiles') or {}).items():
+        if seen is None or pos in seen:
+            yield tuple(pos), tile
+
+
+def look_tiles(map_data, *, dm=True, seen=None):
+    """Felder, die „Ansehen“ grün markiert. seen: nur diese Felder (Spieler: was ihre Figur sieht oder kennt)."""
+    return sorted(pos for pos, tile in _tiles(map_data, seen) if lookable(tile, dm=dm))
+
+
+def use_tiles(map_data, origin=None, *, seen=None):
+    """Felder, die „Benutzen“ grün markiert: mit origin nur die benachbarten (Regeln), sonst alle (Spielleitung)."""
+    out = []
+    for pos, tile in _tiles(map_data, seen):
+        if usable(tile) and (origin is None or chebyshev(tuple(origin), pos) <= REACH):
+            out.append(pos)
+    return sorted(out)
+
+
+def describe(tile, *, dm=True):
+    """Was man beim Ansehen erfährt, mit dem Hinweis, wie man es benutzt. Leere Felder: „Freies Feld.“"""
+    if not isinstance(tile, dict):
+        return 'Außerhalb der Karte.'
+    if tile.get('type') == 'Wall':
+        return 'Wand.'
+    if is_door(tile):
+        if tile.get('open'):
+            return 'Tür: offen. Benutzen (daneben stehen): schließen.'
+        return 'Tür: geschlossen, man sieht nicht hindurch. Benutzen (daneben stehen): öffnen.'
+    furniture = _furniture(tile)
+    if furniture is None:
+        if dm and tile.get('type') == 'Trigger':
+            message = str(tile.get('trigger_message') or '').strip()
+            return ('Auslöser (nur für die Spielleitung sichtbar): ' + (f'„{message}“' if message else 'ohne Text')
+                    + ' Wer das Feld betritt, löst ihn aus.')
+        return 'Freies Feld.'
+    kind = item_key(furniture_type(furniture))
+    label = item_label(furniture_type(furniture))
+    if dm and furniture.get('is_mimic'):
+        return f'{label}: in Wahrheit ein Mimic! Wer sie benutzt, wird angegriffen (nur die Spielleitung weiß das).'
+    if kind == 'trap':
+        return (f'Verborgene Falle (nur die Spielleitung sieht sie): Wer das Feld betritt, nimmt '
+                f"{TRAP_DAMAGE.replace('d', 'W')} Schaden. Fliegende lösen sie nicht aus.")
+    if kind == 'trap_sprung':
+        return 'Ausgelöste Falle: Sie hat schon zugeschnappt und ist jetzt harmlos.'
+    if kind == 'lever':
+        return f'{label}: Benutzen (daneben stehen) legt ihn um. Was dann passiert, entscheidet die Spielleitung.'
+    if kind == 'stairs':
+        return f'{label}: führt in einen anderen Bereich. Wohin, entscheidet die Spielleitung.'
+    if searchable(tile):
+        search = 'Benutzen (daneben stehen): durchsuchen und alles mitnehmen.'
+        if kind == loot.LOOT_PILE and not dm:
+            return f'{label}: Beute eines besiegten Gegners. Benutzen (daneben stehen): aufnehmen.'
+        if not dm:
+            return f'{label}: kann durchsucht werden. {search}'
+        if 'contents' not in furniture:
+            return f'{label}: noch nicht durchsucht. Beim ersten Öffnen liegt passende Beute darin. {search}'
+        contents = loot.normalize_contents(furniture.get('contents'))
+        if loot.is_empty(contents):
+            return f'{label}: leer.'
+        return f'{label}: enthält {loot.describe(contents)}. {search}'
+    return f'{label}.'

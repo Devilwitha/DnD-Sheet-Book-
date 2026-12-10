@@ -1,3 +1,14 @@
+0.43.0-local.1 (10.12.2026)
+- Spielleitung: „Ansehen“ zeigt jetzt, was es auf der Karte zu sehen gibt. Truhen, Kisten, Fässer, Regale, Beutehaufen, Türen, Hebel, Treppen, Fallen und Auslöser bekommen einen grünen Kreis, so wie Gegner beim Angreifen einen roten.
+- Antippen sagt, was es ist und wie man es benutzt:
+  - Tür offen oder geschlossen.
+  - Truhe noch nicht durchsucht, leer oder mit Inhalt (z. B. „enthält Heiltrank ×2, 12 Gold“).
+  - Verborgene Falle mit Schaden, Text des Auslösers, und ob eine Truhe in Wahrheit ein Mimic ist. Das sieht nur die Spielleitung, nichts wird ausgelöst.
+  - Eine Figur antippen wählt sie aus, „Ansehen“ bleibt aktiv.
+- „Benutzen“ markiert grün, was die Figur gerade erreicht, bei der Spielleitung und bei den Spielern. Mit Regeln ist das das Feld daneben, in freier DM-Steuerung alles. Liegt nichts daneben, sagt die App das.
+- Spieler: Wer außerhalb des eigenen Zugs ein Feld antippt, liest jetzt „Truhe: kann durchsucht werden …“ statt des englischen Namens „Chest“.
+- Geräte mit 0.42 und 0.43 können weiter zusammen spielen.
+
 0.42.1-local.1 (10.12.2026)
 - Zaubern auf der Karte: Nach der Wahl eines Zaubers wie Feuerpfeil sind die Figuren rot markiert, die du in Sicht und Reichweite treffen kannst, genau wie beim Angreifen. Heilzauber wie Heilendes Wort markieren die eigene Gruppe.
 - Ist kein Ziel in Sicht, sagt die App das sofort: „Kein Gegner in Sicht und Reichweite. Wände und geschlossene Türen verdecken die Sicht.“ Im Probe-Abenteuer stehen die Goblins anfangs hinter einer geschlossenen Tür. Erst die Tür öffnen oder hindurchgehen, dann trifft der Feuerpfeil.
