@@ -247,7 +247,8 @@ CHAPTERS = [
                   'dazu die Standardaktionen Spurt, Rückzug, Ausweichen, Helfen, Verstecken, Suchen und '
                   'Bereithalten.',
                   '**Gegenstand**: Tränke und Gegenstände einsetzen. **Benutzen**: Türen, Truhen und Hebel; grün '
-                  'markiert ist, was die Figur gerade erreicht.',
+                  'markiert ist, was die Figur gerade erreicht. Gibt es mehr als Öffnen, fragt ein Menü nach: '
+                  'Schloss knacken, aufbrechen, zerschlagen und, nur für dich, ab- oder aufschließen.',
                   '**Platzieren** stellt Figuren auf. **Ansehen** markiert grün, was die gewählte Figur gerade sieht '
                   '(Truhe, Tür, Hebel …); Antippen sagt, was es ist. Mit „Regeln prüfen“ bleibt Geheimes verborgen, '
                   'ohne siehst du als Spielleitung alles, auch Fallen, Auslöser, Mimics und Truheninhalte.',
@@ -289,6 +290,10 @@ CHAPTERS = [
                   '**Glattes Eis** sind schwieriges Gelände, auf Eis droht Ausrutschen. **Dünnes Eis** bricht unter zu '
                   'viel Gewicht, darunter liegt **Eiskaltes Wasser**. Die Regeln rechnet die App im Spiel, „Ansehen“ '
                   'erklärt sie.',
+                  '**Schlösser**: Öffne das Feldmenü einer Tür oder eines Behälters (Truhe, Kiste, Fass, Sarkophag, '
+                  'Schrank, Schreibtisch, Käfig): am PC mit Rechtsklick, sonst unter **Mehr Werkzeuge … › '
+                  'Spielfelder** mit dem Feldtyp **Optionen**. Dort steht **Abschließen (Schloss SG 15)**. '
+                  'Verschlossenes zeigt ein kleines Schloss.',
                   '**Speichern** legt die Karte ab; **Bibliothek** und **Atlas** verwalten Karten und Kampagnenwelten.',
                   'In der Sitzung öffnest du eine Karte mit **Karte … › Karte laden**, stellst die Helden auf und tippst '
                   '**Karte freigeben**. Was die Helden nicht sehen, bleibt für die Spieler im Nebel.']),
@@ -391,6 +396,14 @@ CHAPTERS = [
                   'sich von selbst und bleibt davor stehen. Entdeckte Fallen sehen alle Spieler. Mit **Benutzen** '
                   'und Diebeswerkzeug entschärfst du sie (Geschicklichkeit, Aktion), misslingt das um 5 oder mehr, '
                   'schnappt die Falle zu.',
+                  'Schlösser: Verschlossene Türen halten auf, verschlossene Truhen geben nichts heraus. **Benutzen** '
+                  'öffnet dann ein Menü. **Schloss knacken** braucht Diebeswerkzeug und würfelt Geschicklichkeit, '
+                  '**Aufbrechen** würfelt Athletik, beides gegen den SG des Schlosses (meist 15) und kostet eine '
+                  'Aktion. **Zerschlagen** ist ein Waffenangriff gegen den Gegenstand: Holz hat RK 15, Stein 17, '
+                  'Eisen 19; eine Tür hält 18 TP aus, eine Truhe 10. Gift und psychischer Schaden wirken nicht. Bei '
+                  '0 TP ist die Tür zerbrochen und lässt sich nicht mehr schließen, aus einer zerschlagenen Truhe '
+                  'fällt der Inhalt heraus. Auch Tische, Stühle, Fässer und Kisten lassen sich so wegräumen. '
+                  '„Ansehen“ zeigt bei Verschlossenem und Beschädigtem RK und TP.',
                   'Schleichen: Sind alle Helden versteckt und leise genug, bemerken Gegner sie nicht, auch wenn sie '
                   'in Sicht sind. So beginnt der Kampf mit Überraschung. Gegner, die keinen Helden sehen, gehen auf '
                   'Versteckte zu und suchen sie.',
@@ -511,6 +524,9 @@ CHAPTERS = [
                   'Aura, Voraussicht und Resistenz. Bei Schutz vor Energie und Feuerschild wählst du beim Wirken die '
                   'Schadensart bzw. warm oder kalt. Gebet der Heilung dauert 10 Minuten und geht nur außerhalb des '
                   'Kampfs.',
+                  'Schlösser: **Klopfen** öffnet ein verschlossenes Schloss in bis zu 18 m (und ist laut). '
+                  '**Arkanes Schloss** verschließt eine Tür oder Truhe neben dir: SG +10 zum Knacken und Aufbrechen, '
+                  'nur du gehst ungehindert hindurch. Klopfen hebt es auf.',
                   'Kampfverstärkungen: Verderben (−1W4 auf Angriffe und Rettungswürfe von bis zu drei Gegnern), '
                   'Wahrer Schlag, Shillelagh, Vergrößern/Verkleinern (Verbündete ohne Rettungswurf), Mächtige '
                   'Unsichtbarkeit (endet nicht beim Angreifen), Langschritt, Fliegen (über Fallen hinweg), '

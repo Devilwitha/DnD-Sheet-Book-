@@ -462,7 +462,14 @@ class PlayerMapScreen(Screen):
             else:
                 pick_stack_target(tile, me, lambda chosen: self.open_attack_popup(chosen, pos, (row, col)))
         elif self.action_mode == 'interact':
-            self._send('INTERACT_WITH_OBJECT', {'pos': [row, col]})
+            from core import map_look, objects
+            options = objects.choices(tile, can_use=map_look.plain_usable(tile, dm=False), who=me)
+            if objects.needs_choice(options):  # Schloss knacken, aufbrechen, zerschlagen
+                from ui.object_menu import open_object_menu
+                open_object_menu(options, lambda key: self._send('INTERACT_WITH_OBJECT',
+                                                                 {'pos': [row, col], 'option': key}))
+            else:
+                self._send('INTERACT_WITH_OBJECT', {'pos': [row, col]})
         elif self.action_mode == 'item' and getattr(self, '_item_choice', None):
             choice = self._item_choice
             self._aim(tile, True, lambda extra: self._send('USE_ITEM_ACTION', {

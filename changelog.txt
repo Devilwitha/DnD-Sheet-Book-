@@ -1,3 +1,15 @@
+0.52.0-local.1 (11.12.2026)
+- Schlösser: Türen und Behälter (Truhe, Kiste, Fass, Sarkophag, Schrank, Schreibtisch, Käfig) lassen sich im Karteneditor abschließen, am PC per Rechtsklick, sonst unter „Spielfelder › Optionen“. Verschlossenes zeigt ein kleines Schloss.
+  - Eine verschlossene Tür hält auf, auch Gegner. Eine verschlossene Truhe gibt nichts heraus.
+  - „Benutzen“ öffnet dann ein Menü: Schloss knacken (Diebeswerkzeug, Geschicklichkeit) oder aufbrechen (Athletik), beides gegen SG 15 und als Aktion.
+  - Die Spielleitung kann im Spiel über „Benutzen“ auch ab- und aufschließen. Den SG eines Schlosses sieht nur sie, die Spieler erfahren ihn erst mit ihrem Wurf.
+- Gegenstände zerschlagen: Ein Waffenangriff trifft gegen die RK des Materials (Holz 15, Stein 17, Eisen 19 …). Die TP richten sich nach der Größe, eine Tür hält 18 TP aus, eine Truhe 10. Gift und psychischer Schaden wirken nicht.
+  - Eine zerschlagene Tür bleibt offen und lässt sich nicht mehr schließen. Aus einer zerschlagenen Truhe fällt der Inhalt heraus.
+  - Tische, Stühle, Fässer und Kisten lassen sich so aus dem Weg räumen. Wer eine Mimic zerschlagen will, weckt sie.
+  - „Ansehen“ zeigt bei Verschlossenem und Beschädigtem Material, RK und verbleibende TP.
+- Neue Zauber: Klopfen öffnet ein Schloss in bis zu 18 m. Arkanes Schloss verschließt eine Tür oder Truhe: SG +10, nur der Zaubernde geht frei hindurch.
+- Alle Geräte brauchen 0.52, weil Karten Schlösser und Schaden mitbringen.
+
 0.51.0-local.1 (10.12.2026)
 - Wetter auf der Karte: Unter „Karte … › Wetter“ schaltet die Spielleitung „Starker Wind“ und „Starker Regen oder Schneefall“ an und aus. Das Wetter steht in der Statuszeile, auch bei den Spielern.
   - Starker Wind: Fernkampfangriffe mit Waffen haben Nachteil. Nebelwolke, Stinkende Wolke und Tödliche Wolke verwehen. Wer nur mit Flügeln fliegt, muss landen und stürzt über einem Abgrund. Fliegen per Zauber geht weiter.

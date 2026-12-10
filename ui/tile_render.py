@@ -73,9 +73,22 @@ def draw_wall(tiles, tile, r, c, x, y, bs, over_art=False):
         Rectangle(pos=(x, y), size=(bs, bs * 0.22))
 
 
-def draw_door(x, y, bs, opened=False, vertical_wall=True):
-    """Holztür. Offen: Durchgang frei, das Türblatt liegt an der Seite (vertical_wall = Wand verläuft senkrecht)."""
+def draw_door(x, y, bs, opened=False, vertical_wall=True, locked=False, broken=False):
+    """Holztür. Offen: Durchgang frei, das Türblatt liegt an der Seite (vertical_wall = Wand verläuft senkrecht).
+    Verschlossen: Schloss statt Knauf; zerbrochen: nur Pfosten und Splitter."""
     gap = max(1.0, bs * 0.045)
+    if broken:
+        Color(*WOOD_DARK)
+        if vertical_wall:
+            Rectangle(pos=(x + bs * 0.1, y), size=(bs * 0.8, bs * 0.1))
+            Rectangle(pos=(x + bs * 0.1, y + bs * 0.9), size=(bs * 0.8, bs * 0.1))
+        else:
+            Rectangle(pos=(x, y + bs * 0.1), size=(bs * 0.1, bs * 0.8))
+            Rectangle(pos=(x + bs * 0.9, y + bs * 0.1), size=(bs * 0.1, bs * 0.8))
+        Color(*WOOD)
+        for fx, fy in ((0.3, 0.35), (0.55, 0.6), (0.62, 0.3)):
+            Rectangle(pos=(x + bs * fx, y + bs * fy), size=(bs * 0.12, bs * 0.05))
+        return
     if opened:
         Color(*WOOD_DARK)
         if vertical_wall:
@@ -97,7 +110,21 @@ def draw_door(x, y, bs, opened=False, vertical_wall=True):
     for f in (0.37, 0.63):
         Rectangle(pos=(x + bs * f - gap / 2, y + bs * 0.1), size=(gap, bs * 0.8))
     Color(*theme.GOLD)
-    Ellipse(pos=(x + bs * 0.68, y + bs * 0.45), size=(bs * 0.1, bs * 0.1))
+    if locked:  # Schloss mit Bügel
+        Rectangle(pos=(x + bs * 0.62, y + bs * 0.38), size=(bs * 0.16, bs * 0.13))
+        Line(circle=(x + bs * 0.7, y + bs * 0.53, bs * 0.05, -90, 90), width=max(1, bs * 0.025))
+    else:
+        Ellipse(pos=(x + bs * 0.68, y + bs * 0.45), size=(bs * 0.1, bs * 0.1))
+
+
+def draw_lock_badge(x, y, bs):
+    """Kleines Vorhängeschloss unten rechts: verschlossene Truhe, Kiste, Schrank … (core/objects.py)."""
+    bx, by, w = x + bs * 0.66, y + bs * 0.06, bs * 0.24
+    Color(0.08, 0.09, 0.12, 0.85)
+    RoundedRectangle(pos=(bx - bs * 0.03, by - bs * 0.02), size=(w + bs * 0.06, w * 1.25), radius=[bs * 0.05])
+    Color(*theme.GOLD)
+    Rectangle(pos=(bx, by), size=(w, w * 0.62))
+    Line(circle=(bx + w / 2, by + w * 0.62, w * 0.3, -90, 90), width=max(1, bs * 0.025))
 
 
 def draw_trigger(x, y, bs):
@@ -115,13 +142,16 @@ def draw_structure(tiles, tile, r, c, x, y, bs, over_art=False, mimic_hint=False
     if kind == 'Door':
         above, below = tiles.get((r - 1, c)), tiles.get((r + 1, c))
         vertical = any(isinstance(n, dict) and n.get('type') == 'Wall' for n in (above, below))
-        draw_door(x, y, bs, bool(tile.get('open')), vertical)
+        draw_door(x, y, bs, bool(tile.get('open')), vertical, locked=bool(tile.get('locked')),
+                  broken=bool(tile.get('broken')))
     elif kind == 'Trigger':
         draw_trigger(x, y, bs)
     furniture = tile.get('furniture')
     if isinstance(furniture, dict) and furniture.get('type'):
         from ui.map_props import draw_prop
         draw_prop(str(furniture.get('type') or ''), x, y, bs)
+        if furniture.get('locked'):
+            draw_lock_badge(x, y, bs)
         if mimic_hint and furniture.get('is_mimic'):
             from ui.map_props import draw_mimic_hint
             draw_mimic_hint(x, y, bs)

@@ -64,7 +64,7 @@ def session(*figures):
 def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
     from core.class_features import SPELL_BUFFS
     kinds = {'attack', 'save', 'auto', 'heal', 'stabilize', 'sleep', 'buff', 'temp', 'teleport', 'mark', 'light',
-             'darkness', 'word', 'cure', 'revive', 'dispel', 'summon'}
+             'darkness', 'word', 'cure', 'revive', 'dispel', 'summon', 'lock'}
     for name, effect in spells.EFFECTS.items():
         assert name in SPELL_DATA, name
         assert effect['kind'] in kinds, name
@@ -98,6 +98,9 @@ def test_every_combat_spell_exists_in_the_spell_list_with_sensible_fields():
             continue
         if effect['kind'] == 'darkness':
             assert effect['radius'] > 0 and effect.get('range'), name
+            continue
+        if effect['kind'] == 'lock':
+            assert effect['mode'] in ('open', 'seal') and effect.get('range'), name
             continue
         if effect['kind'] == 'sleep':
             assert effect['pool'] and effect['area'], name

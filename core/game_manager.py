@@ -14,6 +14,7 @@ from core.game_actions import StandardActions
 from core.game_afflictions import AfflictionRules
 from core.game_monsters import MonsterRules
 from core.game_mounts import MountRules, settles
+from core.game_objects import ObjectRules
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_terrain import TerrainRules
@@ -21,7 +22,7 @@ from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
-                  TerrainRules, MountRules, AfflictionRules):
+                  TerrainRules, MountRules, AfflictionRules, ObjectRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """

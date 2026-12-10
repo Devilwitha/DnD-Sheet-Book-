@@ -127,6 +127,8 @@ def tile_blocks(tile):
     """Kann keine weitere Figur das Feld betreten? (Wand, Figur oder blockierender Gegenstand)"""
     if not isinstance(tile, dict) or tile.get('type') == 'Wall' or tile.get('object') or tile.get('barrier'):
         return True  # barrier: Zauberwand (Kraftwand, Steinwand …), siehe core/zones.py
+    if tile.get('type') == 'Door' and tile.get('locked') and not tile.get('open'):
+        return True  # verschlossene Tür (core/objects.py)
     furniture = tile.get('furniture')
     return bool(furniture) and item_blocks(furniture_type(furniture))
 

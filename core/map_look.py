@@ -4,7 +4,7 @@ Reine Logik ohne Kivy. dm=True: Wissen der Spielleitung (Inhalt, Mimics, verborg
 eine Figur weiß, also nur Sichtbares ohne Geheimnisse. So sehen es auch die Spieler; der Host entfernt Inhalt, Mimic und
 verborgene Fallen ohnehin, bevor er die Karte sendet.
 """
-from core import loot
+from core import loot, objects
 from core.game_abilities import AUTO_FILL
 from core import terrain
 from utils.map_actions import chebyshev
@@ -15,6 +15,7 @@ NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung')
 # Möbel, die „Benutzen“ ohne Beute anspricht
 USABLE = ('lever',)
 REACH = 1  # Benutzen: benachbartes Feld (auch schräg)
+LOCKED_USE = 'Benutzen (daneben stehen): mit Diebeswerkzeug knacken, aufbrechen (Stärke) oder zerschlagen.'
 
 
 def _furniture(tile, dm=True):
@@ -53,7 +54,13 @@ def lookable(tile, *, dm=True):
 
 
 def usable(tile, dm=True):
-    """Spricht „Benutzen“ das Feld an? Türen öffnen und schließen, Behälter durchsuchen, Hebel umlegen."""
+    """Spricht „Benutzen“ das Feld an (grüne Kreise)? Türen öffnen und schließen, auch verschlossene, Behälter
+    durchsuchen, Hebel umlegen. Hindernisse wie Tische zerschlägt man auch ohne Markierung (core/objects.py)."""
+    return plain_usable(tile, dm)
+
+
+def plain_usable(tile, dm=True):
+    """Das gewöhnliche Benutzen: Tür öffnen und schließen, Behälter durchsuchen, Hebel, entdeckte Falle."""
     furniture = _furniture(tile, dm)
     if furniture is not None and item_key(furniture.get('type')) == 'trap' and furniture.get('found'):
         return True  # entdeckte Falle: entschärfen
@@ -82,12 +89,27 @@ def use_tiles(map_data, origin=None, *, seen=None, dm=True):
 
 
 def describe(tile, *, dm=True):
-    """Was man beim Ansehen erfährt, mit dem Hinweis, wie man es benutzt. Leere Felder: „Freies Feld.“"""
+    """Was man beim Ansehen erfährt, mit dem Hinweis, wie man es benutzt, dazu Schloss, RK und TP des Gegenstands
+    (core/objects.py). Leere Felder: „Freies Feld.“"""
+    text = _describe(tile, dm=dm)
+    if not isinstance(tile, dict) or (_furniture(tile, dm) is None and not is_door(tile)):
+        return text
+    if dm and (tile.get('furniture') or {}).get('is_mimic'):
+        return text
+    extra = objects.describe(tile, dm=dm)
+    return f'{text} {extra}' if extra else text
+
+
+def _describe(tile, *, dm=True):
     if not isinstance(tile, dict):
         return 'Außerhalb der Karte.'
     if tile.get('type') == 'Wall':
         return 'Wand.'
     if is_door(tile):
+        if tile.get('broken'):
+            return 'Tür: zerbrochen, sie steht offen.'
+        if tile.get('locked') and not tile.get('open'):
+            return f'Tür: verschlossen. {LOCKED_USE}'
         if tile.get('open'):
             return 'Tür: offen. Benutzen (daneben stehen): schließen.'
         return 'Tür: geschlossen, man sieht nicht hindurch. Benutzen (daneben stehen): öffnen.'
@@ -118,6 +140,12 @@ def describe(tile, *, dm=True):
         return f'{label}: Benutzen (daneben stehen) legt ihn um. Was dann passiert, entscheidet die Spielleitung.'
     if kind == 'stairs':
         return f'{label}: führt in einen anderen Bereich. Wohin, entscheidet die Spielleitung.'
+    if objects.locked(tile):
+        inside = ''
+        if dm and 'contents' in furniture:
+            contents = loot.normalize_contents(furniture.get('contents'))
+            inside = ', leer' if loot.is_empty(contents) else f', enthält {loot.describe(contents)}'
+        return f'{label}: verschlossen{inside}. {LOCKED_USE}'
     if searchable(tile, dm):
         search = 'Benutzen (daneben stehen): durchsuchen und alles mitnehmen.'
         if kind == loot.LOOT_PILE and not dm:

@@ -392,6 +392,8 @@ def _tile(t):
                 fur[flag] = True
         if type(f.get('dc')) is int and 5 <= f['dc'] <= 30:
             fur['dc'] = f['dc']  # SG der Falle (nur die Spielleitung)
+        from core import objects
+        objects.normalize_fields(f, fur)  # verschlossen, Schaden (core/objects.py)
         if f.get('contents') is not None:
             # Inhalt von Truhen, Regalen und Beutehaufen (nur die Spielleitung sieht ihn)
             from core.loot import normalize_contents
@@ -403,6 +405,9 @@ def _tile(t):
         out['mount'] = mount  # Reittier unter dem Reiter (core/game_mounts.py)
     if ty == 'Door' and d.get('open') is True:
         out['open'] = True  # offene Tür: man sieht hindurch
+    from core import objects
+    if ty == 'Door':
+        objects.normalize_fields(d, out, door=True)  # Schloss, Schaden, zerbrochen (core/objects.py)
     barrier = d.get('barrier')
     if type(barrier) is int and 1 <= barrier <= 10 ** 6:
         out['barrier'] = barrier  # Zauberwand: Nummer der Zauberfläche (core/zones.py)

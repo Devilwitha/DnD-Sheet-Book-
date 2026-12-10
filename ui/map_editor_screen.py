@@ -375,6 +375,27 @@ class LegacyMapEditorScreen(Screen):
                 contents_button.bind(on_press=contents_action)
                 content.add_widget(contents_button)
 
+        from core import objects
+        if objects.lockable(tile_data):  # Tür oder Behälter verschließen (core/objects.py)
+            shut = objects.locked(tile_data)
+            lock_button = Button(text='Aufschließen' if shut else f'Abschließen (Schloss SG {objects.LOCK_DC})',
+                                 size_hint_y=None, height=dp(48))
+
+            def lock_action(instance):
+                spot = objects.holder(tile_data)
+                if shut:
+                    spot.pop('locked', None)
+                    spot.pop('arcane', None)
+                else:
+                    spot['locked'] = True
+                    if objects.is_door(tile_data):
+                        tile_data['open'] = False
+                popup.dismiss()
+                self.update_grid_visuals()
+
+            lock_button.bind(on_press=lock_action)
+            content.add_widget(lock_button)
+
         popup.open()
 
     def edit_tile_contents(self, row, col):

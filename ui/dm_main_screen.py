@@ -305,7 +305,79 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         # This is now handled in check_for_updates
         pass
 
-    def handle_interaction(self, player_name, pos, *, dm_override=False):
+    def reveal_mimic(self, player_name, pos):
+        """Ein Möbelstück entpuppt sich als Mimic: neuer Gegner auf dem Feld, in der Initiative."""
+        tile = self.game_manager.map_data['tiles'][pos]
+        furn_type = furniture_label((tile.get('furniture') or {}).get('type'))
+        self.log_message(f'MIMIC! Die {furn_type} bei {pos} entpuppt sich als Mimic, als {player_name} interagiert!')
+        tile['furniture'] = None
+        mimic_data = ENEMY_DATA.get('Mimic', {'hp': 58, 'ac': 12, 'speed': 15,
+                                              'attacks': [{'name': 'Biss', 'to_hit': 5, 'damage': '1d8+3'}]})
+        count = 1
+        for enemy in self.game_manager.enemies:
+            if enemy.name.startswith('Mimic'):
+                try:
+                    num = int(enemy.name.split('#')[-1])
+                    if num >= count:
+                        count = num + 1
+                except (ValueError, IndexError):
+                    continue
+        new_enemy = enemy_from_data(f'Mimic #{count}', mimic_data)
+        self.game_manager.enemies.append(new_enemy)
+        self.game_manager.add_to_running_initiative(new_enemy)
+        tile['object'] = new_enemy.name
+        widget = self._map_widget()
+        if widget is not None:
+            from ui import theme
+            widget.burst(pos, theme.DANGER)
+            widget.float_text(pos, 'Mimic!', theme.DANGER, big=True)
+        if hasattr(self, '_feed_lines'):
+            self.feed(f'[color=ef5b6b][b]{furn_type} ist ein Mimic![/b][/color] {new_enemy.name} greift in den Kampf ein.')
+        self.update_ui()
+        self.broadcast_map_data()
+
+    def interaction_choices(self, pos, *, dm=False, who=None):
+        """Was Benutzen an diesem Feld anbietet (core/objects.py): [(Schlüssel, Text)]."""
+        from core import map_look, objects
+        tile = ((self.game_manager.map_data or {}).get('tiles') or {}).get(pos)
+        return objects.choices(tile, dm=dm, can_use=map_look.plain_usable(tile, dm=dm), who=who)
+
+    def dm_interact(self, name, pos):
+        """Benutzen am DM-Gerät: Gibt es mehr als Öffnen oder Durchsuchen (Schloss, Zerschlagen, Abschließen), fragt
+        ein kleines Fenster nach."""
+        dm = not self._rules_actor(name)
+        options = self.interaction_choices(pos, dm=dm, who=name)
+        from core import objects
+        if not objects.needs_choice(options):
+            return self.handle_interaction(name, pos, dm_override=dm)
+        self.open_interaction_menu(options, lambda key: self._dm_interact_done(name, pos, dm, key))
+        return True, 'Was soll geschehen?'
+
+    def _dm_interact_done(self, name, pos, dm, key):
+        _ok, message = self.handle_interaction(name, pos, dm_override=dm, option=key)
+        self.map_feedback(message)
+        self.broadcast_game_state()
+
+    def open_interaction_menu(self, options, on_pick):
+        """Kleines Auswahlfenster für Benutzen (Knacken, Aufbrechen, Zerschlagen …)."""
+        from ui.object_menu import open_object_menu
+        return open_object_menu(options, on_pick)
+
+    def _object_done(self, message, pos, *, burst=None, label=''):
+        """Nach Knacken, Aufbrechen, Zerschlagen: Verlauf, Karte, Spieler."""
+        widget = self._map_widget()
+        if widget is not None and label:
+            from ui import theme
+            if burst:
+                widget.burst(pos, burst)
+            widget.float_text(pos, label, theme.GOLD)
+        if hasattr(self, '_feed_lines'):
+            self.feed(message)
+        self.update_ui()
+        self.broadcast_map_data()
+
+    def handle_interaction(self, player_name, pos, *, dm_override=False, option=None):
+        from core import objects
         md = self.game_manager.map_data
         if not dm_override and self.game_manager.get_current_turn_info()['name'] != player_name:
             return False, 'Diese Figur ist gerade nicht am Zug.'
@@ -318,6 +390,37 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return False, 'Der Gegenstand ist zu weit entfernt.'
         tile = md['tiles'][pos]
         furniture = tile.get('furniture')
+        options = [key for key, _text in self.interaction_choices(pos, dm=dm_override, who=player_name)]
+        if option is None:  # ohne Auswahl: das gewöhnliche Öffnen oder Benutzen
+            option = options[0] if options and not objects.needs_choice(options) else objects.USE
+        elif option not in options:
+            return False, 'Das geht hier nicht.'
+        gm = self.game_manager
+        if option in (objects.PICK, objects.FORCE):
+            act = gm.pick_lock if option == objects.PICK else gm.force_lock
+            ok, message = act(player_name, pos, dm_override=dm_override)
+            if ok:
+                self._object_done(message, pos, label='' if objects.locked(tile) else 'Offen!')
+            return ok, message
+        if option in (objects.LOCK, objects.UNLOCK):
+            ok, message = gm.set_lock(pos, option == objects.LOCK)
+            if ok:
+                self.log_message(message)
+                self._object_done(message, pos)
+            return ok, message
+        if option == objects.SMASH:
+            outcome = gm.smash_object(player_name, pos, dm_override=dm_override)
+            if not outcome.get('success'):
+                return False, outcome.get('reason', 'Das geht nicht.')
+            if outcome.get('mimic'):
+                self.reveal_mimic(player_name, pos)
+                return True, outcome['text']
+            from ui import theme
+            label = 'Zerstört!' if outcome.get('destroyed') else f"−{outcome['damage']}" if outcome.get('hit') else ''
+            self._object_done(outcome['text'], pos, burst=theme.DANGER if outcome.get('hit') else None, label=label)
+            return True, outcome['text']
+        if objects.locked(tile, player_name):
+            return False, f'{objects.label_of(tile)}: verschlossen. Knacken, aufbrechen oder zerschlagen hilft.'
         if tile.get('type') == 'Door' and not furniture:
             success, message = self.game_manager.toggle_door(player_name, pos, dm_override=dm_override)
             if success:
@@ -331,32 +434,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return False, 'Auf diesem Feld liegt kein Gegenstand.'
         furn_type = furniture_label(furniture['type'])
         if furniture.get('is_mimic'):
-            self.log_message(f'MIMIC! Die {furn_type} bei {pos} entpuppt sich als Mimic, als {player_name} interagiert!')
-            tile['furniture'] = None
-            mimic_data = ENEMY_DATA.get('Mimic', {'hp': 58, 'ac': 12, 'speed': 15,
-                                                  'attacks': [{'name': 'Biss', 'to_hit': 5, 'damage': '1d8+3'}]})
-            count = 1
-            for enemy in self.game_manager.enemies:
-                if enemy.name.startswith('Mimic'):
-                    try:
-                        num = int(enemy.name.split('#')[-1])
-                        if num >= count:
-                            count = num + 1
-                    except (ValueError, IndexError):
-                        continue
-            new_enemy = enemy_from_data(f'Mimic #{count}', mimic_data)
-            self.game_manager.enemies.append(new_enemy)
-            self.game_manager.add_to_running_initiative(new_enemy)
-            tile['object'] = new_enemy.name
-            widget = self._map_widget()
-            if widget is not None:
-                from ui import theme
-                widget.burst(pos, theme.DANGER)
-                widget.float_text(pos, 'Mimic!', theme.DANGER, big=True)
-            if hasattr(self, '_feed_lines'):
-                self.feed(f'[color=ef5b6b][b]{furn_type} ist ein Mimic![/b][/color] {new_enemy.name} greift in den Kampf ein.')
-            self.update_ui()
-            self.broadcast_map_data()
+            self.reveal_mimic(player_name, pos)
         elif item_key(furniture.get('type')) == 'trap' and furniture.get('found'):  # entdeckte Falle entschärfen
             ok, message = self.game_manager.disarm_trap(player_name, pos, dm_override=dm_override)
             if hasattr(self, '_feed_lines'):
@@ -1459,11 +1537,13 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 furn.pop('is_mimic', None)
                 furn.pop('contents', None)
                 furn.pop('dc', None)
+                furn.pop('lock_dc', None)  # SG des Schlosses kennt nur die Spielleitung
                 if item_hidden(furn.get('type')) and not furn.get('found'):
                     tile['furniture'] = None
             if tile.get('type') == 'Trigger':
                 tile['type'] = 'Floor'
                 tile.pop('trigger_message', None)
+            tile.pop('lock_dc', None)
         self.network_manager.broadcast_message('MAP_DATA', encode_map(player_map))
 
     def register_map_figures(self):
@@ -1779,7 +1859,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         elif self.action_mode == 'attack' and name:
             self.handle_right_click(row, col)
         elif self.action_mode == 'interact' and name:
-            success, message = self.handle_interaction(name, (row, col), dm_override=not self._rules_actor(name))
+            success, message = self.dm_interact(name, (row, col))
             self.map_feedback(message)
             self.broadcast_game_state()
         elif self.action_mode == 'item' and name and getattr(self, '_item_choice', None):
@@ -2941,7 +3021,10 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             if pos is None:
                 send(source, 'ERROR', 'Ungueltige Position.')
                 return
-            success, reason = self.handle_interaction(actor, pos)
+            from core import objects
+            option = payload.get('option')
+            option = option if option in objects.CHOICES and option not in (objects.LOCK, objects.UNLOCK) else None
+            success, reason = self.handle_interaction(actor, pos, option=option)
             send(source, 'ACTION_RESULT' if success else 'ERROR', {'message': reason} if success else reason)
             self.broadcast_game_state()
 

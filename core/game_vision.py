@@ -230,7 +230,7 @@ class VisionRules:
         opened = []
         for pos in path or []:
             tile = tiles.get(tuple(pos))
-            if isinstance(tile, dict) and tile.get('type') == 'Door' and not tile.get('open'):
+            if isinstance(tile, dict) and tile.get('type') == 'Door' and not tile.get('open') and not tile.get('locked'):
                 tile['open'] = True
                 opened.append(tuple(pos))
         return opened
@@ -247,7 +247,11 @@ class VisionRules:
         if tile.get('open'):
             if tile.get('object'):
                 return False, 'In der Tür steht jemand. Sie lässt sich nicht schließen.'
+            if tile.get('broken'):
+                return False, 'Die Tür ist zerbrochen und lässt sich nicht mehr schließen.'
             tile['open'] = False
             return True, f'{actor_name} schließt die Tür.'
+        if tile.get('locked') and tile.get('arcane') != actor_name:  # das eigene Arkane Schloss öffnet man
+            return False, 'Die Tür ist verschlossen. Knacken, aufbrechen oder zerschlagen hilft.'
         tile['open'] = True
         return True, f'{actor_name} öffnet die Tür.'

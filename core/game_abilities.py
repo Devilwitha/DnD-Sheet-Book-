@@ -394,7 +394,7 @@ class AbilityRules:
         beams = max(1, action.pop('beams', 1))
         willing = self._willing_ally(actor, effect, action, target_pos)
         special = (effect.get('kind') in ('sleep', 'buff', 'temp', 'teleport', 'mark', 'light', 'darkness', 'dispel',
-                                          'summon')
+                                          'summon', 'lock')
                    or effect.get('instant') is False or willing is not None)
         if special:  # Schlaf, Verstärkungen, Teleport, Flächen ohne Sofortwirkung: eigene Zielwahl, kein Wurf
             if willing is not None:
@@ -410,6 +410,8 @@ class AbilityRules:
                 outcome = self._light_target(actor, effect, action, target_pos)
             elif effect['kind'] == 'teleport':
                 outcome = self._teleport_spell(actor, action, target_pos)
+            elif effect['kind'] == 'lock':
+                outcome = self._lock_spell(actor, effect, action, target_pos)
             elif effect['kind'] == 'dispel':
                 outcome = self._dispel_target(actor, action, target_pos, max(level, slot_level or 0), rng)
             elif effect['kind'] == 'summon':
@@ -1465,6 +1467,46 @@ class AbilityRules:
                 'tiles': sorted(set(tiles)), 'origin': self.find_object_pos(actor.name), 'target': target_pos,
                 'defeated': [], 'combat_result': None, 'damage_type': ''}
 
+    def _lock_spell(self, actor, effect, action, target_pos):
+        """Klopfen öffnet ein Schloss (auch ein Arkanes Schloss), Arkanes Schloss verschließt eine Tür oder einen Behälter
+        magisch: SG +10 zum Knacken und Aufbrechen, der Zaubernde öffnet weiter (core/objects.py)."""
+        from core import objects
+        md = self.map_data or {}
+        tiles = md.get('tiles') or {}
+        origin = self.find_object_pos(actor.name)
+        if origin is None:
+            return {'success': False, 'reason': 'Die Figur steht nicht auf der Karte.'}
+        if not isinstance(target_pos, (tuple, list)) or len(target_pos) != 2 or tuple(target_pos) not in tiles:
+            return {'success': False, 'reason': 'Ungültiges Zielfeld.'}
+        pos = tuple(target_pos)
+        tile = tiles[pos]
+        if chebyshev(origin, pos) > int(action.get('range', 1) or 1):
+            return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+        if chebyshev(origin, pos) > 1 and not line_of_sight(md, origin, pos):
+            return {'success': False, 'reason': 'Das Ziel ist nicht zu sehen.'}
+        label = objects.label_of(tile)
+        spot = objects.holder(tile)
+        if effect.get('mode') == 'open':
+            if not objects.locked(tile):
+                return {'success': False, 'reason': 'Hier ist nichts verschlossen.'}
+            for key in ('locked', 'arcane'):
+                spot.pop(key, None)
+            if objects.is_door(tile):
+                tile['open'] = True
+            note = 'springt auf, ein lautes Klopfen ist 90 m weit zu hören'
+        else:
+            if not objects.lockable(tile):
+                return {'success': False, 'reason': 'Nur eine Tür oder ein Behälter lässt sich magisch verschließen.'}
+            if objects.is_door(tile) and tile.get('open'):
+                if tile.get('object'):
+                    return {'success': False, 'reason': 'In der Tür steht jemand. Sie lässt sich nicht schließen.'}
+                tile['open'] = False
+            spot['locked'] = True
+            spot['arcane'] = actor.name
+            note = f'magisch verschlossen, Knacken und Aufbrechen SG +{objects.ARCANE_BONUS}, nur {actor.name} öffnet frei'
+        return self._spell_result(actor, [{'name': label, 'pos': pos, 'damage': 0, 'healed': 0, 'note': note,
+                                           'plain': True}], [pos], pos)
+
     def _teleport_spell(self, actor, action, target_pos):
         """Nebelschritt: auf ein freies, sichtbares Feld in Reichweite (keine Gelegenheitsangriffe)."""
         from utils.map_templates import tile_blocks
@@ -1909,6 +1951,9 @@ class AbilityRules:
         here = self.find_object_pos(actor_name)
         if not dm_override and (here is None or chebyshev(here, pos) > 1):
             return False, 'Zu weit entfernt.'
+        from core import objects
+        if objects.locked(tile, actor_name):
+            return False, f'{objects.label_of(tile)}: verschlossen.'
         contents = loot.normalize_contents(furniture.get('contents'))
         if loot.is_empty(contents):
             if furniture.get('type') == loot.LOOT_PILE:
