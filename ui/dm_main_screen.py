@@ -1392,14 +1392,14 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 ' …' if len(active) > 3 else '')
         feature_target = (getattr(self, '_feature_choice', None) or {}).get('target')
         item_name = (getattr(self, '_item_choice', None) or {}).get('name', 'Gegenstand')
+        spell_name = (getattr(self, '_spell_choice', None) or {}).get('name')
         hint = {'inspect': 'Figur antippen, um sie auszuwählen. Gold: am Zug. Akzentfarbe: Auswahl.',
                 'move': 'DM-Bewegung: freies markiertes Feld antippen. Andere Figur = neue Auswahl.',
                 'attack': 'DM-Angriff: Zielfigur antippen. Spieleraktionen werden nicht verbraucht.',
                 'place': 'Ein freies Feld antippen. Die ausgewählte Figur wird dort platziert.',
                 'interact': 'DM-Interaktion: Gegenstand antippen; Entfernung spielt keine Rolle.',
                 'item': f'{item_name}: Zielfeld antippen (Kegel und Linie: Richtung).',
-                'spell': f"{(getattr(self, '_spell_choice', None) or {}).get('name', 'Zauber')}: Ziel antippen "
-                         '(Kegel und Linie: Richtung).',
+                'spell': f"{spell_name or 'Zauber'}: Ziel antippen (Kegel und Linie: Richtung).",
                 'feature': f"{(getattr(self, '_feature_choice', None) or {}).get('name', 'Fähigkeit')}: "
                            + {'foe': 'Ziel antippen.', 'tile': 'Feld antippen.'}.get(feature_target,
                                                                                     'Verbündeten antippen.')
@@ -1453,6 +1453,11 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         elif self.action_mode == 'attack' and position is not None:
             self.target_tiles = [pos for pos, tile in (gm.map_data or {}).get('tiles', {}).items()
                                  if tile.get('object') and pos != position]
+        elif self.action_mode == 'spell' and name and spell_name:  # Feuerpfeil: Gegner in Sicht und Reichweite
+            self.target_tiles = gm.spell_targets(name, spell_name)
+            from core import spells
+            if not self.target_tiles and not self._map_feedback and spells.target_side(spell_name):
+                self.ids.dm_map_hint.text = spells.no_target_text(spell_name)
         else:
             self.target_tiles = []
         self.refresh_hud()
@@ -1483,6 +1488,20 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self._map_feedback = action_reason(message)
         self.log_message(self._map_feedback)
         self.update_map_view()
+        self.show_map_toast(self._map_feedback)
+
+    def show_map_toast(self, text, seconds=4.0):
+        """Meldung unten auf der Karte: sichtbar, auch wenn der Hinweis in der Seitenleiste außer Sicht ist
+        (Handy: unter den Knöpfen, PC: am unteren Rand), z. B. „Keine Sichtlinie“ beim Zaubern."""
+        ids = getattr(self, 'ids', None)
+        toast = ids.get('dm_map_toast') if hasattr(ids, 'get') else None
+        if toast is None or not text:
+            return
+        from kivy.animation import Animation
+        Animation.cancel_all(toast)
+        toast.text = str(text)
+        toast.opacity = 1
+        (Animation(opacity=1, duration=seconds) + Animation(opacity=0, duration=0.6)).start(toast)
 
     def handle_tile_click(self, instance, touch, row, col):
         if getattr(touch, 'is_mouse_scrolling', False):
@@ -1564,6 +1583,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self._spell_choice = choice
             if spells.needs_target(choice['name']):
                 self.select_map_action('spell')
+                if spells.target_side(choice['name']) and not self.target_tiles:  # z. B. Tür zu: gleich sagen
+                    self.show_map_toast(spells.no_target_text(choice['name']), seconds=5.0)
             else:
                 self.dm_cast_spell(name, self.game_manager.find_object_pos(name))
         return open_spell_picker(hero, picked, title=f'{name}: Zauber wirken')

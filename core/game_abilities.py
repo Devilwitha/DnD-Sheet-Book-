@@ -53,6 +53,27 @@ class AbilityRules:
                 out.append((figure, pos))
         return out
 
+    def spell_targets(self, actor_name, spell_name):
+        """Felder der Figuren, die ein Zauber mit Einzelziel von hier aus erreicht (in Reichweite und Sicht):
+        Markierung auf der Karte, damit man sieht, wen man antippen kann. Flächenzauber: keine Markierung."""
+        from core import spells
+        side = spells.target_side(spell_name)
+        actor = self.get_character_or_enemy_by_name(actor_name)
+        origin = self.find_object_pos(actor_name)
+        md = self.map_data or {}
+        if side is None or actor is None or origin is None or not md.get('tiles'):
+            return []
+        reach = {'range': spells.EFFECTS[spell_name].get('range', 1)}
+        out = []
+        for figure, pos in self.figures_at(set(md['tiles'])):
+            if side == 'foes' and (not self.is_opponent(actor, figure) or not self.alive(figure)):
+                continue
+            if side == 'allies' and self.side_of(figure) != self.side_of(actor):
+                continue
+            if combat.in_range(origin, pos, reach) and line_of_sight(md, origin, pos):
+                out.append(pos)
+        return sorted(out)
+
     def _area_in_sight(self, origin, target_pos, area):
         """Felder einer Fläche, die die Wirkung erreicht: Wände und geschlossene Türen schirmen ab."""
         md = self.map_data or {}

@@ -121,6 +121,25 @@
                                 text: '1:1'
                                 font_size: '13sp'
                                 on_release: root.zoom_map(None)
+                        Label:
+                            # Meldungen der Kartenaktionen (root.show_map_toast), z. B. „Keine Sichtlinie“
+                            id: dm_map_toast
+                            text: ''
+                            font_size: '15sp'
+                            size_hint: None, None
+                            width: max(dp(160), (self.parent.width if self.parent else dp(400)) - dp(120))
+                            text_size: self.width - dp(20), None
+                            halign: 'center'
+                            height: self.texture_size[1] + dp(16)
+                            pos_hint: {'center_x': 0.5, 'y': 0.02}
+                            opacity: 0
+                            canvas.before:
+                                Color:
+                                    rgba: theme.color('SURFACE', .94, theme.palette.revision)
+                                RoundedRectangle:
+                                    pos: self.pos
+                                    size: self.size
+                                    radius: [dp(10)]
 
                     ScrollView:
                         do_scroll_x: False

@@ -1,3 +1,9 @@
+0.42.1-local.1 (10.12.2026)
+- Zaubern auf der Karte: Nach der Wahl eines Zaubers wie Feuerpfeil sind die Figuren rot markiert, die du in Sicht und Reichweite treffen kannst, genau wie beim Angreifen. Heilzauber wie Heilendes Wort markieren die eigene Gruppe.
+- Ist kein Ziel in Sicht, sagt die App das sofort: „Kein Gegner in Sicht und Reichweite. Wände und geschlossene Türen verdecken die Sicht.“ Im Probe-Abenteuer stehen die Goblins anfangs hinter einer geschlossenen Tür. Erst die Tür öffnen oder hindurchgehen, dann trifft der Feuerpfeil.
+- Spielleitung: Meldungen zu Aktionen auf der Karte, z. B. „Keine Sichtlinie“, erscheinen jetzt auch unten auf der Karte. Bisher standen sie nur am unteren Rand der Seitenleiste, am Handy außerhalb des Bildschirms. Dann sah es so aus, als passiere nichts.
+- Runden mit 0.42.0 gehen weiter: Geräte mit 0.42.0 und 0.42.1 können zusammen spielen.
+
 0.42.0-local.1 (09.12.2026)
 - Neue Charakterbilder: 256 × 256 Pixel im 16-Bit-Stil, fein schattiert, mit Haarsträhnen, Gesichtszügen und einem gerasterten Bildfeld. Du siehst sie auf dem Ausweis, auf der Figurenkarte, in der Initiativeleiste, auf der Karte und im Charakterbogen als PDF.
 - Viel mehr Auswahl im Aussehen-Editor:

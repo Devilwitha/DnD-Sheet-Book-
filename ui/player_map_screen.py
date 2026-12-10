@@ -321,7 +321,13 @@ class PlayerMapScreen(Screen):
                                  '(Kegel und Linie: Richtung).',
                         'feature': f"{(getattr(self, '_feature_choice', None) or {}).get('name', 'Fähigkeit')}: "
                                    'Verbündeten antippen.'}
-        self.ids.action_hint.text = self._feedback or instructions.get(self.action_mode, '')
+        hint = instructions.get(self.action_mode, '')
+        spell = (getattr(self, '_spell_choice', None) or {}).get('name')
+        if self.action_mode == 'spell' and spell and not self._feedback:
+            from core import spells
+            if spells.target_side(spell) and not self.spell_targets(pos):  # z. B. Tür zu: nicht stumm bleiben
+                hint = spells.no_target_text(spell)
+        self.ids.action_hint.text = self._feedback or hint
 
     def can_attack(self):
         """Angriff möglich: Angriffe der Aktion, Bonusschläge (Kampfkünste, Schlaghagel) oder der Angriff durch Hast."""
@@ -348,11 +354,32 @@ class PlayerMapScreen(Screen):
                 out.append(other)
         return out
 
+    def spell_targets(self, pos):
+        """Figuren, die der gewählte Zauber mit Einzelziel erreicht (in Reichweite und Sicht; nur Anzeige, der DM
+        prüft verbindlich). Flächenzauber: keine Markierung."""
+        from core import combat, spells
+        name =(getattr(self, '_spell_choice', None) or {}).get('name')
+        side = spells.target_side(name)
+        if pos is None or side is None or not self.is_my_turn:
+            return []
+        reach = {'range': spells.EFFECTS[name].get('range', 1)}
+        sides = {'foes': ('enemy',), 'allies': ('player', 'ally')}.get(side)
+        out = []
+        for figure, other in self._positions(self.map_data).items():
+            info = self.figures.get(figure) or {}
+            if sides and info.get('side', 'enemy' if '#' in figure else 'neutral') not in sides:
+                continue
+            if combat.in_range(pos, other, reach) and line_of_sight(self.map_data, pos, other):
+                out.append(other)
+        return out
+
     def update_map_widget(self):
         pos = self.my_position()
         self.highlighted_tiles = list(reachable_tiles(self.map_data, pos,
             self.turn_action_state.get('movement_left', 0))) if self.action_mode == 'move' and self.is_my_turn else []
         targets = self.attack_targets(pos) if self.action_mode in ('move', 'attack') else []
+        if self.action_mode == 'spell':  # Feuerpfeil: Gegner in Sicht und Reichweite rot markieren
+            targets = self.spell_targets(pos)
         self.ids.player_map_grid.set_data(self.map_data, self.highlighted_tiles, self.current_turn_pos, selected_pos=pos,
                                           figures=self.figures, target_tiles=targets,
                                           fog=getattr(self, '_fog', None))

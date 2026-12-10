@@ -234,7 +234,8 @@ CHAPTERS = [
         ('h', 'Aktionen'),
         ('list', ['**Bewegen**: markiertes Feld antippen. Die App zeigt, wie weit die Figur noch kommt.',
                   '**Angreifen**: rot markierten Gegner antippen. Die App würfelt Angriff und Schaden mit allen Boni.',
-                  '**Zauber**: Zauber und Grad wählen, dann Ziel oder Feld antippen.',
+                  '**Zauber**: Zauber und Grad wählen, dann Ziel oder Feld antippen. Ziele in Sicht und '
+                  'Reichweite sind rot markiert; Wände und geschlossene Türen verdecken die Sicht.',
                   '**Fähigkeit**: Klassenmerkmale wie Kampfrausch, Zweite Luft, Göttlicher Schlag oder Tiergestalt.',
                   '**Gegenstand**: Tränke und Gegenstände einsetzen. **Benutzen**: Türen, Truhen und Hebel.',
                   '**Platzieren** stellt Figuren auf, **Ansehen** zeigt Werte, ohne etwas zu tun.',
@@ -295,7 +296,8 @@ CHAPTERS = [
                   '**Angreifen**: einen rot markierten Gegner antippen. Dann **Angriff automatisch würfeln** oder deine '
                   'eigenen Würfelergebnisse eintragen. Optionen wie Göttlicher Schlag, Rücksichtsloser Angriff oder '
                   'Inspiration erscheinen im selben Fenster, sobald dein Held sie hat.',
-                  '**Zauber**: Zauber und Grad wählen, dann das Ziel antippen. Bei Segen und Schild des Glaubens tippst '
+                  '**Zauber**: Zauber und Grad wählen, dann das Ziel antippen. Ziele in Sicht und Reichweite sind rot '
+                  'markiert. Bei Segen und Schild des Glaubens tippst '
                   'du einen Verbündeten an; Segen nimmt bis zu drei, die diesem Feld am nächsten stehen. Zauber nur auf '
                   'dich selbst (Verschwimmen, Spiegelbild, Göttliche Gunst, Falsches Leben) brauchen kein Ziel, bei '
                   '**Nebelschritt** tippst du das freie Feld an, auf das du dich teleportierst.',

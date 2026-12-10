@@ -1063,6 +1063,26 @@ def needs_target(name):
     return not effect.get('self') and not effect.get('all') and (effect.get('area') or {}).get('shape') != 'aura'
 
 
+def target_side(name):
+    """Wen ein Zauber mit Einzelziel trifft, für die Markierung auf der Karte: 'foes' (Feuerpfeil), 'allies'
+    (Heilendes Wort), 'any' (Vergrößern/Verkleinern) oder None (Flächen, Felder, Verstärkungen, Beschwörungen)."""
+    effect = EFFECTS.get(name) or {}
+    if not effect or not needs_target(name) or effect.get('area'):
+        return None
+    kind = effect.get('kind')
+    if kind in ('heal', 'cure', 'revive', 'stabilize'):
+        return 'allies'
+    if kind == 'save' and effect.get('willing'):
+        return 'any'
+    return 'foes' if kind in ('attack', 'auto', 'save', 'word', 'mark') else None
+
+
+def no_target_text(name):
+    """Hinweis, wenn kein Ziel markiert ist (Probe-Abenteuer: die Goblins stehen hinter der geschlossenen Tür)."""
+    who = {'foes': 'Kein Gegner', 'allies': 'Kein Verbündeter'}.get(target_side(name), 'Keine Figur')
+    return f'{name}: {who} in Sicht und Reichweite. Wände und geschlossene Türen verdecken die Sicht.'
+
+
 def shield_slot(character, spell=SHIELD_SPELL):
     """Schild oder Höllischer Tadel (Reaktion): niedrigster freier Grad, wenn der Charakter den Zauber kennt,
     sonst None."""
