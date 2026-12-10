@@ -166,6 +166,8 @@ class ReactionRules:
         """Schild (Reaktion): Trifft ein Angriff den Helden nur knapp (Gesamtwurf unter RK + 5), wirkt er Schild mit
         dem niedrigsten freien Zauberplatz. Liefert den RK-Bonus (5) oder 0."""
         from core import spells
+        if isinstance(target, Enemy):
+            return self.monster_shield(target, total, armor)  # Magier, Lich (core/game_monsters.py)
         if (not isinstance(target, Character) or target.hit_points <= 0 or not conditions.can_act(target)
                 or self.reaction_used(target) or cf.wild_shape(target)):
             return 0

@@ -834,8 +834,10 @@ def _add(dice, extra, times):
     return (text + (f'{flat:+d}' if flat else '') + mod).lstrip('+')
 
 
-def build(character, name, slot_level):
-    """Fähigkeit für combat.resolve, schon mit Angriffsbonus, SG, Skalierung und Strahlen. ValueError bei Unsinn."""
+def build(character, name, slot_level, numbers=None, caster_level=None):
+    """Fähigkeit für combat.resolve, schon mit Angriffsbonus, SG, Skalierung und Strahlen. ValueError bei Unsinn.
+    ``numbers`` (Angriffsbonus, SG, Modifikator) und ``caster_level`` ersetzen die Werte des Charakters (Gegner mit
+    Zauberwirken aus dem Werteblock)."""
     effect = EFFECTS.get(name)
     level = spell_level(name)
     if effect is None or level is None:
@@ -844,14 +846,14 @@ def build(character, name, slot_level):
         slot_level = 0
     elif type(slot_level) is not int or slot_level < level or slot_level > 9:
         raise ValueError('Ungültiger Zaubergrad.')
-    bonus, dc, mod = casting_numbers(character, name)
+    bonus, dc, mod = numbers if numbers is not None else casting_numbers(character, name)
     action = {k: v for k, v in effect.items() if k not in ('note', 'upcast', 'upcast_every', 'upcast_beams',
                                                            'cantrip_beams', 'upcast_targets', 'upcast_chain',
                                                            'options', 'option_conditions', 'option_field',
                                                            'upcast_radius', 'upcast_area')}
     action.update(magical=True, spell=True, to_hit=bonus, dc=dc, mod=mod, beams=int(effect.get('beams', 1)))
     if level == 0:
-        tier = cantrip_tier(int(getattr(character, 'level', 1) or 1))
+        tier = cantrip_tier(int(caster_level or getattr(character, 'level', 1) or 1))
         if effect.get('cantrip_beams'):
             action['beams'] = tier
         elif effect.get('damage'):

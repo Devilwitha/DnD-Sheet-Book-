@@ -125,7 +125,8 @@ def get_data_from_db():
                 'hp': row.get('hp'), 'ac': row.get('ac'), 'speed': row.get('speed'),
                 'attacks': json.loads(row.get('attacks') or '[]')
             }
-            for key in ('actions_per_turn', 'initiative', 'cr', 'cr_value', 'xp', 'type', 'size', 'notes'):
+            for key in ('actions_per_turn', 'initiative', 'cr', 'cr_value', 'xp', 'type', 'size', 'notes',
+                        'passive_perception', 'perception', 'stealth'):
                 if row.get(key) is not None:
                     entry[key] = row[key]
             for key in ('flies', 'swims'):
@@ -134,7 +135,8 @@ def get_data_from_db():
                 entry['routine'] = json.loads(row['routine'])
             # Regeldaten (Resistenzen, Rettungswürfe, Spezialangriffe, Merkmale, Beute) als JSON-Spalten
             for key in ('resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical', 'saves',
-                        'specials', 'traits', 'loot', 'senses'):
+                        'specials', 'traits', 'loot', 'senses', 'presence', 'legendary', 'spellcasting',
+                        'condition_immune'):  # Werteblock-Regeln (core/game_monsters.py)
                 if row.get(key):
                     try:
                         entry[key] = json.loads(row[key])

@@ -332,6 +332,11 @@ class AbilityRules:
             slowed = self.slowed_problem(actor, cf.BONUS if bonus else cf.ACTION)
             if slowed:
                 return {'success': False, 'reason': slowed}
+        if ruled and level:  # Gegenzauber eines Gegners (core/game_monsters.py)
+            countered = self.counterspell_against(actor, spell_name, max(level, slot_level or 0), rng)
+            if countered and countered['success']:
+                return self._countered_spell(actor, spell_name, level, slot_level, bonus, reaction, ritual, cost,
+                                             countered['text'])
         if ruled and long:  # Wirkzeit 1 Minute im Kampf: 10 Runden lang die Aktion, mit Konzentration
             return self._begin_long_cast(actor, spell_name, level, slot_level, target_pos, option, meta, cost)
         if effect.get('kind') == 'narrative':
@@ -542,6 +547,27 @@ class AbilityRules:
             self.time_stop_touch(actor, [r['name'] for r in results])
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def _countered_spell(self, actor, spell_name, level, slot_level, bonus, reaction, ritual, cost, why):
+        """Ein Gegner hat den Zauber gekontert: Platz, Aktion und Zauberpunkte sind trotzdem verbraucht."""
+        from core import spells
+        self.reveal(actor)
+        title = spell_name + (f' (Grad {slot_level})' if level and slot_level > level else '')
+        if level and not ritual:
+            spells.pay(actor, spell_name, slot_level)
+        if cost:
+            cf.spend(actor, 'sorcery', cost)
+        if reaction:
+            self.use_reaction(actor)
+        elif bonus:
+            self.turn_action_state['bonus_used'] = True
+        else:
+            self.spend_action()
+        pos = self.find_object_pos(actor.name)
+        text = f'{actor.name} wirkt {title} – {why}'
+        return {'success': True, 'name': title, 'actor': actor.name, 'results': [], 'tiles': [], 'origin': pos,
+                'target': pos, 'text': text, 'defeated': [], 'combat_result': None, 'damage_type': '',
+                'countered': True}
 
     def _narrative_spell(self, actor, spell_name, level, slot_level, ruled, bonus, reaction, ritual, meta, cost):
         """Erzählzauber: Zauberplatz (oder Ritual), Aktion und Konzentration; die Wirkung beschreibt die Spielleitung."""
@@ -1652,6 +1678,7 @@ class AbilityRules:
                     lines.append(f'{actor.name} regeneriert {healed} TP.')
             for name in self.recharge_specials(actor, rng):
                 lines.append(f'{actor.name}: {name} ist wieder bereit!')
+            self.reset_legendary(actor)  # legendäre Aktionen kommen zurück
         from core import conditions as cond
         if actor is not None and cf.effect(actor, cf.REGENERATE) is not None and \
                 combat.hp_of(actor) < cond.max_hp(actor):  # Regenerieren: 1 TP zu Beginn jedes Zugs

@@ -11,12 +11,13 @@ from core import combat, conditions, items
 from core import class_features
 from core.game_abilities import AbilityRules
 from core.game_actions import StandardActions
+from core.game_monsters import MonsterRules
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
-class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions):
+class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -102,6 +103,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         ending = self.get_current_turn_info()['name']
         self.end_turn_outcome = None
         self.end_of_turn_effects(self.get_character_or_enemy_by_name(ending))
+        self.tidy_grapples(self.get_character_or_enemy_by_name(ending))
+        self.legendary_events = self.legendary_after_turn(ending)  # legendäre Aktionen (core/game_monsters.py)
         self.surprised = set(getattr(self, 'surprised', ())) - {ending}  # Überraschung endet mit dem ersten Zug
         if self.end_turn_outcome and not any(item[1] == ending for item in self.initiative_order):
             # am Zugende gefallen: handle_character_death hat den nächsten Zug schon begonnen (oder der Kampf ist aus)
@@ -599,6 +602,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
                 self.stunning_strike(attacker, target, notes, rng)
             if opts.get('open_hand') and outcome['target_hp'] > 0:
                 self.open_hand_technique(attacker, target, opts['open_hand'], notes, rng)
+            if attack_info.get('on_hit') and outcome['target_hp'] > 0:  # Gift, Lähmung, Packen …
+                notes += self.apply_on_hit(attacker, target, attack_info, rng)
             if own_turn and not dm_override:
                 state['hit_list'] = list(state.get('hit_list', ())) + [target_name]
             outcome['hit'] = True
@@ -1081,6 +1086,36 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         return [{'type': 'move', 'name': actor.name, 'path': move.get('path') or [start, destination]}] + move.get('events', [])
 
     def auto_turn(self):
+        """Zug des aktiven Gegners: Furchterregende Präsenz, lohnender Zauber aus dem Werteblock, sonst wie bisher
+        Spezialangriff, Bewegung und Angriffe (_auto_turn_core)."""
+        info = self.get_current_turn_info()
+        actor = self.get_character_or_enemy_by_name(info['name'])
+        before = []
+        if (isinstance(actor, Enemy) and info['pos'] is not None and self.side_of(actor) is not None
+                and self.is_aware(actor) and not self.turn_action_state.get('surprised')
+                and self.alive(actor) and conditions.can_act(actor)):
+            before = self.frightful_presence(actor)
+            spell = self._spell_turn(actor, info['pos'])
+            if spell is not None:
+                return before + [spell]
+        return before + self._auto_turn_core()
+
+    def _spell_turn(self, actor, origin):
+        """Zauberkundige Gegner wirken einen Zauber, wenn er mehr bringt als die eigenen Angriffe."""
+        if not getattr(actor, 'spellcasting', None) or self.turn_action_state.get('attacks_left', 0) <= 0:
+            return None
+        if self.silenced(actor) or conditions.has(actor, 'feebleminded'):
+            return None
+        best = self.best_monster_spell(actor, origin)
+        if best is None:
+            return None
+        reach = self.turn_action_state.get('movement_left', 0) + max(1, self.attack_range(actor))
+        near = any(chebyshev(origin, p) <= reach for _f, p in self._opponents_on_map(actor))
+        if best[0] <= (self.weapon_value(actor) if near else 0.0):
+            return None
+        return self.cast_monster_spell(actor, best[1], best[2])
+
+    def _auto_turn_core(self):
         """Spielt den Zug des aktiven Gegners oder NPCs: Spezialangriff, zum nächsten Gegner laufen, angreifen.
 
         Feinde kämpfen gegen Helden und Verbündete, Verbündete gegen Feinde; neutrale NPCs warten.

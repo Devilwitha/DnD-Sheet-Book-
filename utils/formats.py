@@ -399,6 +399,11 @@ def validate_attacks(value):
         from core.enemy import DAMAGE_TYPES, _special
         if a.get('type') in DAMAGE_TYPES:
             item['type'] = a['type']
+        from core.enemy import extra_damage, on_hit_effects
+        for key, check in (('extra', extra_damage), ('on_hit', on_hit_effects)):
+            value = check(a.get(key))
+            if value:
+                item[key] = value  # Zusatzschaden, Zusatzwirkungen (core/game_monsters.py)
         rider = _special(dict(a['rider'], name='Zusatz')) if isinstance(a.get('rider'), dict) else None
         if rider:
             rider.pop('name', None)

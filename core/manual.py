@@ -375,6 +375,18 @@ CHAPTERS = [
                   'Schleichen: Sind alle Helden versteckt und leise genug, bemerken Gegner sie nicht, auch wenn sie '
                   'in Sicht sind. So beginnt der Kampf mit Überraschung. Gegner, die keinen Helden sehen, gehen auf '
                   'Versteckte zu und suchen sie.',
+                  'Monster kämpfen nach ihrem Werteblock aus dem SRD: Ghulklauen lähmen (Elfen sind immun), Wölfe '
+                  'werfen um, Würgeschlangen packen und umschlingen, Spinnen vergiften, Drachenbisse machen '
+                  'zusätzlichen Feuerschaden. Gepackte kommen mit einem Stärkewurf am Zugende frei, oder wenn der '
+                  'Packende weg, außer Gefecht oder zu weit entfernt ist.',
+                  'Drachen und andere Schreckgestalten haben **Furchterregende Präsenz**: Jeder Held würfelt einmal '
+                  'auf Weisheit, sonst ist er verängstigt. **Legendäre Monster** wie Drachen und Liche führen am Ende '
+                  'der Züge anderer legendäre Aktionen aus, drei pro Runde (z. B. Schwanzangriff, Flügelschlag).',
+                  'Zaubernde Monster wie Magier, Liche und Kultisten wirken ihre Zauber aus dem Werteblock, mit '
+                  'eigenen Zauberplätzen, und zielen so, dass sie keine Verbündeten treffen. Magier wirken **Schild** '
+                  'als Reaktion. **Gegenzauber** geht in beide Richtungen: Ein Monster mit Gegenzauber kontert '
+                  'Heldenzauber ab Grad 3, ein Held mit Gegenzauber und freiem Platz ab Grad 3 kontert '
+                  'Monsterzauber von selbst (Reaktion, bis 18 m, Sicht nötig).',
                   'Kampf mit zwei Waffen: Eine leichte Nahkampfwaffe kommt im Inventar mit **2. Hand** in die zweite '
                   'Hand. Nach dem Angriff gibt es unter **Fähigkeit** den Bonusangriff **Zweitwaffe**, ohne '
                   'Attributsbonus auf den Schaden (mit dem Kampfstil mit).',

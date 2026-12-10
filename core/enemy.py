@@ -33,7 +33,9 @@ ABILITIES = ('Stärke', 'Geschicklichkeit', 'Konstitution', 'Intelligenz', 'Weis
 SHAPES = ('kugel', 'kegel', 'linie', 'wuerfel', 'aura', 'ziel')
 RULE_FIELDS = ('creature_type', 'faction', 'resist', 'immune', 'vulnerable', 'resist_nonmagical', 'immune_nonmagical',
                'loot', 'saves', 'specials', 'traits', 'cr_value', 'xp', 'legendary_left', 'special_used', 'conditions',
-               'senses', 'active_effects', 'summon')
+               'senses', 'active_effects', 'summon', 'passive_perception', 'perception', 'stealth', 'presence',
+               'legendary', 'spellcasting', 'condition_immune')
+SPARE_KINDS = ('elf', 'undead', 'construct')  # Ausnahmen bei Zusatzwirkungen (Ghul: außer Elfen und Untoten)
 TRAIT_KEYS = {'magic_resistance': bool, 'pack_tactics': bool, 'magic_weapons': bool, 'undead_fortitude': bool,
               'sunlight_sensitivity': bool, 'devils_sight': bool, 'legendary_resistance': int, 'regeneration': int}
 SENSE_KEYS = ('darkvision', 'blindsight', 'truesight', 'tremorsense')  # Felder à 1,5 m (core/light.py)
@@ -63,6 +65,105 @@ def _special(raw):
         if _int(raw.get(key), 1, hi):
             out[key] = raw[key]
     return out
+
+
+def on_hit_effects(raw):
+    """Zusatzwirkungen eines Angriffs (core/game_monsters.py) prüfen."""
+    from core.conditions import CONDITIONS
+    out = []
+    for e in raw[:3] if isinstance(raw, list) else []:
+        if not isinstance(e, dict) or e.get('condition') not in CONDITIONS:
+            continue
+        item = {'condition': e['condition']}
+        if e.get('save') in ABILITIES and _int(e.get('dc'), 1, 40):
+            item.update(save=e['save'], dc=e['dc'])
+        for key, hi in (('escape', 40), ('rounds', 1000)):
+            if _int(e.get(key), 1, hi):
+                item[key] = e[key]
+        for key in ('restrain', 'repeat'):
+            if e.get(key) is True:
+                item[key] = True
+        if isinstance(e.get('spare'), list):
+            spare = [s for s in e['spare'] if s in SPARE_KINDS]
+            if spare:
+                item['spare'] = spare
+        out.append(item)
+    return out
+
+
+def extra_damage(raw):
+    """Zusatzschaden eines Angriffs: [{'dice': '2d6', 'type': 'Feuer'}]."""
+    return [{'dice': e['dice'], 'type': e['type']} for e in (raw[:3] if isinstance(raw, list) else [])
+            if isinstance(e, dict) and _dice(e.get('dice')) and e.get('type') in DAMAGE_TYPES]
+
+
+def _legendary_special(raw):
+    from core.conditions import CONDITIONS
+    if not isinstance(raw, dict) or raw.get('save') not in ABILITIES or not _int(raw.get('dc'), 1, 40):
+        return None
+    damage = raw.get('damage', '0')
+    if not _dice(damage):
+        return None
+    area = raw.get('area') if isinstance(raw.get('area'), dict) else {}
+    out = {'save': raw['save'], 'dc': raw['dc'], 'damage': damage,
+           'type': raw.get('type') if raw.get('type') in DAMAGE_TYPES else '', 'half': raw.get('half') is True,
+           'area': {'shape': area.get('shape') if area.get('shape') in SHAPES else 'ziel',
+                    'size': _int(area.get('size'), 1, 60) or 1},
+           'range': _int(raw.get('range'), 1, 60) or 1}
+    conds = [c for c in raw.get('conditions') or [] if c in CONDITIONS][:2] if isinstance(raw.get('conditions'), list) else []
+    if conds:
+        out['conditions'] = conds
+        out['rounds'] = _int(raw.get('rounds'), 0, 1000) or 0
+        out['repeat'] = raw.get('repeat') is True
+    return out
+
+
+def legendary_data(raw):
+    """Legendäre Aktionen: {'per_round': 3, 'actions': [{'name', 'cost', 'attack' | 'special' | 'spell'}]}."""
+    if not isinstance(raw, dict) or not isinstance(raw.get('actions'), list):
+        return None
+    actions = []
+    for a in raw['actions'][:6]:
+        if not isinstance(a, dict) or not isinstance(a.get('name'), str):
+            continue
+        item = {'name': a['name'][:60], 'cost': _int(a.get('cost'), 1, 3) or 1}
+        if isinstance(a.get('attack'), str):
+            item['attack'] = a['attack'][:80]
+        elif a.get('spell') in ('cantrip', 'any'):
+            item['spell'] = a['spell']
+        else:
+            special = _legendary_special(a.get('special'))
+            if special is None:
+                continue
+            item['special'] = special
+        actions.append(item)
+    if not actions:
+        return None
+    return {'per_round': _int(raw.get('per_round'), 1, 5) or 3, 'actions': actions}
+
+
+def spellcasting_data(raw):
+    """Zauberwirken aus dem Werteblock: Zaubererstufe, Plätze und Zauber (deutsche Namen)."""
+    if not isinstance(raw, dict) or not isinstance(raw.get('spells'), list):
+        return None
+    slots = {}
+    for key, count in (raw.get('slots') or {}).items() if isinstance(raw.get('slots'), dict) else ():
+        if str(key).isdigit() and 1 <= int(key) <= 9 and _int(count, 1, 9):
+            slots[str(int(key))] = count
+    spells = []
+    for s in raw['spells'][:40]:
+        if not isinstance(s, dict) or not isinstance(s.get('name'), str) or not s['name'].strip():
+            continue
+        item = {'name': s['name'][:60], 'level': _int(s.get('level'), 0, 9) or 0, 'dc': _int(s.get('dc'), 1, 40) or 10,
+                'to_hit': _int(s.get('to_hit'), -10, 30) if _int(s.get('to_hit'), -10, 30) is not None else 2}
+        if s.get('innate') is True:
+            item['innate'] = True
+            if _int(s.get('per_day'), 1, 9):
+                item['per_day'] = s['per_day']
+        spells.append(item)
+    if not spells:
+        return None
+    return {'level': _int(raw.get('level'), 1, 20) or 1, 'slots': slots, 'spells': spells}
 
 
 def _rule_fields(raw):
@@ -96,6 +197,23 @@ def _rule_fields(raw):
                                if type(v) is int and 0 <= v <= 9}
     if isinstance(raw.get('senses'), dict):
         out['senses'] = {k: v for k, v in raw['senses'].items() if k in SENSE_KEYS and _int(v, 1, 24)}
+    for key, lo, hi in (('passive_perception', 1, 40), ('perception', -10, 30), ('stealth', -10, 30)):
+        if _int(raw.get(key), lo, hi) is not None:
+            out[key] = raw[key]  # Wahrnehmung und Heimlichkeit aus dem Werteblock (core/game_actions.py)
+    presence = raw.get('presence')
+    if isinstance(presence, dict) and _int(presence.get('dc'), 1, 40):
+        out['presence'] = {'dc': presence['dc'], 'range': _int(presence.get('range'), 1, 30) or 24}
+    legendary = legendary_data(raw.get('legendary'))
+    if legendary:
+        out['legendary'] = legendary
+    casting = spellcasting_data(raw.get('spellcasting'))
+    if casting:
+        out['spellcasting'] = casting
+    if isinstance(raw.get('condition_immune'), list):
+        from core.conditions import CONDITIONS
+        immune = sorted({c for c in raw['condition_immune'] if c in CONDITIONS})
+        if immune:
+            out['condition_immune'] = immune
     if isinstance(raw.get('summon'), dict):  # beschworene Kreatur (core/summons.py)
         from core.summons import normalize
         summon = normalize(raw['summon'])
@@ -147,6 +265,10 @@ class Enemy:
             self.special_used = clean['special_used']
         if clean.get('summon'):
             self.summon = clean['summon']
+        for key in ('passive_perception', 'perception', 'stealth', 'presence', 'legendary', 'spellcasting',
+                    'condition_immune'):
+            if key in clean:
+                setattr(self, key, clean[key])
 
     def to_dict(self):
         """Serializes the enemy object to a dictionary."""
@@ -172,6 +294,13 @@ class Enemy:
             value = getattr(self, key, None)
             if value:
                 out[key] = deepcopy(value)
+        for key in ('presence', 'legendary', 'spellcasting', 'condition_immune'):
+            value = getattr(self, key, None)
+            if value:
+                out[key] = deepcopy(value)
+        for key in ('passive_perception', 'perception', 'stealth'):
+            if getattr(self, key, None) is not None:
+                out[key] = getattr(self, key)
         for key in ('saves', 'traits', 'senses', 'summon'):
             value = getattr(self, key, None)
             if value:

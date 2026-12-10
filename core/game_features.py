@@ -127,6 +127,7 @@ class FeatureRules:
         Überlebender (Champion 18) heilt."""
         getattr(self, 'reactions', {}).pop(getattr(actor, 'name', None), None)
         self.standard_start_of_turn(actor)  # Helfen und Bereithalten enden
+        self.tidy_grapples(actor)  # Packen endet, wenn der Packende weg ist
         if isinstance(actor, Character):
             cf.start_of_turn(actor)
             hero = cf.effect(actor, cf.HEROISM)
@@ -150,7 +151,7 @@ class FeatureRules:
         if key == 'charmed' and cf.effect(figure, cf.MIND_BLANK) is not None:
             return 'Gedankenleere'
         if not isinstance(figure, Character):
-            return ''
+            return 'Immunität' if key in (getattr(figure, 'condition_immune', None) or ()) else ''
         if key == 'frightened' and cf.effect(figure, cf.HEROISM) is not None:
             return 'Heldenmut'
         if key in cf.condition_immunities(figure):

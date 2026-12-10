@@ -1,3 +1,19 @@
+0.46.0-local.1 (10.12.2026)
+- Monster kämpfen jetzt nach ihrem Werteblock aus dem SRD. Bisher machten ihre Angriffe nur Schaden.
+  - Treffer mit Zusatzwirkung: Ghulklauen lähmen (Elfen sind immun), Wölfe werfen um, Würgeschlangen und Kraken packen und umschlingen, Riesenspinnen vergiften. Zusatzschaden wie das Feuer im Drachenbiss kommt dazu.
+  - Gepackt: Am Zugende würfelst du Stärke gegen den Entkommen-SG. Ist der Packende weg, außer Gefecht oder mehr als zwei Felder entfernt, bist du sofort frei.
+  - Zustandsimmunitäten aus dem SRD: Untote lassen sich nicht vergiften, Golems nicht bezaubern usw.
+- Furchterregende Präsenz: Drachen und andere Schreckgestalten verängstigen beim ersten Zug in Sicht. Jeder Held würfelt einmal Weisheit.
+- Legendäre Aktionen: Drachen, Liche, Vampire, Beholder und andere legendäre Monster handeln auch am Ende der Züge anderer, drei Punkte pro Runde (z. B. Schwanzangriff, Flügelschlag, Zaubertrick).
+- Zaubernde Monster: Magier, Liche, Kultisten, Priester und andere wirken ihre Zauber aus dem Werteblock, mit eigenen Zauberplätzen und Zaubern, die sie beliebig oft oder einige Male am Tag wirken. Flächenzauber legen sie so, dass möglichst viele Helden und keine Verbündeten getroffen werden. Wer gegen den Schaden immun ist, zählt dabei nicht, der Feuerball trifft also auch den Roten Drachen daneben. Magier wirken Schild als Reaktion.
+- Gegenzauber geht in beide Richtungen:
+  - Ein Monster mit Gegenzauber kontert Heldenzauber ab Grad 3.
+  - Ein Held mit vorbereitetem Gegenzauber und freiem Platz ab Grad 3 kontert Monsterzauber von selbst, wie beim Schild.
+  - Beide Seiten brauchen dafür die Reaktion, Sicht und höchstens 18 m Abstand. Gegen höhere Grade wird gewürfelt.
+- Passive Wahrnehmung und Heimlichkeit der Monster kommen aus dem SRD, z. B. findet ein Drache Versteckte viel leichter als ein Goblin.
+- In der Gegnerliste steht bei Monstern, ob sie zaubern und legendäre Aktionen haben.
+- Geräte mit 0.45 und 0.46 können zusammen spielen. Die Monster rechnet das Gerät der Spielleitung.
+
 0.45.0-local.1 (10.12.2026)
 - Neue Standardaktionen unter „Fähigkeit“, für jeden Helden:
   - Helfen: Du lenkst einen Gegner neben dir ab. Der nächste Angriff eines Verbündeten gegen ihn hat Vorteil, bis zu deinem nächsten Zug.

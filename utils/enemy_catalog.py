@@ -82,7 +82,8 @@ def cr_label(data):
 
 
 def describe(data):
-    """Kurzbeschreibung für eine Zeile: „HG 4 · Riese · Groß · 85 TP · RK 12“."""
+    """Kurzbeschreibung für eine Zeile: „HG 4 · Riese · Groß · 85 TP · RK 12“, bei Zauberkundigen und legendären
+    Kreaturen mit dem Hinweis darauf."""
     data = data or {}
     parts = [cr_label(data)]
     for text in (type_label(data), size_label(data)):
@@ -92,6 +93,10 @@ def describe(data):
         parts.append(f"{data['hp']} TP")
     if data.get('ac') is not None:
         parts.append(f"RK {data['ac']}")
+    if data.get('spellcasting'):
+        parts.append('zaubert')
+    if data.get('legendary'):
+        parts.append('legendäre Aktionen')
     return ' · '.join(parts)
 
 

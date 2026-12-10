@@ -684,6 +684,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 self._ability_effect(event['result'], delay=t)
                 self.feed(f"[b]{event['name']}[/b] setzt [b]{event['ability']}[/b] ein! "
                           f"{event['result'].get('text', '').split(': ', 1)[-1]}")
+                if event.get('note'):
+                    self.feed(event['note'])  # Gegenzauber, der misslang
                 t += 0.8
             else:
                 self.feed(event.get('reason', ''))
@@ -702,6 +704,9 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return action_reason(result.get('reason'))
         if result.get('opportunity'):
             return '[b]Gelegenheitsangriff:[/b] ' + DMMainScreen._attack_line(attacker, target, dict(result, opportunity=False))
+        if result.get('legendary'):
+            return (f"[b]Legendäre Aktion ({result['legendary']}):[/b] "
+                    + DMMainScreen._attack_line(attacker, target, dict(result, legendary=None)))
         if result.get('readied'):
             return '[b]Bereitgehaltener Angriff:[/b] ' + DMMainScreen._attack_line(attacker, target, dict(result, readied=False))
         from utils.enemy_catalog import attack_label
@@ -1154,6 +1159,13 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self._auto_event = None
         self.game_manager.end_turn()
         outcome = getattr(self.game_manager, 'end_turn_outcome', None)  # Gegner fiel am Zugende (Phantastischer Mörder)
+        legendary = list(getattr(self.game_manager, 'legendary_events', None) or [])
+        self.game_manager.legendary_events = []
+        if legendary and hasattr(self, '_feed_lines'):  # legendäre Aktionen am Ende des Zugs
+            self._play_events(legendary)
+            if any(e.get('result', {}).get('combat_result') == 'VICTORY' for e in legendary):
+                outcome = 'VICTORY'
+            outcome = outcome or 'LEGENDARY'
         self.selected_object = None
         self.dm_selected_attacker = None
         self.action_mode = 'inspect'
