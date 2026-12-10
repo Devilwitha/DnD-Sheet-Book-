@@ -62,6 +62,8 @@ def defenses(figure, magical=False):
                 immune.update(t for t in entry.get('immune') or () if isinstance(t, str))  # Gedankenleere
     if not magical and class_features.effect(figure, class_features.STONESKIN) is not None:
         resist |= set(PHYSICAL)
+    if getattr(figure, 'submerged', False):
+        resist.add('Feuer')  # ganz im Wasser (core/game_terrain.py)
     if not magical and class_features.effect(figure, class_features.GASEOUS) is not None:
         from core.items import DAMAGE_TYPES
         resist |= set(DAMAGE_TYPES)  # Gasförmige Gestalt: jeder nichtmagische Schaden

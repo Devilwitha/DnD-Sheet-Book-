@@ -5,19 +5,21 @@ from core.character import Character
 from core.enemy import ALLY, FOE, Enemy
 from utils.non_ui_helpers import roll_dice
 from utils.data_manager import ENEMY_DATA
-from utils.map_actions import reachable_tiles, find_path, distance_field, chebyshev
+from utils.map_actions import reachable_tiles, find_path, distance_field, chebyshev, path_cost
 from utils.map_templates import item_key, tile_blocks
 from core import combat, conditions, items
-from core import class_features
+from core import class_features, terrain
 from core.game_abilities import AbilityRules
 from core.game_actions import StandardActions
 from core.game_monsters import MonsterRules
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
+from core.game_terrain import TerrainRules
 from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
-class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules):
+class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
+                  TerrainRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -39,6 +41,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.castings = {}  # Name -> Zauber mit Wirkzeit 1 Minute, der im Kampf über 10 Runden gewirkt wird
         self.helps = {}  # Gegner -> Helfer: der nächste Angriff eines Verbündeten hat Vorteil (core/game_actions.py)
         self.readied = {}  # Name -> Runde: hält einen Angriff bereit, bis zum nächsten eigenen Zug
+        self.fallen = []  # liegen schon unten in ihrer Grube (core/game_terrain.py)
+        self.breath = {}  # Name -> Runden unter Wasser
+        self.terrain_events = []  # Stürze und Ersticken für die Karte
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -78,6 +83,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.castings = {}
         self.helps = {}
         self.readied = {}
+        self.breath = {}
         self.surprised = {e.name for e in self.enemies if getattr(e, 'faction', FOE) == FOE and not self.is_aware(e)}
         if heroes_surprised:
             self.surprised |= {c.name for c in players}
@@ -104,6 +110,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.end_turn_outcome = None
         self.end_of_turn_effects(self.get_character_or_enemy_by_name(ending))
         self.tidy_grapples(self.get_character_or_enemy_by_name(ending))
+        self.after_terrain_move()  # wer liegt oder gepackt ist, stürzt aus der Luft in die Grube
         self.legendary_events = self.legendary_after_turn(ending)  # legendäre Aktionen (core/game_monsters.py)
         self.surprised = set(getattr(self, 'surprised', ())) - {ending}  # Überraschung endet mit dem ersten Zug
         if self.end_turn_outcome and not any(item[1] == ending for item in self.initiative_order):
@@ -259,11 +266,12 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         if not dm_override and actor is not None and not self.fear_allows(actor, from_pos, to_pos):
             return False, f'{obj_name} ist verängstigt und geht nicht näher an {conditions.fear_source(actor)} heran.'
         budget = self.turn_action_state.get('movement_left', 0)
+        profile = self.move_profile(actor)  # Gelände: schwieriges Gelände, Schwimmen, Gruben (core/terrain.py)
         if not dm_override:
-            cost = self._path_cost(from_pos, to_pos, budget)
+            cost = self._path_cost(from_pos, to_pos, budget, profile)
             if cost is None:
                 return False, 'Target not reachable with remaining movement.'
-        path = find_path(md, from_pos, to_pos) or [from_pos, to_pos]
+        path = find_path(md, from_pos, to_pos, profile) or find_path(md, from_pos, to_pos) or [from_pos, to_pos]
         if path[0] != from_pos:
             path = [from_pos] + path
         events = []
@@ -281,12 +289,16 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         still_turn = self.get_current_turn_info()['name'] == obj_name
         alive = actor is None or self.alive(actor)
         if not dm_override and still_turn:
-            self.turn_action_state['movement_left'] = (budget - (cost if stop == len(path) - 1 else stop)) if alive else 0
+            spent = cost if stop == len(path) - 1 else (path_cost(md, walked, profile) or stop)
+            self.turn_action_state['movement_left'] = max(0, budget - spent) if alive else 0
         end = walked[-1]
         if self.find_object_pos(obj_name) is not None:
             self.logger(f'{"DM: " if dm_override else ""}{obj_name} moved from {from_pos} to {end}.')
         if not dm_override and alive and self.find_object_pos(obj_name) == end:
             self._spring_trap(obj_name, end, tiles[end])
+        if dm_override:
+            self.settle_in_pit(obj_name)  # von der Spielleitung hineingestellt: liegt schon unten
+        self.after_terrain_move(rng)
         if stop < len(path) - 1:
             return True, f'{obj_name} wird unterwegs aufgehalten.'
         return True, 'Move successful.'
@@ -297,8 +309,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         if not isinstance(furniture, dict) or item_key(furniture.get('type')) != 'trap':
             return None
         figure = self.get_character_or_enemy_by_name(name)
-        if figure is not None and class_features.flying(figure):
-            return None  # Fliegen: die Falle bleibt verborgen
+        if figure is not None and terrain.airborne(figure):
+            return None  # in der Luft: die Falle bleibt verborgen
         furniture['type'] = 'trap_sprung'
         furniture['is_mimic'] = False
         damage = sum(random.randint(1, 6) for _ in range(2))
@@ -447,6 +459,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         if helped:
             adv.append(helped)
         self.feature_modes(attacker, target, attack_info, opts, adv, dis)
+        if distance is not None:
+            self.terrain_modes(attacker, target, attack_info, distance, adv, dis)  # Unterwasserkampf
         if opportunity and self.opportunity_note(target):
             dis.append(self.opportunity_note(target))
         if distance is not None and conditions.combine(adv, dis) != conditions.DISADVANTAGE:
@@ -805,6 +819,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             'castings': getattr(self, 'castings', {}),
             'helps': getattr(self, 'helps', {}),
             'readied': getattr(self, 'readied', {}),
+            'fallen': list(getattr(self, 'fallen', ())),
+            'breath': getattr(self, 'breath', {}),
         })
     def restore_snapshot(self, snap):
         snap = copy.deepcopy(snap)
@@ -822,6 +838,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.castings = snap.get('castings', {})
         self.helps = snap.get('helps', {})
         self.readied = snap.get('readied', {})
+        self.fallen = list(snap.get('fallen', []))
+        self.breath = snap.get('breath', {})
 
     def find_object_pos(self, name):
         md = self.map_data
@@ -831,8 +849,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             if isinstance(tile, dict) and tile.get('object') == name:
                 return pos
         return None
-    def _path_cost(self, start, goal, budget):
-        return reachable_tiles(self.map_data, start, budget).get(goal)
+    def _path_cost(self, start, goal, budget, profile=None):
+        return reachable_tiles(self.map_data, start, budget, profile).get(goal)
 
     def place_object(self, name, position):
         """Explicit DM placement, separate from turn-based movement; never exposed as a client action."""
@@ -846,6 +864,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         if previous is not None:
             tiles[previous]['object'] = None
         tile['object'] = name
+        self.settle_in_pit(name)  # in eine Grube gestellt: liegt schon unten
+        self.refresh_terrain()
         return True, f'{name} wurde auf der Karte platziert.'
 
     def place_party_on_starts(self):
@@ -1044,7 +1064,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         start = self.find_object_pos(name)
         if start is None:
             return []
-        return find_path(self.map_data, start, to_pos)
+        return find_path(self.map_data, start, to_pos, self.profile_of(name))
 
     def _opponents_on_map(self, actor):
         out = [(f, self.find_object_pos(f.name)) for f in self.all_figures()
@@ -1066,12 +1086,12 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         targets = [self.find_object_pos(f.name) for f in self.hidden_opponents(actor)]
         if budget <= 0 or not targets:
             return []
-        reach = dict(reachable_tiles(self.map_data, start, budget))
+        reach = dict(reachable_tiles(self.map_data, start, budget, self.move_profile(actor)))
         reach[start] = 0
         reach = {pos: cost for pos, cost in reach.items() if self.fear_allows(actor, start, pos)}
         best_key, destination = None, start
         for goal in targets:
-            field = distance_field(self.map_data, goal)
+            field = distance_field(self.map_data, goal, profile=self.move_profile(actor))
             for pos, cost in reach.items():
                 if pos in field and pos != goal:
                     key = (field[pos], cost)
@@ -1170,7 +1190,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
                     return [event]
         rng = self.attack_range(actor)
         budget = self.turn_action_state.get('movement_left', 0)
-        reach = dict(reachable_tiles(self.map_data, start, budget))
+        reach = dict(reachable_tiles(self.map_data, start, budget, self.move_profile(actor)))
         reach[start] = 0
         reach = {pos: cost for pos, cost in reach.items() if self.fear_allows(actor, start, pos)}
 
@@ -1189,7 +1209,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             # Niemand erreichbar: so nah wie möglich an den nächsten Gegner heran.
             destination, best_key = start, None
             for hero, hero_pos in heroes:
-                field = distance_field(self.map_data, hero_pos)
+                field = distance_field(self.map_data, hero_pos, profile=self.move_profile(actor))
                 for pos, cost in reach.items():
                     if pos in field:
                         key = (field[pos], cost)

@@ -672,6 +672,8 @@ class FeatureRules:
             board[pos]['object'] = None
             tile['object'] = target.name
             pos, moved = nxt, moved + 1
+        if moved:
+            self.after_terrain_move()  # in eine Grube gestoßen? (core/game_terrain.py)
         return moved
 
     def defensive_reactions(self, attacker, target, info, damage, notes, rng=random):

@@ -51,7 +51,16 @@ CLASS_KEYWORDS = {'bard': 'Barde', 'cleric': 'Kleriker', 'druid': 'Druide', 'pal
 SPELLCASTERS = ('Barde', 'Kleriker', 'Druide', 'Paladin', 'Waldläufer', 'Zauberer', 'Hexenmeister', 'Magier')
 PASSIVE_KEYS = ('ac', 'save', 'check', 'ac_unarmored', 'set', 'add', 'resist', 'immune', 'speed_min', 'speed_mult',
                 'unarmored_base', 'ranged_damage', 'spell_attack', 'no_str_req', 'no_stealth_dis', 'crit_immune',
-                'ac_min')
+                'ac_min', 'swim', 'swim_easy', 'water_breathing', 'feather_fall', 'free_movement')
+# Geländeregeln magischer Gegenstände (core/terrain.py); der Katalog in core/item_data.py bleibt unberührt
+TERRAIN_EFFECTS = {
+    'Ring des Schwimmens': {'swim': True},
+    'Umhang des Mantarochens': {'swim': True, 'water_breathing': True},
+    'Handschuhe des Schwimmens und Kletterns': {'swim_easy': True},
+    'Ring des Federfalls': {'feather_fall': True},
+    'Ring der Bewegungsfreiheit': {'free_movement': True},
+    'Trank der Wasseratmung': {'timed': {'rounds': 600, 'water_breathing': True}},
+}
 _GENERIC_BONUS = re.compile(r'^(Waffe|Rüstung|Geschosse) \+(\d)$')
 _STACK_SUFFIX = re.compile(r' \(\d+\)$')
 _DICE = re.compile(r'^(\d{1,3})d(\d{1,3})$')
@@ -155,6 +164,7 @@ def resolve(entry):
     item = lookup(entry.get('item')) or lookup(entry.get('name'))
     base = lookup(entry.get('base') or (item or {}).get('base'))
     effects = dict((item or {}).get('effects') or {})
+    effects.update(TERRAIN_EFFECTS.get((item or {}).get('name'), {}))
     if not item and isinstance(entry.get('healing'), dict):
         h = entry['healing']
         effects['heal'] = f"{h.get('count', 1)}d{h.get('dice', 4)}"
@@ -547,6 +557,7 @@ def weapon_profile(character, entry=None):
         info['attune'] else [], 'crit_extra': effects.get('crit_extra'), 'proficient': bool(prof),
         'properties': list(props), 'ranged': bool(weapon.get('ranged')),
         'two_handed': 'Zweihändig' in props or bool(weapon.get('versatile') and not shield),
+        'base': (info.get('base') or info.get('item') or {}).get('name', ''),  # Unterwasserkampf (core/terrain.py)
     }
 
 

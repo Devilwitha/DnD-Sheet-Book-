@@ -270,6 +270,10 @@ CHAPTERS = [
         ('list', ['**Rückgängig** und **Wiederholen** machen Schritte rückgängig.',
                   '**Prüfen** sucht Probleme, z. B. Figuren auf Wänden, fehlende Startfelder, Gegner ohne Spielwerte '
                   'oder Gegner, die die Helden nicht erreichen können.',
+                  '**Gelände** malst du unter **Spielfelder** mit einem Material: **Geröll**, **Schlamm**, **Dickicht** '
+                  'und **Seichtes Wasser** sind schwieriges Gelände (doppelte Bewegung). **Tiefes Wasser** heißt '
+                  'schwimmen und tauchen, **Grube** (3 m) und **Abgrund** (30 m) lassen stürzen. Die Regeln rechnet die '
+                  'App im Spiel, „Ansehen“ erklärt sie.',
                   '**Speichern** legt die Karte ab; **Bibliothek** und **Atlas** verwalten Karten und Kampagnenwelten.',
                   'In der Sitzung öffnest du eine Karte mit **Karte … › Karte laden**, stellst die Helden auf und tippst '
                   '**Karte freigeben**. Was die Helden nicht sehen, bleibt für die Spieler im Nebel.']),
@@ -387,6 +391,20 @@ CHAPTERS = [
                   'als Reaktion. **Gegenzauber** geht in beide Richtungen: Ein Monster mit Gegenzauber kontert '
                   'Heldenzauber ab Grad 3, ein Held mit Gegenzauber und freiem Platz ab Grad 3 kontert '
                   'Monsterzauber von selbst (Reaktion, bis 18 m, Sicht nötig).',
+                  'Gelände: Schwieriges Gelände (Geröll, Schlamm, Dickicht, seichtes Wasser und Zauberflächen wie Netz, '
+                  'Stachelwuchs, Graupelsturm oder Insektenplage) kostet doppelte Bewegung, die Dornenwand vierfache, '
+                  'Geisterwächter bremsen Gegner. Fliegende, Bewegungsfreiheit und Schritt des Landes (nur natürliches '
+                  'Gelände) ignorieren es. Die grünen Felder und die Gegner-KI rechnen damit.',
+                  'Tiefes Wasser: Ohne Schwimmbewegung kostet jedes Feld doppelt. Wer darin ist, kämpft unter Wasser '
+                  '(Nahkampf mit Nachteil außer mit Dolch, Wurfspeer, Kurzschwert, Speer oder Dreizack; Fernkampf mit '
+                  'Nachteil außer mit Armbrust, Netz oder Wurfwaffen), ist resistent gegen Feuer und hält die Luft an: '
+                  '1 + KON Minuten, danach noch KON Runden, dann 0 TP. Wasseratmung (Zauber, Trank, Umhang des '
+                  'Mantarochens) hilft, Wasserwandeln trägt übers Wasser.',
+                  'Stürze: 1W6 Wucht je 3 m, höchstens 20W6, danach liegend. In Gruben und Abgründe fällt, wer '
+                  'hineingestoßen wird oder darüber den Flug verliert (liegend, gepackt, außer Gefecht). Ein Held mit '
+                  'Federfall wirkt ihn von selbst als Reaktion (ab 6 m oder wenn der Sturz gefährlich wird), der Ring '
+                  'des Federfalls verhindert jeden Sturzschaden, Mönche ab Stufe 4 mildern ihn mit Langsamem Fall. Die '
+                  'Spielleitung lässt Figuren mit **Betrag › Sturz (m)** beliebig tief fallen.',
                   'Kampf mit zwei Waffen: Eine leichte Nahkampfwaffe kommt im Inventar mit **2. Hand** in die zweite '
                   'Hand. Nach dem Angriff gibt es unter **Fähigkeit** den Bonusangriff **Zweitwaffe**, ohne '
                   'Attributsbonus auf den Schaden (mit dem Kampfstil mit).',

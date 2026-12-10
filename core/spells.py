@@ -185,7 +185,7 @@ EFFECTS = {
                            'rounds': MINUTE, 'repeat': True},
     'Netz': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 12, 'area': {'shape': 'wuerfel', 'size': 4},
              'conditions': ('restrained',), 'rounds': MINUTE, 'duration': 600, 'repeat': True,
-             'zone': ('start', 'enter'), 'note': 'Befreien als Rettungswurf am Zugende'},
+             'zone': ('start', 'enter'), 'note': 'schwieriges Gelände; befreien als Rettungswurf am Zugende'},
     'Nebelschritt': {'kind': 'teleport', 'range': 6, 'bonus': True,
                      'note': 'Zielfeld antippen: frei und in Sicht, ohne Gelegenheitsangriffe'},
     'Unsichtbarkeit': {'kind': 'buff', 'buff': 'invisibility', 'range': 1, 'targets': 1, 'upcast_targets': 1,
@@ -227,7 +227,7 @@ EFFECTS = {
     'Geisterwächter': {'kind': 'save', 'save': 'Weisheit', 'half': True, 'damage': '3d8', 'type': 'Gleißend',
                        'area': {'shape': 'aura', 'size': 3}, 'side': 'foes', 'upcast': '1d8', 'rounds': 100,
                        'zone': ('start', 'enter'), 'anchor': True, 'instant': False,
-                       'note': 'begleiten dich; halbe Bewegung der Gegner nicht berechnet'},
+                       'note': 'begleiten dich; Gegner darin brauchen doppelte Bewegung'},
     'Massen-Heilendes Wort': {'kind': 'heal', 'heal': '1d4+MOD', 'range': 12, 'area': {'shape': 'kugel', 'size': 4},
                               'side': 'allies', 'bonus': True, 'upcast': '1d4'},
     'Furcht': {'kind': 'save', 'save': 'Weisheit', 'area': {'shape': 'kegel', 'size': 6},
@@ -237,7 +237,7 @@ EFFECTS = {
                             'note': 'endet nicht automatisch bei Schaden'},
     'Graupelsturm': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 30, 'area': {'shape': 'kugel', 'size': 8},
                      'conditions': ('prone',), 'rounds': MINUTE, 'zone': ('start', 'enter'), 'instant': False,
-                     'zone_color': (0.75, 0.85, 0.95, 0.30), 'note': 'Glätte und Sicht nicht berechnet'},
+                     'zone_color': (0.75, 0.85, 0.95, 0.30), 'note': 'schwieriges Gelände; Sicht nicht berechnet'},
     'Stinkende Wolke': {'kind': 'save', 'save': 'Konstitution', 'range': 18, 'area': {'shape': 'kugel', 'size': 4},
                         'conditions': ('incapacitated',), 'rounds': 1, 'duration': MINUTE,
                         'not_vs': ('undead', 'construct'), 'zone': ('start',), 'instant': False,
@@ -264,14 +264,14 @@ EFFECTS = {
                           'area': {'shape': 'wuerfel', 'size': 4}, 'conditions': ('restrained',), 'repeat': True,
                           'repeat_save': 'Stärke', 'rounds': MINUTE, 'zone': ('start', 'enter'), 'instant': False,
                           'held_damage': True,
-                          'note': 'wer festhängt, erleidet zu Beginn seines Zugs 3W6; befreien mit Stärke-Rettungswurf '
-                                  'am Zugende'},
+                          'note': 'schwieriges Gelände; wer festhängt, erleidet zu Beginn seines Zugs 3W6; befreien '
+                                  'mit Stärke-Rettungswurf am Zugende'},
     'Flammenschlag': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '4d6', 'type': 'Feuer',
                       'damage2': '4d6', 'type2': 'Gleißend', 'range': 12, 'area': {'shape': 'kugel', 'size': 2},
                       'upcast': '1d6'},
     'Insektenplage': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '4d10', 'type': 'Stich',
                       'range': 60, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d10', 'rounds': 100,
-                      'zone': ('start', 'enter')},
+                      'zone': ('start', 'enter'), 'note': 'schwieriges Gelände'},
     'Tödliche Wolke': {'kind': 'save', 'save': 'Konstitution', 'half': True, 'damage': '5d8', 'type': 'Gift',
                        'range': 24, 'area': {'shape': 'kugel', 'size': 4}, 'upcast': '1d8', 'rounds': 100,
                        'zone': ('start', 'enter'), 'instant': False, 'note': 'die Wolke zieht nicht weiter'},
@@ -371,6 +371,10 @@ EFFECTS = {
                     'options': (('warm', 'Warm: Kälteresistenz, Feuerschaden'),
                                 ('kalt', 'Kalt: Feuerresistenz, Kälteschaden'))},
     'Bewegungsfreiheit': {'kind': 'buff', 'buff': 'freedom', 'range': 1, 'targets': 1, 'rounds': 600},
+    'Wasseratmung': {'kind': 'buff', 'buff': 'water_breathing', 'range': 6, 'targets': 10, 'rounds': 14400,
+                     'note': '24 Stunden'},
+    'Wasserwandeln': {'kind': 'buff', 'buff': 'water_walk', 'range': 6, 'targets': 10, 'rounds': 600,
+                      'note': '1 Stunde'},
     'Mächtige Wiederherstellung': {'kind': 'cure', 'range': 1, 'cure_one': True,
                                    'cures': ('petrified', 'feebleminded', 'charmed', 'exhaustion')},
     'Heilung': {'kind': 'heal', 'heal': '70', 'upcast': '10', 'range': 12,
@@ -504,7 +508,7 @@ EFFECTS = {
     'Stachelwuchs': {'kind': 'auto', 'damage': '2d4', 'type': 'Stich', 'range': 30,
                      'area': {'shape': 'kugel', 'size': 4}, 'rounds': 100, 'zone': ('enter',), 'per_step': True,
                      'instant': False, 'zone_color': (0.45, 0.62, 0.28, 0.3),
-                     'note': 'Schaden je Feld, das sich eine Kreatur darin bewegt; schwieriges Gelände nicht berechnet'},
+                     'note': 'Schaden je Feld, das sich eine Kreatur darin bewegt; schwieriges Gelände'},
     'Windwall': {'kind': 'save', 'save': 'Stärke', 'half': True, 'damage': '3d8', 'type': 'Wucht', 'range': 24,
                  'area': {'shape': 'wand', 'size': 10}, 'rounds': MINUTE, 'zone': ('wind',), 'wind': True,
                  'zone_color': (0.78, 0.88, 0.98, 0.26),
@@ -516,11 +520,11 @@ EFFECTS = {
     'Klingenschranke': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '6d10', 'type': 'Hieb',
                         'range': 18, 'area': {'shape': 'wand', 'size': 20}, 'rounds': MINUTE,
                         'zone': ('enter', 'start'), 'instant': False, 'zone_color': (0.82, 0.82, 0.88, 0.32),
-                        'note': 'Deckung und schwieriges Gelände nicht berechnet'},
+                        'note': 'schwieriges Gelände; Deckung nicht berechnet'},
     'Dornenwand': {'kind': 'save', 'save': 'Geschicklichkeit', 'half': True, 'damage': '7d8', 'type': 'Stich',
                    'range': 24, 'upcast': '1d8', 'area': {'shape': 'wand', 'size': 12}, 'rounds': MINUTE,
                    'zone': ('enter', 'end'), 'zone_color': (0.28, 0.5, 0.2, 0.36),
-                   'note': 'trifft beim Entstehen; Sicht und langsames Durchqueren nicht berechnet'},
+                   'note': 'trifft beim Entstehen; jedes Feld darin kostet vierfache Bewegung; Sicht nicht berechnet'},
     'Kraftwand': {'kind': 'auto', 'range': 24, 'area': {'shape': 'wand', 'size': 20}, 'rounds': 100,
                   'zone': ('wall',), 'instant': False, 'barrier': True, 'zone_color': (0.6, 0.82, 1.0, 0.24),
                   'note': 'unsichtbar und unzerstörbar: niemand kommt hindurch; Felder mit Figuren bleiben frei'},
@@ -538,7 +542,7 @@ EFFECTS = {
     'Erdbeben': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 100, 'area': {'shape': 'kugel', 'size': 20},
                  'conditions': ('prone',), 'rounds': MINUTE, 'zone': ('start',),
                  'zone_color': (0.55, 0.42, 0.3, 0.22),
-                 'note': 'Risse, Einstürze und Konzentrationswürfe regelt die Spielleitung'},
+                 'note': 'schwieriges Gelände; Risse, Einstürze und Konzentrationswürfe regelt die Spielleitung'},
     'Schweben': {'kind': 'save', 'save': 'Konstitution', 'range': 12, 'conditions': ('levitated',), 'rounds': 100,
                  'willing': True, 'note': 'Verbündete schweben ohne Rettungswurf'},
     'Schwerkraft umkehren': {'kind': 'save', 'save': 'Geschicklichkeit', 'range': 20,
@@ -681,7 +685,7 @@ def duration_rounds(name):
 
 def narrative(name):
     """Zauber ohne eigene Kartenwirkung: Die App zieht Zauberplatz und Aktion ab, beginnt die Konzentration und
-    zeigt den Text; was er bewirkt, entscheidet die Spielleitung (Federfall, Identifizieren, Teleportieren …)."""
+    zeigt den Text; was er bewirkt, entscheidet die Spielleitung (Identifizieren, Teleportieren …)."""
     return name in META and name not in EFFECTS and name not in REACTION_SPELLS
 
 

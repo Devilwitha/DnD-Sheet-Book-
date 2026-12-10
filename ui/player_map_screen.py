@@ -387,10 +387,21 @@ class PlayerMapScreen(Screen):
         seen = set(fog.get('visible') or ()) | set(fog.get('explored') or ()) if fog else None
         return map_look.use_tiles(self.map_data, pos, seen=seen)
 
+    def move_profile(self):
+        """Bewegungsprofil der eigenen Figur (Fliegen, Schwimmen …) für dieselben Wegkosten wie beim DM."""
+        character = getattr(self.app, 'character', None)
+        if character is None:
+            return None
+        from core import terrain
+        try:
+            return terrain.profile_for(character)
+        except (AttributeError, TypeError, ValueError):
+            return None
+
     def update_map_widget(self):
         pos = self.my_position()
         self.highlighted_tiles = list(reachable_tiles(self.map_data, pos,
-            self.turn_action_state.get('movement_left', 0))) if self.action_mode == 'move' and self.is_my_turn else []
+            self.turn_action_state.get('movement_left', 0), self.move_profile()))             if self.action_mode == 'move' and self.is_my_turn else []
         targets = self.attack_targets(pos) if self.action_mode in ('move', 'attack') else []
         if self.action_mode == 'spell':  # Feuerpfeil: Gegner in Sicht und Reichweite rot markieren
             targets = self.spell_targets(pos)

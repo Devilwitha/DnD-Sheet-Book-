@@ -1,3 +1,22 @@
+0.47.0-local.1 (10.12.2026)
+- Gelände nach den Grundregeln. Im Karteneditor gibt es unter „Spielfelder“ neue Materialien: Geröll, Schlamm, Dickicht, Tiefes Wasser, Grube (3 m) und Abgrund (30 m).
+- Schwieriges Gelände kostet doppelte Bewegung. Das gilt für Geröll, Schlamm, Dickicht und seichtes Wasser, ebenso für die Zauberflächen Netz, Stachelwuchs, Graupelsturm, Schwarze Tentakel, Insektenplage, Erdbeben und Klingenschranke. Durch die Dornenwand kostet jedes Feld das Vierfache, Geisterwächter bremsen Gegner. Fliegende, Bewegungsfreiheit (Zauber und Ring) und Schritt des Landes (Druide des Landes 6, Waldläufer 8) ignorieren es. Die grünen Felder, die Wege und die Gegner-KI rechnen damit und gehen um Geröll herum, wenn das kürzer ist.
+- Tiefes Wasser:
+  - Ohne Schwimmbewegung kostet jedes Feld doppelt.
+  - Wer darin ist, kämpft unter Wasser: Nahkampf hat Nachteil außer mit Dolch, Wurfspeer, Kurzschwert, Speer oder Dreizack, Fernkampf außer mit Armbrust, Netz oder Wurfwaffen. Dafür ist man resistent gegen Feuer.
+  - Wer nicht unter Wasser atmet, hält die Luft an: 1 + KON Minuten, danach noch KON Runden, dann fällt die Figur auf 0 TP. Der Verlauf warnt rechtzeitig.
+  - Wassertiere, Untote und Konstrukte müssen nicht atmen. Helden helfen Wasseratmung (Zauber oder Trank) und der Umhang des Mantarochens. Ring des Schwimmens und Umhang geben eine Schwimmbewegung, mit den Handschuhen des Schwimmens und Kletterns kostet Schwimmen nichts extra.
+- Gruben und Abgründe:
+  - Niemand geht freiwillig hinein, nur Fliegende ziehen darüber.
+  - Wer hineingestoßen wird (Stoßen, Windstoß, Donnerwelle, Offene Hand) oder darüber den Flug verliert (liegend, gepackt, außer Gefecht), stürzt: 1W6 Wucht je 3 m, höchstens 20W6, danach liegend.
+  - Aus der Grube klettern kostet 6 m Bewegung, aus dem Abgrund geht es nur mit Hilfe der Spielleitung.
+  - Gegner mit Flugbewegung fliegen jetzt auch wirklich: Sie lösen keine Fallen aus und überqueren Gruben und Wasser.
+- Federfall wirkt jetzt von selbst: Stürzt ein Verbündeter tiefer als 6 m oder ist der Sturz für ihn gefährlich, fängt ihn ein Held mit Federfall per Reaktion auf (18 m, Sicht nötig). Der Ring des Federfalls verhindert jeden Sturzschaden, Mönche ab Stufe 4 mildern ihn mit Langsamem Fall um 5 × Stufe.
+- Die Spielleitung lässt Figuren über „Betrag“ › „Sturz (m)“ beliebig tief stürzen, z. B. von einer Klippe oder durch eine Falltür.
+- Neu mit Kartenwirkung: Wasseratmung (bis zu 10 Ziele, 24 Stunden) und Wasserwandeln (geht über tiefes Wasser).
+- „Ansehen“ erklärt die Geländeregel eines Feldes.
+- Alle Geräte brauchen 0.47, weil die Spielergeräte die neuen Böden zeigen und die Wege mit Geländekosten rechnen.
+
 0.46.0-local.1 (10.12.2026)
 - Monster kämpfen jetzt nach ihrem Werteblock aus dem SRD. Bisher machten ihre Angriffe nur Schaden.
   - Treffer mit Zusatzwirkung: Ghulklauen lähmen (Elfen sind immun), Wölfe werfen um, Würgeschlangen und Kraken packen und umschlingen, Riesenspinnen vergiften. Zusatzschaden wie das Feuer im Drachenbiss kommt dazu.

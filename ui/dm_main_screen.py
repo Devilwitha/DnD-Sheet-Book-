@@ -593,6 +593,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.feed(f"[b]Runde {gm.round_number}[/b] · {name} ist überrascht und setzt diesen Zug aus.")
         else:
             self.feed(f"[b]Runde {gm.round_number}[/b] · {name} ist am Zug.")
+        self.show_terrain_events()  # Luft anhalten, Stürze am Zugwechsel (core/game_terrain.py)
         widget = self._map_widget()
         if widget is not None:
             widget.focus_tile(info['pos'])
@@ -837,6 +838,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         else:
             info = f"{name}: {max(figure.hp, 0)} / {conditions.max_hp_label(figure)} TP"
             actions = [('Schaden', 'damage'), ('Heilen', 'heal')]
+        actions.append(('Sturz (m)', 'fall'))  # 1W6 je 3 m, Federfall und Langsamer Fall (core/game_terrain.py)
+        info += ' · Sturz: Höhe in Metern'
         return ask_amount(f'TP ändern: {name}', info, actions,
                           lambda kind, amount: self.change_hp_by_amount(name, kind, amount))
 
@@ -847,6 +850,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         figure = gm.get_character_or_enemy_by_name(name)
         if figure is None:
             return f'{name} ist nicht mehr in der Sitzung.'
+        if kind == 'fall':
+            return self.dm_fall(name, amount)
         if not isinstance(figure, Character):
             if kind not in ('damage', 'heal'):
                 return 'Gegner haben keine temporären TP.'
@@ -871,6 +876,20 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             widget.float_text(pos, f'{change:+d}', theme.SUCCESS if change > 0 else theme.DANGER)
         self.feed(message)
         self.broadcast_map_data()
+        return None
+
+    def dm_fall(self, name, meters):
+        """Spielleitung: Die Figur stürzt ``meters`` tief (Klippe, Falltür, Ende von Fliegen über dem Abgrund)."""
+        gm = self.game_manager
+        figure = gm.get_character_or_enemy_by_name(name)
+        if figure is None:
+            return f'{name} ist nicht mehr in der Sitzung.'
+        if not 1 <= int(meters) <= 300:
+            return 'Bitte eine Höhe von 1 bis 300 m eingeben.'
+        gm.fall(figure, int(meters))
+        self.update_ui()
+        self.broadcast_map_data()
+        self.broadcast_game_state()
         return None
 
     def show_dm_dice(self):
@@ -1175,6 +1194,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.broadcast_map_data()
         self.broadcast_game_state()
         if outcome == 'VICTORY':
+            self.show_terrain_events()
             self.announce_victory()
             return
         if hasattr(self, '_feed_lines'):
@@ -1286,6 +1306,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         md = self.game_manager.map_data
         if not md:
             return
+        if getattr(self.game_manager, 'terrain_events', None):
+            self.show_terrain_events()  # Stürze und Ersticken (core/game_terrain.py), bevor die Karte rausgeht
         if self.in_map_setup():
             self.network_manager.broadcast_message('MAP_DATA', encode_map(self.setup_player_map()))
             return
@@ -1471,7 +1493,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                       if not tile_blocks(tile)]
         self.highlight_style = 'move'
         if rules and self.action_mode == 'move' and position is not None:
-            self.highlighted_tiles = list(reachable_tiles(gm.map_data, position, state.get('movement_left', 0)))
+            self.highlighted_tiles = list(reachable_tiles(gm.map_data, position, state.get('movement_left', 0),
+                                                          gm.profile_of(name)))
         elif self.action_mode in ('move', 'place') and name:
             self.highlighted_tiles = free_tiles
             self.highlight_style = 'soft'
@@ -1918,7 +1941,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
 
     def highlight_movement_range(self, obj_name, r_start, c_start):
         self.highlighted_tiles = list(reachable_tiles(self.game_manager.map_data, (r_start, c_start),
-                                                       self.game_manager.turn_action_state.get('movement_left', 0)))
+                                                       self.game_manager.turn_action_state.get('movement_left', 0),
+                                                       self.game_manager.profile_of(obj_name)))
 
     def move_object(self, obj_name, to_pos):
         rules = self._rules_actor(obj_name)
@@ -2154,6 +2178,37 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.broadcast_map_data()
         if victory:
             self.announce_victory()
+        return True
+
+    def show_terrain_events(self, delay=0.0):
+        """Stürze in Gruben und Abgründe, Federfall und Ersticken unter Wasser auf Karte und im Verlauf zeigen."""
+        gm = self.game_manager
+        events = list(getattr(gm, 'terrain_events', None) or [])
+        if not events:
+            return False
+        gm.terrain_events = []
+        widget = self._map_widget()
+        from ui import theme
+        victory = False
+        for event in events:
+            pos = event.get('pos')
+            hurt = int(event.get('damage', 0) or 0)
+            kind = event.get('type')
+            if widget is not None and pos is not None:
+                if hurt:
+                    widget.burst(pos, theme.DANGER, delay=delay)
+                label = {'fall': f'Sturz! −{hurt}' if hurt else 'Sanft gelandet', 'drown': 'Erstickt!',
+                         'breath': 'Luft anhalten'}.get(kind, '')
+                if label:
+                    widget.float_text(pos, label, theme.DANGER if hurt else theme.GOLD, delay=delay, big=bool(hurt))
+            tail = ' – besiegt!' if event.get('defeated') else ' – K.O.!' if hurt and event.get('hp', 1) <= 0 else ''
+            if hasattr(self, '_feed_lines'):
+                color = 'ef5b6b' if hurt or kind == 'drown' else 'f5b942' if kind == 'fall' else '7fb8e8'
+                self.feed(f"[color={color}][b]{'Sturz' if kind == 'fall' else 'Unter Wasser'}:[/b]"
+                          f"[/color] {event.get('text', '')}{tail}")
+            victory = victory or event.get('combat_result') == 'VICTORY'
+        if victory:
+            Clock.schedule_once(lambda _dt: self.announce_victory(), 0)
         return True
 
     def check_for_trigger(self, obj_name, pos):

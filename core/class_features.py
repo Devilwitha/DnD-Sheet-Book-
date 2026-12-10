@@ -79,12 +79,13 @@ DISPEL_EVIL = 'dispel_evil'  # Böses und Gutes bannen
 # Letzte Kampfzauber (Heldenmahl, Gedankenleere, Fähigkeit verbessern, Gasförmige Gestalt, Ätherischsein, Zeitstopp)
 HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS = 'heroes_feast', 'mind_blank', 'enhance', 'gaseous'
 ETHEREAL, TIME_STOP = 'ethereal', 'time_stop'
+WATER_BREATHING, WATER_WALK = 'water_breathing', 'water_walk'  # Gelände (core/terrain.py)
 MARKERS = (RAGE, DODGE, RECKLESS, BARDIC, SACRED, AFFINITY, BLESSED, SHIELD_OF_FAITH, MAGE_ARMOR, BLUR, MIRROR,
            HEROISM, HASTE, MAGIC_WEAPON, DIVINE_FAVOR, HUNTERS_MARK, SHIELD_SPELL, DARKVISION, TRUESIGHT,
            SEE_INVISIBLE, LIGHT_ITEM, LIGHT_SPELL, SUSTAIN, AID, REGENERATE, DEATH_WARD, BEACON, BARKSKIN, STONESKIN,
            ENERGY_WARD, FIRE_SHIELD, FREEDOM, WARDING_BOND, SANCTUARY, PROT_EVIL, HOLY_AURA, FORESIGHT, RESISTANCE,
            POISON_WARD, TRUE_STRIKE, SHILLELAGH, GREATER_INVISIBILITY, LONGSTRIDER, RETREAT, BLINK, BRANDING, FLY,
-           DISPEL_EVIL, HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS, ETHEREAL, TIME_STOP)
+           DISPEL_EVIL, HEROES_FEAST, MIND_BLANK, ENHANCE, GASEOUS, ETHEREAL, TIME_STOP, WATER_BREATHING, WATER_WALK)
 DISPEL_EVIL_TYPES = ('celestial', 'elemental', 'fey', 'fiend', 'undead')
 SHILLELAGH_WEAPONS = re.compile(r'(^|\s)(Keule|Kampfstab)(\s|$)')
 LONGSTRIDER_TILES = 2  # Langschritt: +3 m
@@ -731,7 +732,9 @@ SPELL_BUFFS = {BLESSED: ('Segen', '+1W4 auf Angriffe und Rettungswürfe'),
                                    'Ätherebene, unangreifbar'),
                BRANDING: ('Zeichen des Richtens', '+2W6 gleißender Schaden beim nächsten Waffentreffer, das Ziel '
                                                   'wird sichtbar'),
-               FLY: ('Fliegen', 'Bewegung mindestens 18 m, fliegt über Fallen hinweg'),
+               FLY: ('Fliegen', 'Bewegung mindestens 18 m, fliegt über Fallen, Gruben und Wasser hinweg'),
+               WATER_BREATHING: ('Wasseratmung', 'atmet unter Wasser, muss die Luft nicht anhalten'),
+               WATER_WALK: ('Wasserwandeln', 'geht über tiefes Wasser wie über festen Boden'),
                DISPEL_EVIL: ('Böses und Gutes bannen', 'Himmlische, Elementare, Feenwesen, Unholde und Untote '
                                                        'greifen mit Nachteil an'),
                HEROES_FEAST: ('Heldenmahl', 'mehr maximale TP, immun gegen Gift, Vergiftet und Verängstigt, Vorteil '

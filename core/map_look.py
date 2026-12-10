@@ -6,6 +6,7 @@ verborgene Fallen ohnehin, bevor er die Karte sendet.
 """
 from core import loot
 from core.game_abilities import AUTO_FILL
+from core import terrain
 from utils.map_actions import chebyshev
 from utils.map_templates import TRAP_DAMAGE, furniture_type, item_hidden, item_key, item_label
 
@@ -96,7 +97,7 @@ def describe(tile, *, dm=True):
             message = str(tile.get('trigger_message') or '').strip()
             return ('Auslöser (nur für die Spielleitung sichtbar): ' + (f'„{message}“' if message else 'ohne Text')
                     + ' Wer das Feld betritt, löst ihn aus.')
-        return 'Freies Feld.'
+        return terrain.describe(tile) or 'Freies Feld.'
     kind = item_key(furniture_type(furniture))
     label = item_label(furniture_type(furniture))
     if dm and furniture.get('is_mimic'):

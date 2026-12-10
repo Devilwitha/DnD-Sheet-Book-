@@ -56,7 +56,9 @@ def ask_amount(title, info, actions, on_choose, quick=QUICK):
     row.bind(minimum_height=row.setter('height'))
     row.row_default_height = dp(52)
     row.row_force_default = True
-    popup = create_styled_popup(title=title, content=box, size_hint=(None, None), width=dp(520), height=dp(420))
+    rows = (len(actions) + 2) // 3
+    popup = create_styled_popup(title=title, content=box, size_hint=(None, None), width=dp(520),
+                                height=dp(420 + 58 * max(0, rows - 1)))
 
     def run(key):
         try:

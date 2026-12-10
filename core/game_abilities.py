@@ -1708,7 +1708,11 @@ class AbilityRules:
                     self.turn_action_state.update(action_used=True, attacks_left=0)
         for line in lines:
             self.logger(line)
-        if actor is not None and self.zone_triggers(actor, 'start', rng):  # Wolken, Geisterwächter …
+        hit = actor is not None and self.zone_triggers(actor, 'start', rng)  # Wolken, Geisterwächter …
+        if actor is not None and self.alive(actor):
+            lines += self.breath_turn(actor)  # unter Wasser: Luft anhalten, ersticken (core/game_terrain.py)
+            hit = hit or combat.hp_of(actor) <= 0
+        if hit:
             from core import conditions
             own = self.get_current_turn_info()['name'] == actor.name
             down = not self.alive(actor) or not conditions.can_act(actor) or (
