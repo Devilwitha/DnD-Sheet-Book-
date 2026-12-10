@@ -24,6 +24,8 @@ CONDITIONS = {
     'grappled': ('Gepackt', 'Bewegungsrate 0.'),
     'incapacitated': ('Kampfunfähig', 'Kann weder Aktionen noch Reaktionen ausführen.'),
     'invisible': ('Unsichtbar', 'Eigene Angriffe haben Vorteil, Angriffe gegen die Figur Nachteil.'),
+    'hidden': ('Versteckt', 'Unbemerkt: Eigene Angriffe haben Vorteil, Angriffe gegen die Figur Nachteil. Endet beim '
+                            'Angreifen, Zaubern oder wenn ein Gegner die Figur ohne Deckung deutlich sieht.'),
     'paralyzed': ('Gelähmt', 'Kampfunfähig und bewegungslos. Angriffe gegen die Figur haben Vorteil, Treffer aus '
                              'bis zu 1,5 m sind kritisch. Rettungswürfe auf Stärke und Geschicklichkeit misslingen.'),
     'petrified': ('Versteinert', 'Kampfunfähig und bewegungslos. Angriffe gegen die Figur haben Vorteil. '
@@ -60,6 +62,7 @@ CONDITIONS = {
 }
 # Zustände, deren Rettungswurf-SG ohne Wurf am Zugende gespeichert wird (Beherrschen: neuer Wurf bei Schaden)
 HOLD_DC = ('dominated',)
+HIDDEN = 'hidden'  # Verstecken: 'dc' = Wurf auf Heimlichkeit
 EXHAUSTION = 'exhaustion'
 EXHAUSTION_NAME = 'Erschöpfung'
 EXHAUSTION_LEVELS = {
@@ -135,6 +138,10 @@ def normalize(value):
                 entry['curse'] = raw['curse']
             if 'save' in entry:
                 entry.update(_repeat_fields(raw))
+        if key == HIDDEN:  # Wurf auf Heimlichkeit: so gut versteckt
+            dc = raw.get('dc')
+            if type(dc) is int and 1 <= dc <= 40:
+                entry['dc'] = dc
         out.append(entry)
         seen.add(key)
     return out[:MAX_ENTRIES]
@@ -193,6 +200,18 @@ def add(figure, key, rounds=0):
     current = [e for e in entries(figure) if e['key'] != key]
     current.append({'key': key, 'rounds': rounds})
     figure.conditions = normalize(current)
+
+
+def hide(figure, total):
+    """Versteckt mit dem Wurf auf Heimlichkeit ``total``."""
+    current = [e for e in entries(figure) if e['key'] != HIDDEN]
+    figure.conditions = normalize(current + [{'key': HIDDEN, 'rounds': 0, 'dc': int(total)}])
+
+
+def stealth_of(figure):
+    """Wurf auf Heimlichkeit einer versteckten Figur, sonst None."""
+    entry = next((e for e in entries(figure) if e['key'] == HIDDEN), None)
+    return None if entry is None else int(entry.get('dc', 10))
 
 
 def add_from_spell(figure, key, rounds, spell, save=None, dc=None, by=None, **extra):
@@ -402,6 +421,10 @@ def attack_mode(attacker, target, distance=None, sees=None):
             adv.append(f'{name(key)} ({target.name})')
     if 'invisible' in theirs and 'outlined' not in theirs and not sees_invisible(attacker, distance):
         dis.append(f'Unsichtbar ({target.name})')  # Feenfeuer, Blindsicht und wahre Sicht verraten Unsichtbare
+    if HIDDEN in own:
+        adv.append(f'Versteckt ({attacker.name})')
+    if HIDDEN in theirs:
+        dis.append(f'Versteckt ({target.name})')
     if _marker(target, 'blur'):
         dis.append(f'Verschwimmen ({target.name})')
     if _marker(attacker, 'foresight'):

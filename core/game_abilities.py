@@ -148,7 +148,7 @@ class AbilityRules:
         from utils.cover import cover_bonus
         source = target_pos if area.get('shape') in ('kugel', 'wuerfel', 'wand') else origin  # Ursprung der Fläche
         shelter = (lambda pos: cover_bonus(md, source, pos)) if md.get('tiles') else None
-        modes = (lambda figure: self.light_modes(actor, figure)) if md.get('tiles') else None
+        modes = (lambda figure: self.ability_modes(actor, figure)) if md.get('tiles') else None
         results = combat.resolve(actor, ability, targets, rng, attack_bonus=attack_bonus,
                                  spell=bool(ability.get('spell')), origin=origin, save_mods=self.save_modifiers,
                                  sees=sees, cover=shelter, modes=modes)

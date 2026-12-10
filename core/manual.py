@@ -236,7 +236,9 @@ CHAPTERS = [
                   '**Angreifen**: rot markierten Gegner antippen. Die App würfelt Angriff und Schaden mit allen Boni.',
                   '**Zauber**: Zauber und Grad wählen, dann Ziel oder Feld antippen. Ziele in Sicht und '
                   'Reichweite sind rot markiert; Wände und geschlossene Türen verdecken die Sicht.',
-                  '**Fähigkeit**: Klassenmerkmale wie Kampfrausch, Zweite Luft, Göttlicher Schlag oder Tiergestalt.',
+                  '**Fähigkeit**: Klassenmerkmale wie Kampfrausch, Zweite Luft, Göttlicher Schlag oder Tiergestalt, '
+                  'dazu die Standardaktionen Spurt, Rückzug, Ausweichen, Helfen, Verstecken, Suchen und '
+                  'Bereithalten.',
                   '**Gegenstand**: Tränke und Gegenstände einsetzen. **Benutzen**: Türen, Truhen und Hebel; grün '
                   'markiert ist, was die Figur gerade erreicht.',
                   '**Platzieren** stellt Figuren auf. **Ansehen** markiert grün, was die gewählte Figur gerade sieht '
@@ -309,9 +311,10 @@ CHAPTERS = [
                   'nur außerhalb des Kampfs. Reaktionszauber wie Gegenzauber und Federfall gehen auch im Zug eines '
                   'anderen.',
                   '**Fähigkeit**: Klassenmerkmale. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie oft es '
-                  'noch geht und warum ein Eintrag gesperrt ist.',
-                  '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen; '
-                  'grün markiert ist, was neben dir liegt.',
+                  'noch geht und warum ein Eintrag gesperrt ist. Dort stehen auch Helfen, Verstecken, Suchen und '
+                  'Bereithalten.',
+                  '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen, '
+                  'entdeckte Fallen mit Diebeswerkzeug entschärfen; grün markiert ist, was neben dir liegt.',
                   '**Zug beenden**, wenn du fertig bist.']),
         ('pair', 'phone_player_attack', 'phone_player_features',
          'Angreifen: automatisch würfeln oder eigene Würfel eintragen (links). Fähigkeiten mit Aktionsart, Kosten '
@@ -357,6 +360,21 @@ CHAPTERS = [
                   'Gelegenheitsangriffe: Wer die Nahkampfreichweite eines Gegners verlässt, wird einmal angegriffen '
                   '(Reaktion, die App würfelt). **Rückzug** (Aktion; Schurken und Mönche auch als Bonusaktion) '
                   'verhindert das für den ganzen Zug.',
+                  'Standardaktionen unter **Fähigkeit**: **Helfen** lenkt einen Gegner neben dir ab, der nächste '
+                  'Angriff eines Verbündeten gegen ihn hat Vorteil. **Verstecken** würfelt Heimlichkeit gegen die '
+                  'passive Wahrnehmung der Gegner und geht nur, wo dich kein Gegner deutlich sieht (Deckung, '
+                  'Dunkelheit, außer Sicht); Schurken ab Stufe 2 verstecken sich auch als Bonusaktion. Versteckt '
+                  'greifst du mit Vorteil an, Angriffe gegen dich haben Nachteil. Das endet, wenn du angreifst, '
+                  'zauberst oder ein Gegner dich ohne Deckung sieht. **Suchen** würfelt Wahrnehmung und findet '
+                  'verborgene Fallen bis 9 m und Versteckte in Sicht. Mit **Bereithalten** greifst du einen Gegner '
+                  'mit deiner Reaktion an, sobald er bis zu deinem nächsten Zug in die Reichweite deiner Waffe kommt.',
+                  'Verborgene Fallen: Ist die passive Wahrnehmung hoch genug, bemerkt ein Held eine Falle neben '
+                  'sich von selbst und bleibt davor stehen. Entdeckte Fallen sehen alle Spieler. Mit **Benutzen** '
+                  'und Diebeswerkzeug entschärfst du sie (Geschicklichkeit, Aktion), misslingt das um 5 oder mehr, '
+                  'schnappt die Falle zu.',
+                  'Schleichen: Sind alle Helden versteckt und leise genug, bemerken Gegner sie nicht, auch wenn sie '
+                  'in Sicht sind. So beginnt der Kampf mit Überraschung. Gegner, die keinen Helden sehen, gehen auf '
+                  'Versteckte zu und suchen sie.',
                   'Kampf mit zwei Waffen: Eine leichte Nahkampfwaffe kommt im Inventar mit **2. Hand** in die zweite '
                   'Hand. Nach dem Angriff gibt es unter **Fähigkeit** den Bonusangriff **Zweitwaffe**, ohne '
                   'Attributsbonus auf den Schaden (mit dem Kampfstil mit).',

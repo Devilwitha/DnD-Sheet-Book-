@@ -135,6 +135,9 @@ class VisionRules:
         for enemy in self.enemies:
             if enemy.name in aware or getattr(enemy, 'faction', FOE) != FOE:
                 continue
+            sneak = getattr(self, 'sneaks_past', None)
+            if sneak is not None and sneak(enemy):
+                continue  # alle Helden versteckt und leise genug (core/game_actions.py)
             pos = positions.get(enemy.name) if positions else self.find_object_pos(enemy.name)
             if pos in visible:
                 aware.add(enemy.name)

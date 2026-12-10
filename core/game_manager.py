@@ -10,12 +10,13 @@ from utils.map_templates import item_key, tile_blocks
 from core import combat, conditions, items
 from core import class_features
 from core.game_abilities import AbilityRules
+from core.game_actions import StandardActions
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
-class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
+class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -35,6 +36,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         self.reactions = {}  # Name -> Runde: Reaktion bis zum nächsten eigenen Zug verbraucht
         self.surprised = set()  # überrascht: setzt den ersten Zug aus, bis dahin keine Reaktion
         self.castings = {}  # Name -> Zauber mit Wirkzeit 1 Minute, der im Kampf über 10 Runden gewirkt wird
+        self.helps = {}  # Gegner -> Helfer: der nächste Angriff eines Verbündeten hat Vorteil (core/game_actions.py)
+        self.readied = {}  # Name -> Runde: hält einen Angriff bereit, bis zum nächsten eigenen Zug
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -72,6 +75,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         self.logger('Initiative has been rolled.')
         self.reactions = {}
         self.castings = {}
+        self.helps = {}
+        self.readied = {}
         self.surprised = {e.name for e in self.enemies if getattr(e, 'faction', FOE) == FOE and not self.is_aware(e)}
         if heroes_surprised:
             self.surprised |= {c.name for c in players}
@@ -268,6 +273,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         walked = path[:stop + 1]
         self.last_move = {'name': obj_name, 'path': walked, 'events': events, 'stopped': stop < len(path) - 1}
         self.open_doors(walked[1:] if len(walked) > 1 else walked)
+        if not dm_override:
+            self.check_all_hidden()  # Versteckte, die jetzt ein Gegner deutlich sieht, sind entdeckt
         still_turn = self.get_current_turn_info()['name'] == obj_name
         alive = actor is None or self.alive(actor)
         if not dm_override and still_turn:
@@ -312,13 +319,14 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
 
     def handle_attack(self, attacker_name, target_name, attack_roll=None, damage_roll=None, attack_name=None, *,
                       dm_override=False, natural_roll=None, options=None, rng=random, profile=None,
-                      opportunity=False):
+                      opportunity=False, readied=False):
         """Handles an attack. Explicit rolls (manual dice) must be bounded ints; otherwise server rolls.
 
         options (nur Helden): {'smite': Grad, 'stun': True, 'reckless': True, 'inspiration': True}.
         Sind alle Angriffe der Aktion verbraucht, aber Bonusschläge (Kampfkünste, Schlaghagel) offen,
         wird waffenlos zugeschlagen. ``profile`` gibt die Angriffswerte vor (Gelegenheitsangriff, Zweitwaffe);
-        ``opportunity`` markiert einen Gelegenheitsangriff (core/game_reactions.py)."""
+        ``opportunity`` markiert einen Gelegenheitsangriff (core/game_reactions.py), ``readied`` einen
+        bereitgehaltenen Angriff (core/game_actions.py)."""
         state = self.turn_action_state
         bonus_strike = horde_strike = haste_strike = False
         if not dm_override and attacker_name != self.get_current_turn_info()['name']:
@@ -415,7 +423,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
                 return {'success': False, 'reason': 'No line of sight.'}
             if (attack_info.get('ranged') or reach > 2) and distance > 1 and self.wind_blocks(pa, pb):
                 return {'success': False, 'reason': 'Die Windwall lenkt das Geschoss ab.'}
-        if not dm_override or opportunity:  # Heiligtum: erst ein Weisheitsrettungswurf
+        if not dm_override or opportunity or readied:  # Heiligtum: erst ein Weisheitsrettungswurf
             refused = self.sanctuary_check(attacker, target, rng)
             if refused:
                 return {'success': False, 'reason': refused, 'sanctuary': True}
@@ -432,6 +440,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             adv, dis = adv + lit_adv, dis + lit_dis
         if self._pack_tactics(attacker, target):
             adv.append('Rudeltaktik')
+        helped = self.help_mode(attacker, target)  # Helfen: der nächste Angriff eines Verbündeten
+        if helped:
+            adv.append(helped)
         self.feature_modes(attacker, target, attack_info, opts, adv, dis)
         if opportunity and self.opportunity_note(target):
             dis.append(self.opportunity_note(target))
@@ -512,11 +523,14 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             if shield:
                 target_ac += shield
                 detail += f' | {target.name} wirkt Schild: RK {target_ac}'
-        self.logger(f"{'Gelegenheitsangriff: ' if opportunity else ''}{attacker.name} greift {target.name} an: {detail}")
+        prefix = 'Gelegenheitsangriff: ' if opportunity else 'Bereitgehaltener Angriff: ' if readied else ''
+        self.logger(f'{prefix}{attacker.name} greift {target.name} an: {detail}')
         outcome = {'success': True, 'hit': False, 'damage': 0, 'target_hp': 0,
                    'attack_total': final_roll, 'roll_detail': detail, 'attack_name': attack_info.get('name')}
         if opportunity:
             outcome['opportunity'] = True
+        if readied:
+            outcome['readied'] = True
         auto_hit = die is not None and die >= crit_at
         hit_roll = auto_hit or (die != 1 and final_roll >= target_ac)
         if decoy is not None:  # Trugbild: getroffen verschwindet es, Schaden gibt es nie
@@ -784,6 +798,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             'xp_pool': getattr(self, 'xp_pool', 0),
             'surprised': sorted(getattr(self, 'surprised', ())),
             'castings': getattr(self, 'castings', {}),
+            'helps': getattr(self, 'helps', {}),
+            'readied': getattr(self, 'readied', {}),
         })
     def restore_snapshot(self, snap):
         snap = copy.deepcopy(snap)
@@ -799,6 +815,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         self.xp_pool = snap.get('xp_pool', 0)
         self.surprised = set(snap.get('surprised', ()))
         self.castings = snap.get('castings', {})
+        self.helps = snap.get('helps', {})
+        self.readied = snap.get('readied', {})
 
     def find_object_pos(self, name):
         md = self.map_data
@@ -1026,7 +1044,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
     def _opponents_on_map(self, actor):
         out = [(f, self.find_object_pos(f.name)) for f in self.all_figures()
                if f is not actor and self.is_opponent(actor, f) and self.alive(f)
-               and not class_features.unreachable(f)]  # Blinzeln, Verbannung
+               and not class_features.unreachable(f)  # Blinzeln, Verbannung
+               and conditions.stealth_of(f) is None]  # Versteckte kennt die KI nicht
         return [(f, p) for f, p in out if p is not None]
 
     def _special_event(self, actor, special, target_pos):
@@ -1035,6 +1054,31 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             return None
         return {'type': 'special', 'name': actor.name, 'ability': special['name'], 'pos': target_pos,
                 'result': result}
+
+    def _hunt_hidden(self, actor, start):
+        """Gegner-KI: Sieht sie keinen Gegner, geht sie auf den nächsten Versteckten zu (bleibt ein Feld davor)."""
+        budget = self.turn_action_state.get('movement_left', 0)
+        targets = [self.find_object_pos(f.name) for f in self.hidden_opponents(actor)]
+        if budget <= 0 or not targets:
+            return []
+        reach = dict(reachable_tiles(self.map_data, start, budget))
+        reach[start] = 0
+        reach = {pos: cost for pos, cost in reach.items() if self.fear_allows(actor, start, pos)}
+        best_key, destination = None, start
+        for goal in targets:
+            field = distance_field(self.map_data, goal)
+            for pos, cost in reach.items():
+                if pos in field and pos != goal:
+                    key = (field[pos], cost)
+                    if best_key is None or key < best_key:
+                        best_key, destination = key, pos
+        if destination == start:
+            return []
+        ok, _ = self.move_object(actor.name, destination)
+        if not ok:
+            return []
+        move = getattr(self, 'last_move', None) or {}
+        return [{'type': 'move', 'name': actor.name, 'path': move.get('path') or [start, destination]}] + move.get('events', [])
 
     def auto_turn(self):
         """Spielt den Zug des aktiven Gegners oder NPCs: Spezialangriff, zum nächsten Gegner laufen, angreifen.
@@ -1069,9 +1113,20 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             # Verbündete kennen nur die Gegner, die die Gruppe sieht.
             seen = self.party_visible()
             heroes = [(f, p) for f, p in heroes if p in seen]
+        events = []
+        if not heroes and self.hidden_opponents(actor) and self.turn_action_state.get('attacks_left', 0) > 0:
+            events = self._hunt_hidden(actor, start)  # Versteckte: dorthin gehen, wo man sie vermutet
+            start = self.find_object_pos(name)
+            if start is None or not self.alive(actor) or self.get_current_turn_info()['name'] != name:
+                return events
+            heroes = self._opponents_on_map(actor)  # unterwegs entdeckt?
+            if not heroes:
+                found = self.seek_hidden(actor)  # Suchen: die Aktion geht dafür drauf
+                text = (f"{name} sucht und findet {', '.join(found)}." if found
+                        else f'{name} sucht nach versteckten Gegnern und findet niemanden.')
+                return events + [{'type': 'wait', 'name': name, 'reason': text, 'search': True}]
         if not heroes:
             return [{'type': 'wait', 'name': name, 'reason': 'Kein Gegner auf der Karte.'}]
-        events = []
         if self.turn_action_state.get('attacks_left', 0) > 0:
             special, target_pos = self.best_special(actor, start)
             if special is not None:

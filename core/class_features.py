@@ -1207,6 +1207,11 @@ def check_options(figure, profile, options):
 
 
 # -- Klassenaktionen -------------------------------------------------------------------------
+HIDE_TEXT = ('Wurf auf Heimlichkeit gegen die passive Wahrnehmung der Gegner. Geht nur, wo dich kein Gegner deutlich '
+             'sieht (Deckung, Dunkelheit, außer Sicht). Versteckt hast du Vorteil beim Angriff, Angriffe gegen dich '
+             'Nachteil.')
+
+
 def _entry(key, name, timing, text, option=None, target=None, cost=''):
     return {'key': key, 'option': option, 'name': name, 'timing': timing, 'text': text, 'target': target,
             'cost': cost}
@@ -1276,6 +1281,7 @@ def actions(figure):
         out.append(_entry('cunning_dash', 'Gewandtes Handeln: Spurt', BONUS, 'Zusätzliche Bewegung als Bonusaktion.'))
         out.append(_entry('cunning_disengage', 'Gewandtes Handeln: Rückzug', BONUS,
                           'Rückzug als Bonusaktion: keine Gelegenheitsangriffe in diesem Zug.'))
+        out.append(_entry('cunning_hide', 'Gewandtes Handeln: Verstecken', BONUS, 'Als Bonusaktion. ' + HIDE_TEXT))
     paladin = lv.get(PALADIN, 0)
     if paladin:
         pool = resource_left(figure, 'lay_on_hands')
@@ -1372,6 +1378,15 @@ def actions(figure):
     out.append(_entry('dodge', 'Ausweichen', ACTION,
                       'Bis zum nächsten Zug: Angriffe gegen dich mit Nachteil, Vorteil auf Geschicklichkeits-'
                       'Rettungswürfe.'))
+    out.append(_entry('help', 'Helfen', ACTION,
+                      'Einen Gegner neben dir ablenken: Der nächste Angriff eines Verbündeten gegen ihn bis zu deinem '
+                      'nächsten Zug hat Vorteil.', target='foe'))
+    out.append(_entry('hide', 'Verstecken', ACTION, HIDE_TEXT))
+    out.append(_entry('search', 'Suchen', ACTION,
+                      'Wurf auf Wahrnehmung: findet verborgene Fallen in 9 m und versteckte Gegner in Sicht.'))
+    out.append(_entry('ready', 'Bereithalten', ACTION,
+                      'Bis zu deinem nächsten Zug: Kommt ein Gegner in die Reichweite deiner Waffe, greifst du ihn '
+                      'mit deiner Reaktion an.'))
     if hasted(figure):
         for option, (label, text) in enumerate((
                 ('Angriff', 'Ein Waffenangriff zusätzlich (nach den Angriffen deiner Aktion).'),
@@ -1411,7 +1426,8 @@ def actions(figure):
         out.append(_entry('ethereal_end', 'Ätherischsein beenden', ACTION, 'Zurück auf die materielle Ebene.'))
     if wild_shape(figure):
         out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge',
-                                              'haste_action', 'light_off', 'retreat_dash')]
+                                              'haste_action', 'light_off', 'retreat_dash', 'help', 'hide',
+                                              'search', 'ready')]
     return out
 
 

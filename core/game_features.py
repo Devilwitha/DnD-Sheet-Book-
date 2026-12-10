@@ -105,7 +105,10 @@ class FeatureRules:
             self.end_time_stop(actor, f'wirkt auf {others[0]}')
 
     def reveal(self, figure):
-        """Unsichtbarkeit (Zauber) endet, wenn die Figur angreift oder zaubert. True, wenn sie unsichtbar war."""
+        """Unsichtbarkeit (Zauber) endet, wenn die Figur angreift oder zaubert, ebenso das Versteck.
+        True, wenn sie unsichtbar war."""
+        if conditions.remove(figure, conditions.HIDDEN):
+            self.logger(f'{figure.name} ist nicht mehr versteckt.')
         before = conditions.entries(figure)
         kept = [e for e in before if not (e['key'] == 'invisible' and e.get('spell') == 'Unsichtbarkeit')]
         if len(kept) == len(before):
@@ -123,6 +126,7 @@ class FeatureRules:
         """Reaktion wieder frei, Ausweichen und Rücksichtslos enden, Konzentration endet bei Kampfunfähigkeit,
         Überlebender (Champion 18) heilt."""
         getattr(self, 'reactions', {}).pop(getattr(actor, 'name', None), None)
+        self.standard_start_of_turn(actor)  # Helfen und Bereithalten enden
         if isinstance(actor, Character):
             cf.start_of_turn(actor)
             hero = cf.effect(actor, cf.HEROISM)

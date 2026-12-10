@@ -356,6 +356,16 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 self.feed(f'[color=ef5b6b][b]{furn_type} ist ein Mimic![/b][/color] {new_enemy.name} greift in den Kampf ein.')
             self.update_ui()
             self.broadcast_map_data()
+        elif item_key(furniture.get('type')) == 'trap' and furniture.get('found'):  # entdeckte Falle entschärfen
+            ok, message = self.game_manager.disarm_trap(player_name, pos, dm_override=dm_override)
+            if hasattr(self, '_feed_lines'):
+                self.feed(message)
+            self.log_message(message)
+            if ok:
+                self.show_trap_events()
+                self.update_ui()
+                self.broadcast_map_data()
+            return ok, message
         elif isinstance(self.game_manager.get_character_or_enemy_by_name(player_name), Character) and (
                 'contents' in furniture or self.game_manager.open_container(pos) is not None):
             ok, message = self.game_manager.take_loot(player_name, pos, dm_override=True)
@@ -692,6 +702,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             return action_reason(result.get('reason'))
         if result.get('opportunity'):
             return '[b]Gelegenheitsangriff:[/b] ' + DMMainScreen._attack_line(attacker, target, dict(result, opportunity=False))
+        if result.get('readied'):
+            return '[b]Bereitgehaltener Angriff:[/b] ' + DMMainScreen._attack_line(attacker, target, dict(result, readied=False))
         from utils.enemy_catalog import attack_label
         weapon = attack_label(result.get('attack_name'))
         with_weapon = f' mit {weapon}' if weapon else ''
@@ -1311,7 +1323,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             if isinstance(furn, dict):
                 furn.pop('is_mimic', None)
                 furn.pop('contents', None)
-                if item_hidden(furn.get('type')):
+                furn.pop('dc', None)
+                if item_hidden(furn.get('type')) and not furn.get('found'):
                     tile['furniture'] = None
             if tile.get('type') == 'Trigger':
                 tile['type'] = 'Floor'

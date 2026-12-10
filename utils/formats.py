@@ -360,6 +360,11 @@ def _tile(t):
         if not isinstance(mimic, bool):
             raise ValidationError('is_mimic must be bool')
         fur = {'type': _str(f.get('type'), 'furniture.type', 0, 120), 'is_mimic': mimic}
+        for flag in ('found', 'disarmed'):  # Falle entdeckt (Suchen) oder entschärft
+            if f.get(flag) is True:
+                fur[flag] = True
+        if type(f.get('dc')) is int and 5 <= f['dc'] <= 30:
+            fur['dc'] = f['dc']  # SG der Falle (nur die Spielleitung)
         if f.get('contents') is not None:
             # Inhalt von Truhen, Regalen und Beutehaufen (nur die Spielleitung sieht ihn)
             from core.loot import normalize_contents

@@ -1,3 +1,16 @@
+0.45.0-local.1 (10.12.2026)
+- Neue Standardaktionen unter „Fähigkeit“, für jeden Helden:
+  - Helfen: Du lenkst einen Gegner neben dir ab. Der nächste Angriff eines Verbündeten gegen ihn hat Vorteil, bis zu deinem nächsten Zug.
+  - Verstecken: Heimlichkeit gegen die passive Wahrnehmung der Gegner. Das geht nur, wo dich kein Gegner deutlich sieht, also in Deckung, im Dunkeln oder hinter einer Wand. Schurken ab Stufe 2 verstecken sich auch als Bonusaktion (Gewandtes Handeln).
+  - Suchen: Ein Wurf auf Wahrnehmung findet verborgene Fallen bis 9 m und Versteckte in Sicht.
+  - Bereithalten: Kommt ein Gegner bis zu deinem nächsten Zug in die Reichweite deiner Waffe, greifst du ihn mit deiner Reaktion an.
+- Versteckt greifst du mit Vorteil an, Angriffe gegen dich haben Nachteil. Das endet, wenn du angreifst oder zauberst oder wenn ein Gegner dich ohne Deckung sieht.
+- Schleichen: Sind alle Helden versteckt und leise genug, bemerken Gegner sie nicht, auch in Sicht. Greift ihr dann an, beginnt der Kampf mit Überraschung.
+- Gegner, die keinen Helden sehen, gehen auf Versteckte zu und suchen sie.
+- Verborgene Fallen: Ist die passive Wahrnehmung hoch genug, bemerkt ein Held eine Falle neben sich und bleibt davor stehen. Entdeckte Fallen sehen jetzt auch die Spieler auf ihrer Karte.
+- Entdeckte Fallen entschärfst du mit „Benutzen“ und Diebeswerkzeug (Geschicklichkeit, im Kampf eine Aktion). Misslingt das um 5 oder mehr, schnappt die Falle zu.
+- Alle Geräte brauchen 0.45, weil der neue Zustand „Versteckt“ und entdeckte Fallen mitgeschickt werden.
+
 0.44.0-local.1 (10.12.2026)
 - Alle 319 Zauber der Grundregeln lassen sich jetzt im Spiel wirken. Bisher standen nur die 195 Zauber mit Kartenwirkung in der Zauberauswahl.
 - Zauber ohne Kartenwirkung, z. B. Federfall, Identifizieren oder Teleportieren, kosten Zauberplatz und Aktion, beginnen die Konzentration und zeigen ihren Text. Was sie bewirken, beschreibt die Spielleitung.

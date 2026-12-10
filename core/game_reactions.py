@@ -107,12 +107,31 @@ class ReactionRules:
                         return i, events  # z. B. gepackt oder festgesetzt
             tiles[path[i]]['object'] = None
             tiles[path[i + 1]]['object'] = name
+            if mover is not None and getattr(self, 'readied', None):  # Bereithalten: betritt die Reichweite
+                for other, profile in self.readied_attackers(mover, path[i], path[i + 1]):
+                    self.use_reaction(other)
+                    self.end_ready(other)
+                    result = self.handle_attack(other.name, name, dm_override=True, profile=profile, readied=True,
+                                                rng=rng or random)
+                    if not result.get('success'):
+                        continue
+                    result['attack_name'] = profile.get('name')
+                    events.append({'type': 'attack', 'attacker': other.name, 'target': name, 'pos': path[i + 1],
+                                   'result': result, 'readied': True})
+                    if not self.alive(mover) or self.find_object_pos(name) is None:
+                        return i + 1, events
+                    if conditions.speed_factor(mover) == 0:
+                        return i + 1, events
             if mover is not None and (self.map_data or {}).get('zones'):  # Wolke betreten (core/zones.py)
                 hit = self.zone_triggers(mover, 'enter', rng or random, pos=path[i + 1])
                 events += hit
                 if hit and (not self.alive(mover) or self.find_object_pos(name) is None
                             or conditions.speed_factor(mover) == 0):
                     return i + 1, events
+            noticed = self.notice_traps(mover, path[i + 1]) if isinstance(mover, Character) else []
+            if path[-1] in noticed and i + 1 < len(path) - 1:  # Ziel ist die eben bemerkte Falle
+                self.logger(f'{name} bleibt vor der Falle stehen.')
+                return i + 1, events
         return len(path) - 1, events
 
     def protection_guard(self, attacker, target):

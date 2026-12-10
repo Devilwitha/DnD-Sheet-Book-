@@ -19,7 +19,8 @@ REACH = 1  # Benutzen: benachbartes Feld (auch schräg)
 def _furniture(tile, dm=True):
     """Möbelstück des Felds; ohne Spielleitungswissen fehlen verborgene Fallen."""
     furniture = tile.get('furniture') if isinstance(tile, dict) else None
-    if not isinstance(furniture, dict) or (not dm and item_hidden(furniture.get('type'))):
+    if not isinstance(furniture, dict) or (not dm and item_hidden(furniture.get('type'))
+                                           and not furniture.get('found')):
         return None
     return furniture
 
@@ -53,6 +54,8 @@ def lookable(tile, *, dm=True):
 def usable(tile, dm=True):
     """Spricht „Benutzen“ das Feld an? Türen öffnen und schließen, Behälter durchsuchen, Hebel umlegen."""
     furniture = _furniture(tile, dm)
+    if furniture is not None and item_key(furniture.get('type')) == 'trap' and furniture.get('found'):
+        return True  # entdeckte Falle: entschärfen
     return is_door(tile) or searchable(tile, dm) or (furniture is not None
                                                      and item_key(furniture.get('type')) in USABLE)
 
@@ -98,9 +101,16 @@ def describe(tile, *, dm=True):
     label = item_label(furniture_type(furniture))
     if dm and furniture.get('is_mimic'):
         return f'{label}: in Wahrheit ein Mimic! Wer sie benutzt, wird angegriffen (nur die Spielleitung weiß das).'
+    if kind == 'trap' and furniture.get('found'):
+        return ('Entdeckte Falle' + (' (die Helden kennen sie)' if dm else '') + ': Wer das Feld betritt, nimmt '
+                f"{TRAP_DAMAGE.replace('d', 'W')} Schaden. Benutzen (daneben stehen): mit Diebeswerkzeug "
+                'entschärfen (Geschicklichkeit, Aktion).')
     if kind == 'trap':
         return (f'Verborgene Falle (nur die Spielleitung sieht sie): Wer das Feld betritt, nimmt '
-                f"{TRAP_DAMAGE.replace('d', 'W')} Schaden. Fliegende lösen sie nicht aus.")
+                f"{TRAP_DAMAGE.replace('d', 'W')} Schaden. Fliegende lösen sie nicht aus. Suchen oder passive "
+                f"Wahrnehmung finden sie (SG {furniture.get('dc') or 15}).")
+    if kind == 'trap_sprung' and furniture.get('disarmed'):
+        return 'Entschärfte Falle: harmlos.'
     if kind == 'trap_sprung':
         return 'Ausgelöste Falle: Sie hat schon zugeschnappt und ist jetzt harmlos.'
     if kind == 'lever':
