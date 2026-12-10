@@ -156,7 +156,8 @@ def test_castable_lists_only_known_combat_spells_with_free_slots():
     wizard = caster(spells_known={0: ['Feuerpfeil', 'Thaumaturgie'], 1: ['Magisches Geschoss', 'Schild']})
     wizard.current_spell_slots = {'1': 0, '2': 1}
     listed = {e['name']: e['slots'] for e in spells.castable(wizard)}
-    assert listed == {'Feuerpfeil': [0], 'Magisches Geschoss': [2]}
+    assert listed == {'Feuerpfeil': [0], 'Magisches Geschoss': [2], 'Thaumaturgie': [0]}  # Schild: von selbst
+    assert spells.effect_of('Thaumaturgie')['kind'] == 'narrative'
     text = spells.summary(wizard, 'Feuerpfeil')
     assert 'Angriff +5' in text and '1W10 Feuer' in text and 'Reichweite 24' in text
     assert 'Gelähmt' in spells.summary(wizard, 'Person festhalten', 2)
@@ -200,7 +201,7 @@ def test_casting_is_refused_off_turn_without_slots_or_for_unknown_spells():
     wizard.current_spell_slots = {'1': 0}
     assert 'Zauberplatz' in gm.cast_spell_action(wizard.name, 'Magisches Geschoss', 1, (0, 6))['reason']
     wizard.spells = {1: ['Schild']}
-    assert 'keine Wirkung' in gm.cast_spell_action(wizard.name, 'Schild', 1, (0, 6))['reason']
+    assert 'von selbst als Reaktion' in gm.cast_spell_action(wizard.name, 'Schild', 1, (0, 6))['reason']
 
 
 def test_healing_word_is_a_bonus_action_and_heals_an_ally_at_range():

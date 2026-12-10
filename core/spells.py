@@ -48,7 +48,8 @@ area {'shape', 'size'}. Dazu:
   kind revive   Wiederbeleben: ein toter Held kehrt mit 1 TP zurück
   cures         bei Heilung: diese Zustände enden mit (Heilung); heal_pool: ein Vorrat für alle (Massenheilung)
   regen         Regenerieren: danach 1 TP zu Beginn jedes Zugs (rounds)
-  slow          Wirkzeit 10 Minuten: nur außerhalb des Kampfs (Gebet der Heilung)
+  (Wirkzeit, Ritual, Dauer und Konzentration stehen für alle Zauber in core/spell_meta.py; länger als eine
+  Aktion heißt: nur außerhalb des Kampfs, bei 1 Minute im Kampf über 10 Runden)
   all           Verstärkung für alle Verbündeten in Reichweite (Leuchtfeuer der Hoffnung, Heilige Aura);
                 others: nicht auf den Zaubernden selbst (Schutzbund)
   options       Varianten zur Auswahl beim Wirken ((Schlüssel, Beschriftung), …): Schutz vor Energie, Feuerschild
@@ -70,7 +71,6 @@ area {'shape', 'size'}. Dazu:
   calm_allies   Verbündete in der Fläche verlieren Bezaubert und Verängstigt (Gefühle besänftigen)
   kind summon   Beschwörung: Kreaturen erscheinen als Verbündete beim Zielfeld (core/summons.py, Auswahl über options)
   zone_pool     die Fläche verschwindet, nachdem sie so viel Schaden verteilt hat (Glaubenswächter)
-  slow          als Text: andere Wirkzeit als 10 Minuten (Tote beleben: „1 Minute“)
   area wand     gerade Wand quer zur Richtung vom Wirkenden, Mitte im Zielfeld (size = Länge in Feldern)
   barrier       die Felder der Fläche werden gesperrt: True = unsichtbar (Kraftwand), 'opaque' = Mauer (Steinwand)
   per_step      'enter' wirkt auf jedem Feld, das eine Kreatur darin betritt (Stachelwuchs)
@@ -88,6 +88,7 @@ import re
 
 from core import summons
 from core.rules import ability_modifier, proficiency_bonus, spellcasting_ability
+from core.spell_meta import META
 
 MINUTE = 10  # Runden
 # Prismatischer Strahl: Farben 1–7 (eine 8 heißt: zwei Würfe auf 1–7)
@@ -222,7 +223,7 @@ EFFECTS = {
     'Verlangsamen': {'kind': 'save', 'save': 'Weisheit', 'range': 24, 'area': {'shape': 'wuerfel', 'size': 8},
                      'side': 'foes', 'max_targets': 6, 'conditions': ('slowed',), 'rounds': MINUTE, 'repeat': True},
     'Vampirische Berührung': {'kind': 'attack', 'damage': '3d6', 'type': 'Nekrotisch', 'range': 1, 'upcast': '1d6',
-                              'drain': True},
+                              'drain': True, 'rounds': MINUTE, 'sustain': {'timing': 'action', 'mode': 'recast'}},
     'Geisterwächter': {'kind': 'save', 'save': 'Weisheit', 'half': True, 'damage': '3d8', 'type': 'Gleißend',
                        'area': {'shape': 'aura', 'size': 3}, 'side': 'foes', 'upcast': '1d8', 'rounds': 100,
                        'zone': ('start', 'enter'), 'anchor': True, 'instant': False,
@@ -350,7 +351,7 @@ EFFECTS = {
                                            'Spielleitung'},
     'Beistand': {'kind': 'buff', 'buff': 'aid', 'range': 6, 'targets': 3, 'rounds': 4800, 'note': '8 Stunden'},
     'Gebet der Heilung': {'kind': 'heal', 'heal': '2d8+MOD', 'upcast': '1d8', 'self': True, 'side': 'allies',
-                          'area': {'shape': 'kugel', 'size': 6}, 'max_targets': 6, 'slow': True},
+                          'area': {'shape': 'kugel', 'size': 6}, 'max_targets': 6},
     'Kleine Wiederherstellung': {'kind': 'cure', 'range': 1, 'cures': ('paralyzed', 'blinded', 'poisoned', 'deafened'),
                                  'cure_one': True},
     'Rindenhaut': {'kind': 'buff', 'buff': 'barkskin', 'range': 1, 'targets': 1, 'rounds': 600},
@@ -470,17 +471,15 @@ EFFECTS = {
                                 'note': 'höherer Herausforderungsgrad auf höherem Grad nicht berechnet'},
     'Fee herbeizaubern': {'kind': 'summon', 'range': 18, 'rounds': 600, 'options': summons.options('Fee herbeizaubern'),
                           'note': 'höherer Herausforderungsgrad auf höherem Grad nicht berechnet'},
-    'Tote beleben': {'kind': 'summon', 'range': 2, 'slow': '1 Minute', 'options': summons.options('Tote beleben'),
+    'Tote beleben': {'kind': 'summon', 'range': 2, 'options': summons.options('Tote beleben'),
                      'note': 'gehorchen 24 Stunden; die Leiche oder die Knochen regelt die Spielleitung'},
-    'Untote erschaffen': {'kind': 'summon', 'range': 2, 'slow': '1 Minute',
-                          'options': summons.options('Untote erschaffen'),
+    'Untote erschaffen': {'kind': 'summon', 'range': 2, 'options': summons.options('Untote erschaffen'),
                           'note': 'nur nachts; gehorchen 24 Stunden'},
-    'Ross finden': {'kind': 'summon', 'range': 6, 'slow': '10 Minuten', 'options': summons.options('Ross finden'),
+    'Ross finden': {'kind': 'summon', 'range': 6, 'options': summons.options('Ross finden'),
                     'note': 'ein neues Ross ersetzt das alte; berittener Kampf regelt die Spielleitung'},
-    'Vertrauten finden': {'kind': 'summon', 'range': 2, 'slow': '1 Stunde',
-                          'options': summons.options('Vertrauten finden'),
+    'Vertrauten finden': {'kind': 'summon', 'range': 2, 'options': summons.options('Vertrauten finden'),
                           'note': 'ein neuer Vertrauter ersetzt den alten; die Hilfeaktion regelt die Spielleitung'},
-    'Phantomross': {'kind': 'summon', 'range': 6, 'slow': '1 Minute', 'options': summons.options('Phantomross'),
+    'Phantomross': {'kind': 'summon', 'range': 6, 'options': summons.options('Phantomross'),
                     'note': 'Reittier für eine Stunde'},
     'Riesisch Insect': {'kind': 'summon', 'range': 6, 'rounds': 100, 'options': summons.options('Riesisch Insect'),
                         'note': 'die gewöhnlichen Insekten in Reichweite regelt die Spielleitung'},
@@ -568,7 +567,7 @@ EFFECTS = {
     'Gedankenleere': {'kind': 'buff', 'buff': 'mind_blank', 'range': 1, 'targets': 1, 'rounds': 14400,
                       'note': '24 Stunden; Schutz vor Gedankenlesen und Erkenntniszaubern regelt die Spielleitung'},
     'Heldenmahl': {'kind': 'buff', 'buff': 'heroes_feast', 'range': 6, 'all': True, 'rounds': 14400,
-                   'slow': '10 Minuten', 'note': '24 Stunden; die maximalen TP steigen für alle um denselben Wurf 2W10'},
+                   'note': '24 Stunden; die maximalen TP steigen für alle um denselben Wurf 2W10'},
     'Fähigkeit verbessern': {'kind': 'buff', 'buff': 'enhance', 'range': 1, 'targets': 1, 'upcast_targets': 1,
                              'rounds': 600,
                              'options': (('Bär', 'Bärenausdauer: 2W6 temporäre TP, Vorteil bei Konstitutionswürfen'),
@@ -588,14 +587,13 @@ EFFECTS = {
                              'held_damage': True, 'zone_color': (0.35, 0.4, 0.5, 0.28),
                              'note': 'danach Säureregen zu Beginn jedes Zugs; Blitze, Hagel und Sturm ab der dritten '
                                      'Runde regelt die Spielleitung'},
-    'Tote erwecken': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde',
-                      'note': 'Tod höchstens 10 Tage her; −4 auf Würfe bis zu vier langen Rasten regelt die '
+    'Tote erwecken': {'kind': 'revive', 'range': 1, 'note': 'Tod höchstens 10 Tage her; −4 auf Würfe bis zu vier langen Rasten regelt die '
                               'Spielleitung'},
-    'Wiederauferstehung': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde', 'revive_hp': 'full',
+    'Wiederauferstehung': {'kind': 'revive', 'range': 1, 'revive_hp': 'full',
                            'note': 'Tod höchstens 100 Jahre her'},
-    'Wahre Wiederauferstehung': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde', 'revive_hp': 'full',
+    'Wahre Wiederauferstehung': {'kind': 'revive', 'range': 1, 'revive_hp': 'full',
                                  'revive_clean': True, 'note': 'auch ohne Körper; alle Zustände enden'},
-    'Reinkarnation': {'kind': 'revive', 'range': 1, 'slow': '1 Stunde', 'revive_hp': 'full',
+    'Reinkarnation': {'kind': 'revive', 'range': 1, 'revive_hp': 'full',
                       'note': 'neuer Körper: das neue Volk würfelt die Spielleitung'},
 }
 
@@ -619,12 +617,19 @@ CONCENTRATION = frozenset({
     'Dornenwand', 'Kraftwand', 'Steinwand', 'Erdbeben', 'Schweben', 'Schwerkraft umkehren', 'Elastische Kugel',
     'Antimagisches Feld', 'Gasförmige Gestalt', 'Fähigkeit verbessern', 'Kugel der Unverwundbarkeit',
     'Sturm der Vergeltung',
-})
+}) | frozenset(n for n, m in META.items() if m[3] and n != 'Verzögerter Feuerball')  # explodiert hier sofort
 # Zauber, die als Reaktion von selbst gewirkt werden (core/game_reactions.py), nicht über die Zauberauswahl
 REACTION_SPELLS = ('Schild', 'Höllischer Tadel')
 SHIELD_SPELL = 'Schild'
 REBUKE_SPELL = 'Höllischer Tadel'  # Reaktion auf Schaden: 2W10 Feuer, GE-Rettungswurf für die Hälfte
 REBUKE_RANGE = 12
+
+TIMES = {'action': 'Aktion', 'bonus': 'Bonusaktion', 'reaction': 'Reaktion'}
+LONG_COMBAT = '1 Minute'  # so lange Zauber gehen auch im Kampf: 10 Runden lang jede Runde die Aktion
+LONG_COMBAT_TURNS = 10
+RITUAL_CLASSES = ('Barde', 'Kleriker', 'Druide', 'Magier')  # Ritualzauber (Hexenmeister nur mit Buch der Schatten)
+NARRATIVE_NOTE = 'Die Wirkung beschreibt die Spielleitung.'
+_COMPONENTS = {'V': 'V', 'S': 'G', 'M': 'M'}  # verbal, Gesten, Material
 
 RACE_ABILITY = {'Elf (Hochelf)': 'Intelligenz', 'Tiefling': 'Charisma', 'Elf (Dunkelelf)': 'Charisma'}
 SHAPES = {'kugel': 'Kugel', 'kegel': 'Kegel', 'linie': 'Linie', 'wuerfel': 'Würfel', 'aura': 'Umkreis', 'wand': 'Wand'}
@@ -635,6 +640,81 @@ def spell_level(name):
     from utils.data_manager import SPELL_DATA
     level = (SPELL_DATA.get(name) or {}).get('level')
     return level if type(level) is int else None
+
+
+def meta(name):
+    """(englischer Name, Wirkzeit, Ritual, Konzentration, Dauer, Reichweite, Komponenten) aus core/spell_meta.py."""
+    return META.get(name) or ('', 'action', False, False, 'sofort', 'selbst', '')
+
+
+def casting_time(name):
+    """'action', 'bonus', 'reaction' oder ein Text wie '1 Minute'."""
+    return meta(name)[1]
+
+
+def long_cast(name):
+    """Wirkzeit länger als eine Aktion als Text ('1 Minute', '10 Minuten', '1 Stunde' …) oder None."""
+    time = casting_time(name)
+    return None if time in TIMES else time
+
+
+def is_ritual(name):
+    return bool(meta(name)[2])
+
+
+def can_ritual(character, name):
+    """Als Ritual wirken (ohne Zauberplatz, 10 Minuten länger): Barde, Kleriker, Druide und Magier."""
+    if not is_ritual(name) or name not in known(character):
+        return False
+    from core import class_features as cf
+    return any(cf.level_in(character, cls) for cls in RITUAL_CLASSES)
+
+
+def duration_rounds(name):
+    """Wirkungsdauer in Runden (1 Minute = 10); 0 bei sofort, bis gebannt oder besonders."""
+    match = re.match(r'(\d+) (Runde|Minute|Stunde|Tag)', meta(name)[4])
+    if not match:
+        return 0
+    return int(match.group(1)) * {'Runde': 1, 'Minute': MINUTE, 'Stunde': 60 * MINUTE,
+                                  'Tag': 1440 * MINUTE}[match.group(2)]
+
+
+def narrative(name):
+    """Zauber ohne eigene Kartenwirkung: Die App zieht Zauberplatz und Aktion ab, beginnt die Konzentration und
+    zeigt den Text; was er bewirkt, entscheidet die Spielleitung (Federfall, Identifizieren, Teleportieren …)."""
+    return name in META and name not in EFFECTS and name not in REACTION_SPELLS
+
+
+def effect_of(name):
+    """Kartenwirkung aus EFFECTS; für Erzählzauber eine schlichte Wirkung ohne Ziel."""
+    effect = EFFECTS.get(name)
+    if effect is not None or not narrative(name):
+        return effect
+    time = casting_time(name)
+    return {'kind': 'narrative', 'self': True, 'bonus': time == 'bonus', 'reaction': time == 'reaction'}
+
+
+def info_line(name):
+    """„Wirkzeit 1 Aktion · Reichweite 18 m · V, G, M · Dauer 1 Minute · Konzentration · Ritual“."""
+    _en, time, ritual, conc, duration, reach, comps = meta(name)
+    parts = [f"Wirkzeit {'1 ' + TIMES[time] if time in TIMES else time}", f'Reichweite {reach}',
+             ', '.join(_COMPONENTS.get(c, c) for c in comps), f'Dauer {duration}']
+    if conc:
+        parts.append('Konzentration')
+    if ritual:
+        parts.append('Ritual')
+    return ' · '.join(p for p in parts if p)
+
+
+def short_desc(name, limit=200):
+    """Anfang der Beschreibung bis zum letzten ganzen Satz vor ``limit`` Zeichen."""
+    from utils.data_manager import SPELL_DATA
+    text = ' '.join(str((SPELL_DATA.get(name) or {}).get('desc', '')).split('Auf höheren Stufen')[0].split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind('. '), cut.rfind('! '), cut.rfind('? '))
+    return cut[:end + 1] if end > limit // 3 else cut.rsplit(' ', 1)[0] + ' …'
 
 
 def known(character):
@@ -713,15 +793,17 @@ def pay(character, spell, slot_level=None):
     return ''
 
 
-def castable(character):
-    """Bekannte Zauber mit Kampfwirkung: [{'name', 'level', 'effect', 'slots'}], Zaubertricks zuerst."""
+def castable(character, reactions_only=False):
+    """Bekannte Zauber: [{'name', 'level', 'effect', 'slots', 'ritual'}], Zaubertricks zuerst. Erzählzauber haben
+    effect['kind'] == 'narrative'. ``reactions_only``: nur Reaktionszauber (Gegenzauber, Federfall)."""
     out = []
     for name in known(character):
-        effect = EFFECTS.get(name)
+        effect = effect_of(name)
         level = spell_level(name)
-        if effect is None or level is None:
+        if effect is None or level is None or (reactions_only and not effect.get('reaction')):
             continue
-        out.append({'name': name, 'level': level, 'effect': effect, 'slots': free_slot_levels(character, name)})
+        out.append({'name': name, 'level': level, 'effect': effect, 'slots': free_slot_levels(character, name),
+                    'ritual': can_ritual(character, name)})
     return sorted(out, key=lambda e: (e['level'], e['name']))
 
 
@@ -813,6 +895,8 @@ def build(character, name, slot_level):
 def summary(character, name, slot_level=None):
     """Kurzbeschreibung für das Auswahlfenster: „Angriff +5 · 1W10 Feuer · Reichweite 24 Felder“."""
     level = spell_level(name) or 0
+    if narrative(name):  # Erzählzauber: Wirkzeit, Reichweite, Dauer und der Anfang der Beschreibung
+        return f'{info_line(name)}\n{short_desc(name, 160)} {NARRATIVE_NOTE}'
     try:
         action = build(character, name, slot_level if slot_level is not None else level)
     except ValueError as exc:
@@ -931,8 +1015,10 @@ def summary(character, name, slot_level=None):
             parts.append('beendet ' + ', '.join(conditions.name(k) for k in effect['cures']))
     if effect.get('regen'):
         parts.append('danach 1 TP zu Beginn jedes Zugs (1 Stunde)')
-    if effect.get('slow'):
-        parts.append(f'Wirkzeit {slow_text(name)}: nur außerhalb des Kampfs')
+    if long_cast(name) == LONG_COMBAT:
+        parts.append(f'Wirkzeit {LONG_COMBAT}: im Kampf {LONG_COMBAT_TURNS} Runden lang die Aktion, mit Konzentration')
+    elif long_cast(name):
+        parts.append(f'Wirkzeit {long_cast(name)}: nur außerhalb des Kampfs')
     if effect.get('zone_pool'):
         parts.append(f"höchstens {effect['zone_pool']} Schaden insgesamt")
     if effect.get('options'):
@@ -1052,12 +1138,11 @@ def _pretty(dice, mod):
 
 def slow_text(name):
     """Wirkzeit eines langsamen Zaubers als Text (Gebet der Heilung: 10 Minuten)."""
-    slow = (EFFECTS.get(name) or {}).get('slow')
-    return slow if isinstance(slow, str) else '10 Minuten'
+    return long_cast(name) or '10 Minuten'
 
 
 def needs_target(name):
-    effect = EFFECTS.get(name, {})
+    effect = effect_of(name) or {}
     if effect.get('instant') is False and not effect.get('zone'):  # Flammenklinge: erst herbeirufen
         return False
     return not effect.get('self') and not effect.get('all') and (effect.get('area') or {}).get('shape') != 'aura'

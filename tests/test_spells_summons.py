@@ -100,17 +100,22 @@ def test_giant_insect_and_conjure_celestial():
     assert len(summoned(gm, 'Riesisch Insect')) == 5
     turn_of(gm, druid.name)
     low = gm.cast_spell_action(druid.name, 'Conjure Celestisch', 7, (2, 2), option='Unicorn')
-    assert not low['success'] and 'Grad 9' in low['reason']
-    assert gm.cast_spell_action(druid.name, 'Conjure Celestisch', 9, (2, 2), option='Unicorn')['success']
-    assert [e.name for e in summoned(gm)] == ['Unicorn #1']  # neuer Konzentrationszauber: die Wespen gehen
+    assert not low['success'] and 'Grad 9' in low['reason']  # schon beim Beginn geprüft
+    started = gm.cast_spell_action(druid.name, 'Conjure Celestisch', 9, (2, 2), option='Unicorn')
+    assert started['success'] and started['casting']  # Wirkzeit 1 Minute: 10 Runden lang
+    assert summoned(gm) == []  # neue Konzentration: die Wespen gehen schon jetzt
+    gm.castings[druid.name]['left'] = 1  # die übrigen Runden überspringen
+    turn_of(gm, druid.name)
+    assert [e.name for e in summoned(gm)] == ['Unicorn #1']
 
 
 # -- Untote ---------------------------------------------------------------------------------------------
 def test_animate_dead_takes_a_minute_and_raises_more_skeletons_on_higher_slots():
     necro = wizard(7, 'Tote beleben')
     gm = session((necro, (0, 0)), (target(), (7, 11)))
-    refused = gm.cast_spell_action(necro.name, 'Tote beleben', 3, (1, 1), option='Skeleton')
-    assert not refused['success'] and '1 Minute' in refused['reason']
+    started = gm.cast_spell_action(necro.name, 'Tote beleben', 3, (1, 1), option='Skeleton')
+    assert started['success'] and started['casting'] and not summoned(gm, 'Tote beleben')  # 10 Runden im Kampf
+    gm.end_concentration(necro, 'abgebrochen')
     gm.initiative_order, gm.current_turn_index = [], -1  # außerhalb des Kampfs
     assert gm.cast_spell_action(necro.name, 'Tote beleben', 4, (1, 1), option='Skeleton')['success']
     skeletons = summoned(gm, 'Tote beleben')

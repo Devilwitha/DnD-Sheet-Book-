@@ -151,12 +151,19 @@ class PlayerCharacterSheet(Screen):
         spell = SPELL_DATA.get(spell_name)
         if not spell: return
         content = BoxLayout(orientation='vertical', spacing=10, padding=10)
+        from core import spells
         title_label = Label(text=f"[b]{spell_name}[/b]", markup=True, font_size='18sp')
-        desc_label = Label(text=spell.get('desc', 'Keine Beschreibung verfügbar.'), text_size=(self.width*0.7, None))
+        desc_label = Label(text=spells.info_line(spell_name) + '\n\n' + spell.get('desc', 'Keine Beschreibung verfügbar.'),
+                           text_size=(self.width*0.7, None))
         button_box = BoxLayout(size_hint_y=None, height=dp(48), spacing=10)
         cast_button = Button(text="Wirken")
         cancel_button = Button(text="Abbrechen")
         button_box.add_widget(cast_button)
+        if self.character is not None and spells.can_ritual(self.character, spell_name):
+            ritual_button = Button(text="Als Ritual")  # ohne Zauberplatz, 10 Minuten länger
+            ritual_button.bind(on_press=lambda *_: (self.cast_spell(spell_name, spell.get('level', 0), ritual=True),
+                                                    popup.dismiss()))
+            button_box.add_widget(ritual_button)
         button_box.add_widget(cancel_button)
         content.add_widget(title_label)
         content.add_widget(desc_label)
@@ -169,8 +176,9 @@ class PlayerCharacterSheet(Screen):
         cancel_button.bind(on_press=popup.dismiss)
         popup.open()
 
-    def cast_spell(self, spell_name, spell_level):
-        self.app.request_character_action('cast_spell', spell=spell_name)
+    def cast_spell(self, spell_name, spell_level, ritual=False):
+        extra = {'ritual': True} if ritual else {}
+        self.app.request_character_action('cast_spell', spell=spell_name, **extra)
 
     def send_log_to_dm(self, log_message):
         self.network_manager.send_to_dm("LOG", log_message)

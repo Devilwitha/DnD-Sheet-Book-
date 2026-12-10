@@ -250,23 +250,31 @@ class AbilityRules:
 
     # -- Zauber der Helden ---------------------------------------------------------------
     def cast_spell_action(self, actor_name, spell_name, slot_level, target_pos, *, dm_override=False, rng=random,
-                          metamagic=None, twin_pos=None, option=None):
-        """Kampfzauber im eigenen Zug wirken: verbraucht Aktion (oder Bonusaktion) und den Zauberplatz.
+                          metamagic=None, twin_pos=None, option=None, ritual=False, finish=False):
+        """Zauber im eigenen Zug wirken: verbraucht Aktion (oder Bonusaktion, Reaktion) und den Zauberplatz.
 
         ``metamagic``: Schlüssel aus core.subclasses.METAMAGIC (Zauberer); ``twin_pos``: zweites Ziel (Doppelt);
-        ``option``: gewählte Variante (Schutz vor Energie: Schadensart, Feuerschild: warm oder kalt)."""
+        ``option``: gewählte Variante (Schutz vor Energie: Schadensart, Feuerschild: warm oder kalt);
+        ``ritual``: als Ritual ohne Zauberplatz (10 Minuten länger, nur außerhalb des Kampfs); ``finish``: ein über
+        10 Runden gewirkter Zauber (Wirkzeit 1 Minute) wird fertig, die Aktionen sind schon bezahlt.
+        Erzählzauber (spells.narrative) kosten nur Platz und Aktion und beginnen die Konzentration."""
         from core import conditions, spells
         actor = self.get_character_or_enemy_by_name(actor_name)
         if not isinstance(actor, Character):
             return {'success': False, 'reason': 'Nur Helden wirken Zauber über die Karte.'}
         if not isinstance(spell_name, str) or spell_name not in spells.known(actor):
             return {'success': False, 'reason': 'Dieser Zauber ist dem Charakter nicht bekannt.'}
-        effect = spells.EFFECTS.get(spell_name)
+        effect = spells.effect_of(spell_name)
         level = spells.spell_level(spell_name)
         if effect is None or level is None:
-            return {'success': False, 'reason': 'Dieser Zauber hat auf der Karte keine Wirkung. Nutze ihn im Charakterbogen.'}
+            return {'success': False, 'reason': f'{spell_name} wirkt die App von selbst als Reaktion.'}
+        ritual = bool(ritual)
+        if ritual and not spells.can_ritual(actor, spell_name):
+            return {'success': False, 'reason': f'{spell_name} kann {actor_name} nicht als Ritual wirken.'}
         if level == 0:
             slot_level = 0
+        elif ritual:
+            slot_level = level  # Ritual: kein Zauberplatz, immer auf dem Grad des Zaubers
         elif slot_level not in spells.free_slot_levels(actor, spell_name):
             return {'success': False, 'reason': 'Kein freier Zauberplatz auf diesem Grad.'}
         if actor.hit_points <= 0 and not dm_override:
@@ -295,16 +303,26 @@ class AbilityRules:
             option = choices[0]
         elif option not in choices:
             return {'success': False, 'reason': 'Diese Auswahl gibt es bei dem Zauber nicht.'}
-        if effect.get('slow') and self.initiative_order and not dm_override:
-            return {'success': False, 'reason': f'{spell_name} dauert {spells.slow_text(spell_name)}: nur außerhalb '
-                                                'des Kampfs.'}
+        fight = bool(self.initiative_order) and not dm_override and not finish
+        long = spells.long_cast(spell_name)
+        if fight and ritual:
+            return {'success': False, 'reason': f'Ein Ritual dauert 10 Minuten länger: {spell_name} als Ritual nur '
+                                                'außerhalb des Kampfs.'}
+        if fight and long and long != spells.LONG_COMBAT:
+            return {'success': False, 'reason': f'{spell_name} dauert {long}: nur außerhalb des Kampfs.'}
         meta, cost, problem = self._metamagic_check(actor, spell_name, effect, level, slot_level, metamagic,
                                                     target_pos, twin_pos)
         if problem:
             return {'success': False, 'reason': problem}
+        if meta and finish:
+            meta, cost = None, 0  # schon beim Beginn bezahlt
         bonus = bool(effect.get('bonus')) or meta == 'quickened'
-        ruled = not dm_override and bool(self.initiative_order)
-        if ruled:
+        reaction = bool(effect.get('reaction'))
+        ruled = fight
+        if ruled and reaction:  # Gegenzauber, Federfall: auch im Zug eines anderen
+            if self.reaction_used(actor):
+                return {'success': False, 'reason': f'{actor_name} hat die Reaktion schon verbraucht.'}
+        elif ruled:
             if actor_name != self.get_current_turn_info()['name']:
                 return {'success': False, 'reason': 'Diese Figur ist nicht am Zug.'}
             if bonus and self.turn_action_state.get('bonus_used'):
@@ -314,6 +332,11 @@ class AbilityRules:
             slowed = self.slowed_problem(actor, cf.BONUS if bonus else cf.ACTION)
             if slowed:
                 return {'success': False, 'reason': slowed}
+        if ruled and long:  # Wirkzeit 1 Minute im Kampf: 10 Runden lang die Aktion, mit Konzentration
+            return self._begin_long_cast(actor, spell_name, level, slot_level, target_pos, option, meta, cost)
+        if effect.get('kind') == 'narrative':
+            return self._narrative_spell(actor, spell_name, level, slot_level, ruled, bonus, reaction, ritual,
+                                         meta, cost)
         try:
             action = spells.build(actor, spell_name, slot_level)
         except ValueError as exc:
@@ -483,7 +506,9 @@ class AbilityRules:
         drained = 0
         if effect.get('drain'):
             drained = combat.heal(actor, sum(r.get('damage', 0) for r in results) // 2)
-        if level:
+        if level and ritual:
+            title += ' (Ritual)'
+        elif level:
             from_race = spells.pay(actor, spell_name, slot_level)  # Zauber aus dem Volk oder Zauberplatz
             if from_race:
                 title += f' ({from_race})'
@@ -517,6 +542,121 @@ class AbilityRules:
             self.time_stop_touch(actor, [r['name'] for r in results])
         return dict(outcome, results=results, defeated=defeated, text=text, name=title,
                     combat_result='VICTORY' if victory else None, conditions=applied)
+
+    def _narrative_spell(self, actor, spell_name, level, slot_level, ruled, bonus, reaction, ritual, meta, cost):
+        """Erzählzauber: Zauberplatz (oder Ritual), Aktion und Konzentration; die Wirkung beschreibt die Spielleitung."""
+        from core import spells
+        from core.subclasses import METAMAGIC
+        title = spell_name + (f' (Grad {slot_level})' if level and slot_level > level else '')
+        if meta:
+            title += f' · {METAMAGIC[meta][0]}'
+        self.reveal(actor)  # wer zaubert, wird sichtbar
+        if spell_name in spells.CONCENTRATION:
+            span = (spells.duration_rounds(spell_name) or spells.MINUTE) * (2 if meta == 'extended' else 1)
+            self.start_concentration(actor, spell_name, min(1000, span))
+        if level and ritual:
+            title += ' (Ritual)'
+        elif level:
+            from_race = spells.pay(actor, spell_name, slot_level)
+            if from_race:
+                title += f' ({from_race})'
+        if cost:
+            cf.spend(actor, 'sorcery', cost)
+        if ruled and reaction:
+            self.use_reaction(actor)
+        elif ruled and bonus:
+            self.turn_action_state['bonus_used'] = True
+        elif ruled:
+            self.spend_action()
+        pos = self.find_object_pos(actor.name)
+        text = f'{actor.name} wirkt {title}: {spells.short_desc(spell_name)} {spells.NARRATIVE_NOTE}'
+        self.logger(text)
+        self.time_stop_touch(actor, [])
+        return {'success': True, 'name': title, 'actor': actor.name, 'results': [], 'tiles': [], 'origin': pos,
+                'target': pos, 'text': text, 'defeated': [], 'combat_result': None, 'damage_type': '',
+                'narrative': True}
+
+    def _begin_long_cast(self, actor, spell_name, level, slot_level, target_pos, option, meta, cost):
+        """Wirkzeit 1 Minute im Kampf: jetzt und in den nächsten 9 eigenen Zügen die Aktion, Konzentration halten.
+        Bricht die Konzentration, schlägt der Zauber fehl, ohne den Zauberplatz zu verbrauchen."""
+        from core import spells
+        effect = spells.effect_of(spell_name) or {}
+        if effect.get('kind') != 'narrative':  # Ziel schon jetzt prüfen, nicht erst nach 10 Runden
+            try:
+                action = spells.build(actor, spell_name, slot_level)
+            except ValueError as exc:
+                return {'success': False, 'reason': str(exc)}
+            if effect.get('kind') == 'summon':
+                planned = self._summon_target(actor, spell_name, action, option, max(level, slot_level or 0),
+                                              target_pos)
+                if not planned.get('success'):
+                    return planned
+            elif spells.needs_target(spell_name):
+                origin = self.find_object_pos(actor.name)
+                if target_pos is None or origin is None or not self.figures_at([tuple(target_pos)]):
+                    return {'success': False, 'reason': 'Zuerst ein Ziel antippen.'}
+                if not combat.in_range(origin, tuple(target_pos), action):
+                    return {'success': False, 'reason': 'Ziel außer Reichweite.'}
+                if not line_of_sight(self.map_data or {}, origin, tuple(target_pos)):
+                    return {'success': False, 'reason': 'No line of sight.'}
+        here = self.figures_at([tuple(target_pos)]) if target_pos is not None else []
+        self.start_concentration(actor, spell_name, spells.LONG_COMBAT_TURNS + 1)
+        if not hasattr(self, 'castings'):
+            self.castings = {}
+        self.castings[actor.name] = {
+            'spell': spell_name, 'slot': slot_level, 'option': option, 'metamagic': meta,
+            'target': list(target_pos) if target_pos is not None else None,
+            'target_name': here[0][0].name if here else None, 'left': spells.LONG_COMBAT_TURNS - 1}
+        if cost:
+            cf.spend(actor, 'sorcery', cost)
+        self.spend_action()
+        self.reveal(actor)
+        text = (f'{actor.name} beginnt, {spell_name} zu wirken: {spells.LONG_COMBAT_TURNS} Runden lang jede Runde die '
+                'Aktion, Konzentration halten. Bricht sie, schlägt der Zauber fehl (der Zauberplatz bleibt).')
+        self.logger(text)
+        pos = self.find_object_pos(actor.name)
+        return {'success': True, 'name': spell_name, 'actor': actor.name, 'results': [], 'tiles': [], 'origin': pos,
+                'target': pos, 'text': text, 'defeated': [], 'combat_result': None, 'damage_type': '',
+                'casting': True}
+
+    def casting_of(self, name):
+        """Laufendes Wirken über mehrere Runden: {'spell', 'left', …} oder None."""
+        return (getattr(self, 'castings', None) or {}).get(name)
+
+    def abort_casting(self, caster, reason):
+        """Konzentration verloren: Das Wirken über mehrere Runden schlägt fehl (kein Zauberplatz verbraucht)."""
+        casting = (getattr(self, 'castings', None) or {}).pop(getattr(caster, 'name', None), None)
+        if casting:
+            self.logger(f"{caster.name}: Das Wirken von {casting['spell']} schlägt fehl ({reason}); der Zauberplatz "
+                        'bleibt.')
+        return casting
+
+    def continue_casting(self, actor, rng=random):
+        """Zu Beginn des eigenen Zugs: weiter wirken (kostet die Aktion) oder den Zauber fertig wirken."""
+        casting = self.casting_of(getattr(actor, 'name', None))
+        if not casting:
+            return None
+        if (getattr(actor, 'concentration', None) or {}).get('spell') != casting['spell']:
+            self.castings.pop(actor.name, None)
+            return None
+        if self.get_current_turn_info()['name'] == actor.name:
+            self.turn_action_state.update(action_used=True, attacks_left=0)
+        casting['left'] = int(casting.get('left', 1)) - 1
+        if casting['left'] > 0:
+            self.logger(f"{actor.name} wirkt weiter an {casting['spell']} (noch {casting['left']} "
+                        f"{'Zug' if casting['left'] == 1 else 'Züge'}; kostet die Aktion).")
+            return None
+        self.castings.pop(actor.name, None)
+        actor.concentration = {}  # das Wirken ist vorbei; ein Konzentrationszauber beginnt gleich neu
+        target = casting.get('target')
+        if casting.get('target_name'):
+            target = self.find_object_pos(casting['target_name']) or target
+        result = self.cast_spell_action(actor.name, casting['spell'], casting.get('slot'),
+                                        tuple(target) if target else None, rng=rng, option=casting.get('option'),
+                                        metamagic=casting.get('metamagic'), finish=True)
+        if not result.get('success'):
+            self.logger(f"{actor.name}: {casting['spell']} schlägt fehl ({result.get('reason', 'keine Wirkung')}).")
+        return result
 
     def globe_shielded(self, caster, level):
         """Namen der Figuren in einer Kugel der Unverwundbarkeit, die ein Zauber dieses Grads von außen nicht
@@ -918,7 +1058,8 @@ class AbilityRules:
         self._push_targets(actor, effect, results)
         if effect.get('kind') in ('attack', 'save', 'auto'):
             self.reveal(actor)
-        text = self._spell_text(actor.name, title, results, effect, 0)
+        drained = combat.heal(actor, sum(r.get('damage', 0) for r in results) // 2) if effect.get('drain') else 0
+        text = self._spell_text(actor.name, title, results, effect, drained)  # Vampirische Berührung heilt
         return dict(outcome, text=text, defeated=outcome['defeated'] + slain,
                     combat_result='VICTORY' if won or outcome.get('combat_result') == 'VICTORY' else None)
 
@@ -1547,6 +1688,8 @@ class AbilityRules:
                 isinstance(actor, Character) and actor.hit_points <= 0)
             if own and down:
                 self.turn_action_state.update(movement_left=0, attacks_left=0, action_used=True, bonus_used=True)
+        if actor is not None and self.alive(actor):
+            self.continue_casting(actor, rng)  # Wirkzeit 1 Minute: weiter wirken oder fertig
         return lines
 
     def end_of_turn_effects(self, actor, rng=random):

@@ -1733,7 +1733,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                                      tuple(first) if first else pos,
                                                      dm_override=not self._rules_actor(name),
                                                      metamagic=choice.get('metamagic'), twin_pos=pos if first else None,
-                                                     option=choice.get('option'))
+                                                     option=choice.get('option'), ritual=bool(choice.get('ritual')))
         if not result.get('success') and first:
             choice.pop('first', None)  # neu beginnen: erstes Ziel wieder antippen
         if not result.get('success'):
@@ -2609,7 +2609,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 send(source, 'ERROR', 'Ungültige Auswahl.')
                 return
             result = self.game_manager.cast_spell_action(actor, spell, level, pos, metamagic=meta, twin_pos=twin,
-                                                         option=option)
+                                                         option=option, ritual=payload.get('ritual') is True)
             if result.get('success'):
                 self._face_react(actor, 'attack')
                 self._ability_effect(result)

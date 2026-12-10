@@ -203,6 +203,9 @@ class FeatureRules:
         if not conc.get('spell'):
             return []
         caster.concentration = {}
+        casting = (getattr(self, 'castings', None) or {}).get(caster.name)
+        if casting and casting.get('spell') == conc['spell']:  # Wirken über mehrere Runden bricht ab
+            self.abort_casting(caster, reason)
         ended = []
         from core import light, zones
         if light.remove_map_lights(self.map_data, conc['spell'], caster.name):  # Dunkelheit, Tanzende Lichter

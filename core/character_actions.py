@@ -111,8 +111,13 @@ def apply_character_action(character, action, args):
         if type(level) is not int:
             raise ValueError('Unbekannter Zaubergrad.')
         from core import spells
-        note = spells.pay(changed, name)  # Zauber aus dem Volk oder Zauberplatz
-        message = f'{changed.name} wirkt {name}' + (f' ({note}).' if note else '.')
+        if args.get('ritual') is True:  # Ritual: kein Zauberplatz, 10 Minuten länger
+            if not spells.can_ritual(changed, name):
+                raise ValueError(f'{name} kann {changed.name} nicht als Ritual wirken.')
+            message = f'{changed.name} wirkt {name} als Ritual (10 Minuten länger, kein Zauberplatz).'
+        else:
+            note = spells.pay(changed, name)  # Zauber aus dem Volk oder Zauberplatz
+            message = f'{changed.name} wirkt {name}' + (f' ({note}).' if note else '.')
     elif action == 'short_rest':
         count = args.get('dice', 1)
         if type(count) is not int or not 0 <= count <= changed.hit_dice:

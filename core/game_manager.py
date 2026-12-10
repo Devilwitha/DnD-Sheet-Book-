@@ -34,6 +34,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         self.xp_pool = 0  # EP besiegter Gegner, die noch nicht verteilt sind
         self.reactions = {}  # Name -> Runde: Reaktion bis zum nächsten eigenen Zug verbraucht
         self.surprised = set()  # überrascht: setzt den ersten Zug aus, bis dahin keine Reaktion
+        self.castings = {}  # Name -> Zauber mit Wirkzeit 1 Minute, der im Kampf über 10 Runden gewirkt wird
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -70,6 +71,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         self.initiative_order.sort(key=lambda x: x[0], reverse=True)
         self.logger('Initiative has been rolled.')
         self.reactions = {}
+        self.castings = {}
         self.surprised = {e.name for e in self.enemies if getattr(e, 'faction', FOE) == FOE and not self.is_aware(e)}
         if heroes_surprised:
             self.surprised |= {c.name for c in players}
@@ -781,6 +783,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
             'round_number': getattr(self, 'round_number', 0),
             'xp_pool': getattr(self, 'xp_pool', 0),
             'surprised': sorted(getattr(self, 'surprised', ())),
+            'castings': getattr(self, 'castings', {}),
         })
     def restore_snapshot(self, snap):
         snap = copy.deepcopy(snap)
@@ -795,6 +798,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules):
         self.round_number = snap.get('round_number', 1 if self.current_turn_index >= 0 else 0)
         self.xp_pool = snap.get('xp_pool', 0)
         self.surprised = set(snap.get('surprised', ()))
+        self.castings = snap.get('castings', {})
 
     def find_object_pos(self, name):
         md = self.map_data

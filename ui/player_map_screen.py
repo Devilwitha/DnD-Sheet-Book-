@@ -23,6 +23,8 @@ def spell_payload(choice, pos):
         payload['option'] = choice['option']  # Variante (Schutz vor Energie, Feuerschild)
     if choice.get('first'):
         payload['twin'] = list(pos)
+    if choice.get('ritual'):
+        payload['ritual'] = True  # ohne Zauberplatz, nur außerhalb des Kampfs
     return payload
 
 class PlayerMapScreen(Screen):
@@ -640,12 +642,14 @@ class PlayerMapScreen(Screen):
         return open_item_action_picker(self.app.character, picked)
 
     def choose_spell_action(self):
-        """Kampfzauber wählen, dann das Ziel antippen (Zauber um die eigene Figur gehen sofort los)."""
-        if self._pending or not self.is_my_turn or self.my_position() is None or self.is_down():
+        """Zauber wählen, dann das Ziel antippen (Zauber um die eigene Figur gehen sofort los). Außerhalb des
+        eigenen Zugs nur Reaktionszauber (Gegenzauber, Federfall)."""
+        if self._pending or self.my_position() is None or self.is_down():
             self.update_ui()
             return None
         from core import spells
         from ui.spell_picker import open_spell_picker
+        reactions_only = not self.is_my_turn
 
         def picked(choice):
             self._spell_choice = choice
@@ -654,7 +658,7 @@ class PlayerMapScreen(Screen):
             else:
                 pos = self.my_position()
                 self._send('CAST_SPELL', spell_payload(choice, list(pos)))
-        return open_spell_picker(self.app.character, picked)
+        return open_spell_picker(self.app.character, picked, reactions_only=reactions_only)
 
     def _update_spell_button(self, active, down):
         """„Zauber“ nur für Figuren mit Kampfzaubern; sonst bleibt die Leiste wie bisher."""
@@ -678,7 +682,11 @@ class PlayerMapScreen(Screen):
         state = self.turn_action_state
         bonus_ready = not state.get('bonus_used') and any(e['effect'].get('bonus') and e['slots'] for e in entries)
         action_ready = not state.get('action_used') and state.get('attacks_left', 0) > 0
-        button.disabled = not active or down or (not action_ready and not bonus_ready)
+        reaction_ready = any(e['effect'].get('reaction') and e['slots'] for e in entries)
+        if not active and not self.is_my_turn and not self._pending and self.my_position() is not None:
+            button.disabled = down or not reaction_ready  # Gegenzauber, Federfall im Zug eines anderen
+            return
+        button.disabled = not active or down or (not action_ready and not bonus_ready and not reaction_ready)
 
     def go_back(self):
         self.manager.current = 'player_sheet'

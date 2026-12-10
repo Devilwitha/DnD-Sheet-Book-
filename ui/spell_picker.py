@@ -1,4 +1,4 @@
-"""Auswahl eines Kampfzaubers in der Sitzung: Zauber und Grad wählen, dann das Ziel auf der Karte antippen."""
+"""Auswahl eines Zaubers in der Sitzung: Zauber und Grad wählen, dann das Ziel auf der Karte antippen."""
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -6,12 +6,15 @@ from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.togglebutton import ToggleButton
+from kivy.utils import escape_markup
 
 from core import spells
 from utils.helpers import create_styled_popup
 
-HINT = ('Hier stehen deine Zauber mit Wirkung auf der Karte. Andere Zauber wirkst du im Charakterbogen; '
-        'ihre Wirkung beschreibt die Spielleitung.')
+HINT = ('Zauber ohne Kartenwirkung (z. B. Federfall, Identifizieren) kosten Zauberplatz und Aktion und beginnen '
+        'die Konzentration; was sie bewirken, beschreibt die Spielleitung. Rituale brauchen keinen Zauberplatz, '
+        'dauern aber 10 Minuten länger (nur außerhalb des Kampfs).')
+REACTION_HINT = 'Außerhalb deines Zugs: nur Reaktionszauber wie Gegenzauber oder Federfall.'
 
 
 def level_text(level):
@@ -99,10 +102,11 @@ def open_option_picker(name, variants, done):
     return popup
 
 
-def open_spell_picker(character, on_pick, title='Zauber wirken'):
+def open_spell_picker(character, on_pick, title='Zauber wirken', reactions_only=False):
     """on_pick({'name': Zauber, 'level': Zauberplatz-Grad (0 bei Zaubertricks), 'metamagic': Schlüssel oder None,
-    bei Zaubern mit Varianten 'option': gewählter Schlüssel})."""
-    entries = spells.castable(character)
+    bei Zaubern mit Varianten 'option': gewählter Schlüssel, als Ritual 'ritual': True}).
+    ``reactions_only``: außerhalb des eigenen Zugs nur Reaktionszauber."""
+    entries = spells.castable(character, reactions_only=reactions_only)
     box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(4))
     grid = GridLayout(cols=1, spacing=dp(10), size_hint_y=None)
     grid.bind(minimum_height=grid.setter('height'))
@@ -115,9 +119,11 @@ def open_spell_picker(character, on_pick, title='Zauber wirken'):
     close.bind(on_release=popup.dismiss)
     popup.spell_buttons = []
 
-    def choose(name, level, *_):
+    def choose(name, level, ritual=False):
         popup.dismiss()
         pick = {'name': name, 'level': level, 'metamagic': getattr(popup, 'metamagic', None)}
+        if ritual:
+            pick.update(ritual=True, metamagic=None)
         variants = spells.options(name)
         if variants:  # erst die Variante wählen (Schutz vor Energie, Feuerschild)
             popup.option_popup = open_option_picker(name, variants, lambda key: on_pick(dict(pick, option=key)))
@@ -129,14 +135,16 @@ def open_spell_picker(character, on_pick, title='Zauber wirken'):
         grid.add_widget(meta)
 
     if not entries:
-        grid.add_widget(_wrap(Label(text='Keine Kampfzauber bekannt.\n' + HINT, size_hint_y=None, halign='center')))
+        grid.add_widget(_wrap(Label(text=REACTION_HINT if reactions_only else 'Keine Zauber bekannt.',
+                                    size_hint_y=None, halign='center')))
     for entry in entries:
         card = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(4))
         card.bind(minimum_height=card.setter('height'))
         head = _wrap(Label(text=f"[b]{entry['name']}[/b] · {level_text(entry['level'])}", markup=True,
                            size_hint_y=None, halign='left'))
         card.add_widget(head)
-        info = _wrap(Label(text=f"[size=13sp]{spells.summary(character, entry['name'])}[/size]", markup=True,
+        info = _wrap(Label(text=f"[size=13sp]{escape_markup(spells.summary(character, entry['name']))}[/size]",
+                           markup=True,
                            size_hint_y=None, halign='left', color=(0.85, 0.87, 0.95, 1)))
         card.add_widget(info)
         row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
@@ -145,18 +153,25 @@ def open_spell_picker(character, on_pick, title='Zauber wirken'):
         else:
             slots = getattr(character, 'current_spell_slots', None) or {}
             options = [(lvl, f"Grad {lvl} ({slots.get(str(lvl), 0)} frei)") for lvl in entry['slots']]
-        if not options:
+        if not options and not entry.get('ritual'):
             row.add_widget(Label(text='Keine Zauberplätze frei', color=(0.75, 0.6, 0.6, 1)))
-        for lvl, text in options[:4]:
+        for lvl, text in options[:3 if entry.get('ritual') else 4]:
             button = Button(text=text)
             button.bind(on_release=lambda _b, n=entry['name'], l=lvl: choose(n, l))
             button.spell = (entry['name'], lvl)
             popup.spell_buttons.append(button)
             row.add_widget(button)
+        if entry.get('ritual'):  # ohne Zauberplatz, 10 Minuten länger
+            button = Button(text='Ritual')
+            button.bind(on_release=lambda _b, n=entry['name'], l=entry['level']: choose(n, l, True))
+            button.spell = (entry['name'], 'ritual')
+            popup.spell_buttons.append(button)
+            row.add_widget(button)
         card.add_widget(row)
         grid.add_widget(card)
     if entries:
-        grid.add_widget(_wrap(Label(text=f'[size=12sp]{HINT}[/size]', markup=True, size_hint_y=None,
+        grid.add_widget(_wrap(Label(text=f'[size=12sp]{REACTION_HINT if reactions_only else HINT}[/size]',
+                                    markup=True, size_hint_y=None,
                                     halign='center', color=(0.7, 0.72, 0.8, 1))))
     popup.open()
     return popup

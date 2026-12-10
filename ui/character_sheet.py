@@ -759,10 +759,12 @@ class CharacterSheet(Screen):
         create_styled_popup(title="Zauberbuch", content=content, size_hint=(0.8, 0.9)).open()
 
     def show_spell_details_popup(self, spell_name, instance):
+        from core import spells
         spell_info = SPELL_DATA.get(spell_name, {})
         text = (
             f"[b]Level:[/b] {spell_info.get('level', 'N/A')}\n"
-            f"[b]Schule:[/b] {spell_info.get('school', 'N/A')}\n\n"
+            f"[b]Schule:[/b] {spell_info.get('school', 'N/A')}\n"
+            f"{spells.info_line(spell_name)}\n\n"
             f"{spell_info.get('desc', 'Keine Beschreibung verfügbar.')}"
         )
         content = BoxLayout(orientation='vertical', padding=10, spacing=10)
@@ -779,15 +781,25 @@ class CharacterSheet(Screen):
             cast_btn = Button(text="Wirken", size_hint_y=None, height=dp(48))
             cast_btn.bind(on_press=lambda x: (self.cast_spell(spell_name, spell_info.get('level'), popup)))
             content.add_widget(cast_btn)
+            if self.character and spells.can_ritual(self.character, spell_name):
+                ritual_btn = Button(text="Als Ritual wirken (ohne Zauberplatz, 10 Minuten länger)", size_hint_y=None,
+                                    height=dp(48))
+                ritual_btn.bind(on_press=lambda x: self.cast_spell(spell_name, spell_info.get('level'), popup, True))
+                content.add_widget(ritual_btn)
         apply_styles_to_widget(content)
         popup.open()
 
-    def cast_spell(self, spell_name, spell_level, spell_details_popup):
+    def cast_spell(self, spell_name, spell_level, spell_details_popup, ritual=False):
         if self.is_client():
-            App.get_running_app().request_character_action('cast_spell', spell=spell_name)
+            extra = {'ritual': True} if ritual else {}
+            App.get_running_app().request_character_action('cast_spell', spell=spell_name, **extra)
             spell_details_popup.dismiss()
             return
         from core import spells
+        if ritual:  # kein Zauberplatz
+            self.show_popup("Ritual", f"Du wirkst '{spell_name}' als Ritual: 10 Minuten länger, kein Zauberplatz.")
+            spell_details_popup.dismiss()
+            return
         try:
             note = spells.pay(self.character, spell_name)  # Zauber aus dem Volk oder Zauberplatz
         except ValueError:

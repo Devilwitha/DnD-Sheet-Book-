@@ -303,7 +303,11 @@ CHAPTERS = [
                   'markiert. Bei Segen und Schild des Glaubens tippst '
                   'du einen Verbündeten an; Segen nimmt bis zu drei, die diesem Feld am nächsten stehen. Zauber nur auf '
                   'dich selbst (Verschwimmen, Spiegelbild, Göttliche Gunst, Falsches Leben) brauchen kein Ziel, bei '
-                  '**Nebelschritt** tippst du das freie Feld an, auf das du dich teleportierst.',
+                  '**Nebelschritt** tippst du das freie Feld an, auf das du dich teleportierst. Alle bekannten Zauber '
+                  'stehen in der Liste: Zauber ohne Kartenwirkung (z. B. Federfall, Identifizieren) kosten Zauberplatz '
+                  'und Aktion, was sie bewirken, beschreibt die Spielleitung. **Ritual** wirkt ohne Zauberplatz, aber '
+                  'nur außerhalb des Kampfs. Reaktionszauber wie Gegenzauber und Federfall gehen auch im Zug eines '
+                  'anderen.',
                   '**Fähigkeit**: Klassenmerkmale. Die Liste zeigt, ob etwas eine Aktion oder Bonusaktion kostet, wie oft es '
                   'noch geht und warum ein Eintrag gesperrt ist.',
                   '**Gegenstand**: z. B. einen Heiltrank trinken. **Benutzen**: Türen öffnen, Truhen durchsuchen; '
@@ -341,6 +345,12 @@ CHAPTERS = [
                   'Zustände mit ihren Folgen, z. B. liegend (Nahkampf mit Vorteil), vergiftet, gelähmt, verängstigt '
                   '(nur solange die Quelle zu sehen ist) und Erschöpfung (ab Stufe 4 halbe maximale TP).',
                   'Zauberplätze, auch für Mehrfachklassen, und Paktmagie, die nach kurzer Rast zurückkommt.',
+                  'Wirkzeit, Reichweite, Komponenten, Dauer, Konzentration und Ritual aller 319 Zauber der '
+                  'Grundregeln. Rituale (Barde, Kleriker, Druide, Magier) kosten keinen Zauberplatz und dauern 10 '
+                  'Minuten länger. Zauber mit Wirkzeit 1 Minute, z. B. Elementar herbeizaubern oder Regenerieren, '
+                  'wirkst du im Kampf über 10 Runden: Jede Runde kostet die Aktion, und bricht die Konzentration, '
+                  'schlägt der Zauber fehl, ohne den Zauberplatz zu verbrauchen. Längere Wirkzeiten gehen nur '
+                  'außerhalb des Kampfs.',
                   'Klassenmerkmale und Unterklassen aller zwölf Klassen, z. B. Kampfrausch, Hinterhältiger Angriff, '
                   'Göttlicher Schlag, Ki, Metamagie, Tiergestalt und Schreckensinvokationen.',
                   'Packen und Stoßen statt eines Angriffs.',

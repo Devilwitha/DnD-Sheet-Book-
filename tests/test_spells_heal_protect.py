@@ -81,14 +81,42 @@ def test_aid_raises_maximum_and_current_hp_until_it_ends():
     assert conditions.max_hp(friend) == 20 and friend.hit_points == 20
 
 
-def test_regenerate_heals_and_then_restores_1_hp_each_turn():
+def test_regenerate_takes_ten_rounds_in_combat_then_heals_and_restores_1_hp_each_turn():
     mage = wizard(13, 'Regenerieren')
     friend = hurt(caster('Kira', 'Kämpfer'), 1, 100)
     gm = session((mage, (0, 0)), (friend, (0, 1)), (goblin(), (7, 11)))
+    slots = dict(mage.current_spell_slots)
     result = gm.cast_spell_action(mage.name, 'Regenerieren', 7, (0, 1), rng=FixedRng())
-    assert result['success'] and friend.hit_points == 1 + 32 + 15
+    assert result['success'] and result['casting'] and '10 Runden' in result['text']
+    assert friend.hit_points == 1 and mage.current_spell_slots == slots  # Wirkzeit 1 Minute: erst nach 10 Runden
+    assert mage.concentration['spell'] == 'Regenerieren' and gm.turn_action_state['action_used']
+    for _round in range(9):  # Magier, Kira, Goblin
+        for _turn in range(3):
+            gm.end_turn()
+        if _round < 8:
+            assert friend.hit_points == 1 and gm.turn_action_state['action_used']  # jede Runde die Aktion
+    assert gm.get_current_turn_info()['name'] == mage.name
+    healed = friend.hit_points - 1  # 4W8+15, zu Zugbeginn gewürfelt
+    assert 4 + 15 <= healed <= 32 + 15 and mage.current_spell_slots['7'] == slots['7'] - 1
+    assert not mage.concentration and not gm.casting_of(mage.name)
     gm.end_turn()
-    assert gm.get_current_turn_info()['name'] == 'Kira' and friend.hit_points == 49
+    assert gm.get_current_turn_info()['name'] == 'Kira' and friend.hit_points == 1 + healed + 1
+
+
+def test_long_casting_fails_without_using_the_slot_when_concentration_breaks():
+    mage = wizard(13, 'Regenerieren')
+    friend = hurt(caster('Kira', 'Kämpfer'), 1, 100)
+    gm = session((mage, (0, 0)), (friend, (0, 1)), (goblin(), (7, 11)))
+    slots = dict(mage.current_spell_slots)
+    assert gm.cast_spell_action(mage.name, 'Regenerieren', 7, (0, 1))['casting']
+    gm.end_concentration(mage, 'Rettungswurf misslungen')
+    assert not gm.casting_of(mage.name) and mage.current_spell_slots == slots
+    for _turn in range(3):
+        gm.end_turn()
+    assert gm.get_current_turn_info()['name'] == mage.name and not gm.turn_action_state['action_used']
+    assert friend.hit_points == 1
+    assert 'außer Reichweite' in gm.cast_spell_action(mage.name, 'Regenerieren', 7, (7, 11))['reason'] \
+        or 'Ziel' in gm.cast_spell_action(mage.name, 'Regenerieren', 7, (7, 11))['reason']
 
 
 def test_lesser_restoration_ends_paralysis_first_and_greater_restoration_lowers_exhaustion():
@@ -278,6 +306,7 @@ def test_foresight_grants_advantage_and_imposes_disadvantage():
     mage = wizard(17, 'Voraussicht')
     friend, orc = caster('Kira', 'Kämpfer'), goblin('Ork')
     gm = session((mage, (0, 0)), (friend, (0, 1)), (orc, (0, 2)))
+    gm.initiative_order, gm.current_turn_index = [], -1  # Wirkzeit 1 Minute: vor dem Kampf
     assert gm.cast_spell_action(mage.name, 'Voraussicht', 9, (0, 1))['success']
     assert 'Voraussicht (Kira)' in conditions.attack_mode(friend, orc, 1)[0]
     assert 'Voraussicht (Kira)' in conditions.attack_mode(orc, friend, 1)[1]

@@ -1,3 +1,13 @@
+0.44.0-local.1 (10.12.2026)
+- Alle 319 Zauber der Grundregeln lassen sich jetzt im Spiel wirken. Bisher standen nur die 195 Zauber mit Kartenwirkung in der Zauberauswahl.
+- Zauber ohne Kartenwirkung, z. B. Federfall, Identifizieren oder Teleportieren, kosten Zauberplatz und Aktion, beginnen die Konzentration und zeigen ihren Text. Was sie bewirken, beschreibt die Spielleitung.
+- Jeder Zauber zeigt Wirkzeit, Reichweite, Komponenten, Dauer, Konzentration und Ritual, in der Zauberauswahl und im Charakterbogen.
+- Rituale: Barden, Kleriker, Druiden und Magier wirken Ritualzauber wie Magie entdecken oder Identifizieren ohne Zauberplatz. Ein Ritual dauert 10 Minuten länger und geht deshalb nur außerhalb des Kampfs. Dafür gibt es den Knopf „Ritual“ in der Zauberauswahl und „Als Ritual wirken“ im Charakterbogen.
+- Reaktionszauber: Gegenzauber und Federfall gehen auch im Zug eines anderen und verbrauchen die Reaktion. Spieler sehen außerhalb des eigenen Zugs nur diese Zauber.
+- Wirkzeit 1 Minute, z. B. Elementar herbeizaubern, Fee herbeizaubern, Regenerieren, Voraussicht oder Tote beleben: Im Kampf wirkst du sie über 10 Runden. Jede Runde kostet die Aktion, und du musst dich konzentrieren. Bricht die Konzentration, schlägt der Zauber fehl, der Zauberplatz bleibt. Bisher gingen fünf Beschwörungen, Regenerieren, Voraussicht und Einkerkerung fälschlich mit einer einzigen Aktion, und Tote beleben ging im Kampf gar nicht.
+- Regelkorrekturen: Eiswand und Vampirische Berührung brauchen Konzentration, die Eiswand verschwindet mit ihr. Vampirische Berührung setzt du in späteren Zügen unter „Fähigkeit“ erneut ein und heilst dich dabei.
+- Geräte mit 0.43 und 0.44 können zusammen spielen. Zauber ohne Kartenwirkung und Rituale vom Spielergerät brauchen aber 0.44 auch bei der Spielleitung.
+
 0.43.1-local.1 (10.12.2026)
 - „Ansehen“ zeigt jetzt nur, was die gewählte Figur gerade selbst sieht. Steht Lyra vor der geschlossenen Tür, ist das Bücherregal in der Halle nicht mehr markiert. Erst wenn die Tür offen ist, sieht sie es. Wände, geschlossene Türen und Dunkelheit verdecken die Sicht, wie beim Zielen.
 - Mit „Regeln prüfen“ bleibt dabei Geheimes verborgen: Die Mimic-Truhe ist eine gewöhnliche Truhe, verborgene Fallen und Auslöser erscheinen nicht, und den Inhalt einer Truhe erfährt man erst beim Durchsuchen. Ohne „Regeln prüfen“ sieht die Spielleitung wie bisher alles.

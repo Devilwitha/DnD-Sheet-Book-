@@ -127,7 +127,7 @@ def test_wall_of_ice_freezes_on_creation_and_melts_when_time_runs_out():
     gob = target(Geschicklichkeit=-10)
     gm = session((mage, (4, 0)), (gob, (4, 6)))
     assert gm.cast_spell_action(mage.name, 'Eiswand', 6, (4, 6), rng=FixedRng(2))['success']
-    assert gob.hp == 80 - 20 and not mage.concentration
+    assert gob.hp == 80 - 20 and mage.concentration['spell'] == 'Eiswand'  # SRD: Konzentration, 10 Minuten
     tiles = gm.map_data['tiles']
     assert tiles[(3, 6)]['type'] == 'Wall' and tiles[(4, 6)]['type'] == 'Floor'
     zones.tick_zones(gm.map_data, 100)
