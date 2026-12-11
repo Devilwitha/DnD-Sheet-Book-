@@ -46,13 +46,20 @@ class CampaignBrowser(Popup):
         self.body.clear_widgets()
         self.body.add_widget(label('1. Kampagne öffnen   »   2. Spielabend vorbereiten   »   3. Gemeinsam spielen', 64))
         self.body.add_widget(button('Neue Kampagne', lambda *_: self.create_campaign()))
+        self.body.add_widget(button('Beispielkampagne hinzufügen', lambda *_: self.safe(self.add_sample)))
         rows = self.rows()
         campaigns = self.store.campaign_list()
         if not campaigns:
-            rows.add_widget(label('Noch keine Kampagne. Ein Name genügt für den Anfang.', 80))
+            rows.add_widget(label('Noch keine Kampagne. Ein Name genügt für den Anfang – oder eine '
+                                  'Beispielkampagne zum Ausprobieren.', 80))
         for item in campaigns:
             rows.add_widget(button(item['name'], lambda _, cid=item['id']: self.safe(lambda: self.detail(cid)), 64))
         self.status.text = 'Vorbereitungen und Archiv bleiben lokal gespeichert.'
+
+    def add_sample(self):
+        """Fertige Beispielkampagne mit vorbereiteten Spielabenden anlegen (utils/sample_campaigns.py)."""
+        from ui.sample_campaigns_dialog import open_sample_campaigns
+        return open_sample_campaigns(self.store, lambda cid, _name: self.safe(lambda: self.detail(cid)))
 
     def create_campaign(self):
         box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(8))

@@ -1,3 +1,11 @@
+0.59.0-local.1 (11.12.2026)
+- Beispielkampagnen zum Sofortspielen („Beispielkampagne hinzufügen“ unter Kampagnen & Spielabende und beim Start als DM):
+  - Die Schatten von Eichenfurt (Stufe 1–3, 4 Abende): Schlägerei im Gasthaus, Banditenlager im Wald, Gruft unter der Kapelle und das Ritual eines Kultisten.
+  - Die Tiefen von Grauklamm (Stufe 3–5, 3 Abende): verlassene Mine, Spinnenhöhle und eine vergessene Zwergenschmiede.
+  - Die Salzstraße (Stufe 2–4, 3 Abende): Karawane durch die Wüste mit Reisen, Verirren und Zufallsbegegnungen, Gnollüberfall, Oase und Grabanlage.
+  - Jeder Spielabend bringt Karte, Gegner, Vorlesetext, Ablauf, Geheimnisse, Aufgaben, wichtige Personen und den Ausblick auf den nächsten Abend mit. Die Gegner passen zur Stufe der Gruppe (mittel bis schwer), Fallen, Gefahren, Geheimtüren und Schätze sind schon eingebaut.
+- Zwölf Beispielkarten in der Kartenbibliothek: Gasthaus, Banditenlager, Gruft, Ritualhalle, Mine, Spinnenhöhle, Zwergenschmiede, Wegstation, Oase, Grabanlage, Dorfplatz und Abwasserkanal. Sie öffnen sich als eigene Kopie und lassen sich frei umbauen.
+
 0.58.0-local.1 (11.12.2026)
 - Reise: neue Einstellung „Landschaft“ (Straße, Grasland, Hügel, Wüste, Arktis, Wald, Sumpf, Gebirge).
   - Abseits der Straßen kann sich die Gruppe verirren: Der Beste in Überleben würfelt täglich gegen den SG der Landschaft (5 bis 15), langsames Tempo hilft, schnelles schadet, eine gute Karte oder freie Sicht auf die Sterne gibt Vorteil. Ein Fehlschlag kostet 1W6 Stunden Umweg ohne Strecke; der Bericht zeigt „X km vorwärts (Y km gelaufen)“.

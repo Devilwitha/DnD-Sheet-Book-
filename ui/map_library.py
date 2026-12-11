@@ -13,6 +13,8 @@ from utils.helpers import create_styled_popup, get_user_saves_dir
 from utils.map_document import Atlas, LEVEL_LABELS, read_atlas
 from utils.storage import read_json, safe_save_path
 
+SAMPLE = 'beispiel'  # Herkunft der mitgelieferten Beispielkarten (utils/sample_content.py)
+
 
 class MapLibrary:
     def __init__(self, editor):
@@ -59,10 +61,17 @@ class MapLibrary:
                     self.entries.append((title, detail, folder, path, None))
                 except (OSError, ValueError) as exc:
                     self.entries.append((filename, 'Nicht lesbar', folder, path, str(exc)))
+        from utils.sample_content import SAMPLE_MAPS
+        for spec in SAMPLE_MAPS:  # mitgelieferte Beispielkarten: öffnen immer als eigene Kopie
+            self.entries.append((spec['name'], f"{LEVEL_LABELS['interior']} · Beispielkarte · {spec['description']}",
+                                 SAMPLE, spec['key'], None))
         self.render()
 
     @staticmethod
     def read(folder, path):
+        if folder == SAMPLE:
+            from utils.sample_content import sample_atlas
+            return sample_atlas(path)
         if folder != 'maps':
             return read_atlas(path)
         data = decode_map(read_json(path))
@@ -95,7 +104,7 @@ class MapLibrary:
             atlas = self.read(folder, path)
             copy = force_copy or self.editor.purpose != 'library' or folder != 'map_library'
             self.editor._open_atlas(atlas, as_copy=copy)
-            if copy and self.editor.purpose == 'library':
+            if copy and self.editor.purpose == 'library' and folder != SAMPLE:
                 atlas = self.editor.atlas
                 atlas.maps[atlas.root_id]['name'] = (title[:72] + ' – Kopie')[:80]
                 self.editor._activate()

@@ -143,8 +143,21 @@ class DMStartDialog(Popup):
         page.add_widget(accent(new) if not plans else new)
         page.add_widget(label('Kampagne, Name und Karte wählen. Danach in der Vorbereitung '
                               '„Mit Spielergeräten starten“.', 28))
+        page.add_widget(heading('Beispielkampagnen'))
+        page.add_widget(button('Beispielkampagne hinzufügen', lambda *_: self.safely(self.add_sample), 52))
+        page.add_widget(label('Drei fertige Kampagnen (Stufe 1–5) mit Karten, Gegnern und Notizen. Ihre Spielabende '
+                              'erscheinen danach oben unter „Vorbereitete Spielabende“.', 28))
         page.add_widget(heading('Ohne Vorbereitung'))
         page.add_widget(button('Leere Sitzung sofort eröffnen', lambda *_: self.safely(self.start_empty), 52))
+
+    def add_sample(self):
+        from ui.sample_campaigns_dialog import open_sample_campaigns
+
+        def added(_cid, name):
+            self.build()
+            self.status.text = f'„{name}“ angelegt. Den ersten Spielabend oben antippen.'
+            self.status.color = (1, 1, 1, 1)
+        return open_sample_campaigns(self.store, added)
 
     # ---------- laden ----------
     def start_plan(self, pid):

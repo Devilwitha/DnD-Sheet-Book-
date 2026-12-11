@@ -176,8 +176,15 @@ CHAPTERS = [
         ('list', ['**Probe-Abenteuer spielen**: eine fertige Karte mit Helden und Goblins – ideal zum Ausprobieren.',
                   '**Spiel als DM leiten**: Vorbereitetes laden oder neu anlegen, dann Spieler einladen.',
                   '**Spieler beitreten**: als Spieler einer Sitzung beitreten.',
-                  '**Kampagnen & Spielabende**: Abenteuer vorbereiten und Abende planen.',
-                  '**Kartenwerkstatt**: Karten vorbereiten und wiederverwenden.',
+                  '**Kampagnen & Spielabende**: Abenteuer vorbereiten und Abende planen. **Beispielkampagne '
+                  'hinzufügen** legt eine von drei fertigen Kampagnen an (Die Schatten von Eichenfurt, Stufe 1–3; '
+                  'Die Tiefen von Grauklamm, Stufe 3–5; Die Salzstraße, Stufe 2–4). Jeder Spielabend hat Karte, '
+                  'Gegner, Vorlesetext, Aufgaben, wichtige Personen und einen Ausblick; alles lässt sich ändern. '
+                  'Die Helden bringen die Spieler mit.',
+                  '**Kartenwerkstatt**: Karten vorbereiten und wiederverwenden. In der Kartenbibliothek stehen zwölf '
+                  '**Beispielkarten** (Gasthaus, Banditenlager, Gruft, Ritualhalle, Mine, Spinnenhöhle, '
+                  'Zwergenschmiede, Wegstation, Oase, Grabanlage, Dorfplatz, Abwasserkanal); sie öffnen sich immer '
+                  'als eigene Kopie.',
                   '**Sitzung laden** setzt einen gespeicherten Spielstand fort, **Sitzungsarchiv** enthält Notizen und '
                   'das Journal vergangener Abende.']),
         ('tip', 'Ohne Spielergeräte geht es auch: Die Spielleitung kann Helden als **Offline-Spieler** hinzufügen und '
