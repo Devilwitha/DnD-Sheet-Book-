@@ -316,6 +316,9 @@ CHAPTERS = [
                   '**Steinfratze** (Wege & Gefahren) ist die Kugel der Vernichtung: ein schwarzes Maul, das alles '
                   'vernichtet, was hineingreift. Geheimtüren sehen für die Spieler wie Wand aus, du siehst sie mit '
                   'violettem Rand.',
+                  '**Gefahren** (Wege & Gefahren): **Braunschimmel**, **Gelbschimmel**, **Grünschleim** (verborgen, '
+                  'bis ihn jemand entdeckt) und **Spinnweben**. Sie blockieren kein Feld; Wege führen um sichtbare '
+                  'Gefahren herum, wenn die Bewegung reicht.',
                   'Die Gruppe **Belagerung** enthält **Balliste**, **Kanone**, **Mangonel**, **Tribok**, den '
                   '**Hängenden Kessel** (begehbar; das Öl trifft die 2 × 2 Felder, deren linke obere Ecke er ist) und '
                   'den **Rammbock**.',
@@ -442,6 +445,20 @@ CHAPTERS = [
                   'daneben, mit passiver Wahrnehmung (SG 15). Danach sind sie normale Türen.',
                   '**Steinfratze**: **Untersuchen** würfelt Arkane Kunde gegen SG 20 und verrät, was das Maul ist. '
                   '**Hineingreifen** kostet 4W10 Energieschaden.',
+                  'Gefahren im Dungeon: **Braunschimmel** entzieht Wärme. Wer sich ihm auf 1,5 m nähert (einmal je '
+                  'Zug) oder seinen Zug dort beginnt, würfelt Konstitution SG 12 gegen 4W10 Kälte (halb bei Erfolg). '
+                  'Mehrere Felder davon wirken zusammen nur einmal. Feuer in seiner Nähe lässt ihn um bis zu drei '
+                  'Felder in Richtung des Feuers wuchern, Kälte vernichtet ihn. '
+                  '**Gelbschimmel** stößt Sporen aus, wenn jemand sein Feld betritt: Alle bis 1,5 m würfeln '
+                  'Konstitution SG 15, sonst 2W10 Gift und eine Minute vergiftet, mit 1W10 Gift zu Beginn jedes Zugs '
+                  'und einem neuen Rettungswurf am Zugende. Feuer vernichtet ihn. **Grünschleim** fällt von der Decke '
+                  'auf den Nächsten darunter (wer ihn entdeckt hat, weicht mit Geschicklichkeit SG 10 aus) und ätzt '
+                  '1W10 Säure, danach zu Beginn jedes Zugs wieder, bis ihn jemand mit **Benutzen** › **Grünschleim '
+                  'abkratzen** entfernt (Aktion, auch bei einem Verbündeten daneben) oder Feuer, Kälte oder '
+                  'gleißendes Licht ihn treffen. Entdecken: Wahrnehmung SG 15. **Spinnweben** sind schwieriges '
+                  'Gelände; wer hineingerät oder seinen Zug darin beginnt, würfelt Geschicklichkeit SG 12, sonst '
+                  'festgesetzt. Befreien wie beim Fallnetz (Stärke SG 12), Feuer verbrennt sie, zerschlagen geht auch '
+                  '(RK 10, 15 TP). Spinnen bleiben nicht hängen.',
                   '**Belagerungsgerät** bedienst du mit **Benutzen** daneben. Ein Geschütz muss vor jedem Schuss '
                   '**geladen** und **gezielt** werden, dann **feuert** es; jeder Schritt kostet eine Aktion, beim '
                   'Mangonel und Tribok Laden und Zielen je zwei. Mehrere Helden können sich die Schritte teilen. '

@@ -857,6 +857,47 @@ def _well(p):
     p.rect(0.44, 0.44, 0.12, 0.12)
 
 
+def _mold(p, base, spots):
+    """Schimmelfleck: unregelmäßige Flecken in zwei Tönen."""
+    p.color(base, 0.55)
+    for fx, fy, r in ((0.36, 0.4, 0.2), (0.6, 0.56, 0.22), (0.56, 0.3, 0.15), (0.32, 0.64, 0.13)):
+        p.circle(fx, fy, r)
+    p.color(spots, 0.9)
+    for fx, fy, r in ((0.4, 0.42, 0.06), (0.62, 0.6, 0.07), (0.54, 0.3, 0.05), (0.3, 0.66, 0.04), (0.7, 0.46, 0.04)):
+        p.circle(fx, fy, r)
+
+
+def _brown_mold(p):
+    _mold(p, (0.45, 0.30, 0.16), (0.70, 0.52, 0.30))
+    p.color((0.75, 0.9, 1.0), 0.7)  # Reif am Rand: er entzieht Wärme
+    p.ring(0.5, 0.48, 0.4, 0.012)
+
+
+def _yellow_mold(p):
+    _mold(p, (0.78, 0.68, 0.16), (0.96, 0.90, 0.40))
+    p.color((0.96, 0.92, 0.5), 0.5)  # Sporen
+    for fx, fy in ((0.22, 0.8), (0.48, 0.86), (0.78, 0.78), (0.84, 0.3)):
+        p.circle(fx, fy, 0.025)
+
+
+def _green_slime(p):
+    p.color((0.35, 0.80, 0.25), 0.6)
+    p.ellipse(0.14, 0.52, 0.72, 0.36)
+    for fx, length in ((0.3, 0.28), (0.5, 0.4), (0.68, 0.22)):  # Tropfen von der Decke
+        p.rect(fx - 0.03, 0.6 - length, 0.06, length)
+        p.circle(fx, 0.6 - length, 0.05)
+    p.color((0.75, 1.0, 0.6), 0.7)
+    p.circle(0.38, 0.74, 0.04)
+
+
+def _webs(p):
+    p.color((0.92, 0.92, 0.96), 0.75)
+    for a in ((0.06, 0.06, 0.94, 0.94), (0.06, 0.94, 0.94, 0.06), (0.5, 0.04, 0.5, 0.96), (0.04, 0.5, 0.96, 0.5)):
+        p.line(list(a), 0.01)
+    for r in (0.12, 0.24, 0.36):
+        p.ring(0.5, 0.5, r, 0.008)
+
+
 DRAW = {
     'table': _table, 'chair': _chair, 'bed': _bed, 'bookcase': _bookcase, 'counter': _counter,
     'throne': _throne, 'rug': _rug, 'chest': _chest, 'crate': _crate, 'barrel': _barrel,
@@ -872,10 +913,12 @@ DRAW = {
     'reeds': _reeds, 'stalagmite': _stalagmite, 'crystals': _crystals, 'fence': _fence, 'puddle': _puddle,
     'well': _well, 'stone_face': _stone_face, 'ballista': _ballista, 'cannon': _cannon, 'mangonel': _mangonel,
     'trebuchet': _trebuchet, 'hanging_cauldron': _hanging_cauldron, 'ram': _ram,
+    'brown_mold': _brown_mold, 'yellow_mold': _yellow_mold, 'green_slime': _green_slime, 'webs': _webs,
 }
 _NO_SHADOW = ('rug', 'stairs', 'trap', 'trap_sprung', 'start', 'bones', 'bush', 'tree', 'counter', 'pillar', 'fountain',
               'loot', 'pine', 'dead_tree', 'flowers', 'tall_grass', 'mushrooms', 'reeds', 'puddle', 'wall_torch',
-              'crystals', 'fence', 'well', 'sack', 'stool', 'candelabra')
+              'crystals', 'fence', 'well', 'sack', 'stool', 'candelabra', 'brown_mold', 'yellow_mold', 'green_slime',
+              'webs')
 
 
 def draw_prop(kind, x, y, size):

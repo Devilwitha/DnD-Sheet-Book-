@@ -185,6 +185,12 @@ class ObjectRules:
             tile['broken'] = True
             return
         furniture = tile.get('furniture') or {}
+        from core import hazards
+        if hazards.kind_of(furniture) == hazards.WEBS:  # zerrissene Spinnweben geben die Gefangenen frei
+            tile['furniture'] = None
+            for figure, _p in self.figures_at([tuple(pos)]):
+                self._drop_webs(figure)
+            return
         if 'contents' not in furniture:
             self.open_container(tuple(pos), rng)  # Truhe ohne festen Inhalt: erst jetzt würfeln
         contents = (tile.get('furniture') or {}).get('contents')

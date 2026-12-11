@@ -9,6 +9,7 @@ Feldmaterialien (tile['style'], core/tile_sprites.py) mit Regelwirkung:
   tiefschnee, eis                      schwieriges Gelände; auf glattem Eis droht Ausrutschen (core/environment.py)
   duennes_eis                          bricht unter zu viel Gewicht, darunter eiskaltes Wasser
   eiswasser                            tiefes, eiskaltes Wasser (nach KON-Wert Minuten droht Erschöpfung)
+Spinnweben (Möbelstück 'webs', core/hazards.py) sind ebenfalls schwieriges Gelände, außer für Spinnen.
 Zauberflächen mit schwierigem Gelände stehen in DIFFICULT_ZONES (Faktor je Feld). Ein Bewegungsprofil (profile_for)
 beschreibt, was eine Figur kann; Host und Spielergerät rechnen damit dieselben Wegkosten (utils/map_actions.py).
 """
@@ -61,6 +62,11 @@ def difficult_style(tile):
 
 def thin_ice(tile):
     return style(tile) == THIN_ICE
+
+
+def webs(tile):
+    from core import hazards
+    return hazards.at(tile) == hazards.WEBS
 
 
 def special(tile):
@@ -203,6 +209,9 @@ def profile_for(figure, hindered=(), weather=()):
         out['water_walk'] = True
     if winter_walk(figure):
         out['ice'] = True
+    from core import hazards
+    if hazards.web_walker(figure):
+        out['web'] = True  # Spinnen bleiben in Spinnweben nicht hängen
     if hindered:
         out['hindered'] = sorted(hindered)
     return out
@@ -264,6 +273,8 @@ class Costs:
         if ground and difficult_style(tile) and not (p.get('free') or p.get('stride')
                                                      or (p.get('ice') and style(tile) in WINTER_STYLES)):
             factor = 2
+        if ground and not (p.get('web') or p.get('free')) and webs(tile):
+            factor = 2  # Spinnweben (core/hazards.py)
         factor = max(factor, self.zones.get(tuple(dst), 1))
         if ground and deep_water(tile) and not p.get('easy_swim'):
             factor += 1  # Schwimmen ohne Schwimmbewegung

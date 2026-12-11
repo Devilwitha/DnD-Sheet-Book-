@@ -77,9 +77,26 @@ def disarm_bonus(character):
 
 
 def trap_dc(furniture):
-    """SG zum Finden der Falle (Fallenart, core/traps.py)."""
-    from core import traps
+    """SG zum Finden der Falle (Fallenart, core/traps.py) oder des Grünschleims (core/hazards.py)."""
+    from core import hazards, traps
+    if hazards.kind_of(furniture) == hazards.SLIME:
+        return hazards.SLIME_FIND
     return traps.find_dc(furniture)
+
+
+def _findable(furniture):
+    """Verborgen und mit Wahrnehmung zu finden: Fallen und Grünschleim."""
+    from core import hazards
+    return isinstance(furniture, dict) and not furniture.get('found') and (
+        item_key(furniture.get('type')) == 'trap' or hazards.kind_of(furniture) == hazards.SLIME)
+
+
+def _found_label(furniture, steps):
+    from core import hazards, traps
+    away = f"{steps} {'Feld' if steps == 1 else 'Felder'} entfernt"
+    if hazards.kind_of(furniture) == hazards.SLIME:
+        return f'Grünschleim an der Decke {away}'
+    return f'eine Falle {away} ({traps.label(furniture)})'
 
 
 class StandardActions:
@@ -216,15 +233,12 @@ class StandardActions:
         if origin is not None:
             for spot, tile in sorted(tiles.items()):
                 furniture = tile.get('furniture') if isinstance(tile, dict) else None
-                if (not isinstance(furniture, dict) or item_key(furniture.get('type')) != 'trap'
-                        or furniture.get('found') or chebyshev(origin, spot) > reach or not self.can_see(origin, spot)):
+                if not _findable(furniture) or chebyshev(origin, spot) > reach or not self.can_see(origin, spot):
                     continue
                 if total >= trap_dc(furniture):
                     furniture['found'] = True
                     steps = chebyshev(origin, spot)
-                    from core import traps
-                    found.append(f"eine Falle {steps} {'Feld' if steps == 1 else 'Felder'} entfernt "
-                                 f'({traps.label(furniture)})')
+                    found.append(_found_label(furniture, steps))
             for spot in self.find_secret_doors(origin, total, reach):  # core/game_traps.py
                 steps = chebyshev(origin, spot)
                 found.append(f"eine Geheimtür {steps} {'Feld' if steps == 1 else 'Felder'} entfernt")
@@ -249,13 +263,17 @@ class StandardActions:
         out = []
         for spot, tile in tiles.items():
             furniture = tile.get('furniture') if isinstance(tile, dict) else None
-            if (isinstance(furniture, dict) and item_key(furniture.get('type')) == 'trap' and not furniture.get('found')
-                    and chebyshev(pos, spot) <= NOTICE_RANGE and spot != pos and passive >= trap_dc(furniture)):
+            if (_findable(furniture) and chebyshev(pos, spot) <= NOTICE_RANGE and spot != pos
+                    and passive >= trap_dc(furniture)):
                 furniture['found'] = True
                 out.append(spot)
         if out:
-            self.logger(f"{figure.name} bemerkt {'eine verborgene Falle' if len(out) == 1 else f'{len(out)} verborgene Fallen'} "
-                        f'direkt daneben (passive Wahrnehmung {passive}).')
+            from core import hazards
+            slime = sum(1 for spot in out if hazards.at(tiles[spot]) == hazards.SLIME)
+            count = len(out) - slime
+            what = (['eine verborgene Falle' if count == 1 else f'{count} verborgene Fallen'] if count else []) + (
+                ['Grünschleim an der Decke'] if slime else [])
+            self.logger(f"{figure.name} bemerkt {' und '.join(what)} direkt daneben (passive Wahrnehmung {passive}).")
         doors = self.find_secret_doors(pos, passive, NOTICE_RANGE)
         if doors:
             self.logger(f"{figure.name} bemerkt {'eine Geheimtür' if len(doors) == 1 else f'{len(doors)} Geheimtüren'} "

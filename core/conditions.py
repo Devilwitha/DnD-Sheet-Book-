@@ -65,11 +65,14 @@ CONDITIONS = {
     'mad': ('Wahnsinn', 'Wahnsinn (was er bewirkt, steht dabei). Kleine Wiederherstellung heilt kurz- und langzeitigen, '
                         'Mächtige Wiederherstellung jeden Wahnsinn.'),
     'caged': ('Gefangen', 'In einem Kraftkäfig: kann sich nicht hinausbewegen.'),
+    'slimed': ('Grünschleim', 'Ätzender Schleim klebt an der Figur: 1W10 Säure zu Beginn jedes Zugs, bis ihn jemand '
+                              'abkratzt (Benutzen, Aktion) oder Feuer, Kälte oder gleißendes Licht ihn trifft.'),
 }
 # Zustände, deren Rettungswurf-SG ohne Wurf am Zugende gespeichert wird (Beherrschen: neuer Wurf bei Schaden)
 HOLD_DC = ('dominated',)
-# Gifte, Krankheiten und Wahnsinn (core/afflictions.py): diese Zustände setzt nur die Regel, nicht der Zustandsdialog
-AFFLICTIONS = ('venom', 'diseased', 'mad')
+# Gifte, Krankheiten und Wahnsinn (core/afflictions.py), Grünschleim (core/game_hazards.py): diese Zustände setzt
+# nur die Regel, nicht der Zustandsdialog
+AFFLICTIONS = ('venom', 'diseased', 'mad', 'slimed')
 WITH_KEYS = ('paralyzed', 'unconscious', 'blinded', 'deafened', 'incapacitated', 'stunned', 'frightened')
 DISEASE_KEYS = ('cackle', 'sewer', 'sight')
 MADNESS_KINDS = ('short', 'long', 'indefinite')

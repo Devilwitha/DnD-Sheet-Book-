@@ -167,6 +167,8 @@ class AbilityRules:
         text = combat.describe_results(f'{actor_name} – {source_name}', results)
         if log:
             self.logger(text)
+        if kind in ('save', 'auto', 'attack') and ability.get('damage'):  # Feuer, Kälte … auf Gefahren
+            self.hazards_hit_by(tiles, ability.get('type', ''))
         return {'success': True, 'name': source_name, 'actor': actor_name, 'results': results,
                 'tiles': sorted(tiles), 'origin': origin, 'target': target_pos, 'text': text,
                 'defeated': defeated, 'combat_result': 'VICTORY' if victory else None,
@@ -1778,6 +1780,7 @@ class AbilityRules:
         for line in lines:
             self.logger(line)
         hit = actor is not None and self.zone_triggers(actor, 'start', rng)  # Wolken, Geisterwächter …
+        hit = (actor is not None and self.hazard_turn(actor, rng)) or hit  # Schimmel, Schleim (core/game_hazards.py)
         if actor is not None and self.alive(actor):
             lines += self.breath_turn(actor)  # unter Wasser: Luft anhalten, ersticken (core/game_terrain.py)
             lines += self.chill_turn(actor, rng)  # eiskaltes Wasser: Erschöpfung nach KON-Wert Minuten

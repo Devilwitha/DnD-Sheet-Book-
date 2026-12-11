@@ -338,15 +338,22 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
 
     def interaction_choices(self, pos, *, dm=False, who=None):
         """Was Benutzen an diesem Feld anbietet (core/objects.py): [(Schlüssel, Text)]; dazu „aus dem Fallnetz
-        befreien“, wenn dort jemand im Netz hängt (core/game_traps.py)."""
+        befreien“ (auch aus Spinnweben), wenn dort jemand festhängt, und „Grünschleim abkratzen“ (core/game_traps.py,
+        core/game_hazards.py)."""
         from core import map_look, objects
         gm = self.game_manager
         tile = ((gm.map_data or {}).get('tiles') or {}).get(pos)
         out = objects.choices(tile, dm=dm, can_use=map_look.plain_usable(tile, dm=dm), who=who)
-        caught = next((f for f, _p in gm.figures_at([pos]) if gm.netted(f)), None) if pos is not None else None
+        here = gm.figures_at([pos]) if pos is not None else []
+        caught = next((f for f, _p in here if gm.netted(f) or gm.webbed(f)), None)
         if caught is not None:
-            out.append((objects.FREE, 'Aus dem Fallnetz befreien' if caught.name == who
-                        else f'{caught.name} aus dem Fallnetz befreien'))
+            what = 'dem Fallnetz' if gm.netted(caught) else 'den Spinnweben'
+            out.append((objects.FREE, f'Aus {what} befreien' if caught.name == who
+                        else f'{caught.name} aus {what} befreien'))
+        slimed = next((f for f, _p in here if gm.slimed(f)), None)
+        if slimed is not None:
+            out.append((objects.SCRAPE, 'Grünschleim abkratzen' if slimed.name == who
+                        else f'Grünschleim von {slimed.name} abkratzen'))
         return out
 
     def dm_interact(self, name, pos):
@@ -420,14 +427,14 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         furniture = tile.get('furniture')
         options = [key for key, _text in self.interaction_choices(pos, dm=dm_override, who=player_name)]
         if option is None:  # ohne Auswahl: das gewöhnliche Öffnen oder Benutzen
-            plain = options and (not objects.needs_choice(options) or options == [objects.FREE])
+            plain = options and (not objects.needs_choice(options) or options in ([objects.FREE], [objects.SCRAPE]))
             option = options[0] if plain else objects.USE
         elif option not in options:
             return False, 'Das geht hier nicht.'
         gm = self.game_manager
         simple = {objects.DISARM: gm.disarm_needle, objects.STUDY: gm.study_face, objects.REACH: gm.reach_into_face,
-                  objects.FREE: gm.free_from_net}
-        if option in simple:  # Giftnadel, Steinfratze, Fallnetz (core/game_traps.py)
+                  objects.FREE: gm.free_from_net, objects.SCRAPE: gm.scrape_slime}
+        if option in simple:  # Giftnadel, Steinfratze, Fallnetz (core/game_traps.py), Grünschleim (game_hazards.py)
             ok, message = simple[option](player_name, pos, dm_override=dm_override)
             if ok:  # den Verlauf schreibt der GameManager (gm.logger)
                 if self.show_trap_events() and option == objects.REACH:

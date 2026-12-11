@@ -1,3 +1,12 @@
+0.57.0-local.1 (11.12.2026)
+- Dungeon-Gefahren im Karteneditor (Wege & Gefahren), jede mit eigener Wirkung im Spiel:
+  - Braunschimmel: Wer sich auf 1,5 m nähert (einmal je Zug) oder seinen Zug dort beginnt, würfelt Konstitution SG 12 gegen 4W10 Kälte (halb bei Erfolg). Mehrere Felder davon wirken zusammen nur einmal. Feuer in der Nähe lässt ihn um bis zu drei Felder in Richtung des Feuers wuchern, Kälte vernichtet ihn.
+  - Gelbschimmel: Wer sein Feld betritt, löst eine Sporenwolke aus. Alle bis 1,5 m würfeln Konstitution SG 15, sonst 2W10 Gift und eine Minute vergiftet (1W10 Gift zu Beginn jedes Zugs, neuer Rettungswurf am Zugende). Feuer vernichtet ihn.
+  - Grünschleim: hängt verborgen an der Decke und fällt auf den Nächsten darunter, 1W10 Säure sofort und zu Beginn jedes Zugs. „Benutzen › Grünschleim abkratzen“ entfernt ihn (Aktion, auch bei einem Verbündeten), ebenso Feuer, Kälte und gleißendes Licht. Suchen oder passive Wahrnehmung finden ihn (SG 15), dann weicht man mit Geschicklichkeit SG 10 aus.
+  - Spinnweben: schwieriges Gelände. Wer hineingerät oder seinen Zug darin beginnt, würfelt Geschicklichkeit SG 12, sonst festgesetzt. Befreien wie beim Fallnetz (Stärke SG 12), Feuer verbrennt sie, zerschlagen geht auch (RK 10, 15 TP). Spinnen bleiben nicht hängen.
+- Wege führen um sichtbare Gefahren herum, wenn die Bewegung reicht. Feuer-, Kälte- und Lichtzauber wirken auf die Gefahren in ihrer Fläche.
+- Spieler sehen „Befreien“ und „Grünschleim abkratzen“ auch auf ihrem Gerät im Benutzen-Menü.
+
 0.56.0-local.1 (11.12.2026)
 - Verfolgungsjagd (Reiter Leitung, „Verfolgungsjagd“): Helden und Gegner der Sitzung werden als Fliehende oder Verfolger eingeteilt, dazu Vorsprung (1,5 bis 90 m) und Gelände (Stadt oder Wildnis).
   - Alle handeln in Initiative-Reihenfolge: Laufen, Spurten (doppelte Strecke) oder Aufgeben. Jeder hat 3 + Konstitutionsmodifikator freie Spurts, danach kostet ein misslungener Konstitutionswurf (SG 10) eine Stufe Erschöpfung. Ab Stufe 5 scheidet man aus.

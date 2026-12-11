@@ -464,6 +464,7 @@ class PlayerMapScreen(Screen):
         elif self.action_mode == 'interact':
             from core import map_look, objects
             options = objects.choices(tile, can_use=map_look.plain_usable(tile, dm=False), who=me)
+            options += self._figure_options(tile, me)
             if objects.needs_choice(options):  # Schloss knacken, aufbrechen, zerschlagen
                 from ui.object_menu import open_object_menu
                 open_object_menu(options, lambda key: self._pick_object_option((row, col), key))
@@ -499,6 +500,18 @@ class PlayerMapScreen(Screen):
             pick_stack_target(tile, None, lambda name: go({'focus': name}), verb='meinen')
         else:
             go({})
+
+    def _figure_options(self, tile, me):
+        """Befreien und Grünschleim abkratzen bei der Figur auf dem Feld (der DM prüft, ob es geht)."""
+        from core import conditions, hazards, objects
+        name = tile.get('object') if isinstance(tile, dict) else None
+        labels = ((getattr(self, 'figures', None) or {}).get(name) or {}).get('conditions') or [] if name else []
+        out = []
+        if any(text.startswith(conditions.CONDITIONS['restrained'][0]) for text in labels):
+            out.append((objects.FREE, 'Befreien' if name == me else f'{name} befreien'))
+        if any(text.startswith(conditions.CONDITIONS[hazards.SLIMED][0]) for text in labels):
+            out.append((objects.SCRAPE, 'Grünschleim abkratzen' if name == me else f'Grünschleim von {name} abkratzen'))
+        return out
 
     def _pick_object_option(self, pos, key):
         """Benutzen-Menü: Beim Zielen mit einem Geschütz fragt ein zweites Fenster nach dem Ziel (core/siege.py)."""

@@ -405,14 +405,17 @@ class TrapRules:
         return figure is not None and any(e.get('spell') == traps.NET_SPELL for e in conditions.entries(figure))
 
     def free_from_net(self, name, pos, rng=random, dm_override=False):
-        """Aus dem Fallnetz befreien (sich selbst oder jemanden daneben): Aktion, Stärke (Athletik) gegen SG 10."""
-        from core import race_traits
+        """Aus dem Fallnetz (Stärke (Athletik) gegen SG 10) oder aus Spinnweben (SG 12, core/game_hazards.py)
+        befreien, sich selbst oder jemanden daneben: Aktion."""
+        from core import hazards, race_traits
         actor = self.get_character_or_enemy_by_name(name)
         here = self.find_object_pos(name)
-        target = next((f for f, _p in self.figures_at([tuple(pos)]) if self.netted(f)), None) \
+        target = next((f for f, _p in self.figures_at([tuple(pos)]) if self.netted(f) or self.webbed(f)), None) \
             if pos is not None else None
         if actor is None or target is None:
-            return False, 'Hier hängt niemand im Fallnetz.'
+            return False, 'Hier hängt niemand im Fallnetz oder in Spinnweben.'
+        web = not self.netted(target)
+        dc, spell = (hazards.WEB_DC, hazards.WEB_SPELL) if web else (traps.NET_DC, traps.NET_SPELL)
         if not dm_override and (here is None or chebyshev(here, tuple(pos)) > 1):
             return False, 'Das Netz ist zu weit entfernt.'
         ruled = self._ruled(dm_override)
@@ -423,14 +426,14 @@ class TrapRules:
         total = die + bonus
         if ruled:
             self.spend_action()
-        roll = f'Stärke (Athletik) {die} {bonus:+d} = {total} gegen SG {traps.NET_DC}'
+        roll = f'Stärke (Athletik) {die} {bonus:+d} = {total} gegen SG {dc}'
         who = 'sich' if target is actor else target.name
-        if total >= traps.NET_DC:
+        if total >= dc:
             target.conditions = conditions.normalize([e for e in conditions.entries(target)
-                                                      if e.get('spell') != traps.NET_SPELL])
-            text = f'{name} befreit {who} aus dem Fallnetz ({roll}).'
+                                                      if e.get('spell') != spell])
+            text = f"{name} befreit {who} aus {'den Spinnweben' if web else 'dem Fallnetz'} ({roll})."
         else:
-            text = f'{name} zerrt vergeblich am Fallnetz ({roll}).'
+            text = f"{name} zerrt vergeblich {'an den Spinnweben' if web else 'am Fallnetz'} ({roll})."
         self.logger(text)
         return True, text
 

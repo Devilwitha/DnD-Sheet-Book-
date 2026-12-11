@@ -18,6 +18,7 @@ from core.game_objects import ObjectRules
 from core.game_traps import TrapRules
 from core.game_lairs import LairRules
 from core.game_siege import SiegeRules
+from core.game_hazards import HazardRules
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_terrain import TerrainRules
@@ -26,7 +27,7 @@ from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
                   TerrainRules, MountRules, AfflictionRules, ObjectRules, TrapRules, LairRules,
-                  SiegeRules):
+                  SiegeRules, HazardRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -297,8 +298,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             if cost is None:
                 return False, 'Target not reachable with remaining movement.'
         path = []
-        avoid = tuple(p for p in self.known_traps() if p != tuple(to_pos))
-        if avoid:  # um entdeckte Fallen herum, wenn die Bewegung reicht (core/game_traps.py)
+        avoid = tuple(sorted(p for p in set(self.known_traps()) | self.hazard_avoid(actor)
+                             if p not in (tuple(to_pos), from_pos)))
+        if avoid:  # um entdeckte Fallen und Gefahren herum, wenn die Bewegung reicht (game_traps.py, game_hazards.py)
             around = find_path(md, from_pos, to_pos, dict(profile or {}, avoid=avoid))
             longer = path_cost(md, around, profile) if around else None
             if around and (dm_override or (longer is not None and longer <= budget)):

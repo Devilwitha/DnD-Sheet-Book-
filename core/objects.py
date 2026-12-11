@@ -41,6 +41,7 @@ OBJECTS = {
     # Belagerungsgerät: RK und TP aus core/siege.py
     'ballista': ('holz', 'Large', True), 'cannon': ('eisen', 'Large', True), 'mangonel': ('holz', 'Large', True),
     'trebuchet': ('holz', 'Large', True), 'hanging_cauldron': ('eisen', 'Large', True), 'ram': ('holz', 'Large', True),
+    'webs': ('stoff', 'Medium', False),  # Spinnweben: RK 10, 15 TP (core/hazards.py)
 }
 DOOR = ('holz', 'Medium', True)  # Holztür: RK 15, 18 TP
 LOCKABLE = ('chest', 'crate', 'barrel', 'sarcophagus', 'wardrobe', 'desk', 'cage')
@@ -53,9 +54,11 @@ MAX_HP = 150  # Tribok (core/siege.py); gewöhnliche Möbel höchstens 27
 # Wahlmöglichkeiten beim Benutzen (Schlüssel, Text); 'use' ist das bisherige Benutzen
 USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK = 'use', 'toggle', 'pick', 'force', 'smash', 'lock', 'unlock'
 DISARM, STUDY, REACH, REVEAL = 'disarm', 'study', 'reach', 'reveal'  # Giftnadel, Steinfratze, Geheimtür
-FREE = 'free'  # aus dem Fallnetz befreien (core/game_traps.py)
+FREE = 'free'  # aus dem Fallnetz oder aus Spinnweben befreien (core/game_traps.py)
+SCRAPE = 'scrape'  # Grünschleim abkratzen (core/game_hazards.py)
 LOAD, AIM, FIRE, BATTER = 'load', 'aim', 'fire', 'batter'  # Belagerungsgerät (core/game_siege.py)
-CHOICES = (USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK, DISARM, STUDY, REACH, REVEAL, FREE, LOAD, AIM, FIRE, BATTER)
+CHOICES = (USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK, DISARM, STUDY, REACH, REVEAL, FREE, SCRAPE, LOAD, AIM, FIRE,
+           BATTER)
 DM_ONLY = (LOCK, UNLOCK, REVEAL)  # nur die Spielleitung (nicht über das Netz von Spielern)
 
 
@@ -109,6 +112,9 @@ def stats(tile):
     if kind in siege.STATS:  # Belagerungsgerät: eigene RK, TP und Schadensschwelle
         data = siege.STATS[kind]
         out.update(ac=data['ac'], hp=data['hp'], threshold=data.get('threshold', 0))
+    from core import hazards
+    if kind == hazards.WEBS:
+        out.update(ac=hazards.WEB_AC, hp=hazards.WEB_HP, material='Spinnweben')
     return out
 
 

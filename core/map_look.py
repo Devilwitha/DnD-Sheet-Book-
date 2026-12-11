@@ -4,14 +4,14 @@ Reine Logik ohne Kivy. dm=True: Wissen der Spielleitung (Inhalt, Mimics, verborg
 eine Figur weiß, also nur Sichtbares ohne Geheimnisse. So sehen es auch die Spieler; der Host entfernt Inhalt, Mimic und
 verborgene Fallen ohnehin, bevor er die Karte sendet.
 """
-from core import loot, objects, siege, traps
+from core import hazards, loot, objects, siege, traps
 from core.game_abilities import AUTO_FILL
 from core import terrain
 from utils.map_actions import chebyshev
 from utils.map_templates import furniture_type, item_hidden, item_key, item_label
 
 # Möbel ohne Beute, die trotzdem etwas bedeuten (Hebel, Treppe, Fallen)
-NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung', traps.FACE) + siege.KINDS
+NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung', traps.FACE) + siege.KINDS + hazards.KINDS
 # Möbel, die „Benutzen“ ohne Beute anspricht
 USABLE = ('lever', traps.FACE) + siege.KINDS
 REACH = 1  # Benutzen: benachbartes Feld (auch schräg)
@@ -133,6 +133,8 @@ def _describe(tile, *, dm=True):
         return f'{label}: in Wahrheit ein Mimic! Wer sie benutzt, wird angegriffen (nur die Spielleitung weiß das).'
     if kind == 'trap':
         return traps.describe(furniture, dm=dm)  # Fallenart, Wirkung, Entschärfen (core/traps.py)
+    if kind in hazards.KINDS:
+        return hazards.describe(furniture, dm=dm)  # Schimmel, Schleim, Spinnweben (core/hazards.py)
     if kind == traps.FACE:
         if furniture.get('known'):
             return (f'{label}: Im schwarzen Mund liegt eine Kugel der Vernichtung. Was hineingerät, wird ausgelöscht; '

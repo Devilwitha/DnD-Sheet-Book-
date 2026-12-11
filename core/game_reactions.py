@@ -139,6 +139,8 @@ class ReactionRules:
                 return i + 1, events  # auf glattem Eis ausgerutscht (core/game_terrain.py)
             if mover is not None and self.check_thin_ice(rng or random) and self.underwater(mover):
                 return i + 1, events  # durchs dünne Eis gebrochen
+            if mover is not None and self.hazard_step(mover, path[i + 1], rng or random):
+                return i + 1, events  # Schimmel, Schleim oder Spinnweben (core/game_hazards.py)
             if mover is not None and self.trap_at(path[i + 1]) is not None:  # Falle betreten (core/game_traps.py)
                 step = (path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1])
                 if self._spring_trap(name, path[i + 1], tiles[path[i + 1]], rng or random, direction=step):
