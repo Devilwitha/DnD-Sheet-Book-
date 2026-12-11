@@ -1,4 +1,5 @@
 #:import dp kivy.metrics.dp
+#:import platform kivy.utils.platform
 
 <AtlasButton@Button>:
     font_size: '14sp'
@@ -156,7 +157,7 @@
                     fill_color: .13, .3, .42, 1
                     on_release: root.set_simple_mode(True)
                 AtlasLabel:
-                    text: 'Mausrad: zoomen\nMittlere Taste: schieben'
+                    text: ('Zoomen: − und +\nSchieben: „Ansicht schieben“' if platform in ('android', 'ios') else 'Mausrad: zoomen\nMittlere Taste: schieben')
                     height: dp(44)
                     font_size: '12sp'
             BoxLayout:

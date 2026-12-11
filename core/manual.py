@@ -42,6 +42,9 @@ CHAPTERS = [
                'Maustaste verschiebst du sie.'),
         ('android', 'Auf dem Handy tippst du. Die Karte zoomst du mit zwei Fingern oder den Knöpfen **+**, **−** und '
                     '**1:1**; mit einem Finger verschiebst du sie. Die Zurück-Taste des Handys führt eine Seite zurück.'),
+        ('android', 'Klapp-Handys wie das Galaxy Z Fold: Auf- und Zuklappen ändert nur die Ansicht, die App läuft '
+                    'weiter. Auf dem Außendisplay wird die Spielleiste kompakt, damit die Karte Platz behält; auf dem '
+                    'Innendisplay stehen Karte und Leiste nebeneinander wie am Tablet.'),
     ]},
     {'title': 'Installation und Updates', 'blocks': [
         ('h', 'Installieren'),

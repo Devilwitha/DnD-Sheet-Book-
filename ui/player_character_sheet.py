@@ -18,6 +18,7 @@ from queue import Empty
 from core.character import Character
 from utils.data_manager import WEAPON_DATA, SPELL_DATA
 from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup, get_user_saves_dir
+from ui.adaptive import AdaptiveGrid
 
 class PlayerCharacterSheet(Screen):
     """A version of the character sheet for the online player."""
@@ -138,10 +139,12 @@ class PlayerCharacterSheet(Screen):
             if not spell_list: continue
             level_name = f"Level {spell_level}" if spell_level > 0 else "Zaubertricks"
             grid.add_widget(Label(text=level_name, font_size='18sp', size_hint_y=None, height=dp(48)))
+            spells_grid = AdaptiveGrid(min_col=dp(240))
             for spell_name in sorted(spell_list):
                 btn = Button(text=spell_name, size_hint_y=None, height=dp(48))
                 btn.bind(on_press=partial(self.show_spell_confirmation_popup, spell_name))
-                grid.add_widget(btn)
+                spells_grid.add_widget(btn)
+            grid.add_widget(spells_grid)
         scroll = ScrollView(size_hint=(1, 1))
         scroll.add_widget(grid)
         content.add_widget(scroll)

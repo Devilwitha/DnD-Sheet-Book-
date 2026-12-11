@@ -1,9 +1,12 @@
+#:import fit utils.screen_fit
 #:import Window kivy.core.window.Window
 #:import dp kivy.metrics.dp
 
 <CharacterCreator>:
     BoxLayout:
         orientation: 'vertical'
+        # Breite Bildschirme (Innendisplay, PC): Formular mittig, höchstens 760 dp breit
+        padding: fit.side_pad(root.width, 760, dp(1)), 0
 
         BoxLayout:
             size_hint_y: None

@@ -36,6 +36,8 @@ android.allow_backup = False
 p4a.branch = v2024.01.21
 p4a.bootstrap = sdl2
 p4a.local_recipes = recipes
+# Klapp-Handys (Galaxy Z Fold): Aktivität überlebt Bildschirm- und Dichtewechsel, siehe scripts/p4a_hook.py.
+p4a.hook = ./scripts/p4a_hook.py
 
 [buildozer]
 log_level = 2

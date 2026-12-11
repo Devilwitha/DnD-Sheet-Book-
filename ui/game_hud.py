@@ -1,7 +1,7 @@
 """Bausteine der Spielansicht: Initiativeleiste, Figurenkarte und Lebensbalken."""
 from kivy.graphics import Color, Line, RoundedRectangle
 from kivy.metrics import dp
-from kivy.properties import NumericProperty, StringProperty
+from kivy.properties import BooleanProperty, NumericProperty, StringProperty
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
@@ -107,7 +107,12 @@ class InitiativeChip(ButtonBehavior, _Card):
 
 
 class FigureCard(_Card):
-    """Werte der ausgewählten Figur: Sprite, Name, Lebenspunkte, Rüstung, Bewegung, Angriffe."""
+    """Werte der ausgewählten Figur: Sprite, Name, Lebenspunkte, Rüstung, Bewegung, Angriffe.
+
+    ``compact`` (knappe Bildschirmhöhe, z. B. Außendisplay eines Klapp-Handys) blendet die
+    Zeile Volk · Klasse · Stufe aus und verkleinert das Bild; die Karte braucht dann 76 dp.
+    """
+    compact = BooleanProperty(False)
 
     def __init__(self, **kwargs):
         kwargs.setdefault('padding', (dp(8), dp(6)))
@@ -129,7 +134,14 @@ class FigureCard(_Card):
                 widget.bind(size=lambda w, s: setattr(w, 'text_size', s))
             column.add_widget(widget)
         self.add_widget(column)
+        self.bind(compact=self._apply_compact)
+        self._apply_compact()
         self.show(None, None)
+
+    def _apply_compact(self, *_):
+        self.avatar.width = dp(60) if self.compact else dp(76)
+        self.subtitle.height = 0 if self.compact else dp(20)
+        self.subtitle.opacity = 0 if self.compact else 1
 
     def show(self, name, info, turn_state=None, active=False):
         info = info or {}

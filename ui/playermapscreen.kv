@@ -2,8 +2,11 @@
 #:import FigureCard ui.game_hud.FigureCard
 #:import dp kivy.metrics.dp
 #:import theme ui.theme
+#:import fit utils.screen_fit
 
 <PlayerMapScreen>:
+    # Klapp-Handys: Außendisplay (schmal und niedrig) bekommt eine kompakte Leiste, das breite
+    # Innendisplay stellt Karte und Leiste nebeneinander (utils/screen_fit.py).
     BoxLayout:
         orientation: 'vertical'
         padding: dp(8)
@@ -11,19 +14,19 @@
 
         BoxLayout:
             size_hint_y: None
-            height: dp(58)
+            height: dp(48) if fit.compact(root.width, root.height, dp(1)) else dp(58)
             spacing: dp(8)
             Label:
                 id: round_label
                 text: 'Vor dem\nKampf'
                 markup: True
                 bold: True
-                font_size: '15sp'
+                font_size: '14sp' if fit.compact(root.width, root.height, dp(1)) else '15sp'
                 halign: 'center'
                 valign: 'middle'
                 text_size: self.size
                 size_hint_x: None
-                width: dp(104)
+                width: dp(92) if fit.compact(root.width, root.height, dp(1)) else dp(104)
                 canvas.before:
                     Color:
                         rgba: theme.with_alpha(theme.GOLD, .22)
@@ -48,10 +51,10 @@
             text_size: self.width, None
             halign: 'center'
             size_hint_y: None
-            height: max(dp(34), self.texture_size[1] + dp(6))
+            height: max(dp(28) if fit.compact(root.width, root.height, dp(1)) else dp(34), self.texture_size[1] + dp(6))
 
         BoxLayout:
-            orientation: 'horizontal' if root.width > root.height * 1.15 else 'vertical'
+            orientation: 'horizontal' if fit.side_by_side(root.width, root.height, dp(1)) else 'vertical'
             spacing: dp(8)
 
             FloatLayout:
@@ -62,7 +65,8 @@
                 BoxLayout:
                     orientation: 'vertical'
                     size_hint: None, None
-                    size: dp(46), dp(148)
+                    # Bei niedriger Karte (Außendisplay) kleiner, damit die Knöpfe die Karte nicht verdecken.
+                    size: (dp(40), dp(124)) if fit.compact(root.width, root.height, dp(1)) else (dp(46), dp(148))
                     spacing: dp(4)
                     pos_hint: {'right': 0.99, 'y': 0.02}
                     Button:
@@ -81,16 +85,17 @@
             BoxLayout:
                 orientation: 'vertical'
                 spacing: dp(6)
-                size_hint_x: (None if root.width > root.height * 1.15 else 1)
+                size_hint_x: (None if fit.side_by_side(root.width, root.height, dp(1)) else 1)
                 width: min(dp(340), root.width * 0.4)
-                size_hint_y: (1 if root.width > root.height * 1.15 else None)
+                size_hint_y: (1 if fit.side_by_side(root.width, root.height, dp(1)) else None)
                 # Hochformat: so hoch wie alle Elemente samt Abständen, sonst schieben sie sich über die Karte.
                 height: my_figure_card.height + action_hint.height + action_grid.height + bottom_row.height + self.spacing * 4
 
                 FigureCard:
                     id: my_figure_card
+                    compact: fit.compact(root.width, root.height, dp(1))
                     size_hint_y: None
-                    height: dp(100)
+                    height: dp(76) if self.compact else dp(100)
                 Label:
                     id: action_hint
                     text: 'Aktion wählen oder eine Figur antippen.'
@@ -98,7 +103,7 @@
                     halign: 'center'
                     font_size: '14sp'
                     size_hint_y: None
-                    height: max(dp(44), self.texture_size[1] + dp(10))
+                    height: max(dp(36) if fit.compact(root.width, root.height, dp(1)) else dp(44), self.texture_size[1] + dp(10))
                     canvas.before:
                         Color:
                             rgba: theme.color('SURFACE', .6, theme.palette.revision)
@@ -108,11 +113,12 @@
                             radius: [dp(10)]
                 GridLayout:
                     id: action_grid
-                    cols: 2
+                    # Kompakt: drei Spalten (zwei Reihen statt drei), damit die Karte Höhe behält.
+                    cols: 3 if fit.compact(root.width, root.height, dp(1)) else 2
                     spacing: dp(6)
                     size_hint_y: None
                     row_force_default: True
-                    row_default_height: dp(50)
+                    row_default_height: dp(44) if fit.compact(root.width, root.height, dp(1)) else dp(50)
                     height: self.minimum_height
                     Button:
                         id: move_button
@@ -142,7 +148,7 @@
                 BoxLayout:
                     id: bottom_row
                     size_hint_y: None
-                    height: dp(50)
+                    height: dp(44) if fit.compact(root.width, root.height, dp(1)) else dp(50)
                     spacing: dp(6)
                     Button:
                         id: end_turn_button

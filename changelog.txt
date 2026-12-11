@@ -1,3 +1,16 @@
+0.64.0-local.1 (12.12.2026)
+- Oberfläche für Klapp-Handys (Galaxy Z Fold 8 und Fold 8 Ultra) überarbeitet, gilt auch für alle anderen Geräte:
+  - Spielerkarte auf dem Außendisplay: Die Karte ist doppelt so hoch wie bisher (bisher nur etwa ein Sechstel des Bildschirms). Die Aktionsknöpfe stehen in drei Spalten, die Figurenkarte ist schmaler, die Zoom-Knöpfe kleiner. Im Querformat passt die Leiste wieder neben die Karte, statt über den Rand zu ragen.
+  - DM-Spiel auf niedrigen Bildschirmen ebenfalls mit kompakter Leiste und mehr Platz für die Karte.
+  - Auf dem fast quadratischen Innendisplay stehen Karte und Leiste jetzt nebeneinander (bisher untereinander mit flacher Karte).
+  - Dialoge passen sich dem Bildschirm an: auf dem schmalen Außendisplay fast volle Breite statt teils nur 60 %, auf niedrigen Bildschirmen eine Mindesthöhe, nie größer als der Bildschirm. Beim Auf- und Zuklappen ändert ein offener Dialog seine Größe mit.
+  - Charaktererstellung, Spieler-Lobby, Spielabend vorbereiten, Stufenaufstieg und die Leitung bleiben auf breiten Bildschirmen mittig und lesbar schmal, statt sich über die ganze Breite zu ziehen.
+  - Charakterbogen: Im Inventar rutschen die Knöpfe in schmalen Spalten unter den Gegenstand. Bisher blieben dem Namen auf dem Innendisplay hochkant nur wenige Buchstaben.
+  - Zauberbuch in zwei oder drei Spalten, sobald Platz ist.
+  - DM-Übersicht: Spieler, Gegner und Objekte untereinander ohne Listen in der Liste und ohne leere Flächen; zwei Spalten erst ab 840 dp Breite.
+  - Karteneditor zeigt auf Touch-Geräten einen passenden Hinweis statt „Mausrad“.
+- Android: Die App startet beim Auf- und Zuklappen nicht mehr neu (auch wenn sich die Pixeldichte ändert). Das Manifest bekommt dafür beim Bauen einen Eintrag (scripts/p4a_hook.py).
+
 0.63.0-local.1 (11.12.2026)
 - Karteneditor:
   - Kartengröße jetzt auch in der einfachen Ansicht: „Mehr …“ › „Kartengröße“ mit fertigen Größen (Klein 12 × 16, Mittel 20 × 28, Groß 30 × 40, Riesig 40 × 60) oder eigenen Zeilen und Spalten (4 bis 100). Die Karte wächst oder schrumpft unten und rechts; bevor belegte Felder wegfallen, fragt der Editor. Rückgängig nimmt die Größe zurück.

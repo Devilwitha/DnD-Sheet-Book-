@@ -1,7 +1,10 @@
+#:import dp kivy.metrics.dp
+#:import fit utils.screen_fit
+
 <PlayerLobbyScreen>:
     BoxLayout:
         orientation: 'vertical'
-        padding: dp(10)
+        padding: fit.side_pad(root.width, 680, dp(1), 10), dp(10)
         spacing: dp(10)
 
         ScrollView:

@@ -1,7 +1,10 @@
+#:import dp kivy.metrics.dp
+#:import fit utils.screen_fit
+
 <DMPrepScreen>:
     BoxLayout:
         orientation: 'vertical'
-        padding: 10
+        padding: fit.side_pad(root.width, 760, dp(1), 10), dp(10)
         spacing: 10
 
         Label:

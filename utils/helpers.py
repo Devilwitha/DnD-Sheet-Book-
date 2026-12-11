@@ -208,6 +208,41 @@ def apply_styles_to_widget(widget):
 
     apply_to_children(widget)
 
+def fit_popup(popup, size_hint, fixed=(None, None)):
+    """Setzt die Dialoggröße für das aktuelle Fenster und folgt Größenänderungen, solange er offen ist.
+
+    Setzt der Aufrufer die Größe danach selbst (z. B. passend zum Inhalt), bleibt seine Größe stehen.
+    """
+    from kivy.core.window import Window
+    from kivy.metrics import dp
+    from utils.screen_fit import popup_size
+    state = {'last': None}
+
+    def refit(*_args):
+        if state['last'] is not None and tuple(popup.size) != state['last']:
+            return
+        try:
+            window = tuple(float(v) for v in Window.size)
+            unit = float(dp(1))
+        except (TypeError, ValueError):
+            return
+        if len(window) != 2:
+            return  # Tests ohne echtes Fenster
+        popup.size = popup_size(window, tuple(size_hint), fixed, unit)
+        state['last'] = tuple(popup.size)
+
+    def attach(*_args):
+        refit()
+        Window.bind(size=refit)
+
+    def detach(*_args):
+        Window.unbind(size=refit)
+
+    refit()
+    popup.bind(on_pre_open=attach, on_dismiss=detach)
+    return popup
+
+
 def create_styled_popup(title, content, size_hint=(0.85, 0.75), **kwargs):
     settings = load_settings()
     popup_color_enabled = settings.get('popup_color_enabled', False)
@@ -250,22 +285,13 @@ def create_styled_popup(title, content, size_hint=(0.85, 0.75), **kwargs):
     else:
         final_content = content
 
-    # On Android, use size_hint for proportional sizing.
-    # On desktop, calculate a fixed size from the hint to prevent overly large popups.
-    if platform == 'android':
-        popup = Popup(title=title, content=final_content, size_hint=size_hint, **kwargs)
-    else:
-        # Use a fixed size on desktop platforms
-        # Import Window here to avoid importing it at module import time
-        from kivy.core.window import Window
-        # A None hint means an explicit pixel dimension, as in name/text
-        # dialogs. Preserve width/height/size kwargs without multiplying None
-        # or passing the same argument twice to Popup.
-        dimensions = kwargs.pop('size', (Window.width * .85, Window.height * .75))
-        fixed_width = kwargs.pop('width', dimensions[0] if size_hint[0] is None else Window.width * size_hint[0])
-        fixed_height = kwargs.pop('height', dimensions[1] if size_hint[1] is None else Window.height * size_hint[1])
-        popup = Popup(title=title, content=final_content, size_hint=(None, None),
-                      size=(fixed_width, fixed_height), **kwargs)
+    # Gleiche Größenregeln auf allen Geräten (utils/screen_fit.popup_size): Ein None im
+    # size_hint bedeutet eine feste Breite/Höhe aus width/height/size. Der Dialog passt
+    # sich an, wenn sich das Fenster ändert (Klapp-Handy auf- oder zugeklappt).
+    dimensions = kwargs.pop('size', (None, None))
+    fixed = (kwargs.pop('width', dimensions[0]), kwargs.pop('height', dimensions[1]))
+    popup = Popup(title=title, content=final_content, size_hint=(None, None), **kwargs)
+    fit_popup(popup, size_hint, fixed)
 
     if popup_color_enabled:
         popup.background_color = custom_popup_color

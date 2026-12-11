@@ -8,7 +8,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.boxlayout import BoxLayout
 from core.enemy import Enemy, enemy_from_data
 from utils.storage import read_json, atomic_write_json, safe_save_path
-from utils.helpers import apply_background, apply_styles_to_widget, get_user_saves_dir
+from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup, get_user_saves_dir
 
 from kivy.clock import Clock
 from kivy.metrics import dp
@@ -201,7 +201,7 @@ class DMPrepScreen(Screen):
             self.app.change_screen('dm_lobby')
 
     def _show_error(self, msg):
-        Popup(title='Fehler', content=Label(text=str(msg)), size_hint=(0.6, 0.4)).open()
+        create_styled_popup('Fehler', Label(text=str(msg)), size_hint=(0.6, 0.4)).open()
     def _parse_attacks(self, text):
         from utils.non_ui_helpers import parse_dice
         attacks = []

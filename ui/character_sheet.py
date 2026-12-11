@@ -22,6 +22,7 @@ from kivy.app import App
 from core import rules
 from utils.data_manager import WEAPON_DATA, SKILL_LIST, SPELL_DATA
 from utils.helpers import apply_background, apply_styles_to_widget, create_styled_popup, get_user_saves_dir
+from ui.adaptive import AdaptiveGrid, AdaptiveRow
 
 class CharacterSheet(Screen):
     """Finaler Charakterbogen mit allen neuen Features."""
@@ -407,8 +408,7 @@ class CharacterSheet(Screen):
                 continue
             info = items.resolve(item)
             catalog = info['item'] or {}
-            item_row = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8))
-            item_row.add_widget(icon_widget(catalog or {'icon': info['icon']}, size=dp(40)))
+            icon = icon_widget(catalog or {'icon': info['icon']}, size=dp(40))
             color = items.RARITY_COLORS.get(catalog.get('rarity') or '', 'ffffff') if info['magic'] else 'ffffff'
             badges = []
             if item.get('equipped'):
@@ -428,7 +428,6 @@ class CharacterSheet(Screen):
                 text += f"\n[size=12sp][color=a8b0b8]{_escape(rules_line)}[/color][/size]"
             item_label = Label(text=text, markup=True, halign='left', valign='middle')
             item_label.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)))
-            item_row.add_widget(item_label)
             btn_box = BoxLayout(size_hint_x=None, spacing=dp(4))
             buttons = []
             if info['slot']:
@@ -459,10 +458,8 @@ class CharacterSheet(Screen):
                 button.bind(on_press=action)
                 btn_box.add_widget(button)
             btn_box.width = sum(c.width for c in btn_box.children) + dp(4) * max(0, len(buttons) - 1)
-            if buttons:
-                item_row.add_widget(btn_box)
-            item_label.bind(texture_size=lambda w, v, row=item_row: setattr(row, 'height', max(dp(56), v[1] + dp(12))))
-            layout.add_widget(item_row)
+            # Schmale Spalte (z. B. Innendisplay hochkant): Knöpfe unter den Namen statt daneben
+            layout.add_widget(AdaptiveRow(item_label, btn_box if buttons else None, icon=icon))
 
     def inventory_summary(self):
         """RK-Aufschlüsselung, Traglast, Einstimmung, temporäre TP und laufende Wirkungen."""
@@ -749,11 +746,14 @@ class CharacterSheet(Screen):
                     current_slots = self.character.current_spell_slots.get(str(spell_level), 0)
                     level_name += f" ({current_slots}/{max_slots})"
                 grid.add_widget(Label(text=level_name, font_size='18sp', size_hint_y=None, height=dp(48)))
+                # Breite Dialoge (Innendisplay, PC): Zauber in zwei oder drei Spalten statt einer langen Liste
+                spells_grid = AdaptiveGrid(min_col=dp(240))
                 for spell_name in sorted(spell_list):
                     label = spell_name + (' · Volk' if spell_name in race_names else '')
                     btn = Button(text=label, size_hint_y=None, height=dp(48))
                     btn.bind(on_press=partial(self.show_spell_details_popup, spell_name))
-                    grid.add_widget(btn)
+                    spells_grid.add_widget(btn)
+                grid.add_widget(spells_grid)
         content.add_widget(grid)
         apply_styles_to_widget(content)
         create_styled_popup(title="Zauberbuch", content=content, size_hint=(0.8, 0.9)).open()
