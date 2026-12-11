@@ -810,7 +810,10 @@ class AbilityRules:
                 cf.end_spell_buffs(figure, spell, by)
             zones.remove_zones(md, spell, by)
             light.remove_map_lights(md, spell, by)
-        note = ('beendet ' + ', '.join(dict.fromkeys(ended))) if ended else 'kein Zauber endet'
+        trap = self.dispel_fire_trap(target_pos, mod, rng)  # feuerspeiende Statue (core/game_traps.py)
+        note = ('beendet ' + ', '.join(dict.fromkeys(ended))) if ended else '' if trap else 'kein Zauber endet'
+        if trap:
+            note = '; '.join(n for n in (note, trap) if n)
         if held:
             note += '; ' + '; '.join(held)
         name = figure.name if figure is not None else 'Feld'

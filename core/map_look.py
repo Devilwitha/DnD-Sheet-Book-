@@ -4,16 +4,16 @@ Reine Logik ohne Kivy. dm=True: Wissen der Spielleitung (Inhalt, Mimics, verborg
 eine Figur weiß, also nur Sichtbares ohne Geheimnisse. So sehen es auch die Spieler; der Host entfernt Inhalt, Mimic und
 verborgene Fallen ohnehin, bevor er die Karte sendet.
 """
-from core import loot, objects
+from core import loot, objects, traps
 from core.game_abilities import AUTO_FILL
 from core import terrain
 from utils.map_actions import chebyshev
-from utils.map_templates import TRAP_DAMAGE, furniture_type, item_hidden, item_key, item_label
+from utils.map_templates import furniture_type, item_hidden, item_key, item_label
 
 # Möbel ohne Beute, die trotzdem etwas bedeuten (Hebel, Treppe, Fallen)
-NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung')
+NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung', traps.FACE)
 # Möbel, die „Benutzen“ ohne Beute anspricht
-USABLE = ('lever',)
+USABLE = ('lever', traps.FACE)
 REACH = 1  # Benutzen: benachbartes Feld (auch schräg)
 LOCKED_USE = 'Benutzen (daneben stehen): mit Diebeswerkzeug knacken, aufbrechen (Stärke) oder zerschlagen.'
 
@@ -37,15 +37,17 @@ def searchable(tile, dm=True):
             or item_key(furniture.get('type')) == loot.LOOT_PILE)
 
 
-def is_door(tile):
-    return isinstance(tile, dict) and tile.get('type') == 'Door' and not _furniture(tile)
+def is_door(tile, dm=True):
+    """Tür auf dem Feld; eine unentdeckte Geheimtür kennt nur die Spielleitung (für alle anderen eine Wand)."""
+    return (isinstance(tile, dict) and tile.get('type') == 'Door' and not _furniture(tile)
+            and (dm or not objects.hidden_door(tile)))
 
 
 def lookable(tile, *, dm=True):
     """Lohnt das Ansehen? Türen, Durchsuchbares, Hebel, Treppen, Fallen; für die Spielleitung auch Auslöser."""
     if not isinstance(tile, dict):
         return False
-    if is_door(tile) or searchable(tile, dm):
+    if is_door(tile, dm) or searchable(tile, dm):
         return True
     if dm and tile.get('type') == 'Trigger':
         return True
@@ -64,8 +66,8 @@ def plain_usable(tile, dm=True):
     furniture = _furniture(tile, dm)
     if furniture is not None and item_key(furniture.get('type')) == 'trap' and furniture.get('found'):
         return True  # entdeckte Falle: entschärfen
-    return is_door(tile) or searchable(tile, dm) or (furniture is not None
-                                                     and item_key(furniture.get('type')) in USABLE)
+    return is_door(tile, dm) or searchable(tile, dm) or (furniture is not None
+                                                         and item_key(furniture.get('type')) in USABLE)
 
 
 def _tiles(map_data, seen=None):
@@ -92,11 +94,11 @@ def describe(tile, *, dm=True):
     """Was man beim Ansehen erfährt, mit dem Hinweis, wie man es benutzt, dazu Schloss, RK und TP des Gegenstands
     (core/objects.py). Leere Felder: „Freies Feld.“"""
     text = _describe(tile, dm=dm)
-    if not isinstance(tile, dict) or (_furniture(tile, dm) is None and not is_door(tile)):
+    if not isinstance(tile, dict) or (_furniture(tile, dm) is None and not is_door(tile, dm)):
         return text
     if dm and (tile.get('furniture') or {}).get('is_mimic'):
         return text
-    extra = objects.describe(tile, dm=dm)
+    extra = ' '.join(n for n in (traps.needle_text(tile.get('furniture'), dm=dm), objects.describe(tile, dm=dm)) if n)
     return f'{text} {extra}' if extra else text
 
 
@@ -105,6 +107,11 @@ def _describe(tile, *, dm=True):
         return 'Außerhalb der Karte.'
     if tile.get('type') == 'Wall':
         return 'Wand.'
+    if objects.hidden_door(tile):
+        if not dm:
+            return 'Wand.'
+        return (f'Geheimtür (nur die Spielleitung sieht sie): Für die Helden eine Wand, bis Suchen oder passive '
+                f'Wahrnehmung sie finden (SG {objects.secret_dc(tile)}).')
     if is_door(tile):
         if tile.get('broken'):
             return 'Tür: zerbrochen, sie steht offen.'
@@ -124,14 +131,16 @@ def _describe(tile, *, dm=True):
     label = item_label(furniture_type(furniture))
     if dm and furniture.get('is_mimic'):
         return f'{label}: in Wahrheit ein Mimic! Wer sie benutzt, wird angegriffen (nur die Spielleitung weiß das).'
-    if kind == 'trap' and furniture.get('found'):
-        return ('Entdeckte Falle' + (' (die Helden kennen sie)' if dm else '') + ': Wer das Feld betritt, nimmt '
-                f"{TRAP_DAMAGE.replace('d', 'W')} Schaden. Benutzen (daneben stehen): mit Diebeswerkzeug "
-                'entschärfen (Geschicklichkeit, Aktion).')
     if kind == 'trap':
-        return (f'Verborgene Falle (nur die Spielleitung sieht sie): Wer das Feld betritt, nimmt '
-                f"{TRAP_DAMAGE.replace('d', 'W')} Schaden. Fliegende lösen sie nicht aus. Suchen oder passive "
-                f"Wahrnehmung finden sie (SG {furniture.get('dc') or 15}).")
+        return traps.describe(furniture, dm=dm)  # Fallenart, Wirkung, Entschärfen (core/traps.py)
+    if kind == traps.FACE:
+        if furniture.get('known'):
+            return (f'{label}: Im schwarzen Mund liegt eine Kugel der Vernichtung. Was hineingerät, wird ausgelöscht; '
+                    f"wer hineingreift, nimmt {traps.FACE_DAMAGE.replace('d', 'W')} Energieschaden.")
+        secret = (f' (Nur die Spielleitung weiß: eine Kugel der Vernichtung; Arkane Kunde SG {traps.FACE_DC} erkennt '
+                  'sie.)' if dm else '')
+        return (f'{label} mit einem runden, tiefschwarzen Mund, in den kein Licht dringt. Benutzen (daneben stehen): '
+                f'untersuchen (Arkane Kunde) oder hineingreifen.{secret}')
     if kind == 'trap_sprung' and furniture.get('disarmed'):
         return 'Entschärfte Falle: harmlos.'
     if kind == 'trap_sprung':

@@ -136,7 +136,9 @@ class LegacyMapEditorScreen(Screen):
 
             # If it's not a right-click, proceed with the normal logic
             paint_tool = self.ids.tile_type_spinner.text
-            paint_tool = {'Boden': 'Floor', 'Wand': 'Wall', 'Tür': 'Door', 'Auslöser': 'Trigger'}.get(paint_tool, paint_tool)
+            door_flag = {'Verschlossene Tür': 'locked', 'Geheimtür': 'secret'}.get(paint_tool)  # core/objects.py
+            paint_tool = {'Boden': 'Floor', 'Wand': 'Wall', 'Tür': 'Door', 'Auslöser': 'Trigger',
+                          'Verschlossene Tür': 'Door', 'Geheimtür': 'Door'}.get(paint_tool, paint_tool)
             enemy_to_place = self.ids.enemy_spinner.text
             player_to_place = self.ids.player_spinner.text
             furniture_to_place = self.ids.furniture_spinner.text
@@ -182,6 +184,11 @@ class LegacyMapEditorScreen(Screen):
                 else:
                     tile_data['type'] = paint_tool
                     tile_data.pop('trigger_message', None)
+                    for key in ('open', 'locked', 'lock_dc', 'arcane', 'secret', 'found', 'secret_dc', 'damage',
+                                'broken'):
+                        tile_data.pop(key, None)  # Tür neu gesetzt: Schloss, Geheimtür und Schaden von vorn
+                    if door_flag:
+                        tile_data[door_flag] = True
                     if paint_tool == 'Wall': tile_data['object'], tile_data['furniture'] = None, None
                     if hasattr(self, 'painted_style'):
                         from ui.map_editor_materials import apply_style
@@ -330,73 +337,101 @@ class LegacyMapEditorScreen(Screen):
         self.app.go_back_screen()
 
     def show_tile_context_menu(self, row, col):
+        """Feldmenü (Rechtsklick oder Feldtyp „Optionen“): zurücksetzen, Mimic, Inhalt, Schloss, Giftnadel,
+        Geheimtür und Fallenart."""
         tile_data = self.map_data['tiles'].get((row, col))
         if not tile_data:
             return
+        from kivy.core.window import Window
+        from core import objects, traps
+        from utils.map_templates import CONTAINERS, STORAGE, item_key
+        entries = []  # (Text, Aktion); jede Aktion schließt das Menü
 
-        content = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None)
-        content.bind(minimum_height=content.setter('height'))
+        def redraw():
+            self.update_grid_visuals()
 
-        reset_button = Button(text="Reset Tile", size_hint_y=None, height=dp(48))
-
-        popup = create_styled_popup(title=f"Options for Tile ({row}, {col})", content=content, size_hint=(0.5, 0.5))
-
-        def reset_action(instance):
-            self.reset_tile(row, col)
-            popup.dismiss()
-
-        reset_button.bind(on_press=reset_action)
-        content.add_widget(reset_button)
-
-        if tile_data.get('furniture'):
-            is_mimic = tile_data['furniture'].get('is_mimic', False)
-            mimic_button_text = "Remove Mimic Flag" if is_mimic else "Flag as Mimic"
-            mimic_button = Button(text=mimic_button_text, size_hint_y=None, height=dp(48))
-
-            def mimic_action(instance):
-                self.toggle_mimic(row, col)
-                popup.dismiss()
-
-            mimic_button.bind(on_press=mimic_action)
-            content.add_widget(mimic_button)
-
-            from utils.map_templates import STORAGE, item_key
-            if item_key(tile_data['furniture'].get('type')) in STORAGE:
+        entries.append(('Feld zurücksetzen', lambda: (self.reset_tile(row, col), redraw())))
+        furniture = tile_data.get('furniture')
+        if isinstance(furniture, dict):
+            kind = item_key(furniture.get('type'))
+            mimic = furniture.get('is_mimic', False)
+            if mimic or kind in CONTAINERS:  # nur Truhe, Kiste, Fass, Sarkophag
+                entries.append(('Mimic-Tarnung entfernen' if mimic else 'Als Mimic tarnen (nur Spielleitung)',
+                                lambda: self.toggle_mimic(row, col)))
+            if kind in STORAGE:
                 from core.loot import describe, is_empty
-                contents = tile_data['furniture'].get('contents')
-                state = 'zufällig beim Öffnen' if contents is None else 'leer' if is_empty(contents)                     else describe(contents)
-                contents_button = Button(text=f'Inhalt bearbeiten … ({state})'[:60], size_hint_y=None,
-                                         height=dp(48))
-
-                def contents_action(instance):
-                    popup.dismiss()
-                    self.edit_tile_contents(row, col)
-
-                contents_button.bind(on_press=contents_action)
-                content.add_widget(contents_button)
-
-        from core import objects
+                contents = furniture.get('contents')
+                state = ('zufällig beim Öffnen' if contents is None else 'leer' if is_empty(contents)
+                         else describe(contents))
+                entries.append((f'Inhalt bearbeiten … ({state})'[:60], lambda: self.edit_tile_contents(row, col)))
+            if kind == 'trap':
+                entries.append((f'Fallenart: {traps.label(furniture)} …', lambda: self.choose_trap_kind(row, col)))
         if objects.lockable(tile_data):  # Tür oder Behälter verschließen (core/objects.py)
             shut = objects.locked(tile_data)
-            lock_button = Button(text='Aufschließen' if shut else f'Abschließen (Schloss SG {objects.LOCK_DC})',
-                                 size_hint_y=None, height=dp(48))
 
-            def lock_action(instance):
+            def lock_action():
                 spot = objects.holder(tile_data)
                 if shut:
-                    spot.pop('locked', None)
-                    spot.pop('arcane', None)
+                    for key in ('locked', 'arcane', 'needle', 'needle_found'):
+                        spot.pop(key, None)
                 else:
                     spot['locked'] = True
                     if objects.is_door(tile_data):
                         tile_data['open'] = False
-                popup.dismiss()
-                self.update_grid_visuals()
+                redraw()
+            entries.append(('Aufschließen' if shut else f'Abschließen (Schloss SG {objects.LOCK_DC})', lock_action))
+            if isinstance(furniture, dict):  # Giftnadel im Schloss eines Behälters (core/traps.py)
+                needle = traps.has_needle(furniture)
 
-            lock_button.bind(on_press=lock_action)
-            content.add_widget(lock_button)
+                def needle_action():
+                    if needle:
+                        furniture.pop('needle', None)
+                        furniture.pop('needle_found', None)
+                    else:
+                        furniture.update(needle=True, locked=True)
+                    redraw()
+                entries.append(('Giftnadel entfernen' if needle else 'Giftnadel ins Schloss (verschließt es)',
+                                needle_action))
+        if objects.is_door(tile_data):  # Geheimtür: für die Spieler eine Wand, bis sie gefunden ist
+            secret = bool(tile_data.get('secret'))
 
+            def secret_action():
+                if secret:
+                    for key in ('secret', 'found', 'secret_dc'):
+                        tile_data.pop(key, None)
+                else:
+                    tile_data.update(secret=True, open=False)
+                    tile_data.pop('found', None)
+                redraw()
+            entries.append(('Keine Geheimtür mehr' if secret else 'Zur Geheimtür machen', secret_action))
+
+        content = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(4))
+        narrow = Window.width < dp(700)
+        popup = create_styled_popup(title=f'Feld {row}, {col}', content=content,
+                                    size_hint=(0.9 if narrow else 0.5, None), height=dp(120 + 58 * len(entries)))
+        for text, action in entries:
+            button = Button(text=text, size_hint_y=None, height=dp(50))
+            button.bind(size=lambda b, *_: setattr(b, 'text_size', (b.width - dp(16), None)))
+            button.bind(on_press=lambda _b, act=action: (popup.dismiss(), act()))
+            content.add_widget(button)
         popup.open()
+        return popup
+
+    def choose_trap_kind(self, row, col):
+        """Fallenart wählen (core/traps.py): Auswahlliste wie beim Benutzen."""
+        tile_data = self.map_data['tiles'].get((row, col))
+        furniture = tile_data.get('furniture') if isinstance(tile_data, dict) else None
+        if not isinstance(furniture, dict):
+            return None
+        from core import traps
+        from ui.object_menu import open_object_menu
+
+        def picked(kind):
+            furniture['trap'] = kind
+            furniture.pop('dc', None)  # SG der neuen Art
+            self.status = f"Falle: {traps.KINDS[kind]['label']}. {traps.KINDS[kind]['text']}"
+            self.update_grid_visuals()
+        return open_object_menu([(k, traps.KINDS[k]['label']) for k in traps.ORDER], picked, title='Fallenart')
 
     def edit_tile_contents(self, row, col):
         """Inhalt einer Truhe, eines Regals … festlegen (nur die Spielleitung sieht ihn)."""
@@ -426,6 +461,8 @@ class LegacyMapEditorScreen(Screen):
             tile_data['furniture'] = None
             tile_data.pop('trigger_message', None)
             tile_data.pop('style', None)
+            for key in ('open', 'locked', 'lock_dc', 'arcane', 'secret', 'found', 'secret_dc', 'damage', 'broken'):
+                tile_data.pop(key, None)
             self.update_grid_visuals()
 
 

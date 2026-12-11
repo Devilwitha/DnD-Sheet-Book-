@@ -6,8 +6,10 @@ Trefferpunkte:   zerbrechlich / widerstandsfähig: winzig 2 / 5, klein 3 / 10, m
 Gegenstände sind immun gegen Gift- und psychischen Schaden.
 
 Auf der Karte (im Spielstand, utils/formats.py):
-  Tür (Feld mit type 'Door')   locked, lock_dc, arcane (Arkanes Schloss: Name des Zaubernden), damage, broken
-  Möbel (tile['furniture'])     locked, lock_dc, arcane, damage
+  Tür (Feld mit type 'Door')   locked, lock_dc, arcane (Arkanes Schloss: Name des Zaubernden), damage, broken,
+                                secret (Geheimtür), found (entdeckt), secret_dc (SG zum Finden)
+  Möbel (tile['furniture'])     locked, lock_dc, arcane, damage, needle (Giftnadel im Schloss, core/traps.py)
+Eine Geheimtür ist bis zur Entdeckung eine Wand: Sie hält auf, verdeckt die Sicht, und die Spieler sehen nur Wand.
 Ein Schloss knackt man mit Diebeswerkzeug (Geschicklichkeit, Übung im Werkzeug zählt) oder bricht es auf (Stärke,
 Athletik), beides gegen den SG des Schlosses (15, mit Arkanem Schloss +10), im Kampf als Aktion. Zerschlagen ist ein
 Nahkampfangriff gegen die RK des Gegenstands; bei 0 TP ist eine Tür zerbrochen (offen), ein Möbelstück zerstört
@@ -47,11 +49,25 @@ MAX_HP = 27
 
 # Wahlmöglichkeiten beim Benutzen (Schlüssel, Text); 'use' ist das bisherige Benutzen
 USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK = 'use', 'toggle', 'pick', 'force', 'smash', 'lock', 'unlock'
-CHOICES = (USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK)
+DISARM, STUDY, REACH, REVEAL = 'disarm', 'study', 'reach', 'reveal'  # Giftnadel, Steinfratze, Geheimtür
+FREE = 'free'  # aus dem Fallnetz befreien (core/game_traps.py)
+CHOICES = (USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK, DISARM, STUDY, REACH, REVEAL, FREE)
+DM_ONLY = (LOCK, UNLOCK, REVEAL)  # nur die Spielleitung (nicht über das Netz von Spielern)
 
 
 def is_door(tile):
     return isinstance(tile, dict) and tile.get('type') == 'Door' and not tile.get('furniture')
+
+
+def hidden_door(tile):
+    """Noch nicht entdeckte Geheimtür: für alle eine Wand."""
+    return is_door(tile) and tile.get('secret') is True and not tile.get('found')
+
+
+def secret_dc(tile):
+    dc = tile.get('secret_dc') if isinstance(tile, dict) else None
+    from core.traps import SECRET_DC
+    return dc if type(dc) is int and 5 <= dc <= 30 else SECRET_DC
 
 
 def holder(tile):
@@ -148,8 +164,18 @@ def choices(tile, *, dm=False, can_use=True, who=None):
     """Was man mit dem Feld tun kann: [(Schlüssel, Text)]. dm: auch Abschließen und Aufschließen.
     can_use: Das bisherige Benutzen (Durchsuchen, Hebel, Falle entschärfen) ist möglich. who: Name der Figur (das
     eigene Arkane Schloss hält sie nicht auf)."""
+    from core import traps
     out = []
     if not isinstance(tile, dict):
+        return out
+    if hidden_door(tile):  # für die Helden nur Wand; die Spielleitung kann sie aufdecken
+        if not dm:
+            return out
+        out.append((REVEAL, 'Geheimtür aufdecken (Spielleitung)'))
+    if kind_of(tile) == traps.FACE:  # Steinfratze mit der Kugel der Vernichtung
+        if not (holder(tile) or {}).get('known'):
+            out.append((STUDY, 'Untersuchen (Arkane Kunde)'))
+        out.append((REACH, 'Hineingreifen'))
         return out
     shut = locked(tile, who)
     door = is_door(tile)
@@ -162,6 +188,9 @@ def choices(tile, *, dm=False, can_use=True, who=None):
         dc = f', SG {lock_dc(tile)}' if dm else ''  # den SG kennt nur die Spielleitung
         out.append((PICK, f'Schloss knacken ({TOOLS}{dc})'))
         out.append((FORCE, f'Aufbrechen (Stärke{dc})'))
+    furniture = tile.get('furniture')
+    if traps.has_needle(furniture) and (furniture.get('needle_found') or dm):
+        out.append((DISARM, f'Giftnadel entschärfen ({TOOLS})'))
     if smashable(tile, can_use, who):
         info = stats(tile)
         out.append((SMASH, f"Zerschlagen (RK {info['ac']}, {hp_left(tile)} TP)"))
@@ -203,4 +232,10 @@ def normalize_fields(raw, out, door=False):
         out['damage'] = raw['damage']
     if door and raw.get('broken') is True:
         out['broken'] = True
+    if door and raw.get('secret') is True:
+        out['secret'] = True  # Geheimtür
+        if raw.get('found') is True:
+            out['found'] = True
+        if type(raw.get('secret_dc')) is int and 5 <= raw['secret_dc'] <= 30:
+            out['secret_dc'] = raw['secret_dc']
     return out

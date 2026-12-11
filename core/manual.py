@@ -290,10 +290,20 @@ CHAPTERS = [
                   '**Glattes Eis** sind schwieriges Gelände, auf Eis droht Ausrutschen. **Dünnes Eis** bricht unter zu '
                   'viel Gewicht, darunter liegt **Eiskaltes Wasser**. Die Regeln rechnet die App im Spiel, „Ansehen“ '
                   'erklärt sie.',
-                  '**Schlösser**: Öffne das Feldmenü einer Tür oder eines Behälters (Truhe, Kiste, Fass, Sarkophag, '
-                  'Schrank, Schreibtisch, Käfig): am PC mit Rechtsklick, sonst unter **Mehr Werkzeuge … › '
-                  'Spielfelder** mit dem Feldtyp **Optionen**. Dort steht **Abschließen (Schloss SG 15)**. '
-                  'Verschlossenes zeigt ein kleines Schloss.',
+                  '**Schlösser**: Unter **Wände & Türen** gibt es **Verschlossene Tür** und **Geheimtür**. Truhen und '
+                  'andere Behälter schließt du schon beim Platzieren ab: Unter **Gegenstände** stellt der Knopf '
+                  '**Schloss** auf offen, abgeschlossen oder abgeschlossen mit Giftnadel. Verschlossenes zeigt ein '
+                  'kleines Schloss.',
+                  '**Feldmenü**: Am PC mit Rechtsklick, sonst mit dem Feldtyp **Optionen** (unter **Wände & Türen** '
+                  'oder **Mehr Werkzeuge … › Spielfelder**). Dort setzt du ein Feld zurück, machst eine Truhe zum '
+                  'Mimic, bearbeitest den Inhalt, schließt ab und auf, legst eine Giftnadel ins Schloss, machst eine '
+                  'Tür zur Geheimtür oder wählst bei einer Falle die **Fallenart**.',
+                  '**Fallen** aus dem Grundregelwerk: **Einfache Falle** (2W6), **Giftpfeile**, **Fallnetz**, **Einstürzende '
+                  'Decke**, **Feuerspeiende Statue** (stell eine Statue in die Nähe), **Rollende Kugel**, **Verborgene Grube** und '
+                  '**Stachelgrube**. Unter **Gegenstände** wählt der Knopf **Fallenart**, welche Art du setzt. Die '
+                  '**Steinfratze** (Wege & Gefahren) ist die Kugel der Vernichtung: ein schwarzes Maul, das alles '
+                  'vernichtet, was hineingreift. Geheimtüren sehen für die Spieler wie Wand aus, du siehst sie mit '
+                  'violettem Rand.',
                   '**Speichern** legt die Karte ab; **Bibliothek** und **Atlas** verwalten Karten und Kampagnenwelten.',
                   'In der Sitzung öffnest du eine Karte mit **Karte … › Karte laden**, stellst die Helden auf und tippst '
                   '**Karte freigeben**. Was die Helden nicht sehen, bleibt für die Spieler im Nebel.']),
@@ -390,12 +400,33 @@ CHAPTERS = [
                   'Dunkelheit, außer Sicht); Schurken ab Stufe 2 verstecken sich auch als Bonusaktion. Versteckt '
                   'greifst du mit Vorteil an, Angriffe gegen dich haben Nachteil. Das endet, wenn du angreifst, '
                   'zauberst oder ein Gegner dich ohne Deckung sieht. **Suchen** würfelt Wahrnehmung und findet '
-                  'verborgene Fallen bis 9 m und Versteckte in Sicht. Mit **Bereithalten** greifst du einen Gegner '
+                  'verborgene Fallen bis 9 m, Geheimtüren und Versteckte in Sicht; Giftnadeln in Schlössern daneben '
+                  'findet ein Wurf auf Nachforschungen gegen SG 20. Mit **Bereithalten** greifst du einen Gegner '
                   'mit deiner Reaktion an, sobald er bis zu deinem nächsten Zug in die Reichweite deiner Waffe kommt.',
                   'Verborgene Fallen: Ist die passive Wahrnehmung hoch genug, bemerkt ein Held eine Falle neben '
-                  'sich von selbst und bleibt davor stehen. Entdeckte Fallen sehen alle Spieler. Mit **Benutzen** '
-                  'und Diebeswerkzeug entschärfst du sie (Geschicklichkeit, Aktion), misslingt das um 5 oder mehr, '
-                  'schnappt die Falle zu.',
+                  'sich von selbst und bleibt davor stehen. Entdeckte Fallen sehen alle Spieler, und Figuren laufen um '
+                  'sie herum, wenn die Bewegung reicht. Druckplatten und Gruben blockierst du mit einem Eisenkeil '
+                  '(**Benutzen**, Aktion, gelingt immer). Stolperdrähte (Fallnetz, Einstürzende Decke) und die einfache '
+                  'Falle entschärfst du mit Diebeswerkzeug (Geschicklichkeit gegen SG 15, Aktion); ohne Werkzeug '
+                  'geht es mit einer Klinge, aber mit Nachteil. Ein Stolperdraht schnappt bei jedem Fehlschlag zu, '
+                  'andere Fallen erst, wenn du um 5 oder mehr verfehlst.',
+                  'Die Fallen im Einzelnen: **Giftpfeile** treffen bis zu vier Figuren in der Nähe (+8, 1W4 Stich, '
+                  'dazu Konstitution SG 15 oder 2W10 Gift). Das **Fallnetz** fängt alle auf 2 × 2 Feldern; wer einen '
+                  'Stärkewurf SG 10 verfehlt, liegt am Boden. Gefangene befreien sich oder einen Verbündeten mit '
+                  '**Benutzen** › **Aus dem Netz befreien** (Aktion, Athletik SG 10); Gegner versuchen es am Ende '
+                  'ihres Zuges. Die **Einstürzende Decke** trifft 3 × 3 Felder (Geschicklichkeit SG 15, 4W10 Wucht, '
+                  'halb bei Erfolg) und hinterlässt Geröll. Die **Feuerspeiende Statue** speit einen Kegel aus der '
+                  'nächsten Statue (Geschicklichkeit SG 13, 4W10 Feuer); **Magie bannen** auf die Statue (SG 13) legt '
+                  'sie still. Die **Rollende Kugel** rollt in Laufrichtung (Geschicklichkeit SG 15, sonst 10W10 Wucht '
+                  'und liegend) und bleibt am Ende als Felsbrocken liegen. In der **Stachelgrube** kommen 2W10 Stich '
+                  'zum Sturz dazu.',
+                  '**Giftnadel**: Manche Schlösser verbergen eine Nadel. Misslingt das Knacken oder bricht jemand das '
+                  'Schloss auf, sticht sie zu (1 Stich und 2W10 Gift, Konstitution SG 15, sonst eine Stunde '
+                  'vergiftet). Eine gefundene Nadel entschärfst du mit **Benutzen** (Diebeswerkzeug, SG 15).',
+                  '**Geheimtüren** sind für die Spieler Wand, bis jemand sie findet: mit **Suchen** oder, direkt '
+                  'daneben, mit passiver Wahrnehmung (SG 15). Danach sind sie normale Türen.',
+                  '**Steinfratze**: **Untersuchen** würfelt Arkane Kunde gegen SG 20 und verrät, was das Maul ist. '
+                  '**Hineingreifen** kostet 4W10 Energieschaden.',
                   'Schlösser: Verschlossene Türen halten auf, verschlossene Truhen geben nichts heraus. **Benutzen** '
                   'öffnet dann ein Menü. **Schloss knacken** braucht Diebeswerkzeug und würfelt Geschicklichkeit, '
                   '**Aufbrechen** würfelt Athletik, beides gegen den SG des Schlosses (meist 15) und kostet eine '

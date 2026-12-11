@@ -15,6 +15,7 @@ from core.game_afflictions import AfflictionRules
 from core.game_monsters import MonsterRules
 from core.game_mounts import MountRules, settles
 from core.game_objects import ObjectRules
+from core.game_traps import TrapRules
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_terrain import TerrainRules
@@ -22,7 +23,7 @@ from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
-                  TerrainRules, MountRules, AfflictionRules, ObjectRules):
+                  TerrainRules, MountRules, AfflictionRules, ObjectRules, TrapRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -280,7 +281,15 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             cost = self._path_cost(from_pos, to_pos, budget, profile)
             if cost is None:
                 return False, 'Target not reachable with remaining movement.'
-        path = find_path(md, from_pos, to_pos, profile) or find_path(md, from_pos, to_pos) or [from_pos, to_pos]
+        path = []
+        avoid = tuple(p for p in self.known_traps() if p != tuple(to_pos))
+        if avoid:  # um entdeckte Fallen herum, wenn die Bewegung reicht (core/game_traps.py)
+            around = find_path(md, from_pos, to_pos, dict(profile or {}, avoid=avoid))
+            longer = path_cost(md, around, profile) if around else None
+            if around and (dm_override or (longer is not None and longer <= budget)):
+                path = around
+                cost = longer if not dm_override else None
+        path = path or find_path(md, from_pos, to_pos, profile) or find_path(md, from_pos, to_pos) or [from_pos, to_pos]
         if path[0] != from_pos:
             path = [from_pos] + path
         events = []
@@ -298,47 +307,19 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         alive = actor is None or self.alive(actor)
         if not dm_override and still_turn:
             spent = cost if stop == len(path) - 1 else (path_cost(md, walked, profile) or stop)
-            self.turn_action_state['movement_left'] = max(0, budget - spent) if alive else 0
+            stuck = actor is not None and conditions.speed_factor(actor) == 0  # Fallnetz, gepackt …
+            self.turn_action_state['movement_left'] = max(0, budget - spent) if alive and not stuck else 0
         end = walked[-1]
         if self.find_object_pos(obj_name) is not None:
             self.logger(f'{"DM: " if dm_override else ""}{obj_name} moved from {from_pos} to {end}.')
         if not dm_override and alive and self.find_object_pos(obj_name) == end:
-            self._spring_trap(obj_name, end, tiles[end])
+            self._spring_trap(obj_name, end, tiles[end], rng)  # sonst schon unterwegs (walk_path)
         if dm_override:
             self.settle_in_pit(obj_name)  # von der Spielleitung hineingestellt: liegt schon unten
         self.after_terrain_move(rng)
         if stop < len(path) - 1:
             return True, f'{obj_name} wird unterwegs aufgehalten.'
         return True, 'Move successful.'
-
-    def _spring_trap(self, name, pos, tile):
-        """Verborgene Falle unter dem Zielfeld: wird sichtbar und richtet Schaden an."""
-        furniture = tile.get('furniture')
-        if not isinstance(furniture, dict) or item_key(furniture.get('type')) != 'trap':
-            return None
-        figure = self.get_character_or_enemy_by_name(name)
-        if figure is not None and self.aloft(figure):
-            return None  # in der Luft: die Falle bleibt verborgen
-        furniture['type'] = 'trap_sprung'
-        furniture['is_mimic'] = False
-        damage = sum(random.randint(1, 6) for _ in range(2))
-        event = {'name': name, 'pos': pos, 'damage': damage, 'defeated': False}
-        if isinstance(figure, Character):
-            figure.hit_points = max(0, figure.hit_points - damage)
-            event['hp'] = figure.hit_points
-            if figure.hit_points <= 0 and self.get_current_turn_info()['name'] == name:
-                self.turn_action_state.update(movement_left=0, attacks_left=0, bonus_attacks=0)
-            self.after_damage(figure, damage)
-        elif isinstance(figure, Enemy):
-            figure.hp -= damage
-            self.after_damage(figure, damage)
-            event['hp'] = figure.hp
-            if figure.hp <= 0:
-                event['defeated'] = True
-                event['combat_result'] = self.handle_character_death(name)
-        self.logger(f'FALLE! {name} löst bei {pos} eine Falle aus und erleidet {damage} Schaden.')
-        self.trap_events = list(getattr(self, 'trap_events', []))[-7:] + [event]
-        return event
 
     @settles
     def handle_attack(self, attacker_name, target_name, attack_roll=None, damage_roll=None, attack_name=None, *,

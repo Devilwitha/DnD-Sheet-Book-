@@ -65,6 +65,7 @@ ITEMS = (
     ('lever', 'Hebel', 'Wege & Gefahren', True, False),
     ('bones', 'Knochen', 'Wege & Gefahren', False, False),
     ('trap', 'Falle (verborgen)', 'Wege & Gefahren', False, True),
+    ('stone_face', 'Steinfratze', 'Wege & Gefahren', True, False),
     ('start', 'Startfeld Helden', 'Wege & Gefahren', False, True),
 )
 # Zustände, die erst im Spiel entstehen (nicht in der Palette)
@@ -127,8 +128,9 @@ def tile_blocks(tile):
     """Kann keine weitere Figur das Feld betreten? (Wand, Figur oder blockierender Gegenstand)"""
     if not isinstance(tile, dict) or tile.get('type') == 'Wall' or tile.get('object') or tile.get('barrier'):
         return True  # barrier: Zauberwand (Kraftwand, Steinwand …), siehe core/zones.py
-    if tile.get('type') == 'Door' and tile.get('locked') and not tile.get('open'):
-        return True  # verschlossene Tür (core/objects.py)
+    if tile.get('type') == 'Door' and not tile.get('open') and (
+            tile.get('locked') or (tile.get('secret') and not tile.get('found'))):
+        return True  # verschlossene Tür oder unentdeckte Geheimtür (core/objects.py)
     furniture = tile.get('furniture')
     return bool(furniture) and item_blocks(furniture_type(furniture))
 

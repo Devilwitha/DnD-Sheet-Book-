@@ -117,6 +117,14 @@ def draw_door(x, y, bs, opened=False, vertical_wall=True, locked=False, broken=F
         Ellipse(pos=(x + bs * 0.68, y + bs * 0.45), size=(bs * 0.1, bs * 0.1))
 
 
+def draw_secret_hint(x, y, bs):
+    """Violetter Rahmen: Geheimtür, die die Helden noch nicht gefunden haben (nur bei der Spielleitung)."""
+    Color(0.72, 0.42, 0.95, 0.95)
+    Line(rounded_rectangle=(x + bs * 0.05, y + bs * 0.05, bs * 0.9, bs * 0.9, bs * 0.12), width=max(1.0, bs * 0.04))
+    Color(0.72, 0.42, 0.95, 0.35)
+    Rectangle(pos=(x + bs * 0.05, y + bs * 0.05), size=(bs * 0.9, bs * 0.9))
+
+
 def draw_lock_badge(x, y, bs):
     """Kleines Vorhängeschloss unten rechts: verschlossene Truhe, Kiste, Schrank … (core/objects.py)."""
     bx, by, w = x + bs * 0.66, y + bs * 0.06, bs * 0.24
@@ -144,6 +152,8 @@ def draw_structure(tiles, tile, r, c, x, y, bs, over_art=False, mimic_hint=False
         vertical = any(isinstance(n, dict) and n.get('type') == 'Wall' for n in (above, below))
         draw_door(x, y, bs, bool(tile.get('open')), vertical, locked=bool(tile.get('locked')),
                   broken=bool(tile.get('broken')))
+        if tile.get('secret') and not tile.get('found'):  # unentdeckte Geheimtür: Spieler bekommen eine Wand
+            draw_secret_hint(x, y, bs)
     elif kind == 'Trigger':
         draw_trigger(x, y, bs)
     furniture = tile.get('furniture')

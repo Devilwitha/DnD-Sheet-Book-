@@ -18,11 +18,12 @@ MORE = 'Mehr Werkzeuge …'
 LESS = 'Einfache Ansicht'
 FULL_LABELS = [label for _key, label in TOOLS]
 SIMPLE_LABELS = [label for _key, label in SIMPLE_TOOLS] + [MORE]
-WALL_TYPES = ['Wand', 'Tür', 'Boden']
+WALL_TYPES = ['Wand', 'Tür', 'Verschlossene Tür', 'Geheimtür', 'Boden', 'Optionen']
 SIMPLE_HINTS = {
     'rooms': 'Raumvorlage wählen, dann auf die Karte tippen. Figuren bleiben stehen.',
     'walls': 'Art wählen, dann Felder antippen oder darüber ziehen. „Raum“ zieht Wände rundherum, '
-             '„Boden“ entfernt Wände wieder.',
+             '„Boden“ entfernt Wände wieder. Eine Geheimtür sehen die Spieler als Wand, bis sie sie finden. '
+             '„Optionen“: Feld antippen für Schloss, Falle, Inhalt und Mimic.',
     'items': 'Gegenstand wählen, dann Felder antippen oder darüber ziehen.',
     'enemies': 'Monster suchen, dann Felder antippen – jedes Antippen setzt einen weiteren Gegner.',
     'heroes': 'Held wählen (Mitspieler oder eigene Charaktere), dann ein Feld antippen. Danach ist gleich der '

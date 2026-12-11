@@ -623,7 +623,8 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         if hasattr(self.ids, 'mimic_checkbox'):
             self.ids.mimic_checkbox.active = False
         shape = self.ids.get('tile_shape_spinner') if hasattr(self.ids, 'get') else None
-        if shape is not None and getattr(self.ids.get('tile_type_spinner'), 'text', '') in ('Tür', 'Auslöser', 'Optionen'):
+        if shape is not None and getattr(self.ids.get('tile_type_spinner'), 'text', '') in (
+                'Tür', 'Verschlossene Tür', 'Geheimtür', 'Auslöser', 'Optionen'):
             from utils.map_shapes import SHAPES, SINGLE
             shape.text = SHAPES[SINGLE]  # Türen und Auslöser setzt man einzeln
         self.sync_style_spinner()

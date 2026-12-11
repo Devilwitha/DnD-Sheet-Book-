@@ -242,11 +242,12 @@ class Costs:
         self.tiles = (map_data or {}).get('tiles') or {}
         self.profile = profile or {}
         self.zones = zone_costs(map_data, self.profile)
+        self.avoid = set(self.profile.get('avoid') or ())  # entdeckte Fallen meiden (core/game_traps.py)
 
     def step(self, src, dst):
         """Bewegung (Felder) für den Schritt src → dst zwischen Nachbarfeldern, None wenn er nicht geht."""
         tile = self.tiles.get(dst)
-        if not isinstance(tile, dict) or tile_blocks(tile):
+        if not isinstance(tile, dict) or tile_blocks(tile) or dst in self.avoid:
             return None
         p = self.profile
         air = p.get('air')

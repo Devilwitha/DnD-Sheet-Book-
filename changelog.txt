@@ -1,3 +1,23 @@
+0.53.0-local.1 (11.12.2026)
+- Fallen aus dem Grundregelwerk, jede mit eigenem SG und Schaden:
+  - Giftpfeile: bis zu vier Pfeile auf Figuren in der Nähe (+8, 1W4 Stich, Konstitution SG 15 oder 2W10 Gift).
+  - Fallnetz: fängt alle auf 2 × 2 Feldern, wer einen Stärkewurf SG 10 verfehlt, liegt am Boden. Helden befreien sich oder Verbündete mit „Benutzen › Aus dem Netz befreien“ (Athletik SG 10), Gegner versuchen es am Zugende.
+  - Einstürzende Decke: 3 × 3 Felder, Geschicklichkeit SG 15, 4W10 Wucht (halb bei Erfolg), danach Geröll.
+  - Feuerspeiende Statue: Feuerkegel aus der nächsten Statue, Geschicklichkeit SG 13, 4W10 Feuer. „Magie bannen“ (SG 13) legt sie still.
+  - Rollende Kugel: rollt in Laufrichtung, Geschicklichkeit SG 15 oder 10W10 Wucht und liegend, bleibt als Felsbrocken liegen.
+  - Verborgene Grube und Stachelgrube (2W10 Stich zusätzlich zum Sturz).
+  - Giftnadel im Schloss: sticht bei misslungenem Knacken oder beim Aufbrechen (1 Stich und 2W10 Gift, Konstitution SG 15 oder eine Stunde vergiftet). „Suchen“ findet sie mit Nachforschungen SG 20, danach lässt sie sich entschärfen.
+  - Steinfratze (Kugel der Vernichtung): „Untersuchen“ mit Arkane Kunde SG 20, „Hineingreifen“ kostet 4W10 Energie.
+- Entschärfen nach Fallenart: Druckplatten und Gruben blockiert ein Eisenkeil (gelingt immer). Stolperdrähte brauchen Diebeswerkzeug, ohne Werkzeug geht es nur mit Nachteil, und jeder Fehlschlag löst sie aus.
+- Bekannte Fallen werden umgangen, wenn die Bewegung reicht. Sonst bleibt die Figur davor stehen.
+- Geheimtüren: Für die Spieler sind sie Wand, bis jemand sie mit „Suchen“ oder mit passiver Wahrnehmung direkt daneben findet (SG 15). Die Spielleitung sieht sie mit violettem Rand und kann sie über „Benutzen“ aufdecken.
+- Karteneditor:
+  - Neue Feldtypen „Verschlossene Tür“ und „Geheimtür“.
+  - Unter „Gegenstände“ stehen gleich oben die Knöpfe „Schloss“ (offen, abgeschlossen, mit Giftnadel) und „Fallenart“, damit lässt sich auch am Handy alles direkt setzen.
+  - Das Feldmenü ist ganz auf Deutsch und hat „Fallenart …“, „Giftnadel“ und „Geheimtür“. Bei den einfachen Wänden gibt es dafür „Optionen“.
+  - „Als Mimic tarnen“ gibt es nur noch für Behälter.
+- Neuer Gegenstand: Steinfratze (Wege & Gefahren).
+
 0.52.0-local.1 (11.12.2026)
 - Schlösser: Türen und Behälter (Truhe, Kiste, Fass, Sarkophag, Schrank, Schreibtisch, Käfig) lassen sich im Karteneditor abschließen, am PC per Rechtsklick, sonst unter „Spielfelder › Optionen“. Verschlossenes zeigt ein kleines Schloss.
   - Eine verschlossene Tür hält auf, auch Gegner. Eine verschlossene Truhe gibt nichts heraus.

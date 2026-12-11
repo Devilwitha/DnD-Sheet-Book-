@@ -63,6 +63,8 @@ class ObjectRules:
         else:
             text = f'{name} bekommt das Schloss nicht auf ({label}; {roll}).'
         self.logger(text)
+        if total < dc:  # misslungenes Knacken löst eine Giftnadel aus (core/game_traps.py)
+            self.spring_needle(name, pos, tile, rng)
         return True, text
 
     def force_lock(self, name, pos, rng=random, dm_override=False):
@@ -91,6 +93,7 @@ class ObjectRules:
         else:
             text = f'{name} rüttelt vergeblich: {label} hält ({roll}).'
         self.logger(text)
+        self.spring_needle(name, pos, tile, rng)  # ohne Schlüssel geöffnet: Eine Giftnadel sticht
         return True, text
 
     def set_lock(self, pos, shut, *, dc=None):

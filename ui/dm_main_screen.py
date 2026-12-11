@@ -337,10 +337,17 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.broadcast_map_data()
 
     def interaction_choices(self, pos, *, dm=False, who=None):
-        """Was Benutzen an diesem Feld anbietet (core/objects.py): [(Schlüssel, Text)]."""
+        """Was Benutzen an diesem Feld anbietet (core/objects.py): [(Schlüssel, Text)]; dazu „aus dem Fallnetz
+        befreien“, wenn dort jemand im Netz hängt (core/game_traps.py)."""
         from core import map_look, objects
-        tile = ((self.game_manager.map_data or {}).get('tiles') or {}).get(pos)
-        return objects.choices(tile, dm=dm, can_use=map_look.plain_usable(tile, dm=dm), who=who)
+        gm = self.game_manager
+        tile = ((gm.map_data or {}).get('tiles') or {}).get(pos)
+        out = objects.choices(tile, dm=dm, can_use=map_look.plain_usable(tile, dm=dm), who=who)
+        caught = next((f for f, _p in gm.figures_at([pos]) if gm.netted(f)), None) if pos is not None else None
+        if caught is not None:
+            out.append((objects.FREE, 'Aus dem Fallnetz befreien' if caught.name == who
+                        else f'{caught.name} aus dem Fallnetz befreien'))
+        return out
 
     def dm_interact(self, name, pos):
         """Benutzen am DM-Gerät: Gibt es mehr als Öffnen oder Durchsuchen (Schloss, Zerschlagen, Abschließen), fragt
@@ -392,15 +399,34 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         furniture = tile.get('furniture')
         options = [key for key, _text in self.interaction_choices(pos, dm=dm_override, who=player_name)]
         if option is None:  # ohne Auswahl: das gewöhnliche Öffnen oder Benutzen
-            option = options[0] if options and not objects.needs_choice(options) else objects.USE
+            plain = options and (not objects.needs_choice(options) or options == [objects.FREE])
+            option = options[0] if plain else objects.USE
         elif option not in options:
             return False, 'Das geht hier nicht.'
         gm = self.game_manager
+        simple = {objects.DISARM: gm.disarm_needle, objects.STUDY: gm.study_face, objects.REACH: gm.reach_into_face,
+                  objects.FREE: gm.free_from_net}
+        if option in simple:  # Giftnadel, Steinfratze, Fallnetz (core/game_traps.py)
+            ok, message = simple[option](player_name, pos, dm_override=dm_override)
+            if ok:  # den Verlauf schreibt der GameManager (gm.logger)
+                if self.show_trap_events() and option == objects.REACH:
+                    self.update_ui()
+                    self.broadcast_map_data()
+                else:
+                    self._object_done(message, pos)
+            return ok, message
+        if option == objects.REVEAL:
+            tile['found'] = True
+            message = f'Die Spielleitung deckt die Geheimtür bei {pos} auf.'
+            self.log_message(message)
+            self._object_done(message, pos, label='Geheimtür!')
+            return True, message
         if option in (objects.PICK, objects.FORCE):
             act = gm.pick_lock if option == objects.PICK else gm.force_lock
             ok, message = act(player_name, pos, dm_override=dm_override)
             if ok:
                 self._object_done(message, pos, label='' if objects.locked(tile) else 'Offen!')
+                self.show_trap_events()  # Giftnadel im Schloss (core/game_traps.py)
             return ok, message
         if option in (objects.LOCK, objects.UNLOCK):
             ok, message = gm.set_lock(pos, option == objects.LOCK)
@@ -1531,19 +1557,32 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 shown.append(dict(zone, tiles=cells))
         if shown:
             player_map['zones'] = shown
-        for tile in player_map['tiles'].values():
+        from core import objects
+        for pos, tile in player_map['tiles'].items():
             furn = tile.get('furniture')
             if isinstance(furn, dict):
                 furn.pop('is_mimic', None)
                 furn.pop('contents', None)
                 furn.pop('dc', None)
                 furn.pop('lock_dc', None)  # SG des Schlosses kennt nur die Spielleitung
+                if not furn.get('needle_found'):
+                    furn.pop('needle', None)  # verborgene Giftnadel (core/traps.py)
                 if item_hidden(furn.get('type')) and not furn.get('found'):
                     tile['furniture'] = None
             if tile.get('type') == 'Trigger':
                 tile['type'] = 'Floor'
                 tile.pop('trigger_message', None)
+            if objects.hidden_door(tile):  # unentdeckte Geheimtür: für die Spieler eine Wand wie nebenan
+                around = [md['tiles'].get((pos[0] + dr, pos[1] + dc)) for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1))]
+                style = next((t.get('style') for t in around if isinstance(t, dict) and t.get('type') == 'Wall'
+                              and t.get('style')), None)
+                for key in ('open', 'locked', 'arcane', 'secret', 'found', 'damage', 'broken', 'style'):
+                    tile.pop(key, None)
+                tile['type'] = 'Wall'
+                if style:
+                    tile['style'] = style
             tile.pop('lock_dc', None)
+            tile.pop('secret_dc', None)
         self.network_manager.broadcast_message('MAP_DATA', encode_map(player_map))
 
     def register_map_figures(self):
@@ -2380,23 +2419,41 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 objects_list_widget.add_widget(label)
 
     def show_trap_events(self, delay=0.0):
-        """Effekte für Fallen, die seit dem letzten Aufruf ausgelöst wurden."""
+        """Effekte für Fallen, die seit dem letzten Aufruf ausgelöst wurden (core/game_traps.py), dazu von selbst
+        bemerkte Geheimtüren."""
         gm = self.game_manager
         events = list(getattr(gm, 'trap_events', []) or [])
-        if not events:
+        doors = list(getattr(gm, 'secret_found', None) or [])
+        area = list(getattr(gm, 'last_trap_area', None) or [])
+        if not events and not doors:
             return False
-        gm.trap_events = []
+        gm.trap_events, gm.secret_found, gm.last_trap_area = [], [], []
         widget = self._map_widget()
         from ui import theme
         victory = False
+        if widget is not None:
+            for cell in area[:48]:  # Feuerkegel, Bahn der Kugel
+                widget.burst(tuple(cell), theme.DANGER, delay=delay)
         for event in events:
+            hurt = int(event.get('damage', 0) or 0)
             if widget is not None:
                 widget.burst(event['pos'], theme.DANGER, delay=delay)
-                widget.float_text(event['pos'], f"Falle! −{event['damage']}", theme.DANGER, delay=delay, big=True)
-            tail = ' – besiegt!' if event.get('defeated') else ' – K.O.!' if event.get('hp', 1) <= 0 else ''
+                label = event.get('label') or 'Falle!'
+                widget.float_text(event['pos'], f'{label} −{hurt}' if hurt else label, theme.DANGER, delay=delay,
+                                  big=True)
             if hasattr(self, '_feed_lines'):
-                self.feed(f"[color=ef5b6b][b]Falle![/b][/color] {event['name']} erleidet [b]{event['damage']}[/b] Schaden{tail}")
+                if event.get('text'):
+                    self.feed(f"[color=ef5b6b][b]Falle![/b][/color] {event['text']}")
+                else:
+                    tail = ' – besiegt!' if event.get('defeated') else ' – K.O.!' if event.get('hp', 1) <= 0 else ''
+                    self.feed(f"[color=ef5b6b][b]Falle![/b][/color] {event['name']} erleidet [b]{hurt}[/b] "
+                              f'Schaden{tail}')
             victory = victory or event.get('combat_result') == 'VICTORY'
+        for found in doors:
+            if widget is not None:
+                widget.float_text(tuple(found['pos']), 'Geheimtür!', theme.GOLD, delay=delay, big=True)
+            if hasattr(self, '_feed_lines'):
+                self.feed(f"[color=f5b942][b]Geheimtür![/b][/color] {found['name']} entdeckt eine Geheimtür.")
         self.update_ui()
         self.broadcast_map_data()
         if victory:
@@ -3023,7 +3080,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 return
             from core import objects
             option = payload.get('option')
-            option = option if option in objects.CHOICES and option not in (objects.LOCK, objects.UNLOCK) else None
+            option = option if option in objects.CHOICES and option not in objects.DM_ONLY else None
             success, reason = self.handle_interaction(actor, pos, option=option)
             send(source, 'ACTION_RESULT' if success else 'ERROR', {'message': reason} if success else reason)
             self.broadcast_game_state()

@@ -17,6 +17,8 @@ class PlacementTools:
 
     item_kind_key = 'chest'
     item_mimic = False
+    item_lock = 0  # 0 offen, 1 verschlossen, 2 verschlossen mit Giftnadel (core/objects.py, core/traps.py)
+    item_trap = 'simple'  # Fallenart für neue Fallen
     item_group = ALL_GROUPS
     template_key = TEMPLATES[0]['key']
     template_rotation = 0
@@ -32,6 +34,8 @@ class PlacementTools:
         groups = [ALL_GROUPS, *GROUPS]
         group_spin = spin(self.item_group, groups, self._choose_item_group)
         self._mimic_button = btn('', self.toggle_item_mimic)
+        self._lock_button = btn('', self.cycle_item_lock)
+        self._trap_button = btn('', self.open_trap_kinds)
         hint = Factory.AtlasLabel(text='Gegenstand wählen, dann Felder antippen oder darüber ziehen. '
                                        'Teppich, Treppe, Gebüsch, Knochen und Fallen sind begehbar; '
                                        'Fallen sehen nur Spielleitende.', size_hint_y=None, height=dp(78),
@@ -55,7 +59,7 @@ class PlacementTools:
         rotate = row(btn('Links drehen', lambda: self.rotate_template(-1)), btn('Rechts drehen', lambda: self.rotate_template(1)))
         self._sync_template_panel()
         return [
-            (('items',), [hint, group_spin, grid, self._mimic_button]),
+            (('items',), [hint, group_spin, self._lock_button, self._trap_button, grid, self._mimic_button]),
             (('template',), [head('Raumvorlage'), self._template_spinner, self._template_preview,
                              self._template_info, rotate, template_hint]),
         ]
@@ -110,6 +114,40 @@ class PlacementTools:
         button.disabled = not usable
         button.text = ('Mimic-Tarnung: an (nur DM)' if self.item_mimic else 'Mimic-Tarnung: aus') if usable \
             else 'Mimic nur für Truhe, Kiste, Fass, Sarkophag'
+        from core import objects, traps
+        lock = getattr(self, '_lock_button', None)
+        if lock is not None:
+            self._show(lock, self.item_kind_key in objects.LOCKABLE)
+            lock.text = ('Schloss: offen', f'Schloss: verschlossen (SG {objects.LOCK_DC})',
+                         'Schloss: verschlossen mit Giftnadel')[self.item_lock]
+        trap = getattr(self, '_trap_button', None)
+        if trap is not None:
+            self._show(trap, self.item_kind_key == 'trap')
+            trap.text = f"Fallenart: {traps.KINDS[self.item_trap]['label']} …"
+
+    @staticmethod
+    def _show(button, visible):
+        """Knopf ein- oder ausblenden (passt nur zu manchen Gegenständen)."""
+        if not hasattr(button, '_full_height'):
+            button._full_height = button.height
+        button.height = button._full_height if visible else 0
+        button.opacity = 1 if visible else 0
+        button.disabled = not visible
+
+    def cycle_item_lock(self):
+        """Neue Behälter: offen, verschlossen, verschlossen mit Giftnadel."""
+        self.item_lock = (self.item_lock + 1) % 3
+        self._sync_mimic_button()
+
+    def open_trap_kinds(self):
+        from core import traps
+        from ui.object_menu import open_object_menu
+
+        def picked(kind):
+            self.item_trap = kind
+            self._sync_mimic_button()
+            self.status = f"Falle: {traps.KINDS[kind]['label']}. {traps.KINDS[kind]['text']}"
+        return open_object_menu([(k, traps.KINDS[k]['label']) for k in traps.ORDER], picked, title='Fallenart')
 
     def open_enemy_search(self):
         """Monsterliste mit Suche und Sprites; der gewählte Gegner wird beim nächsten Antippen gesetzt."""
@@ -175,6 +213,13 @@ class PlacementTools:
             self.status = f"Auf dem Feld steht {tile['object']}. Nur begehbare Gegenstände passen darunter."
             return False
         tile['furniture'] = {'type': kind, 'is_mimic': bool(self.item_mimic and kind in CONTAINERS)}
+        from core import objects
+        if kind in objects.LOCKABLE and self.item_lock:
+            tile['furniture']['locked'] = True
+            if self.item_lock == 2:
+                tile['furniture']['needle'] = True  # Giftnadel im Schloss (core/traps.py)
+        if kind == 'trap' and self.item_trap != 'simple':
+            tile['furniture']['trap'] = self.item_trap
         return True
 
     def _items_down(self, x, y):

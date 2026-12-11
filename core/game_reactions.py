@@ -92,6 +92,10 @@ class ReactionRules:
         free = (self.turn_action_state or {}).get('disengaged') and self.get_current_turn_info()['name'] == name
         partner = self.partner_of(name)  # Gespann: Reiter und Reittier bewegen sich zusammen (core/game_mounts.py)
         for i in range(len(path) - 1):
+            ahead = self.trap_at(path[i + 1])
+            if ahead is not None and ahead.get('found') and i + 1 < len(path) - 1:
+                self.logger(f'{name} bleibt vor der entdeckten Falle stehen.')  # nur absichtlich hinein (Ziel)
+                return i, events
             if not free and mover is not None:
                 for other, profile in self.opportunity_attackers(mover, path[i], path[i + 1]):
                     self.use_reaction(other)
@@ -135,8 +139,14 @@ class ReactionRules:
                 return i + 1, events  # auf glattem Eis ausgerutscht (core/game_terrain.py)
             if mover is not None and self.check_thin_ice(rng or random) and self.underwater(mover):
                 return i + 1, events  # durchs dünne Eis gebrochen
+            if mover is not None and self.trap_at(path[i + 1]) is not None:  # Falle betreten (core/game_traps.py)
+                step = (path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1])
+                if self._spring_trap(name, path[i + 1], tiles[path[i + 1]], rng or random, direction=step):
+                    if (not self.alive(mover) or self.find_object_pos(name) != tuple(path[i + 1])
+                            or conditions.speed_factor(mover) == 0 or name in (getattr(self, 'fallen', None) or ())):
+                        return i + 1, events  # festgesetzt, in die Grube gestürzt oder besiegt
             noticed = self.notice_traps(mover, path[i + 1]) if isinstance(mover, Character) else []
-            if path[-1] in noticed and i + 1 < len(path) - 1:  # Ziel ist die eben bemerkte Falle
+            if any(spot in noticed for spot in path[i + 2:]):  # die eben bemerkte Falle liegt auf dem Weg
                 self.logger(f'{name} bleibt vor der Falle stehen.')
                 return i + 1, events
         return len(path) - 1, events

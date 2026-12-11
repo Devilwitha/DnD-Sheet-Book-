@@ -230,7 +230,8 @@ class VisionRules:
         opened = []
         for pos in path or []:
             tile = tiles.get(tuple(pos))
-            if isinstance(tile, dict) and tile.get('type') == 'Door' and not tile.get('open') and not tile.get('locked'):
+            if (isinstance(tile, dict) and tile.get('type') == 'Door' and not tile.get('open') and not tile.get('locked')
+                    and not (tile.get('secret') and not tile.get('found'))):
                 tile['open'] = True
                 opened.append(tuple(pos))
         return opened
@@ -241,6 +242,10 @@ class VisionRules:
         tile = tiles.get(tuple(pos))
         if not isinstance(tile, dict) or tile.get('type') != 'Door':
             return False, 'Auf diesem Feld ist keine Tür.'
+        if tile.get('secret') and not tile.get('found'):  # unentdeckte Geheimtür (core/objects.py)
+            if not dm_override:
+                return False, 'Da ist nur Wand.'
+            tile['found'] = True
         here = self.find_object_pos(actor_name)
         if not dm_override and (here is None or chebyshev(here, pos) > 1):
             return False, 'Die Tür ist zu weit entfernt.'

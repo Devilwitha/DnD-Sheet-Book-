@@ -141,7 +141,7 @@ class EditorPanel:
                      font_size='13sp', color=(.72, .8, .81, 1), halign='left', valign='middle')
         hint.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
                   texture_size=lambda w, s: setattr(w, 'height', max(dp(40), s[1] + dp(8))))
-        tile_type = spin('Boden', ['Boden', 'Wand', 'Tür', 'Auslöser', 'Optionen'],
+        tile_type = spin('Boden', ['Boden', 'Wand', 'Tür', 'Verschlossene Tür', 'Geheimtür', 'Auslöser', 'Optionen'],
                          lambda _: self.choose_tile_type(), 'tile_type_spinner')
         from ui.map_editor_materials import style_values
         material = spin('Material: Standard', style_values('Boden'), self.choose_tile_style, 'tile_style_spinner')

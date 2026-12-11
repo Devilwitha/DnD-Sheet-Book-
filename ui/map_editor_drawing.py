@@ -12,7 +12,7 @@ def is_none_choice(text):
     """True für „Keine“ und ältere Schreibweisen wie 'None' oder ein leeres Feld."""
     return str(text or '').strip().lower() in _NONE
 
-_PAINT = ('floor', 'wall', 'door', 'boden', 'wand', 'tuer', 'tür')
+_PAINT = ('floor', 'wall', 'door', 'boden', 'wand', 'tuer', 'tür', 'verschlossene tür', 'geheimtür')
 _KIND = {'brush': 'stroke', 'land': 'polygon', 'line': 'stroke', 'rect': 'rect', 'ellipse': 'ellipse', 'symbol': 'symbol'}
 
 

@@ -201,6 +201,23 @@ def _statue(p):
     p.circle(0.46, 0.82, 0.04)
 
 
+def _stone_face(p):
+    """Steinfratze mit tiefschwarzem Mund (Kugel der Vernichtung, core/traps.py)."""
+    p.color(STONE_DARK)
+    p.rrect(0.14, 0.1, 0.72, 0.8, 0.14)
+    p.color(STONE)
+    p.rrect(0.19, 0.15, 0.62, 0.7, 0.12)
+    p.color(_shade(STONE, -0.35))
+    p.tri([0.28, 0.66, 0.44, 0.62, 0.3, 0.74])  # Brauen
+    p.tri([0.72, 0.66, 0.56, 0.62, 0.7, 0.74])
+    p.circle(0.37, 0.58, 0.05)
+    p.circle(0.63, 0.58, 0.05)
+    p.color((0.02, 0.02, 0.03))
+    p.circle(0.5, 0.33, 0.14)  # der Mund
+    p.color((0.35, 0.15, 0.45), 0.6)
+    p.ring(0.5, 0.33, 0.15, 0.02)
+
+
 def _pillar(p):
     p.color(STONE_DARK)
     p.circle(0.5, 0.5, 0.36)
@@ -759,7 +776,7 @@ DRAW = {
     'wall_torch': _wall_torch, 'tent': _tent, 'grave': _grave, 'pine': _pine, 'dead_tree': _dead_tree,
     'stump': _stump, 'flowers': _flowers, 'tall_grass': _tall_grass, 'mushrooms': _mushrooms, 'log': _log,
     'reeds': _reeds, 'stalagmite': _stalagmite, 'crystals': _crystals, 'fence': _fence, 'puddle': _puddle,
-    'well': _well,
+    'well': _well, 'stone_face': _stone_face,
 }
 _NO_SHADOW = ('rug', 'stairs', 'trap', 'trap_sprung', 'start', 'bones', 'bush', 'tree', 'counter', 'pillar', 'fountain',
               'loot', 'pine', 'dead_tree', 'flowers', 'tall_grass', 'mushrooms', 'reeds', 'puddle', 'wall_torch',

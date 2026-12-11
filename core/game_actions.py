@@ -77,8 +77,9 @@ def disarm_bonus(character):
 
 
 def trap_dc(furniture):
-    dc = (furniture or {}).get('dc')
-    return dc if type(dc) is int and 5 <= dc <= 30 else TRAP_DC
+    """SG zum Finden der Falle (Fallenart, core/traps.py)."""
+    from core import traps
+    return traps.find_dc(furniture)
 
 
 class StandardActions:
@@ -201,6 +202,7 @@ class StandardActions:
         die, note = self.perception_die(rng)
         total = die + bonus
         found = self.search_around(actor, total)
+        found += self.search_needles(actor, rng)  # Giftnadel im Schloss: Nachforschungen (core/game_traps.py)
         roll = f'Wahrnehmung {die} {bonus:+d} = {total}{note}'
         if not found:
             return {'success': True, 'text': f'{actor.name} sucht ({roll}) und findet nichts.'}
@@ -220,7 +222,12 @@ class StandardActions:
                 if total >= trap_dc(furniture):
                     furniture['found'] = True
                     steps = chebyshev(origin, spot)
-                    found.append(f"eine Falle {steps} {'Feld' if steps == 1 else 'Felder'} entfernt")
+                    from core import traps
+                    found.append(f"eine Falle {steps} {'Feld' if steps == 1 else 'Felder'} entfernt "
+                                 f'({traps.label(furniture)})')
+            for spot in self.find_secret_doors(origin, total, reach):  # core/game_traps.py
+                steps = chebyshev(origin, spot)
+                found.append(f"eine Geheimtür {steps} {'Feld' if steps == 1 else 'Felder'} entfernt")
         for other in self.all_figures():
             stealth = conditions.stealth_of(other)
             if stealth is None or not self.is_opponent(actor, other):
@@ -249,6 +256,12 @@ class StandardActions:
         if out:
             self.logger(f"{figure.name} bemerkt {'eine verborgene Falle' if len(out) == 1 else f'{len(out)} verborgene Fallen'} "
                         f'direkt daneben (passive Wahrnehmung {passive}).')
+        doors = self.find_secret_doors(pos, passive, NOTICE_RANGE)
+        if doors:
+            self.logger(f"{figure.name} bemerkt {'eine Geheimtür' if len(doors) == 1 else f'{len(doors)} Geheimtüren'} "
+                        f'direkt daneben (passive Wahrnehmung {passive}).')
+            found = [{'name': figure.name, 'pos': spot} for spot in doors]
+            self.secret_found = list(getattr(self, 'secret_found', None) or [])[-7:] + found
         return sorted(out)
 
     def seek_hidden(self, actor, rng=random):
@@ -262,8 +275,11 @@ class StandardActions:
         return found
 
     def disarm_trap(self, name, pos, rng=random, dm_override=False):
-        """Entdeckte Falle entschärfen: Geschicklichkeit mit Diebeswerkzeug gegen den SG der Falle (Aktion im Kampf).
-        Um 5 oder mehr verfehlt: Die Falle schnappt zu. Liefert (Erfolg, Text)."""
+        """Entdeckte Falle entschärfen (Aktion im Kampf, core/traps.py). Druckplatten und Gruben: ein Eisendorn unter
+        Platte oder Abdeckung, ohne Wurf. Stolperdrähte und die einfache Falle: Geschicklichkeit mit Diebeswerkzeug
+        (Stolperdraht ohne Werkzeug mit einer Klinge, mit Nachteil). Misslingt es um 5 oder mehr, beim Stolperdraht
+        überhaupt, schnappt die Falle zu. Liefert (Erfolg, Text)."""
+        from core import race_traits, traps
         actor = self.get_character_or_enemy_by_name(name)
         tile = ((self.map_data or {}).get('tiles') or {}).get(tuple(pos)) if pos is not None else None
         furniture = tile.get('furniture') if isinstance(tile, dict) else None
@@ -275,24 +291,37 @@ class StandardActions:
         ruled = self._ruled(dm_override)
         if ruled and not self.action_ready():
             return False, 'Die Aktion ist in diesem Zug schon verbraucht.'
-        if not carries(actor, TOOLS) and not dm_override:
-            return False, f'{name} braucht {TOOLS}, um die Falle zu entschärfen.'
-        bonus = disarm_bonus(actor)
-        from core import race_traits
-        die, _again = race_traits.d20(actor, rng)
-        total, dc = die + bonus, trap_dc(furniture)
-        if ruled:
-            self.spend_action()
-        roll = f'Geschicklichkeit mit {TOOLS} {die} {bonus:+d} = {total} gegen SG {dc}'
-        if total >= dc:
+        kind, label = traps.kind_of(furniture), traps.label(furniture)
+        dc = traps.disarm_dc(furniture)
+
+        def done(text):
             furniture['type'] = 'trap_sprung'
             furniture['disarmed'] = True
             furniture.pop('found', None)
-            return True, f'{name} entschärft die Falle ({roll}).'
-        if total <= dc - 5:
-            text = f'{name} löst die Falle beim Entschärfen aus ({roll}).'
+            return True, text
+        if dc is None:  # Druckplatte oder Grube: Eisendorn (SRD), kein Wurf
+            if ruled:
+                self.spend_action()
+            what = 'die Abdeckung der Grube' if kind in (traps.PIT, traps.SPIKES) else 'die Druckplatte'
+            return done(f'{name} verkeilt {what} mit einem Eisendorn: {label} ist entschärft.')
+        mode = conditions.NORMAL
+        tool = TOOLS
+        if not carries(actor, TOOLS) and not dm_override:
+            if not traps.strict(furniture):
+                return False, f'{name} braucht {TOOLS}, um die Falle zu entschärfen.'
+            mode, tool = conditions.DISADVANTAGE, 'einer Klinge (Nachteil)'  # Stolperdraht durchtrennen
+        bonus = disarm_bonus(actor)
+        die, _again = race_traits.d20(actor, rng, mode)
+        total = die + bonus
+        if ruled:
+            self.spend_action()
+        roll = f'Geschicklichkeit mit {tool} {die} {bonus:+d} = {total} gegen SG {dc}'
+        if total >= dc:
+            return done(f'{name} entschärft die Falle ({label}; {roll}).')
+        if traps.strict(furniture) or total <= dc - 5:
+            text = f'{name} löst die Falle beim Entschärfen aus ({label}; {roll}).'
             self.logger(text)
-            self._spring_trap(name, tuple(pos), tile)
+            self._spring_trap(name, tuple(pos), tile, rng)
             return True, text
         return True, f'{name} schafft es nicht, die Falle zu entschärfen ({roll}). Ein neuer Versuch ist möglich.'
 
