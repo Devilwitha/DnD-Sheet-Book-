@@ -4,16 +4,16 @@ Reine Logik ohne Kivy. dm=True: Wissen der Spielleitung (Inhalt, Mimics, verborg
 eine Figur weiß, also nur Sichtbares ohne Geheimnisse. So sehen es auch die Spieler; der Host entfernt Inhalt, Mimic und
 verborgene Fallen ohnehin, bevor er die Karte sendet.
 """
-from core import loot, objects, traps
+from core import loot, objects, siege, traps
 from core.game_abilities import AUTO_FILL
 from core import terrain
 from utils.map_actions import chebyshev
 from utils.map_templates import furniture_type, item_hidden, item_key, item_label
 
 # Möbel ohne Beute, die trotzdem etwas bedeuten (Hebel, Treppe, Fallen)
-NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung', traps.FACE)
+NOTABLE = ('lever', 'stairs', 'trap', 'trap_sprung', traps.FACE) + siege.KINDS
 # Möbel, die „Benutzen“ ohne Beute anspricht
-USABLE = ('lever', traps.FACE)
+USABLE = ('lever', traps.FACE) + siege.KINDS
 REACH = 1  # Benutzen: benachbartes Feld (auch schräg)
 LOCKED_USE = 'Benutzen (daneben stehen): mit Diebeswerkzeug knacken, aufbrechen (Stärke) oder zerschlagen.'
 
@@ -141,6 +141,9 @@ def _describe(tile, *, dm=True):
                   'sie.)' if dm else '')
         return (f'{label} mit einem runden, tiefschwarzen Mund, in den kein Licht dringt. Benutzen (daneben stehen): '
                 f'untersuchen (Arkane Kunde) oder hineingreifen.{secret}')
+    if kind in siege.STATS:  # Belagerungsgerät; Werte und Ladezustand hängt objects.describe an
+        use = {siege.RAM: 'rammen (mit mindestens vier Figuren)', siege.CAULDRON: 'füllen und erhitzen, auskippen'}
+        return f"{label}: Belagerungsgerät. Benutzen (daneben stehen): {use.get(kind, 'laden, zielen, feuern')}."
     if kind == 'trap_sprung' and furniture.get('disarmed'):
         return 'Entschärfte Falle: harmlos.'
     if kind == 'trap_sprung':

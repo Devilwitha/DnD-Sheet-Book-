@@ -17,6 +17,7 @@ from core.game_mounts import MountRules, settles
 from core.game_objects import ObjectRules
 from core.game_traps import TrapRules
 from core.game_lairs import LairRules
+from core.game_siege import SiegeRules
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_terrain import TerrainRules
@@ -24,7 +25,8 @@ from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
-                  TerrainRules, MountRules, AfflictionRules, ObjectRules, TrapRules, LairRules):
+                  TerrainRules, MountRules, AfflictionRules, ObjectRules, TrapRules, LairRules,
+                  SiegeRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """

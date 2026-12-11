@@ -1,3 +1,12 @@
+0.55.0-local.1 (11.12.2026)
+- Belagerungsgerät im Karteneditor (neue Gruppe „Belagerung“): Balliste, Kanone, Mangonel, Tribok, Hängender Kessel und Rammbock.
+  - Geschütze werden über „Benutzen“ geladen, gezielt und abgefeuert, jeder Schritt kostet eine Aktion (Mangonel und Tribok laden und zielen je zwei). Mehrere Helden können sich die Arbeit teilen.
+  - „Zielen“ öffnet eine Auswahl der Figuren in Reichweite und Sicht, auch auf den Geräten der Spieler.
+  - Gefeuert wird mit dem Bonus der Waffe (Balliste +6, 3W10 Stich; Kanone +6, 8W10; Mangonel +5, 5W10; Tribok +5, 8W10). Jenseits der ersten Reichweite gilt Nachteil, Mangonel und Tribok treffen nichts unter 18 m.
+  - Der Hängende Kessel wird gefüllt und erhitzt und dann ausgekippt: Geschicklichkeit SG 15, 3W6 Feuer auf 2 × 2 Feldern.
+  - Der Rammbock braucht mindestens vier Träger und rammt eine Tür oder ein Hindernis daneben (+8, 3W10 Wucht).
+  - Belagerungsgerät lässt sich zerschlagen und hat eigene RK und TP; der Rammbock hat eine Schadensschwelle von 5. „Ansehen“ zeigt Werte, Ladezustand und Ziel.
+
 0.54.0-local.1 (11.12.2026)
 - Hortaktionen: Unter „Karte … › Als Hort markieren“ wird die Karte zum Hort einer legendären Kreatur. Dann wirkt der Hort einmal pro Runde bei Initiative 20 (nach allen mit 20), nie zweimal hintereinander gleich.
   - Drachenhorte (ausgewachsene und uralte Drachen aller zehn Farben): Hortbeben (Geschicklichkeit SG 15 oder liegend), Ausbruch des Elements (3W6, halb bei Erfolg) und Hortgelände (Schlamm, Geröll, Dornen, Schnee, Eis oder Wasser als schwieriges Gelände).

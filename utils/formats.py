@@ -392,9 +392,10 @@ def _tile(t):
                 fur[flag] = True
         if type(f.get('dc')) is int and 5 <= f['dc'] <= 30:
             fur['dc'] = f['dc']  # SG der Falle (nur die Spielleitung)
-        from core import objects, traps
+        from core import objects, siege, traps
         objects.normalize_fields(f, fur)  # verschlossen, Schaden (core/objects.py)
         traps.normalize_fields(f, fur)  # Fallenart, Giftnadel (core/traps.py)
+        siege.normalize_fields(f, fur)  # geladen, gezielt (core/siege.py)
         if f.get('contents') is not None:
             # Inhalt von Truhen, Regalen und Beutehaufen (nur die Spielleitung sieht ihn)
             from core.loot import normalize_contents

@@ -38,6 +38,9 @@ OBJECTS = {
     'tree': ('holz', 'Large', True), 'rock': ('stein', 'Large', True), 'pine': ('holz', 'Large', True),
     'dead_tree': ('holz', 'Large', True), 'stump': ('holz', 'Medium', True), 'log': ('holz', 'Medium', True),
     'stalagmite': ('stein', 'Medium', True), 'crystals': ('glas', 'Medium', False), 'lever': ('eisen', 'Small', True),
+    # Belagerungsgerät: RK und TP aus core/siege.py
+    'ballista': ('holz', 'Large', True), 'cannon': ('eisen', 'Large', True), 'mangonel': ('holz', 'Large', True),
+    'trebuchet': ('holz', 'Large', True), 'hanging_cauldron': ('eisen', 'Large', True), 'ram': ('holz', 'Large', True),
 }
 DOOR = ('holz', 'Medium', True)  # Holztür: RK 15, 18 TP
 LOCKABLE = ('chest', 'crate', 'barrel', 'sarcophagus', 'wardrobe', 'desk', 'cage')
@@ -45,13 +48,14 @@ SOFT = ('holz', 'stoff', 'glas')  # unverschlossen zerschlägt man nur Hindernis
 LOCK_DC = 15
 ARCANE_BONUS = 10  # Arkanes Schloss: +10 auf den SG zum Knacken und Aufbrechen
 TOOLS = 'Diebeswerkzeug'
-MAX_HP = 27
+MAX_HP = 150  # Tribok (core/siege.py); gewöhnliche Möbel höchstens 27
 
 # Wahlmöglichkeiten beim Benutzen (Schlüssel, Text); 'use' ist das bisherige Benutzen
 USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK = 'use', 'toggle', 'pick', 'force', 'smash', 'lock', 'unlock'
 DISARM, STUDY, REACH, REVEAL = 'disarm', 'study', 'reach', 'reveal'  # Giftnadel, Steinfratze, Geheimtür
 FREE = 'free'  # aus dem Fallnetz befreien (core/game_traps.py)
-CHOICES = (USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK, DISARM, STUDY, REACH, REVEAL, FREE)
+LOAD, AIM, FIRE, BATTER = 'load', 'aim', 'fire', 'batter'  # Belagerungsgerät (core/game_siege.py)
+CHOICES = (USE, TOGGLE, PICK, FORCE, SMASH, LOCK, UNLOCK, DISARM, STUDY, REACH, REVEAL, FREE, LOAD, AIM, FIRE, BATTER)
 DM_ONLY = (LOCK, UNLOCK, REVEAL)  # nur die Spielleitung (nicht über das Netz von Spielern)
 
 
@@ -99,8 +103,13 @@ def stats(tile):
     if data is None:
         return None
     substance, size, resilient = data
-    return {'ac': SUBSTANCES[substance][1], 'hp': SIZE_HP[size][1 if resilient else 0],
-            'material': SUBSTANCES[substance][0], 'size': size, 'resilient': resilient}
+    out = {'ac': SUBSTANCES[substance][1], 'hp': SIZE_HP[size][1 if resilient else 0],
+           'material': SUBSTANCES[substance][0], 'size': size, 'resilient': resilient}
+    from core import siege
+    if kind in siege.STATS:  # Belagerungsgerät: eigene RK, TP und Schadensschwelle
+        data = siege.STATS[kind]
+        out.update(ac=data['ac'], hp=data['hp'], threshold=data.get('threshold', 0))
+    return out
 
 
 def breakable(tile):
@@ -149,6 +158,9 @@ def smashable(tile, can_use=True, who=None):
         return False
     if locked(tile, who):
         return True
+    from core import siege
+    if kind_of(tile) in siege.STATS:  # Belagerungsgerät kann man immer zerschlagen
+        return True
     if is_door(tile) or can_use:
         return False
     return OBJECTS[kind_of(tile)][0] in SOFT
@@ -172,6 +184,9 @@ def choices(tile, *, dm=False, can_use=True, who=None):
         if not dm:
             return out
         out.append((REVEAL, 'Geheimtür aufdecken (Spielleitung)'))
+    from core import siege
+    if kind_of(tile) in siege.STATS:  # Belagerungsgerät (core/game_siege.py)
+        return out + _siege_choices(tile)
     if kind_of(tile) == traps.FACE:  # Steinfratze mit der Kugel der Vernichtung
         if not (holder(tile) or {}).get('known'):
             out.append((STUDY, 'Untersuchen (Arkane Kunde)'))
@@ -199,13 +214,42 @@ def choices(tile, *, dm=False, can_use=True, who=None):
     return out
 
 
+def _siege_choices(tile):
+    from core import siege
+    furniture = tile['furniture']
+    kind = siege.kind_of(furniture)
+    data = siege.STATS[kind]
+    loaded, aimed = siege.ready(furniture)
+    out = []
+    if kind == siege.RAM:
+        out.append((BATTER, f"Rammen (mindestens {data['crew']} Figuren am Rammbock)"))
+    elif kind == siege.CAULDRON:
+        out.append((FIRE, 'Siedendes Öl auskippen') if loaded else (LOAD, 'Füllen und erhitzen (Aktion)'))
+    else:
+        if not loaded:
+            done = int(furniture.get('loaded', 0) or 0)
+            out.append((LOAD, f"Laden (Aktion, {done}/{data['load']})" if data['load'] > 1 else 'Laden (Aktion)'))
+        target = furniture.get('target')
+        if target and not aimed:
+            out.append((AIM, f"Weiter zielen auf {target} oder neues Ziel …"))
+        else:
+            out.append((AIM, 'Neues Ziel wählen …' if target else 'Zielen …'))
+        if loaded and aimed:
+            out.append((FIRE, f"Feuern auf {target} (Aktion)"))
+    info = stats(tile)
+    out.append((SMASH, f"Zerschlagen (RK {info['ac']}, {hp_left(tile)} TP)"))
+    return out
+
+
 def describe(tile, dm=True):
     """Zusatz für „Ansehen“: Schloss, dazu RK und TP, wenn es verschlossen oder schon beschädigt ist. Den SG des
     Schlosses sieht nur die Spielleitung, wie bei Fallen."""
+    from core import siege
     info = stats(tile)
-    if info is not None and not (locked(tile) or hp_left(tile) < info['hp']):
+    gear = kind_of(tile) in siege.STATS
+    if info is not None and not (locked(tile) or hp_left(tile) < info['hp'] or gear):
         info = None  # gewöhnliche Tür, offene Truhe, Tisch: kein Zusatz
-    parts = []
+    parts = [siege.state_text(tile['furniture'], dm)] if gear else []
     if locked(tile) and dm:  # „verschlossen“ sagt schon der Text davor (core/map_look.py)
         spot = holder(tile) or {}
         parts.append(f'Schloss: SG {lock_dc(tile)}' + (', Arkanes Schloss' if spot.get('arcane') else '') + '.')
@@ -214,7 +258,8 @@ def describe(tile, dm=True):
     elif info is not None and breakable(tile):
         left = hp_left(tile)
         hp = f"{left}/{info['hp']}" if left < info['hp'] else str(info['hp'])
-        parts.append(f"{info['material']}: RK {info['ac']}, {hp} TP, immun gegen Gift und psychischen Schaden.")
+        limit = f", Schadensschwelle {info['threshold']}" if info.get('threshold') else ''
+        parts.append(f"{info['material']}: RK {info['ac']}, {hp} TP{limit}, immun gegen Gift und psychischen Schaden.")
     return ' '.join(parts)
 
 

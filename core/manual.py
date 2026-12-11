@@ -313,6 +313,9 @@ CHAPTERS = [
                   '**Steinfratze** (Wege & Gefahren) ist die Kugel der Vernichtung: ein schwarzes Maul, das alles '
                   'vernichtet, was hineingreift. Geheimtüren sehen für die Spieler wie Wand aus, du siehst sie mit '
                   'violettem Rand.',
+                  'Die Gruppe **Belagerung** enthält **Balliste**, **Kanone**, **Mangonel**, **Tribok**, den '
+                  '**Hängenden Kessel** (begehbar; das Öl trifft die 2 × 2 Felder, deren linke obere Ecke er ist) und '
+                  'den **Rammbock**.',
                   '**Speichern** legt die Karte ab; **Bibliothek** und **Atlas** verwalten Karten und Kampagnenwelten.',
                   'In der Sitzung öffnest du eine Karte mit **Karte … › Karte laden**, stellst die Helden auf und tippst '
                   '**Karte freigeben**. Was die Helden nicht sehen, bleibt für die Spieler im Nebel.']),
@@ -436,6 +439,16 @@ CHAPTERS = [
                   'daneben, mit passiver Wahrnehmung (SG 15). Danach sind sie normale Türen.',
                   '**Steinfratze**: **Untersuchen** würfelt Arkane Kunde gegen SG 20 und verrät, was das Maul ist. '
                   '**Hineingreifen** kostet 4W10 Energieschaden.',
+                  '**Belagerungsgerät** bedienst du mit **Benutzen** daneben. Ein Geschütz muss vor jedem Schuss '
+                  '**geladen** und **gezielt** werden, dann **feuert** es; jeder Schritt kostet eine Aktion, beim '
+                  'Mangonel und Tribok Laden und Zielen je zwei. Mehrere Helden können sich die Schritte teilen. '
+                  'Gefeuert wird mit dem Bonus der Waffe: Balliste +6, 3W10 Stich, 36/144 m; Kanone +6, 8W10 Wucht, '
+                  '180/720 m; Mangonel +5, 5W10 Wucht, 60/240 m; Tribok +5, 8W10 Wucht, 90/360 m. Mangonel und Tribok '
+                  'treffen nichts näher als 18 m, jenseits der ersten Reichweite gilt Nachteil. Den **Hängenden Kessel** '
+                  'füllst und erhitzt du (Aktion) und kippst ihn aus: Geschicklichkeit SG 15, 3W6 Feuer (halb bei '
+                  'Erfolg). Den **Rammbock** tragen mindestens vier Figuren; er rammt eine Tür oder ein Hindernis '
+                  'daneben (+8, 3W10 Wucht). Belagerungsgerät lässt sich auch zerschlagen (Balliste RK 15, 50 TP; '
+                  'Kanone RK 19, 75 TP; Mangonel 100 TP, Tribok 150 TP; Rammbock mit Schadensschwelle 5).',
                   'Schlösser: Verschlossene Türen halten auf, verschlossene Truhen geben nichts heraus. **Benutzen** '
                   'öffnet dann ein Menü. **Schloss knacken** braucht Diebeswerkzeug und würfelt Geschicklichkeit, '
                   '**Aufbrechen** würfelt Athletik, beides gegen den SG des Schlosses (meist 15) und kostet eine '

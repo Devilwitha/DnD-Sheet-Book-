@@ -66,6 +66,12 @@ ITEMS = (
     ('bones', 'Knochen', 'Wege & Gefahren', False, False),
     ('trap', 'Falle (verborgen)', 'Wege & Gefahren', False, True),
     ('stone_face', 'Steinfratze', 'Wege & Gefahren', True, False),
+    ('ballista', 'Balliste', 'Belagerung', True, False),
+    ('cannon', 'Kanone', 'Belagerung', True, False),
+    ('mangonel', 'Mangonel', 'Belagerung', True, False),
+    ('trebuchet', 'Tribok', 'Belagerung', True, False),
+    ('hanging_cauldron', 'Hängender Kessel', 'Belagerung', False, False),
+    ('ram', 'Rammbock', 'Belagerung', True, False),
     ('start', 'Startfeld Helden', 'Wege & Gefahren', False, True),
 )
 # Zustände, die erst im Spiel entstehen (nicht in der Palette)

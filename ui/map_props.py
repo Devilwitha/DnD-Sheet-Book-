@@ -218,6 +218,100 @@ def _stone_face(p):
     p.ring(0.5, 0.33, 0.15, 0.02)
 
 
+def _wheel(p, cx, cy, r):
+    p.color(WOOD_DARK)
+    p.circle(cx, cy, r)
+    p.color(WOOD_LIGHT)
+    p.ring(cx, cy, r * 0.7, 0.02)
+    p.color(METAL)
+    p.circle(cx, cy, r * 0.25)
+
+
+def _ballista(p):
+    """Balliste: Bock mit gespanntem Bogen und Bolzen (core/siege.py)."""
+    p.color(WOOD_DARK)
+    p.rect(0.44, 0.12, 0.12, 0.62)  # Schaft
+    p.color(WOOD)
+    p.rect(0.3, 0.12, 0.4, 0.1)  # Fuß
+    p.line([0.12, 0.5, 0.5, 0.72, 0.88, 0.5], width=0.045)  # Bogen
+    p.color(BONE, 0.9)
+    p.line([0.12, 0.5, 0.5, 0.36, 0.88, 0.5], width=0.015)  # Sehne
+    p.color(METAL)
+    p.rect(0.48, 0.36, 0.04, 0.5)  # Bolzen
+    p.tri([0.44, 0.86, 0.56, 0.86, 0.5, 0.95])
+
+
+def _cannon(p):
+    """Kanone: schweres Eisenrohr auf zwei Rädern."""
+    p.color(_shade(METAL, -0.45))
+    p.rrect(0.16, 0.42, 0.66, 0.24, 0.1)
+    p.color(_shade(METAL, -0.2))
+    p.rrect(0.2, 0.48, 0.58, 0.1, 0.05)
+    p.color((0.05, 0.05, 0.06))
+    p.circle(0.82, 0.54, 0.07)  # Mündung
+    _wheel(p, 0.32, 0.3, 0.15)
+    _wheel(p, 0.62, 0.3, 0.15)
+
+
+def _mangonel(p):
+    """Mangonel: Holzrahmen mit Wurfarm und Schale."""
+    p.color(WOOD_DARK)
+    p.rect(0.14, 0.14, 0.72, 0.1)
+    p.rect(0.2, 0.14, 0.08, 0.42)
+    p.rect(0.72, 0.14, 0.08, 0.42)
+    p.color(WOOD)
+    p.rect(0.18, 0.5, 0.64, 0.07)  # Querbalken
+    p.line([0.5, 0.2, 0.34, 0.86], width=0.05)  # Wurfarm
+    p.color(WOOD_LIGHT)
+    p.circle(0.33, 0.86, 0.09)  # Schale
+    p.color(STONE)
+    p.circle(0.33, 0.88, 0.055)
+
+
+def _trebuchet(p):
+    """Tribok: hohes Gestell, langer Balken, Gegengewicht."""
+    p.color(WOOD_DARK)
+    p.tri([0.2, 0.1, 0.5, 0.7, 0.36, 0.1])
+    p.tri([0.8, 0.1, 0.5, 0.7, 0.64, 0.1])
+    p.rect(0.14, 0.08, 0.72, 0.07)
+    p.color(WOOD)
+    p.line([0.14, 0.9, 0.78, 0.56], width=0.045)  # Balken
+    p.color(STONE_DARK)
+    p.rrect(0.7, 0.34, 0.18, 0.2, 0.04)  # Gegengewicht
+    p.color(BONE, 0.9)
+    p.line([0.14, 0.9, 0.12, 0.72], width=0.012)  # Schlinge
+    p.color(STONE)
+    p.circle(0.12, 0.7, 0.05)
+
+
+def _hanging_cauldron(p):
+    """Hängender Kessel über einem Tor: Ketten, schwarzer Kessel, Glut."""
+    p.color(METAL, 0.85)
+    p.line([0.2, 0.92, 0.38, 0.62], width=0.015)
+    p.line([0.8, 0.92, 0.62, 0.62], width=0.015)
+    p.color(_shade(METAL, -0.55))
+    p.ellipse(0.24, 0.2, 0.52, 0.46)
+    p.color(_shade(METAL, -0.35))
+    p.ellipse(0.28, 0.54, 0.44, 0.12)
+    p.color(FIRE, 0.85)
+    p.ellipse(0.32, 0.56, 0.36, 0.08)  # siedendes Öl
+    p.color(FIRE_IN, 0.7)
+    p.circle(0.44, 0.6, 0.025)
+
+
+def _ram(p):
+    """Rammbock: schwerer Stamm mit Eisenkopf auf Rädern."""
+    p.color(WOOD)
+    p.rrect(0.1, 0.44, 0.66, 0.2, 0.06)
+    p.color(WOOD_DARK)
+    p.rect(0.26, 0.44, 0.03, 0.2)
+    p.rect(0.5, 0.44, 0.03, 0.2)
+    p.color(_shade(METAL, -0.3))
+    p.rrect(0.72, 0.4, 0.18, 0.28, 0.05)  # Eisenkopf
+    _wheel(p, 0.26, 0.3, 0.12)
+    _wheel(p, 0.58, 0.3, 0.12)
+
+
 def _pillar(p):
     p.color(STONE_DARK)
     p.circle(0.5, 0.5, 0.36)
@@ -776,7 +870,8 @@ DRAW = {
     'wall_torch': _wall_torch, 'tent': _tent, 'grave': _grave, 'pine': _pine, 'dead_tree': _dead_tree,
     'stump': _stump, 'flowers': _flowers, 'tall_grass': _tall_grass, 'mushrooms': _mushrooms, 'log': _log,
     'reeds': _reeds, 'stalagmite': _stalagmite, 'crystals': _crystals, 'fence': _fence, 'puddle': _puddle,
-    'well': _well, 'stone_face': _stone_face,
+    'well': _well, 'stone_face': _stone_face, 'ballista': _ballista, 'cannon': _cannon, 'mangonel': _mangonel,
+    'trebuchet': _trebuchet, 'hanging_cauldron': _hanging_cauldron, 'ram': _ram,
 }
 _NO_SHADOW = ('rug', 'stairs', 'trap', 'trap_sprung', 'start', 'bones', 'bush', 'tree', 'counter', 'pillar', 'fountain',
               'loot', 'pine', 'dead_tree', 'flowers', 'tall_grass', 'mushrooms', 'reeds', 'puddle', 'wall_torch',

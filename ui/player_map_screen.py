@@ -466,8 +466,7 @@ class PlayerMapScreen(Screen):
             options = objects.choices(tile, can_use=map_look.plain_usable(tile, dm=False), who=me)
             if objects.needs_choice(options):  # Schloss knacken, aufbrechen, zerschlagen
                 from ui.object_menu import open_object_menu
-                open_object_menu(options, lambda key: self._send('INTERACT_WITH_OBJECT',
-                                                                 {'pos': [row, col], 'option': key}))
+                open_object_menu(options, lambda key: self._pick_object_option((row, col), key))
             else:
                 self._send('INTERACT_WITH_OBJECT', {'pos': [row, col]})
         elif self.action_mode == 'item' and getattr(self, '_item_choice', None):
@@ -500,6 +499,24 @@ class PlayerMapScreen(Screen):
             pick_stack_target(tile, None, lambda name: go({'focus': name}), verb='meinen')
         else:
             go({})
+
+    def _pick_object_option(self, pos, key):
+        """Benutzen-Menü: Beim Zielen mit einem Geschütz fragt ein zweites Fenster nach dem Ziel (core/siege.py)."""
+        from core import objects, siege
+        row, col = pos
+        if key != objects.AIM:
+            self._send('INTERACT_WITH_OBJECT', {'pos': [row, col], 'option': key})
+            return
+        me = self.app.character.name if getattr(self.app, 'character', None) else None
+        found = siege.targets(self.map_data, (row, col), exclude=(me,) if me else ())
+        if not found:
+            self.show_action_result('Kein Ziel in Reichweite und Sicht.')
+            return
+        from ui.object_menu import open_object_menu
+        open_object_menu([(t, f'{t} ({d * 1.5:g} m)') for t, d in found[:12]],
+                         lambda target: self._send('INTERACT_WITH_OBJECT', {'pos': [row, col], 'option': key,
+                                                                            'target': target}),
+                         title='Ziel wählen')
 
     def _send(self, kind, payload):
         if self._pending:

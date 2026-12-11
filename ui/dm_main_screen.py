@@ -361,9 +361,30 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         return True, 'Was soll geschehen?'
 
     def _dm_interact_done(self, name, pos, dm, key):
+        from core import objects
+        if key == objects.AIM:  # Geschütz: erst das Ziel wählen (core/game_siege.py)
+            return self.choose_siege_target(name, pos, dm)
         _ok, message = self.handle_interaction(name, pos, dm_override=dm, option=key)
         self.map_feedback(message)
         self.broadcast_game_state()
+
+    def choose_siege_target(self, name, pos, dm):
+        """Ziel für ein Geschütz: Figuren in Reichweite und Sicht, die nächsten zuerst."""
+        found = self.game_manager.siege_targets(pos, name)
+        if not found:
+            self.map_feedback('Kein Ziel in Reichweite und Sicht.')
+            return None
+        current = ((self.game_manager.map_data['tiles'].get(pos) or {}).get('furniture') or {}).get('target')
+        options = [(t, f"{t} ({d * 1.5:g} m)" + (' – weiter zielen' if t == current else '')) for t, d in found]
+        options.sort(key=lambda o: o[0] != current)
+
+        def picked(target):
+            from core import objects
+            _ok, message = self.handle_interaction(name, pos, dm_override=dm, option=objects.AIM, target=target)
+            self.map_feedback(message)
+            self.broadcast_game_state()
+        from ui.object_menu import open_object_menu
+        return open_object_menu(options[:12], picked, title='Ziel wählen')
 
     def open_interaction_menu(self, options, on_pick):
         """Kleines Auswahlfenster für Benutzen (Knacken, Aufbrechen, Zerschlagen …)."""
@@ -383,7 +404,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         self.update_ui()
         self.broadcast_map_data()
 
-    def handle_interaction(self, player_name, pos, *, dm_override=False, option=None):
+    def handle_interaction(self, player_name, pos, *, dm_override=False, option=None, target=None):
         from core import objects
         md = self.game_manager.map_data
         if not dm_override and self.game_manager.get_current_turn_info()['name'] != player_name:
@@ -415,6 +436,34 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                 else:
                     self._object_done(message, pos)
             return ok, message
+        if option in (objects.LOAD, objects.AIM):  # Belagerungsgerät (core/game_siege.py)
+            if option == objects.AIM:
+                if not isinstance(target, str) or not target:
+                    return False, 'Wähle ein Ziel.'
+                ok, message = gm.siege_aim(player_name, pos, target, dm_override=dm_override)
+            else:
+                ok, message = gm.siege_load(player_name, pos, dm_override=dm_override)
+            if ok:
+                self._object_done(message, pos)
+            return ok, message
+        if option in (objects.FIRE, objects.BATTER):
+            act = gm.siege_fire if option == objects.FIRE else gm.siege_ram
+            outcome = act(player_name, pos, dm_override=dm_override)
+            if not outcome.get('success'):
+                return False, outcome.get('reason', 'Das geht nicht.')
+            from ui import theme
+            spot = tuple(outcome.get('pos') or pos)
+            widget = self._map_widget()
+            if widget is not None:
+                for cell in outcome.get('area') or []:  # siedendes Öl
+                    widget.burst(tuple(cell), theme.DANGER)
+            label = ('Zerstört!' if outcome.get('destroyed') else f"−{outcome['damage']}" if outcome.get('damage')
+                     else 'Daneben!' if not outcome.get('hit') else '')
+            self._object_done(outcome['text'], spot, burst=theme.DANGER if outcome.get('hit') else None, label=label)
+            self.broadcast_game_state()
+            if outcome.get('combat_result') == 'VICTORY':
+                self.announce_victory()
+            return True, outcome['text']
         if option == objects.REVEAL:
             tile['found'] = True
             message = f'Die Spielleitung deckt die Geheimtür bei {pos} auf.'
@@ -3105,7 +3154,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             from core import objects
             option = payload.get('option')
             option = option if option in objects.CHOICES and option not in objects.DM_ONLY else None
-            success, reason = self.handle_interaction(actor, pos, option=option)
+            target = payload.get('target') if isinstance(payload.get('target'), str) else None  # Geschütz
+            success, reason = self.handle_interaction(actor, pos, option=option, target=target)
             send(source, 'ACTION_RESULT' if success else 'ERROR', {'message': reason} if success else reason)
             self.broadcast_game_state()
 

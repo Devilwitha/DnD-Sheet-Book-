@@ -150,6 +150,8 @@ class ObjectRules:
             note = ''
             if kind in objects.IMMUNE:
                 amount, note = 0, f' (immun gegen {kind})'
+            elif amount < stats.get('threshold', 0):  # Rammbock: kleiner Schaden prallt ab
+                amount, note = 0, f" (unter der Schadensschwelle {stats['threshold']})"
             spot = objects.holder(tile)
             spot['damage'] = min(stats['hp'], int(spot.get('damage', 0) or 0) + amount)
             out['damage'] = amount
