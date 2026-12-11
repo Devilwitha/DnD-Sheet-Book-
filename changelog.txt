@@ -1,3 +1,7 @@
+0.62.1-local.1 (11.12.2026)
+- Karteneditor: „Mehr …“ und „Speichern“ reagieren wieder auf Antippen. Die ausgeblendete zweite Knopfreihe hat oben rechts unsichtbar alle Berührungen geschluckt.
+- Neuer Test, damit ausgeblendete Leisten im Editor keine Berührungen mehr abfangen.
+
 0.62.0-local.1 (11.12.2026)
 - Karteneditor deutlich einfacher:
   - Oben nur noch eine Zeile: Zurück, der Kartenname (antippen zum Umbenennen), „Mehr …“ und Speichern. Atlas-Stufen, Maßstab, Prüfen und die zweite Knopfreihe sind aus der normalen Ansicht verschwunden.

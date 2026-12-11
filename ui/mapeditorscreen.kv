@@ -74,7 +74,7 @@
                 width: dp(82)
                 fill_color: .13, .42, .36, 1
                 on_release: root.save_map()
-        BoxLayout:
+        EditorResponsiveBox:
             size_hint_y: None
             height: 0 if root.simple_active else dp(44)
             opacity: 0 if root.simple_active else 1
