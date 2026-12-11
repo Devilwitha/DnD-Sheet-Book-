@@ -16,6 +16,7 @@ from core.game_monsters import MonsterRules
 from core.game_mounts import MountRules, settles
 from core.game_objects import ObjectRules
 from core.game_traps import TrapRules
+from core.game_lairs import LairRules
 from core.game_features import FeatureRules
 from core.game_reactions import ReactionRules
 from core.game_terrain import TerrainRules
@@ -23,7 +24,7 @@ from core.game_vision import VisionRules
 from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
-                  TerrainRules, MountRules, AfflictionRules, ObjectRules, TrapRules):
+                  TerrainRules, MountRules, AfflictionRules, ObjectRules, TrapRules, LairRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -99,6 +100,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         if self.initiative_order:
             self.current_turn_index = 0
             self.round_number = 1
+            self.lair_turn(None, self._init_at(0), True)  # Hortaktion vor dem ersten Zug (core/game_lairs.py)
             self.start_next_turn()
         else:
             self.current_turn_index = -1
@@ -140,11 +142,18 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             class_features.remove_effect(self.get_character_or_enemy_by_name(ending), class_features.TIME_STOP)
             self.logger('Zeitstopp endet: Die Zeit läuft für alle weiter.')
         self.current_turn_index = (self.current_turn_index + 1) % len(self.initiative_order)
-        if self.current_turn_index <= previous:
+        wrapped = self.current_turn_index <= previous
+        if wrapped:
             self.round_number = max(1, getattr(self, 'round_number', 0)) + 1
             self.surprised = set()
             self.tick_round()
+        self.lair_turn(self._init_at(previous), self._init_at(self.current_turn_index), wrapped)  # Initiative 20
         return self.start_next_turn()
+
+    def _init_at(self, index):
+        """Initiativewert des Eintrags ``index`` oder None."""
+        order = self.initiative_order or []
+        return order[index][0] if isinstance(index, int) and 0 <= index < len(order) else None
 
     def start_next_turn(self):
         """Initializes state for the current turn; skips missing actors, terminates if none exist."""

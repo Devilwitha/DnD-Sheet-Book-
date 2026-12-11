@@ -1,3 +1,9 @@
+0.54.0-local.1 (11.12.2026)
+- Hortaktionen: Unter „Karte … › Als Hort markieren“ wird die Karte zum Hort einer legendären Kreatur. Dann wirkt der Hort einmal pro Runde bei Initiative 20 (nach allen mit 20), nie zweimal hintereinander gleich.
+  - Drachenhorte (ausgewachsene und uralte Drachen aller zehn Farben): Hortbeben (Geschicklichkeit SG 15 oder liegend), Ausbruch des Elements (3W6, halb bei Erfolg) und Hortgelände (Schlamm, Geröll, Dornen, Schnee, Eis oder Wasser als schwieriges Gelände).
+  - Lich, Mumienfürst, Vampir, Aboleth, Krake und Sphinx haben je drei eigene Hortaktionen, etwa festhaltende Knochenhände (neuer Wurf am Zugende), Blindheit durch Staub oder Tinte oder psychischen Schaden.
+  - Hortaktionen treffen nur Feinde des Hortherrn und gelten nur, solange er wach und kampfbereit auf der Karte steht. Die Statuszeile zeigt „Hort“.
+
 0.53.0-local.1 (11.12.2026)
 - Fallen aus dem Grundregelwerk, jede mit eigenem SG und Schaden:
   - Giftpfeile: bis zu vier Pfeile auf Figuren in der Nähe (+8, 1W4 Stich, Konstitution SG 15 oder 2W10 Gift).

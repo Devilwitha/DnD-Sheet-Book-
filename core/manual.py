@@ -232,6 +232,15 @@ CHAPTERS = [
               'Zauber geht weiter. Bei Regen ist alles leicht verschleiert: Wahrnehmung hat Nachteil, die passive '
               'Wahrnehmung sinkt um 5. Beide löschen Fackeln, Kerzen und Lampen. Laternen brennen weiter. Das Wetter '
               'steht in der Statuszeile und gilt auch auf den Geräten der Spieler.'),
+        ('h', 'Hort'),
+        ('p', 'Kämpfen die Helden im Hort eines Drachen (ausgewachsen oder uralt), eines Lichs, Vampirs, Mumienfürsten, '
+              'Aboleths, Kraken oder einer Sphinx, tippst du **Karte … › Als Hort markieren**. Dann wirkt der Hort '
+              'einmal pro Runde bei **Initiative 20** (nach allen mit 20) eine **Hortaktion**, nie zweimal '
+              'hintereinander dieselbe. Ein Drachenhort bebt (Geschicklichkeit SG 15 oder liegend), speit sein '
+              'Element (3W6, halb bei Erfolg) oder verwandelt den Boden in schwieriges Gelände. Ein Lich entzieht '
+              'Leben, lässt Knochenhände festhalten oder verbreitet Grauen; die anderen Horte haben eigene Aktionen. '
+              'Hortaktionen treffen nur Feinde des Hortherrn und gelten nur, solange er wach und kampfbereit auf der '
+              'Karte steht. In der Statuszeile steht dann „Hort“.'),
         ('h', 'Die Figurenkarte'),
         ('p', 'Rechts oben steht die gewählte Figur mit Bild, TP-Balken, RK, Bewegung und Angriffen. Eine Figur wählst du '
               'durch Antippen auf der Karte, in der Initiativeleiste oder über **Figur wählen**. Darunter:'),

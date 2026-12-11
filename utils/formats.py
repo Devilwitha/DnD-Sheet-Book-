@@ -554,6 +554,8 @@ def decode_map(data):
     weather = environment.normalize_weather(d.get('weather'))
     if weather:
         out['weather'] = weather  # starker Wind, starker Regen (core/environment.py)
+    if d.get('lair') is True:
+        out['lair'] = True  # Hort einer legendären Kreatur (core/lairs.py)
     from core import zones
     if d.get('zones') is not None:
         out['zones'] = zones.normalize_zones(d['zones'], rows, cols)  # Zauberflächen (Wolken, Geisterwächter …)
@@ -565,7 +567,8 @@ def decode_map(data):
         out['region_context'] = validate_context(d['region_context'], rows, cols)
     cnt = [0]
     for k, v in d.items():
-        if k not in out and k not in ('format', 'version', 'look', 'fog', 'light', 'lights', 'zones', 'weather'):
+        if k not in out and k not in ('format', 'version', 'look', 'fog', 'light', 'lights', 'zones', 'weather',
+                                      'lair'):
             out[_str(k, 'key', 1, 120)] = _prim(v, 0, cnt)
     return out
 

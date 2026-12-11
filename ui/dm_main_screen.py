@@ -1369,6 +1369,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             shown = sorted(n for n in self.game_manager.surprised if n in known)
             if shown:
                 self.feed('[b]Überrascht:[/b] ' + ', '.join(shown) + ' (setzen den ersten Zug aus)')
+        self.show_trap_events()  # Hortaktion vor dem ersten Zug (core/game_lairs.py)
         self.update_ui()
         self.broadcast_game_state()
         if hasattr(self, '_feed_lines'):
@@ -1387,6 +1388,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             if any(e.get('result', {}).get('combat_result') == 'VICTORY' for e in legendary):
                 outcome = 'VICTORY'
             outcome = outcome or 'LEGENDARY'
+        if self.show_trap_events():  # Hortaktion bei Initiative 20 (core/game_lairs.py)
+            outcome = outcome or 'LAIR'
         self.selected_object = None
         self.dm_selected_attacker = None
         self.action_mode = 'inspect'
@@ -1656,6 +1659,9 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         from core import environment
         if environment.weather(gm.map_data) and not self.in_map_setup():
             self.ids.dm_map_status.text += f' · Wetter: {environment.weather_short(gm.map_data)}'
+        from core import lairs
+        if lairs.is_lair(gm.map_data) and not self.in_map_setup():
+            self.ids.dm_map_status.text += ' · Hort'
         from core import zones
         active = zones.map_zones(gm.map_data) if gm.map_data and not self.in_map_setup() else []
         if active:  # Wolken, Geisterwächter, Mondstrahl …
@@ -2443,7 +2449,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                   big=True)
             if hasattr(self, '_feed_lines'):
                 if event.get('text'):
-                    self.feed(f"[color=ef5b6b][b]Falle![/b][/color] {event['text']}")
+                    self.feed(f"[color=ef5b6b][b]{event.get('prefix', 'Falle!')}[/b][/color] {event['text']}")
                 else:
                     tail = ' – besiegt!' if event.get('defeated') else ' – K.O.!' if event.get('hp', 1) <= 0 else ''
                     self.feed(f"[color=ef5b6b][b]Falle![/b][/color] {event['name']} erleidet [b]{hurt}[/b] "
@@ -2558,7 +2564,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def open_map_menu(self):
         """Karte der Sitzung: neu im Editor, aktuelle bearbeiten, gespeicherte laden oder bearbeiten."""
         box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(8))
-        popup = create_styled_popup(title='Karte der Sitzung', content=box, size_hint=(0.9, None), height=dp(510))
+        popup = create_styled_popup(title='Karte der Sitzung', content=box, size_hint=(0.9, None), height=dp(570))
         has_map = bool((self.game_manager.map_data or {}).get('tiles'))
         from utils.map_templates import start_tiles
         has_starts = bool(start_tiles(self.game_manager.map_data))
@@ -2569,7 +2575,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                    ('Gespeicherte Karte bearbeiten', self.edit_existing_map, True),
                    ('Helden auf Startfelder setzen', self.place_party_from_menu, has_starts),
                    (self.light_menu_title(), self.open_light_menu, has_map),
-                   (self.weather_menu_title(), self.open_weather_menu, has_map)]
+                   (self.weather_menu_title(), self.open_weather_menu, has_map),
+                   (self.lair_menu_title(), self.toggle_lair, has_map)]
         for title, action, enabled in entries:
             button = Button(text=title, size_hint_y=None, height=dp(52), disabled=not enabled)
             button.bind(on_release=lambda _b, fn=action: (popup.dismiss(), fn()))
@@ -2611,6 +2618,23 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         box.add_widget(hint)
         popup.open()
         return popup
+
+    def lair_menu_title(self):
+        from core import lairs
+        if lairs.is_lair(self.game_manager.map_data):
+            return 'Hort: an (Hortaktion bei Initiative 20) – ausschalten'
+        return 'Als Hort markieren (Hortaktionen bei Initiative 20)'
+
+    def toggle_lair(self):
+        """Karte als Hort einer legendären Kreatur markieren (core/game_lairs.py)."""
+        from core import lairs
+        gm = self.game_manager
+        text = gm.set_lair(not lairs.is_lair(gm.map_data))
+        if text and hasattr(self, '_feed_lines'):
+            self.feed(text)
+        self.update_ui()
+        self.broadcast_map_data()
+        return text
 
     def weather_menu_title(self):
         from core import environment
