@@ -300,15 +300,26 @@ CHAPTERS = [
         ('img', 'pc_dm_lead', 'Reiter Leitung: Spieler, Gegner, Würfel, Rast, Speichern und Archiv.'),
     ]},
     {'title': 'Karten bauen', 'blocks': [
-        ('p', 'In der **Kartenwerkstatt** (DM Spiel) oder über **Karte … › Karte erstellen** in der Spielansicht baust '
-              'du eigene Level. Links stehen die **Werkzeuge**: **Räume** (Raumvorlagen zum Stempeln), **Wände & Türen**, '
-              '**Gegenstände** (Möbel, Truhen, Fässer), **Gegner**, **Helden**, **Startfelder**, **Entfernen** und '
-              '**Verschieben**. **Mehr Werkzeuge …** zeigt den Rest, etwa Gelände und Zeichenwerkzeuge.'),
+        ('p', 'In der **Kartenwerkstatt** (DM Spiel) oder über **Karte … › Neue Karte im Editor erstellen** in der '
+              'Spielansicht baust du eigene Level. Oben stehen nur **Zurück**, der Kartenname (antippen zum '
+              'Umbenennen), **Mehr …** und **Speichern**. Links stehen die **Werkzeuge**: **Räume** (Raumvorlagen zum '
+              'Stempeln), **Wände & Türen**, **Boden & Gelände** (Steinboden, Holz, Gras, Wasser, Geröll, Gruben …), '
+              '**Gegenstände** (Möbel, Truhen, Fallen, Deko), **Gegner**, **Helden** (nur wenn es Helden zum '
+              'Platzieren gibt), **Startfelder**, **Entfernen** und **Ansicht schieben**. Werkzeug wählen, dann auf die '
+              'Karte tippen oder darüber ziehen.'),
+        ('list', ['**Zurück** geht ohne Änderungen sofort zurück. Hast du etwas geändert, fragt der Editor: '
+                  '**Speichern**, **Nicht speichern** (alles seit dem letzten Speichern wird verworfen) oder **Weiter '
+                  'bearbeiten**. In der Sitzung heißt es **Speichern und ins Spiel übernehmen** oder **Verwerfen** – '
+                  'dann bleibt die bisherige Karte.',
+                  '**Mehr …** sammelt den Rest: **Neue Karte**, **Karte öffnen** (Bibliothek mit den Beispielkarten), '
+                  '**Umbenennen**, **Speichern unter** (als Kopie), **Karte für das Spiel prüfen**, Darstellung, Licht, '
+                  '**Bedienung** und die **Profi-Ansicht** mit Zeichenwerkzeugen und Weltkarten (Atlas mit Welt, '
+                  'Regionen, Orten und Innenräumen).']),
         ('img', 'pc_map_editor', 'Der Karteneditor mit Werkzeugen, Vorlagen und Kartenbibliothek.'),
         ('list', ['**Rückgängig** und **Wiederholen** machen Schritte rückgängig.',
                   '**Prüfen** sucht Probleme, z. B. Figuren auf Wänden, fehlende Startfelder, Gegner ohne Spielwerte '
                   'oder Gegner, die die Helden nicht erreichen können.',
-                  '**Gelände** malst du unter **Spielfelder** mit einem Material: **Geröll**, **Schlamm**, **Dickicht** '
+                  '**Gelände** malst du mit **Boden & Gelände** und einem Material: **Geröll**, **Schlamm**, **Dickicht** '
                   'und **Seichtes Wasser** sind schwieriges Gelände (doppelte Bewegung). **Tiefes Wasser** heißt '
                   'schwimmen und tauchen, **Grube** (3 m) und **Abgrund** (30 m) lassen stürzen. **Tiefer Schnee** und '
                   '**Glattes Eis** sind schwieriges Gelände, auf Eis droht Ausrutschen. **Dünnes Eis** bricht unter zu '
@@ -318,8 +329,8 @@ CHAPTERS = [
                   'andere Behälter schließt du schon beim Platzieren ab: Unter **Gegenstände** stellt der Knopf '
                   '**Schloss** auf offen, abgeschlossen oder abgeschlossen mit Giftnadel. Verschlossenes zeigt ein '
                   'kleines Schloss.',
-                  '**Feldmenü**: Am PC mit Rechtsklick, sonst mit dem Feldtyp **Optionen** (unter **Wände & Türen** '
-                  'oder **Mehr Werkzeuge … › Spielfelder**). Dort setzt du ein Feld zurück, machst eine Truhe zum '
+                  '**Feldmenü**: Am PC mit Rechtsklick, sonst mit dem Feldtyp **Optionen** unter **Wände & Türen**. '
+                  'Dort setzt du ein Feld zurück, machst eine Truhe zum '
                   'Mimic, bearbeitest den Inhalt, schließt ab und auf, legst eine Giftnadel ins Schloss, machst eine '
                   'Tür zur Geheimtür oder wählst bei einer Falle die **Fallenart**.',
                   '**Fallen** aus dem Grundregelwerk: **Einfache Falle** (2W6), **Giftpfeile**, **Fallnetz**, **Einstürzende '
@@ -334,7 +345,7 @@ CHAPTERS = [
                   'Die Gruppe **Belagerung** enthält **Balliste**, **Kanone**, **Mangonel**, **Tribok**, den '
                   '**Hängenden Kessel** (begehbar; das Öl trifft die 2 × 2 Felder, deren linke obere Ecke er ist) und '
                   'den **Rammbock**.',
-                  '**Speichern** legt die Karte ab; **Bibliothek** und **Atlas** verwalten Karten und Kampagnenwelten.',
+                  '**Speichern** legt die Karte ab; beim ersten Mal fragt der Editor nach einem Namen.',
                   'In der Sitzung öffnest du eine Karte mit **Karte … › Karte laden**, stellst die Helden auf und tippst '
                   '**Karte freigeben**. Was die Helden nicht sehen, bleibt für die Spieler im Nebel.']),
         ('pc', 'Mausrad vor: näher heran; mittlere Maustaste: Karte verschieben; **Einpassen** zeigt die ganze Karte.'),

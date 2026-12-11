@@ -22,6 +22,7 @@ from ui.map_editor_gamecheck import GameCheckTools
 from ui.map_editor_placement import PlacementTools
 from ui.map_editor_materials import MaterialTools
 from ui.map_editor_simple import SimpleEditorMode
+from ui.map_editor_leave import LeaveAndMenu, NEW_NAMES
 from utils.map_scale import KEY as SCALE_KEY, scale_title, suggested_scale, grid_for_level
 from utils.map_document import Atlas, LEVELS, LEVEL_LABELS, LAYER_NAMES, color_tuple, new_map, read_atlas
 from utils.formats import decode_map, encode_map, validate_primitive
@@ -30,8 +31,8 @@ from utils.storage import atomic_write_json, read_json, safe_save_path
 from utils.data_manager import ENEMY_DATA
 
 
-class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementTools, MaterialTools, AssetAndRegionTools,
-                     CartographyTools, DrawingTools):
+class MapEditorTools(LeaveAndMenu, SimpleEditorMode, EditorPanel, GameCheckTools, PlacementTools, MaterialTools,
+                     AssetAndRegionTools, CartographyTools, DrawingTools):
     asset_id = StringProperty('BAU-003')
     asset_name = StringProperty('Weide')
     asset_size = NumericProperty(4)
@@ -86,11 +87,13 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
     def _atlas_folder(self):
         return 'map_library' if self.purpose == 'library' else 'atlases'
 
-    def begin_edit(self, purpose, map_data=None, party=None):
+    def begin_edit(self, purpose, map_data=None, party=None, new_for_game=False):
         """Explicit entry context: never inherit a previously edited campaign.
 
         party: Gruppe eines vorbereiteten Spielabends ({'offline_players': [...], 'online_players': [...]}),
-        damit die Spielleitung auch die Mitspieler und nicht nur ihre eigenen Charaktere platzieren kann."""
+        damit die Spielleitung auch die Mitspieler und nicht nur ihre eigenen Charaktere platzieren kann.
+        new_for_game: eine neue oder andere Karte für die Sitzung; Zurück fragt dann auch ohne Änderung, ob sie
+        ins Spiel soll."""
         if purpose not in ('library', 'preparation', 'session'):
             raise ValueError('Unbekannter Editor-Einstieg.')
         if self._editing and self.atlas and not self._persist():
@@ -113,12 +116,13 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
                 heroes += [h for h in ((party or {}).get(key) or []) if isinstance(h, dict) and h.get('name') not in known]
                 self._preparation_party[key] = copy.deepcopy(heroes)
         self.app.edited_map_data = None
+        self._handover = bool(new_for_game) and purpose != 'library'
         self._undo.clear()
         self._redo.clear()
         self._gesture = None
         self.dirty = False
-        self.status = ('Freie Kartenwerkstatt · Speichern legt Karten in deiner Bibliothek ab.'
-                       if purpose == 'library' else 'Bibliothek: vorhandenen Atlas als eigene Arbeitskopie verwenden.')
+        self.status = ('Werkzeug wählen, dann auf die Karte tippen oder darüber ziehen.' if purpose == 'library'
+                       else 'Werkzeug wählen. Eine fertige Karte holst du über „Mehr …“ › „Karte öffnen“.')
         return True
 
     def populate_spinners(self):
@@ -128,6 +132,8 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
             self.ids.player_spinner.values = [NONE_CHOICE] + sorted(set(names)) if self.purpose == 'preparation' else [NONE_CHOICE]
         self.ids.player_spinner.text = NONE_CHOICE
         self.ids.player_spinner.disabled = self.purpose == 'library'
+        if getattr(self, '_controls_built', False):
+            self.sync_simple_mode()  # „Helden“ nur zeigen, wenn es Helden gibt
 
     def map_with_characters(self):
         if self.purpose == 'session':
@@ -156,6 +162,7 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         self._editing = True
         self._build_controls()
         self.load_simple_preference()
+        fresh = bool(self.preloaded_map_data) or self.atlas is None
         if self.preloaded_map_data:
             try:
                 self.load_existing_map(self.preloaded_map_data)
@@ -168,14 +175,14 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
                 self._error(f'Karte konnte nicht geöffnet werden: {exc}')
                 Clock.schedule_once(lambda _: self.app.go_back_screen(), 0)
                 return
-        if self.atlas is None:
-            if self.purpose in ('session', 'preparation'):
-                from utils.map_playability import new_battle_map
-                self.atlas = Atlas(new_battle_map(), name='Neue Kampfkarte', level='interior')
-            else:
-                self.atlas = Atlas(new_map(50,50), name='Unbenannte Welt')
+        if self.atlas is None:  # neue leere Kampfkarte; Weltkarten gibt es in der Profi-Ansicht
+            from utils.map_playability import new_battle_map
+            title = 'Neue Kampfkarte' if self.purpose in ('session', 'preparation') else 'Neue Karte'
+            self.atlas = Atlas(new_battle_map(title=title), name=title, level='interior')
         self._activate()
         self.populate_spinners()
+        if fresh:  # gerade geöffnet: noch nichts geändert, außer die Karte ist neu für das Spiel
+            self.dirty = bool(getattr(self, '_handover', False))
 
     def on_leave(self, *args):
         self._editing = False
@@ -386,7 +393,7 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         if not self.atlas:
             return False
         root = self.atlas.maps[self.atlas.root_id]
-        return root['name'] in ('Neue Welt', 'Unbenannte Welt') and root['map'].get('editor_name_confirmed') is not True
+        return root['name'] in NEW_NAMES and root['map'].get('editor_name_confirmed') is not True
 
     def _name_before(self, action):
         atlas = self.atlas
@@ -432,7 +439,7 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         if SCALE_KEY not in root['map']:
             self._map_details('Welt vor dem Speichern benennen', '', suggested_scale({}, None, root['level']), named)
         else:
-            self._prompt('Welt vor dem Speichern benennen', '', named)
+            self._prompt('Karte vor dem Speichern benennen', '', named)
 
     def save_as(self):
         """Write an independent complete atlas; never overwrite the source file."""
@@ -467,16 +474,17 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
             self.status = f'Eigenen Atlas „{name}“ gespeichert. Die bisherige Datei bleibt erhalten.'
         self._prompt('Gesamten Atlas speichern unter …', initial, save_copy)
 
-    def go_back(self, checked=False):
+    def save_and_leave(self, checked=False):
+        """Speichern und zurück; an Sitzung oder Vorbereitung geht die Karte erst nach der Spielprüfung."""
         if self.atlas and self.dirty and self._needs_name():
-            self._name_before(self.go_back)
+            self._name_before(self.save_and_leave)
             return False
         if not checked and self.atlas and self.purpose != 'library':
             # Vor der Übergabe an Sitzung oder Vorbereitung: Spieltauglichkeit prüfen.
             from utils.map_playability import blocking_issues
             problems = blocking_issues(self.game_issues())
             if problems:
-                self.show_game_check(problems, proceed=lambda: self.go_back(checked=True))
+                self.show_game_check(problems, proceed=lambda: self.save_and_leave(checked=True))
                 return False
         if self.atlas and not self._persist(current_map=self.purpose != 'library'):
             return False
@@ -548,13 +556,16 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         box.bind(minimum_height=box.setter('height'))
         popup = create_styled_popup(title=title, content=scroll, size_hint=(.92, .85))
         self._choice_dialog = popup
+        popup.choice_buttons = {}
         for title, action in choices:
-            button = Button(text=title, size_hint_y=None, height=dp(52), halign='left', shorten=True)
+            button = Button(text=title, size_hint_y=None, height=dp(52), halign='left', valign='middle', shorten=True)
             button.bind(size=lambda w, s: setattr(w, 'text_size', (s[0] - dp(16), s[1])))
             button.bind(on_release=lambda _, fn=action: (popup.dismiss(), fn()))
+            popup.choice_buttons[title] = button
             box.add_widget(button)
         scroll.add_widget(box)
         popup.open()
+        return popup
 
     def show_hierarchy(self):
         choices = []
@@ -572,12 +583,8 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
                 and not os.path.isfile(safe_save_path(get_user_saves_dir(self._atlas_folder()), self.atlas.id + '.json')))
 
     def load_map_popup(self):
-        # Eine leere Startkarte nicht erst ablegen: sie stünde sonst als „Neue Kampfkarte“ in der Liste.
-        if self.atlas and not self._untouched_new_draft() and not self._persist():
-            return
-        from ui.map_library import MapLibrary
-        self.library_popup = MapLibrary(self)
-        self.library_popup.open()
+        """Kartenbibliothek; ungespeicherte Änderungen fragt open_from_library vorher ab."""
+        return self.open_from_library()
 
     def _open_atlas(self, atlas, as_copy=False):
         # A library source is never edited by a campaign. All child links get new IDs.
@@ -665,6 +672,14 @@ class MapEditorTools(SimpleEditorMode, EditorPanel, GameCheckTools, PlacementToo
         self.update_grid_visuals()
 
     def show_info_popup(self):
+        if self.simple_on():
+            label = Label(text=self.simple_help(), markup=True, size_hint_y=None, halign='left', valign='top',
+                          padding=(dp(12), dp(12)))
+            label.bind(width=lambda w, v: setattr(w, 'text_size', (v, None)),
+                       texture_size=lambda w, v: setattr(w, 'height', v[1]))
+            scroll = ScrollView(do_scroll_x=False)
+            scroll.add_widget(label)
+            return create_styled_popup(title='Bedienung', content=scroll, size_hint=(.94, .85)).open()
         text = ('Welt » Region » Ort » Innenraum\n\n'
                     'Beim ersten Speichern eine neue Welt benennen. Aktuellen Kartennamen antippen zum Umbenennen. '
                     'Unter „Karte …“ legt „Speichern unter“ eine unabhängige Kopie des gesamten Atlas an.\n\n'

@@ -1,6 +1,6 @@
 """Einfach-Modus des Karteneditors (Mixin): auf Kampfkarten nur die nötigen Werkzeuge.
 
-Alle übrigen Werkzeuge (Zeichnen, Atlas-Stufen, Maßstab, Ebenen) liegen unter „Mehr Werkzeuge …“.
+Alle übrigen Werkzeuge (Zeichnen, Atlas-Stufen, Maßstab, Ebenen) liegen in der Profi-Ansicht (Mehr … › Profi-Ansicht).
 Auf Welt-, Regions- und Ortskarten zeigt der Editor immer alle Werkzeuge, weil man dort zeichnet.
 Die Wahl wird in den Einstellungen gespeichert.
 """
@@ -10,20 +10,23 @@ from ui.map_editor_panel import TOOLS
 from ui.map_editor_placement import ERASE
 from ui.map_editor_drawing import is_none_choice
 
-SIMPLE_TOOLS = (('rooms', 'Räume'), ('walls', 'Wände & Türen'), ('items', 'Gegenstände'),
+SIMPLE_TOOLS = (('rooms', 'Räume'), ('walls', 'Wände & Türen'), ('ground', 'Boden & Gelände'), ('items', 'Gegenstände'),
                 ('enemies', 'Gegner'), ('heroes', 'Helden'), ('start', 'Startfelder'), ('erase', 'Entfernen'),
-                ('move', 'Verschieben'))
+                ('move', 'Ansicht schieben'))
 SIMPLE_TITLES = dict(SIMPLE_TOOLS)
 MORE = 'Mehr Werkzeuge …'
 LESS = 'Einfache Ansicht'
 FULL_LABELS = [label for _key, label in TOOLS]
-SIMPLE_LABELS = [label for _key, label in SIMPLE_TOOLS] + [MORE]
-WALL_TYPES = ['Wand', 'Tür', 'Verschlossene Tür', 'Geheimtür', 'Boden', 'Optionen']
+SIMPLE_LABELS = [label for _key, label in SIMPLE_TOOLS]
+WALL_TYPES = ['Wand', 'Tür', 'Verschlossene Tür', 'Geheimtür', 'Optionen']
 SIMPLE_HINTS = {
     'rooms': 'Raumvorlage wählen, dann auf die Karte tippen. Figuren bleiben stehen.',
-    'walls': 'Art wählen, dann Felder antippen oder darüber ziehen. „Raum“ zieht Wände rundherum, '
-             '„Boden“ entfernt Wände wieder. Eine Geheimtür sehen die Spieler als Wand, bis sie sie finden. '
-             '„Optionen“: Feld antippen für Schloss, Falle, Inhalt und Mimic.',
+    'walls': 'Art wählen, dann Felder antippen oder darüber ziehen. „Form: Raum“ zieht Wände rundherum. '
+             'Eine Geheimtür sehen die Spieler als Wand, bis sie sie finden. „Optionen“: Feld antippen für '
+             'Schloss, Falle, Inhalt und Mimic. Wände entfernst du mit „Boden & Gelände“.',
+    'ground': 'Material wählen, dann Felder antippen oder darüber ziehen: Steinboden, Holz, Gras, Wasser, Geröll, '
+              'Schlamm, Grube … Schwieriges Gelände und Wasser wirken im Spiel. Über eine Wand gemalt, wird sie '
+              'wieder zu Boden.',
     'items': 'Gegenstand wählen, dann Felder antippen oder darüber ziehen.',
     'enemies': 'Monster suchen, dann Felder antippen – jedes Antippen setzt einen weiteren Gegner.',
     'heroes': 'Held wählen (Mitspieler oder eigene Charaktere), dann ein Feld antippen. Danach ist gleich der '
@@ -32,7 +35,7 @@ SIMPLE_HINTS = {
              'vor Spielbeginn darauf auf.',
     'erase': 'Felder antippen oder darüber ziehen: entfernt Gegenstände, Startfelder und Gegner. '
              'Wände entfernt „Wände & Türen“ mit „Boden“.',
-    'move': 'Karte mit dem Finger ziehen. Unten mit − und + zoomen.',
+    'move': 'Karte mit dem Finger oder der Maus ziehen. Unten mit − und + zoomen, „Einpassen“ zeigt alles.',
 }
 ON, OFF = (.08, .48, .43, 1), (.19, .25, .29, 1)
 
@@ -79,7 +82,7 @@ class SimpleEditorMode:
         active = bool(self.simple_wanted()) and interior
         became_active = active and not self.simple_on()
         self.simple_active, self.simple_available = active, interior
-        labels = SIMPLE_LABELS if active else FULL_LABELS + ([LESS] if interior else [])
+        labels = self.simple_labels() if active else FULL_LABELS + ([LESS] if interior else [])
         if list(self.tool_labels) != labels:
             self.tool_labels = labels
         if not getattr(self, '_controls_built', False):
@@ -96,10 +99,14 @@ class SimpleEditorMode:
         else:
             self._on_tool_changed()
 
+    def simple_labels(self):
+        """Werkzeuge der einfachen Ansicht; „Helden“ nur, wenn es Helden zum Platzieren gibt."""
+        return [label for key, label in SIMPLE_TOOLS if key != 'heroes' or self.hero_choices()]
+
     def _fill_tool_row(self):
         """Werkzeugspalte (breite Ansicht); der Umschalter darunter steht im KV."""
         row = self.ids.get('tool_row') if hasattr(self.ids, 'get') else None
-        mode = 'simple' if self.simple_on() else 'full'
+        mode = ('simple', bool(self.hero_choices())) if self.simple_on() else 'full'
         if row is None or mode == self._row_mode:
             return
         self._row_mode = mode
@@ -111,7 +118,12 @@ class SimpleEditorMode:
                 b.bind(on_release=lambda _, key=key: self.simple_action(key))
                 self._simple_buttons[key] = b
         row.clear_widgets()
-        for widget in (self._simple_buttons if mode == 'simple' else self._tool_buttons).values():
+        if mode == 'full':
+            widgets = list(self._tool_buttons.values())
+        else:
+            shown = set(self.simple_labels())
+            widgets = [b for key, b in self._simple_buttons.items() if SIMPLE_TITLES[key] in shown]
+        for widget in widgets:
             row.add_widget(widget)
 
     def _sync_wall_types(self):
@@ -153,7 +165,12 @@ class SimpleEditorMode:
         if tool == 'items':
             return {'start': 'start', ERASE: 'erase'}.get(self.item_kind_key, 'items')
         if tool == 'tile':
-            return 'heroes' if self._hero_picked() else 'enemies' if self._enemy_picked() else 'walls'
+            if self._hero_picked():
+                return 'heroes'
+            if self._enemy_picked():
+                return 'enemies'
+            spinner = self.ids.get('tile_type_spinner') if hasattr(self.ids, 'get') else None
+            return 'ground' if getattr(spinner, 'text', '') == 'Boden' else 'walls'
         if tool == 'hand':
             return 'move'
         return None
@@ -164,8 +181,13 @@ class SimpleEditorMode:
             self.set_tool('template')
         elif key == 'walls':
             spinner = self.ids.get('tile_type_spinner') if hasattr(self.ids, 'get') else None
-            if spinner is not None and spinner.text not in ('Wand', 'Tür'):
+            if spinner is not None and spinner.text not in WALL_TYPES:
                 spinner.text = 'Wand'  # löst choose_tile_type aus
+            self.choose_tile_type()
+        elif key == 'ground':
+            spinner = self.ids.get('tile_type_spinner') if hasattr(self.ids, 'get') else None
+            if spinner is not None and spinner.text != 'Boden':
+                spinner.text = 'Boden'  # Boden malen; das Material wählt man darunter
             self.choose_tile_type()
         elif key == 'items':
             self.choose_item(self._last_item)
@@ -239,7 +261,7 @@ class SimpleEditorMode:
         hint = self._simple_hint_label()
         hint.text = SIMPLE_HINTS[key]
         parts = getattr(self, '_tile_parts', {})
-        if key in ('walls', 'enemies', 'heroes'):
+        if key in ('walls', 'ground', 'enemies', 'heroes'):
             return [self._tool_heading, hint, *parts.get(key, [])]
         return [self._tool_heading, hint]
 

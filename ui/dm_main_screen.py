@@ -2655,7 +2655,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             gm.disconnected_players = dict(self.game_manager.disconnected_players)
         editor_screen = self.manager.get_screen('map_editor')
         data = map_data if isinstance(map_data, dict) else self.game_manager.map_data
-        if editor_screen.begin_edit('session', data):
+        if editor_screen.begin_edit('session', data, new_for_game=self._setup_after_edit):
             self.app.change_screen('map_editor')
 
     def create_new_map(self):

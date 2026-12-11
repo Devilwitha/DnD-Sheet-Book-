@@ -221,7 +221,7 @@ def test_editor_checks_map_before_handing_it_to_the_session():
     obj.map_data = obj.atlas.map
     shown = []
     obj.show_game_check = lambda issues, proceed=None: shown.append((issues, proceed))
-    assert obj.go_back() is False and len(shown) == 1
+    assert obj.save_and_leave() is False and len(shown) == 1  # „Zurück“ › „Speichern“
     assert obj.app.edited_map_data == {'old': True}, 'ohne Bestätigung keine Übergabe'
     issues, proceed = shown[0]
     assert any('Welt-Karte' in i['text'] for i in issues)

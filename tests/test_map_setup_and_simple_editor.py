@@ -171,6 +171,8 @@ def test_simple_tools_map_onto_the_editor_tools():
         ed.item_kind_key = kind
         assert ed.simple_key() == key
     ed.tool = 'tile'
+    assert ed.simple_key() == 'ground'  # Boden malen (Boden & Gelände)
+    ed.ids['tile_type_spinner'].text = 'Wand'
     assert ed.simple_key() == 'walls'
     ed.ids['enemy_spinner'].text = 'Goblin'
     assert ed.simple_key() == 'enemies' and ed.current_tool_title() == 'Gegner'
@@ -202,7 +204,10 @@ def test_mobile_menu_only_acts_on_a_real_choice_and_switches_views():
 def test_simple_view_hides_layers_and_shows_only_what_the_tool_needs():
     ed = simple_editor('tile')
     ed._layer_block, ed._tool_heading = ['Ebene', 'Sichtbar'], 'Kopf'
-    ed._tile_parts = {'walls': ['Typ', 'Form'], 'enemies': ['Gegnerwahl']}
+    ed._tile_parts = {'walls': ['Typ', 'Form'], 'ground': ['Material', 'Form'], 'enemies': ['Gegnerwahl']}
+    shown = ed.filter_inspector(['Kopf', 'Hinweis', 'Typ', 'Form', 'Material', 'Spieler', 'Ebene', 'Sichtbar'])
+    assert shown[0] == 'Kopf' and shown[2:] == ['Material', 'Form']  # Boden & Gelände
+    ed.ids['tile_type_spinner'].text = 'Wand'
     shown = ed.filter_inspector(['Kopf', 'Hinweis', 'Typ', 'Form', 'Material', 'Spieler', 'Ebene', 'Sichtbar'])
     assert shown[0] == 'Kopf' and shown[2:] == ['Typ', 'Form']
     ed.tool = 'template'

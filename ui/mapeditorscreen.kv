@@ -55,27 +55,30 @@
                 size_hint_x: None
                 width: dp(64)
                 on_release: root.go_back()
-            Label:
-                text: ('Werkstatt' if root.purpose == 'library' else 'Sitzungskarte') if root.width < dp(760) else ('Kartenwerkstatt · freie Bibliothek' if root.purpose == 'library' else 'Kartenwerkstatt · Arbeitskopie')
+            AtlasButton:
+                id: title_button
+                text: root.map_title + ('' if root.width < dp(760) else ('  ·  Bibliothek' if root.purpose == 'library' else '  ·  für das Spiel'))
                 font_size: '16sp'
-                text_size: self.size
                 halign: 'left'
-                valign: 'middle'
                 shorten: True
+                fill_color: .065, .09, .105, 1
+                on_release: root.rename_map()
+            AtlasButton:
+                text: 'Mehr …'
+                size_hint_x: None
+                width: dp(70)
+                on_release: root.show_more_menu()
             AtlasButton:
                 text: 'Speichern'
                 size_hint_x: None
                 width: dp(82)
                 fill_color: .13, .42, .36, 1
                 on_release: root.save_map()
-            AtlasButton:
-                text: 'Bibliothek'
-                size_hint_x: None
-                width: dp(86)
-                on_release: root.load_map_popup()
         BoxLayout:
             size_hint_y: None
-            height: dp(44)
+            height: 0 if root.simple_active else dp(44)
+            opacity: 0 if root.simple_active else 1
+            disabled: root.simple_active
             spacing: dp(6)
             ScrollView:
                 id: breadcrumbs_scroll
@@ -94,10 +97,7 @@
             AtlasButton:
                 text: 'Atlas'
                 size_hint_x: None
-                width: 0 if root.simple_active else dp(60)
-                text_size: max(1, self.width - dp(12)), self.height
-                opacity: 0 if root.simple_active else 1
-                disabled: root.simple_active
+                width: dp(60)
                 on_release: root.show_hierarchy()
             AtlasButton:
                 text: 'Karte …'
@@ -156,14 +156,14 @@
                         spacing: dp(6)
                 AtlasButton:
                     id: mode_toggle
-                    text: 'Mehr Werkzeuge …' if root.simple_active else 'Einfache Ansicht'
-                    height: dp(44) if root.simple_available else 0
-                    opacity: 1 if root.simple_available else 0
-                    disabled: not root.simple_available
+                    text: 'Einfache Ansicht'
+                    height: dp(44) if root.simple_available and not root.simple_active else 0
+                    opacity: 1 if root.simple_available and not root.simple_active else 0
+                    disabled: root.simple_active or not root.simple_available
                     fill_color: .13, .3, .42, 1
-                    on_release: root.set_simple_mode(not root.simple_active)
+                    on_release: root.set_simple_mode(True)
                 AtlasLabel:
-                    text: 'Mausrad vor: näher\nMittlere Taste: verschieben'
+                    text: 'Mausrad: zoomen\nMittlere Taste: schieben'
                     height: dp(44)
                     font_size: '12sp'
             BoxLayout:
@@ -238,6 +238,8 @@
         Label:
             text: ('Nicht gespeichert · ' if root.dirty else '') + root.status
             text_size: self.size
+            max_lines: 2
+            shorten: True
             halign: 'left'
             valign: 'middle'
             font_size: '12sp'

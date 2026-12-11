@@ -718,6 +718,8 @@ class EditorCanvas(StencilView):
             return
         meters_per_pixel = scale['width_m'] / (cols * unit)
         target = min(120, self.width * .3) * meters_per_pixel
+        if target <= 0:
+            return  # noch ohne Breite (vor dem ersten Layout)
         power = 10 ** math.floor(math.log10(target))
         distance = max((v * power for v in (1, 2, 5, 10) if v * power <= target), default=power/10)
         length = distance / meters_per_pixel

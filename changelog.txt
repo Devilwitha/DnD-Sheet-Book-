@@ -1,3 +1,14 @@
+0.62.0-local.1 (11.12.2026)
+- Karteneditor deutlich einfacher:
+  - Oben nur noch eine Zeile: Zurück, der Kartenname (antippen zum Umbenennen), „Mehr …“ und Speichern. Atlas-Stufen, Maßstab, Prüfen und die zweite Knopfreihe sind aus der normalen Ansicht verschwunden.
+  - Zurück ohne Speichern: Ohne Änderungen geht es sofort zurück, sonst fragt der Editor „Speichern“, „Nicht speichern“ oder „Weiter bearbeiten“. „Nicht speichern“ verwirft alles seit dem letzten Speichern; in Sitzung und Vorbereitung bleibt dann die bisherige Karte. Bisher hat Zurück immer automatisch gespeichert und vorher einen Namen verlangt.
+  - Neue Karten sind gleich Kampfkarten (statt einer leeren „Welt“ mit Malwerkzeugen). Den Namen fragt der Editor erst beim Speichern.
+  - Neues Werkzeug „Boden & Gelände“: Böden und Gelände (Wasser, Geröll, Schlamm, Gruben, Eis …) direkt malen, ohne die volle Ansicht. „Wände & Türen“ wählt jetzt auch das Wandmaterial.
+  - „Helden“ erscheint nur, wenn es Helden zum Platzieren gibt; „Verschieben“ heißt jetzt „Ansicht schieben“.
+  - „Mehr …“ sammelt Neue Karte, Karte öffnen, Umbenennen, Speichern unter, Prüfen, Darstellung, Licht, Bedienung und die Profi-Ansicht mit Zeichenwerkzeugen und Weltkarten.
+  - Eine andere Karte öffnen oder eine neue anlegen fragt ebenfalls nach, statt still zu speichern.
+  - Kurze, neue Bedienungshilfe.
+
 0.61.0-local.1 (11.12.2026)
 - Optionale Regeln für den Kampf (Leitung › Optionale Regeln), jede einzeln einschaltbar und auf dem DM-Gerät gespeichert:
   - Flankieren: Vorteil im Nahkampf, wenn ein kampffähiger Verbündeter genau gegenüber neben dem Ziel steht. Gilt auch für Gegner.
