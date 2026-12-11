@@ -1,3 +1,12 @@
+0.56.0-local.1 (11.12.2026)
+- Verfolgungsjagd (Reiter Leitung, „Verfolgungsjagd“): Helden und Gegner der Sitzung werden als Fliehende oder Verfolger eingeteilt, dazu Vorsprung (1,5 bis 90 m) und Gelände (Stadt oder Wildnis).
+  - Alle handeln in Initiative-Reihenfolge: Laufen, Spurten (doppelte Strecke) oder Aufgeben. Jeder hat 3 + Konstitutionsmodifikator freie Spurts, danach kostet ein misslungener Konstitutionswurf (SG 10) eine Stufe Erschöpfung. Ab Stufe 5 scheidet man aus.
+  - Nach jedem Zug kann ein Zwischenfall den Nächsten bremsen, je zehn für Stadt und Wildnis (Marktstand, Menschenmenge, Wäscheleinen, Bach, Dornengestrüpp, Wespennest …). Ein misslungener Wurf kostet Strecke und manchmal Trefferpunkte.
+  - Am Ende jeder Runde wird abgerechnet: Steht ein Verfolger höchstens 1,5 m hinter einem Fliehenden, ist dieser gestellt. Wer außer Sicht ist (ab 9 m Vorsprung in der Stadt, 18 m in der Wildnis), versucht mit Heimlichkeit gegen die beste passive Wahrnehmung zu entkommen. Geben alle Verfolger auf, sind die Fliehenden entkommen.
+  - Die Jagd lässt sich auch mitten im Kampf starten, wenn ein Gegner flieht.
+  - Erschöpfung und Schaden bleiben auf den Bögen, die Spieler bekommen den Verlauf der Jagd. Wird das Fenster vorher geschlossen, endet die Jagd dort.
+- Behoben: Nach einem gewonnenen Kampf blieben Reise und Freizeit mit „Erst den Kampf beenden.“ gesperrt.
+
 0.55.0-local.1 (11.12.2026)
 - Belagerungsgerät im Karteneditor (neue Gruppe „Belagerung“): Balliste, Kanone, Mangonel, Tribok, Hängender Kessel und Rammbock.
   - Geschütze werden über „Benutzen“ geladen, gezielt und abgefeuert, jeder Schritt kostet eine Aktion (Mangonel und Tribok laden und zielen je zwei). Mehrere Helden können sich die Arbeit teilen.

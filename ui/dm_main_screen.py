@@ -1108,10 +1108,11 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
                                 size_hint=(0.8, 0.4)).open()
         return None
 
-    def _between_fights(self, title):
-        """Reisen und Freizeit gibt es nur außerhalb des Kampfs und mit Helden; sonst ein Hinweis und False."""
+    def _between_fights(self, title, combat_ok=False):
+        """Reisen und Freizeit gibt es nur außerhalb des Kampfs und mit Helden; sonst ein Hinweis und False.
+        combat_ok: auch mitten im Kampf (Verfolgungsjagd, wenn ein Gegner flieht)."""
         text = ''
-        if self.game_manager.initiative_order:
+        if self.game_manager.in_combat() and not combat_ok:
             text = 'Erst den Kampf beenden.'
         elif not self.game_manager.all_characters():
             text = 'Noch keine Helden in der Sitzung.'
@@ -1131,7 +1132,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def travel(self, opts):
         """Reise ausführen; liefert einen Fehlertext oder None."""
         from core import travel
-        if self.game_manager.initiative_order:
+        if self.game_manager.in_combat():
             return 'Erst den Kampf beenden.'
         changes, lines, km = travel.plan_travel(self.game_manager.all_characters(), opts)
         if changes is None:
@@ -1161,6 +1162,50 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         scroll.add_widget(body)
         return scroll
 
+    def open_chase(self):
+        """Verfolgungsjagd außerhalb des Kampfs (core/chase.py): Helden und Gegner der Sitzung."""
+        from ui.chase_dialog import open_chase_setup
+        if not self._between_fights('Verfolgungsjagd', combat_ok=True):
+            return None
+        gm = self.game_manager
+        figures = [(h, True) for h in gm.all_characters()] + [(e, False) for e in gm.enemies if gm.alive(e)]
+        return open_chase_setup(figures, self.start_chase)
+
+    def start_chase(self, quarry, pursuers, distance_ft, terrain):
+        """Jagd beginnen; liefert einen Fehlertext oder None."""
+        from core import chase
+        from ui.chase_dialog import open_chase_run
+        try:
+            run = chase.Chase(quarry, pursuers, distance_ft, terrain)
+        except ValueError as exc:
+            return str(exc)
+        self.active_chase = run
+        self.log_message(run.log[0])
+        if hasattr(self, '_feed_lines'):
+            self.feed(run.log[0])
+
+        def lines(new):
+            for line in new:
+                self.log_message(line)
+
+        def ended():
+            from core.character import Character
+            for runner in run.runners:  # Erschöpfung und Schaden zu den Spielern
+                if isinstance(runner.figure, Character):
+                    try:
+                        self.commit_character(runner.figure, 'Verfolgungsjagd')
+                    except ValueError:
+                        pass
+            if hasattr(self, '_feed_lines'):
+                self.feed(run.log[-1])
+            self.share_with_players('Verfolgungsjagd', '\n'.join(run.log))
+            self.active_chase = None
+            self.update_ui()
+            self.broadcast_game_state()
+
+        open_chase_run(run, lines, ended)
+        return None
+
     def open_downtime(self):
         """Freizeit zwischen den Abenteuern, ein Held nach dem anderen."""
         from ui.downtime_dialog import open_downtime
@@ -1171,7 +1216,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
     def downtime(self, name, opts):
         """Freizeit eines Helden ausführen; liefert (erfolgreich, Meldung)."""
         from core import downtime
-        if self.game_manager.initiative_order:
+        if self.game_manager.in_combat():
             return False, 'Erst den Kampf beenden.'
         hero = next((h for h in self.game_manager.all_characters() if h.name == name), None)
         if hero is None:

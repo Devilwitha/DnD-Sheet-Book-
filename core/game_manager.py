@@ -111,6 +111,10 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
 
         return self.initiative_order
 
+    def in_combat(self):
+        """Läuft ein Kampf? Nach dem Sieg bleiben die Helden in der Initiative stehen, der Zug-Index ist dann -1."""
+        return bool(self.initiative_order) and self.current_turn_index != -1
+
     @settles
     def end_turn(self):
         """Ends the current turn and proceeds to the next in the initiative order."""

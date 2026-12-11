@@ -278,6 +278,9 @@ CHAPTERS = [
                   '**Freizeit**: Tage zwischen den Abenteuern für einen Helden nach dem anderen: ausruhen, herstellen, '
                   'Beruf ausüben, genesen, forschen oder eine Sprache oder ein Werkzeug lernen. Lebensstil und Kosten '
                   'zieht die App vom Geld ab.',
+                  '**Verfolgungsjagd**: Helden und Gegner der Sitzung als Fliehende oder Verfolger einteilen, '
+                  'Vorsprung und Gelände (Stadt oder Wildnis) wählen; dann läuft, spurtet oder gibt jeder in '
+                  'Initiative-Reihenfolge auf.',
                   '**Sitzung speichern** sichert den Stand, **Ganze Sitzung beenden** schließt den Abend.',
                   '**Sitzungsarchiv und DM-Notizen**: Notizen und das vollständige Journal.']),
         ('p', 'Im Reiter Spiel zeigt **Ereignisse** die letzten Würfe und Aktionen.'),
@@ -522,7 +525,18 @@ CHAPTERS = [
                   'Genesen ab 3 Tagen: Konstitution gegen SG 15 beendet eine Vergiftung. Forschen kostet 1 GM am Tag. '
                   'Ausbilden: 250 Tage zu je 1 GM für eine Sprache oder ein Werkzeug. Herstellen und Ausbilden '
                   'gehen über mehrere Freizeiten weiter.',
-                  'Gifte: Verletzungs- und Kontaktgifte trägst du mit **Gegenstand** als Aktion auf deine Waffe auf; '
+                  'Verfolgungsjagd (Spielleitung, **Verfolgungsjagd**): Die Jagd läuft neben der Karte auf einer '
+                  'gedachten Strecke. Wer am Zug ist, läuft sein Tempo oder spurtet (doppelt so weit). Jeder hat '
+                  '3 + Konstitutionsmodifikator freie Spurts, jeder weitere verlangt Konstitution gegen SG 10, sonst '
+                  'eine Stufe Erschöpfung; ab Stufe 5 scheidet man aus. Nach jedem Zug kann ein Zwischenfall den '
+                  'Nächsten bremsen (Marktstand, Menschenmenge, Bach, Gestrüpp …): Wurf gegen den SG oder weniger '
+                  'Strecke und manchmal Schaden. Abgerechnet wird am Rundenende, wenn alle gelaufen sind: Steht ein '
+                  'Verfolger höchstens 1,5 m hinter einem Fliehenden, ist dieser gestellt. Sonst würfelt jeder '
+                  'Fliehende außer Sicht (Vorsprung ab 9 m in der Stadt, 18 m in der Wildnis) Heimlichkeit gegen die '
+                  'beste passive Wahrnehmung der Verfolger und entkommt bei mehr. Geben alle Verfolger auf, sind die '
+                  'Fliehenden entkommen. Die Jagd geht auch mitten im Kampf, wenn ein Gegner flieht. Erschöpfung und '
+                  'Schaden bleiben nach der Jagd bestehen.',
+                  'Gifte:Verletzungs- und Kontaktgifte trägst du mit **Gegenstand** als Aktion auf deine Waffe auf; '
                   'sie wirken 1 Minute lang beim nächsten Treffer (Fernkampfwaffen: bei den nächsten drei Geschossen). '
                   'Atemgifte wie Bosheit setzt du auf einem Feld neben dir frei. Speisegifte verabreicht die '
                   'Spielleitung über **Zustände › Gift …**. Der Rettungswurf ist Konstitution; je nach Gift gibt es '
