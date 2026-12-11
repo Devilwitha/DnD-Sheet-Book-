@@ -14,6 +14,8 @@ LONG_REST_INFO = ('Lange Rast (8 Stunden): alle Helden erhalten alle TP, ihre Za
 SHORT_REST_INFO = ('Kurze Rast (1 Stunde): alle Helden rasten und erhalten Ki, Zweite Luft, Aktionsschub, '
                    'Paktmagie und Ähnliches zurück. Jeder gibt so viele Trefferwürfel aus, wie unten eingestellt; '
                    'jeder Würfel heilt einen Wurf plus Konstitutionsmodifikator.')
+WATCH_INFO = ('Rast in der Wildnis: Ein W20 entscheidet, ob die Gruppe gestört wird. Kommt es zu einer Begegnung, '
+              'schlägt die App passende Gegner aus der Gegend vor. Das Ergebnis siehst nur du.')
 
 
 def hero_line(hero):
@@ -76,11 +78,38 @@ def _big_button(text, callback, bold=False):
     return obj
 
 
+def _watch(page, heroes, heading):
+    """Begegnungswurf für die Rast (nur für die Spielleitung, ändert nichts an den Helden)."""
+    from core import wandering
+    from ui.travel_dialog import chips
+    choice = {'region': 'wald', 'danger': 'gering'}
+    result = _wrapped('', 30)
+
+    def pick(key):
+        def apply(value):
+            choice[key] = value
+        return apply
+
+    def roll(*_):
+        result.text = wandering.rest_encounter(choice['region'], choice['danger'],
+                                               [int(getattr(h, 'level', 1) or 1) for h in heroes])
+
+    page.add_widget(heading('Wache halten (nur für dich)'))
+    page.add_widget(_wrapped(WATCH_INFO, 60))
+    page.add_widget(chips([(key, label) for key, (label, _dc, _names) in wandering.REGIONS.items()],
+                          choice['region'], pick('region'), cols=4))
+    page.add_widget(chips([(key, wandering.DANGER_LABELS[key]) for key in ('gering', 'mittel', 'hoch')],
+                          choice['danger'], pick('danger')))
+    page.add_widget(_big_button('Begegnung würfeln', roll))
+    page.add_widget(result)
+
+
 def open_group_rest(heroes, on_done):
     """heroes: alle Helden der Sitzung. on_done(art, würfel) führt die Rast aus und liefert einen Fehlertext
     (Popup bleibt offen) oder None."""
     from ui.session_archive_dialog import column, heading
     page = column()
+    _watch(page, heroes, heading)
     page.add_widget(heading('Lange Rast'))
     page.add_widget(_wrapped(LONG_REST_INFO, 60))
     error = _wrapped('', 24, color=(1, .45, .35, 1))

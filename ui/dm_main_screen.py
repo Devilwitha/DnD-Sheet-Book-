@@ -1141,7 +1141,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         from core import travel
         if self.game_manager.in_combat():
             return 'Erst den Kampf beenden.'
-        changes, lines, km = travel.plan_travel(self.game_manager.all_characters(), opts)
+        secret = []  # Begegnungen: nur für die Spielleitung
+        changes, lines, km = travel.plan_travel(self.game_manager.all_characters(), opts, secret=secret)
         if changes is None:
             return lines[0]
         notes = []
@@ -1154,8 +1155,13 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             self.log_message(line)
         self.feed(f'Die Gruppe reist {travel.km_text(km)}.')
         self.broadcast_map_data()
+        for line in secret:
+            self.log_message(f'Nur für dich: {line}')
         report = '\n'.join(lines + notes)
         self.share_with_players('Reise', report)
+        if opts.get('danger', 'keine') != 'keine':
+            report += '\n\nNur für dich – Zufallsbegegnungen:\n' + ('\n'.join(f'  • {line}' for line in secret)
+                                                                 or '  Keine.')
         create_styled_popup(title='Reisebericht', content=self._report_view(report), size_hint=(0.9, 0.8)).open()
         return None
 

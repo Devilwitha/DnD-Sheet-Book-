@@ -1,3 +1,10 @@
+0.58.0-local.1 (11.12.2026)
+- Reise: neue Einstellung „Landschaft“ (Straße, Grasland, Hügel, Wüste, Arktis, Wald, Sumpf, Gebirge).
+  - Abseits der Straßen kann sich die Gruppe verirren: Der Beste in Überleben würfelt täglich gegen den SG der Landschaft (5 bis 15), langsames Tempo hilft, schnelles schadet, eine gute Karte oder freie Sicht auf die Sterne gibt Vorteil. Ein Fehlschlag kostet 1W6 Stunden Umweg ohne Strecke; der Bericht zeigt „X km vorwärts (Y km gelaufen)“.
+  - Wer navigiert, sucht nicht gleichzeitig nach Futter.
+- Zufallsbegegnungen auf Reisen: Gefahrenstufe keine, gering, mittel oder hoch. Je Tag und Nacht ein W20; bei einer Begegnung schlägt die App Gegner aus der Landschaft vor, passend zur Stufe der Gruppe (leicht, mittel oder schwer). Die Vorschläge stehen nur im Bericht und Journal der Spielleitung, nicht im Reisebericht der Spieler.
+- Gruppenrast: „Wache halten“ würfelt, ob eine Rast in der Wildnis gestört wird, mit Gegnervorschlag. Nur für die Spielleitung sichtbar.
+
 0.57.0-local.1 (11.12.2026)
 - Dungeon-Gefahren im Karteneditor (Wege & Gefahren), jede mit eigener Wirkung im Spiel:
   - Braunschimmel: Wer sich auf 1,5 m nähert (einmal je Zug) oder seinen Zug dort beginnt, würfelt Konstitution SG 12 gegen 4W10 Kälte (halb bei Erfolg). Mehrere Felder davon wirken zusammen nur einmal. Feuer in der Nähe lässt ihn um bis zu drei Felder in Richtung des Feuers wuchern, Kälte vernichtet ihn.

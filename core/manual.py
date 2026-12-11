@@ -271,10 +271,12 @@ CHAPTERS = [
                   '**EP verteilen**: Erfahrungspunkte an die Gruppe; die App sagt, wer aufsteigen kann.',
                   '**Begegnung einschätzen**: wie gefährlich der laufende Kampf für die Gruppe ist, von sehr leicht '
                   'bis tödlich.',
-                  '**Gruppenrast**: kurze oder lange Rast für alle Helden.',
-                  '**Reise**: die Gruppe reist Tage über Land. Tempo, Stunden am Tag, Gelände, Nahrung und Wasser '
-                  'einstellen; die App rechnet Strecke, Gewaltmarsch, Rationen, Futtersuche und Erschöpfung aus und '
-                  'schickt allen den Reisebericht.',
+                  '**Gruppenrast**: kurze oder lange Rast für alle Helden. Unter „Wache halten“ würfelt die '
+                  'Spielleitung, ob die Rast in der Wildnis gestört wird; das Ergebnis sieht nur sie.',
+                  '**Reise**: die Gruppe reist Tage über Land. Tempo, Stunden am Tag, Gelände, Landschaft, Nahrung '
+                  'und Wasser einstellen; die App rechnet Strecke, Umwege, Gewaltmarsch, Rationen, Futtersuche und '
+                  'Erschöpfung aus und schickt allen den Reisebericht. Zufallsbegegnungen mit Gegnervorschlägen stehen '
+                  'nur im Bericht der Spielleitung.',
                   '**Freizeit**: Tage zwischen den Abenteuern für einen Helden nach dem anderen: ausruhen, herstellen, '
                   'Beruf ausüben, genesen, forschen oder eine Sprache oder ein Werkzeug lernen. Lebensstil und Kosten '
                   'zieht die App vom Geld ab.',
@@ -529,6 +531,15 @@ CHAPTERS = [
                   'Winterkleidung oder Resistenz gegen Kälte schützen). Gluthitze ohne genug Wasser: SG 5, +1 je '
                   'weitere Stunde, Nachteil in mittelschwerer oder schwerer Rüstung, Resistenz gegen Feuer schützt. '
                   'Große Höhe: Jede Reisestunde zählt für den Gewaltmarsch doppelt, außer die Gruppe ist eingewöhnt.',
+                  'Verirren: Abseits von Straßen würfelt der Beste in Überleben jeden Reisetag gegen den SG der '
+                  'Landschaft (Grasland 5; Hügel, Wüste und Arktis 10; Wald, Sumpf und Gebirge 15), langsames '
+                  'Tempo +5, schnelles −5, mit guter Karte oder freier Sicht auf Sonne und Sterne mit Vorteil. Misslingt '
+                  'der Wurf, läuft die Gruppe 1W6 Stunden in die falsche Richtung: Diese Stunden bringen keine Strecke, '
+                  'zählen aber für den Gewaltmarsch. Wer navigiert, sucht nicht nach Futter.',
+                  'Zufallsbegegnungen: Je Reisetag und je Nacht ein W20; ab 20 (gering), 18 (mittel) oder 15 (hoch) '
+                  'kommt es zu einer Begegnung. Die App schlägt Gegner aus der Landschaft vor, die zur Gruppe passen '
+                  '(leicht, mittel oder schwer), und zeigt sie nur der Spielleitung. Ob und wie sie die Begegnung '
+                  'spielt, entscheidet sie selbst.',
                   'Eis und Kälte auf der Karte: Tiefer Schnee und glattes Eis sind schwieriges Gelände. Wer glattes Eis '
                   'in einem Zug zum ersten Mal betritt, würfelt Geschicklichkeit (Akrobatik) gegen SG 10, sonst liegt er '
                   'am Boden und bleibt stehen. Dünnes Eis trägt 3W10 × 5 kg je 3 × 3 m (Helden wiegen mit Gepäck, '

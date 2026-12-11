@@ -7,13 +7,14 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.togglebutton import ToggleButton
 
-from core import conditions, environment, travel
+from core import conditions, environment, travel, wandering
 from ui.group_rest_dialog import _big_button, _wrapped
 from utils.helpers import create_styled_popup
 
 TRAVEL_INFO = ('Die Gruppe reist gemeinsam. Wer länger als 8 Stunden am Tag reist, riskiert Erschöpfung '
                '(Gewaltmarsch). Jeder braucht täglich eine Ration und genug Wasser; wer höchstens 16 Stunden '
-               'reist, macht nachts eine lange Rast.')
+               'reist, macht nachts eine lange Rast. Abseits der Straßen kann sich die Gruppe verirren; '
+               'Begegnungen und Gegnervorschläge siehst nur du.')
 PACE_LABELS = {'schnell': 'Schnell', 'normal': 'Normal', 'langsam': 'Langsam'}
 LAND_LABELS = {'reichlich': 'Reichlich (SG 10)', 'karg': 'Karg (SG 15)', 'öde': 'Öde (SG 20)'}
 FOOD_LABELS = {'rationen': 'Rationen essen', 'jagen': 'Jagen und sammeln', 'keins': 'Nichts essen'}
@@ -102,6 +103,15 @@ def preview(opts):
         notes.append('Gluthitze: mit genug Wasser keine Gefahr' if opts['water'] == 'genug' else
                      f"Gluthitze ohne genug Wasser: Konstitutionswürfe SG 5 bis {environment.heat_dc(opts['hours'])}, "
                      'Nachteil in mittelschwerer oder schwerer Rüstung')
+    dc = wandering.nav_dc(opts['region'])
+    if dc:
+        bonus = wandering.PACE_BONUS[opts['pace']]
+        notes.append(f'Orientierung: Überleben gegen SG {dc}' + (f" ({bonus:+d} für das Tempo)".replace('-', '−')
+                                                               if bonus else '')
+                     + (', mit Vorteil' if opts['guided'] else '') + '; wer navigiert, sucht kein Futter')
+    limit = wandering.DANGER[opts['danger']]
+    if limit:
+        notes.append(f"Begegnungen: tagsüber und nachts je ein W20, ab {limit} kommt es dazu (nur für dich)")
     return text + (''.join(f'\n• {n}' for n in notes) if notes else '')
 
 
@@ -111,7 +121,7 @@ def open_travel(heroes, on_done):
     from ui.session_archive_dialog import column, heading
     opts = {'pace': 'normal', 'hours': travel.MARCH_HOURS, 'days': 1, 'difficult': False, 'gallop': False,
             'land': 'karg', 'food': 'rationen', 'water': 'genug', 'rest': True, 'climate': 'mild',
-            'altitude': 'normal', 'warm': False}
+            'altitude': 'normal', 'warm': False, 'region': 'strasse', 'guided': False, 'danger': 'keine'}
     page = column()
     page.add_widget(_wrapped(TRAVEL_INFO, 60))
     for hero in heroes:
@@ -136,6 +146,14 @@ def open_travel(heroes, on_done):
     page.add_widget(switch('Schwieriges Gelände (halbe Strecke)', opts['difficult'], pick('difficult')))
     page.add_widget(switch('Beritten: eine Stunde Galopp', opts['gallop'], pick('gallop')))
     page.add_widget(chips(list(LAND_LABELS.items()), opts['land'], pick('land')))
+    page.add_widget(heading('Landschaft und Orientierung'))
+    page.add_widget(chips([(key, label + (f'\nSG {dc}' if dc else '\nkein Wurf'))
+                           for key, (label, dc, _names) in wandering.REGIONS.items()], opts['region'],
+                          pick('region'), cols=4))
+    page.add_widget(switch('Gute Karte oder freie Sicht auf Sonne und Sterne (Vorteil)', opts['guided'],
+                           pick('guided')))
+    page.add_widget(heading('Zufallsbegegnungen (nur für dich)'))
+    page.add_widget(chips(list(wandering.DANGER_LABELS.items()), opts['danger'], pick('danger'), cols=2))
     page.add_widget(heading('Klima und Höhe'))
     page.add_widget(chips(list(environment.CLIMATE_LABELS.items()), opts['climate'], pick('climate')))
     page.add_widget(switch('Warme Winterkleidung für alle', opts['warm'], pick('warm')))
