@@ -1,3 +1,11 @@
+0.63.0-local.1 (11.12.2026)
+- Karteneditor:
+  - Kartengröße jetzt auch in der einfachen Ansicht: „Mehr …“ › „Kartengröße“ mit fertigen Größen (Klein 12 × 16, Mittel 20 × 28, Groß 30 × 40, Riesig 40 × 60) oder eigenen Zeilen und Spalten (4 bis 100). Die Karte wächst oder schrumpft unten und rechts; bevor belegte Felder wegfallen, fragt der Editor. Rückgängig nimmt die Größe zurück.
+  - „Neue Karte“ fragt gleich, wie groß die Karte werden soll.
+  - „1 Welt“ ist immer anklickbar: Bei einer einzelnen Kampfkarte bietet der Editor an, eine neue Weltkarte anzulegen. „Neue Weltkarte …“ steht auch unter „Mehr …“. Bisher waren Welt, Regionen und Orte ausgegraut.
+  - Der Editor öffnet immer in der einfachen Ansicht. Die Profi-Ansicht gilt nur, bis man den Editor verlässt; bisher blieb sie gespeichert.
+  - Profi-Ansicht aufgeräumt: die doppelte Maßstab-Leiste ist weg (steht unter „Karte …“), die Namensleiste erscheint nur noch bei verschachtelten Karten. In „Karte …“ gibt es „Kartengröße ändern …“.
+
 0.62.1-local.1 (11.12.2026)
 - Karteneditor: „Mehr …“ und „Speichern“ reagieren wieder auf Antippen. Die ausgeblendete zweite Knopfreihe hat oben rechts unsichtbar alle Berührungen geschluckt.
 - Neuer Test, damit ausgeblendete Leisten im Editor keine Berührungen mehr abfangen.

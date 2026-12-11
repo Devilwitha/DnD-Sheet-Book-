@@ -67,6 +67,8 @@ def test_new_map_and_opening_another_ask_about_unsaved_changes_first(monkeypatch
     obj = leaving('library')
     obj._activate = lambda reset_view=True: setattr(obj, 'map_data', obj.atlas.current()['map'])
     obj.populate_spinners = lambda: None
+    obj.sized = []
+    obj.show_size_popup = lambda *args, **kwargs: obj.sized.append(args)
     obj.dirty = True
     obj.new_simple_map()
     assert len(obj.asked) == 1 and obj.atlas.current()['name'] == 'Gruft'
@@ -74,9 +76,11 @@ def test_new_map_and_opening_another_ask_about_unsaved_changes_first(monkeypatch
     discard()
     assert obj.atlas.current()['name'] == 'Neue Karte' and obj.atlas.current()['level'] == 'interior'
     assert not obj.dirty and obj.persisted == []
+    assert obj.sized == [('Wie groß soll die neue Karte werden?',)], 'eine neue Karte fragt nach der Größe'
     session = leaving('session')
     session._activate = obj._activate
     session.populate_spinners = lambda: None
+    session.show_size_popup = lambda *args, **kwargs: None
     session.new_simple_map()  # ohne Änderungen: sofort
     assert session.asked == [] and session.atlas.current()['name'] == 'Neue Kampfkarte'
     opened = []
@@ -101,9 +105,10 @@ def test_more_menu_and_simple_tools():
     obj = leaving('library')
     obj.simple_active = True
     titles = [title for title, _action in obj.more_choices()]
-    assert titles[:5] == ['Neue Karte', 'Karte öffnen …', 'Umbenennen …', 'Speichern unter … (als Kopie)',
-                          'Karte für das Spiel prüfen']
-    assert titles[-2:] == ['Profi-Ansicht: Zeichnen und Weltkarten', 'Schließen']
+    assert titles[0] == 'Kartengröße: 20 × 28 Felder (30 × 42 m) …'
+    assert titles[1:7] == ['Neue Karte', 'Neue Weltkarte …', 'Karte öffnen …', 'Umbenennen …',
+                           'Speichern unter … (als Kopie)', 'Karte für das Spiel prüfen']
+    assert titles[-2:] == ['Profi-Ansicht: alle Zeichenwerkzeuge', 'Schließen']
     assert any(t.startswith('Darstellung') for t in titles) and any(t.startswith('Licht') for t in titles)
     obj.simple_active = False
     assert obj.more_choices()[-2][0] == 'Einfache Ansicht'

@@ -111,13 +111,6 @@
             opacity: 0 if root.simple_active else 1
             disabled: root.simple_active
             spacing: dp(4)
-        AtlasButton:
-            text: root.scale_title + ' · Maßstab ändern'
-            height: 0 if root.simple_active else dp(28)
-            opacity: 0 if root.simple_active else 1
-            disabled: root.simple_active
-            font_size: '12sp'
-            on_release: root.edit_scale()
         EditorResponsiveBox:
             size_hint_y: None
             height: dp(44) if root.width < dp(760) else 0

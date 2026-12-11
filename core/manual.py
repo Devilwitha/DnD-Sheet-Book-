@@ -311,10 +311,17 @@ CHAPTERS = [
                   '**Speichern**, **Nicht speichern** (alles seit dem letzten Speichern wird verworfen) oder **Weiter '
                   'bearbeiten**. In der Sitzung heißt es **Speichern und ins Spiel übernehmen** oder **Verwerfen** – '
                   'dann bleibt die bisherige Karte.',
-                  '**Mehr …** sammelt den Rest: **Neue Karte**, **Karte öffnen** (Bibliothek mit den Beispielkarten), '
-                  '**Umbenennen**, **Speichern unter** (als Kopie), **Karte für das Spiel prüfen**, Darstellung, Licht, '
-                  '**Bedienung** und die **Profi-Ansicht** mit Zeichenwerkzeugen und Weltkarten (Atlas mit Welt, '
-                  'Regionen, Orten und Innenräumen).']),
+                  '**Mehr …** sammelt den Rest: **Kartengröße** (Zeilen × Spalten, fertige Größen von Klein 12 × 16 bis '
+                  'Riesig 40 × 60 oder eigene Werte von 4 bis 100; die Karte wächst oder schrumpft unten und rechts, '
+                  'vor dem Wegschneiden belegter Felder fragt der Editor), **Neue Karte** (fragt gleich nach der '
+                  'Größe), **Neue Weltkarte**, **Karte öffnen** (Bibliothek mit den Beispielkarten), **Umbenennen**, '
+                  '**Speichern unter** (als Kopie), **Karte für das Spiel prüfen**, Darstellung, Licht, **Bedienung** '
+                  'und die **Profi-Ansicht** mit allen Zeichenwerkzeugen. Der Editor öffnet immer in der einfachen '
+                  'Ansicht.',
+                  '**Weltkarten**: Ein Atlas hat vier Stufen – **Welt**, **Regionen**, **Orte** und **Innenräume**. In '
+                  'der Profi-Ansicht wechselt die Leiste **1 Welt … 4 Innenräume** zwischen ihnen. Ist die Karte eine '
+                  'einzelne Kampfkarte, bietet **1 Welt** an, eine neue Weltkarte anzulegen (die Kampfkarte bleibt '
+                  'eine eigene Karte).']),
         ('img', 'pc_map_editor', 'Der Karteneditor mit Werkzeugen, Vorlagen und Kartenbibliothek.'),
         ('list', ['**Rückgängig** und **Wiederholen** machen Schritte rückgängig.',
                   '**Prüfen** sucht Probleme, z. B. Figuren auf Wänden, fehlende Startfelder, Gegner ohne Spielwerte '

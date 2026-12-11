@@ -282,7 +282,8 @@ class MapEditorTools(LeaveAndMenu, SimpleEditorMode, EditorPanel, GameCheckTools
         if hasattr(self.ids, 'breadcrumbs'):
             bar = self.ids.breadcrumbs
             bar.clear_widgets()
-            for rec in self.atlas.breadcrumbs():
+            crumbs = self.atlas.breadcrumbs()
+            for rec in (crumbs if len(crumbs) > 1 else []):  # eine einzelne Karte steht schon oben als Titel
                 from kivy.factory import Factory
                 btn = Factory.AtlasButton(text=rec['name'], size_hint_x=None, width=dp(max(86, min(190, len(rec['name']) * 8 + 24))))
                 btn.fill_color = (.12, .35, .32, 1) if rec['id'] == self.atlas.active_id else (.13, .19, .21, 1)
@@ -683,7 +684,7 @@ class MapEditorTools(LeaveAndMenu, SimpleEditorMode, EditorPanel, GameCheckTools
         text = ('Welt » Region » Ort » Innenraum\n\n'
                     'Beim ersten Speichern eine neue Welt benennen. Aktuellen Kartennamen antippen zum Umbenennen. '
                     'Unter „Karte …“ legt „Speichern unter“ eine unabhängige Kopie des gesamten Atlas an.\n\n'
-                    'Beim Erstellen reale Breite × Höhe in km oder m angeben. Maßstab ändern ist oben jederzeit verfügbar. Die Leiste auf der Karte zeigt eine horizontale Entfernung. Kampfregeln werden dadurch nicht geändert.\n\n'
+                    'Beim Erstellen reale Breite × Höhe in km oder m angeben. Den Maßstab ändert „Karte …“ › Maßstab; die Feldzahl einer Kampfkarte „Mehr …“ › Kartengröße. Die Leiste auf der Karte zeigt eine horizontale Entfernung. Kampfregeln werden dadurch nicht geändert.\n\n'
                     'Welt: Regionen wählen und direkt eine freie Grenzlinie über eine Insel ziehen. Eine vorherige Landübernahme ist nicht nötig. Anfang und Ende nahe Küste oder Regionsgrenze setzen. Die erste Linie legt zwei angrenzende Regionen an; weitere Linien teilen bestehende Regionen. Alternativ Grenzpunkte setzen wählen, Punkte anklicken und Grenze übernehmen drücken. Letzten Punkt zurück und Linie verwerfen korrigieren den Entwurf. Rückgängig stellt auch Unterkarten wieder her. '
                     'Für alte Einzelumrisse: Grenzen neu aufteilen (Kopie) erhält den alten Atlas und alle Detailkarten. In der Kopie optional Ganze Landfläche wählen und die Flächen vorhandenen Regionen zuordnen. Bereits gestaltete Detailkarten werden nicht zugeschnitten; ihren Maßstab bei Bedarf dort ändern.\n\n'
                     'Innerhalb einer Region: Orte / POI als getrennte Umrisse oder Rechtecke einzeichnen. Freiräume sind hier erlaubt. Dasselbe gilt für Gebäude / Innenräume auf der Ortskarte. Im Tab der nächsten Stufe wählst du die Detailkarten. '

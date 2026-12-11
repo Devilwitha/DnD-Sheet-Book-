@@ -197,6 +197,7 @@ class EditorPanel:
             btn('Speichern unter …', self.save_as),
             btn('Hintergrund färben', self.set_background),
             head('Quadratische Felder: Zeilen × Spalten'), row(rows_in, cols_in),
+            btn('Kartengröße ändern …', self.show_size_popup),
             btn('Neuer Atlas …', self.new_atlas_popup),
             btn('Bedienung erklären', self.show_info_popup)]
 

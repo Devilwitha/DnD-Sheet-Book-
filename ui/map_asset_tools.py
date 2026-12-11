@@ -149,7 +149,7 @@ class AssetAndRegionTools(WorldRegionTools):
             return
         index = LEVELS.index(level)
         if index <= LEVELS.index(root['level']):
-            return
+            return self.offer_world()  # diese Karte hat keine Stufe darüber, also auch keine Welt
         parents = [r for r in self.atlas.maps.values() if r['level'] == LEVELS[index - 1]]
         if not parents:
             self.status = 'Zuerst eine Karte der vorherigen Stufe anlegen.'
@@ -182,5 +182,6 @@ class AssetAndRegionTools(WorldRegionTools):
         current = LEVELS.index(self.atlas.current()['level'])
         available = {rec['level'] for rec in self.atlas.maps.values()}
         for index, (level, button) in enumerate(self._level_buttons.items()):
-            button.disabled = level not in available
+            button.disabled = False  # fehlende Stufen erklären sich beim Antippen (oder bieten eine Weltkarte an)
+            button.color = (1, 1, 1, 1) if level in available else (.62, .68, .7, 1)
             button.fill_color = (.12, .45, .38, 1) if index == current else (.16, .22, .25, 1)

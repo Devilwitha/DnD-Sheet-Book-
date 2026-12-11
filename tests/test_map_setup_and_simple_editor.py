@@ -195,10 +195,14 @@ def test_mobile_menu_only_acts_on_a_real_choice_and_switches_views():
     ed.simple_action.assert_called_once_with('enemies')
     assert not ed.choose_simple_title('Pinsel')  # gehört zur vollen Ansicht
     assert ed.choose_simple_title(MORE)
-    assert not ed.simple_active and load_settings()['editor_simple'] is False and LESS in ed.tool_labels
+    assert not ed.simple_active and LESS in ed.tool_labels
+    assert load_settings().get('editor_simple', True) is True, 'die Profi-Ansicht wird nicht gespeichert'
     assert not ed.choose_simple_title('Räume')
     assert ed.choose_simple_title(LESS)
-    assert ed.simple_active and load_settings()['editor_simple'] is True
+    assert ed.simple_active
+    ed.set_simple_mode(False)
+    ed.load_simple_preference()  # nächstes Öffnen
+    assert ed.simple_mode is True, 'der Editor startet immer in der einfachen Ansicht'
 
 
 def test_simple_view_hides_layers_and_shows_only_what_the_tool_needs():

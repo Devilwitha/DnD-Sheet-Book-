@@ -56,22 +56,12 @@ class SimpleEditorMode:
         return self.simple_mode is True
 
     def load_simple_preference(self):
-        try:
-            from utils.helpers import load_settings
-            self.simple_mode = bool(load_settings().get('editor_simple', True))
-        except Exception:
-            self.simple_mode = True
+        """Der Editor öffnet immer in der einfachen Ansicht; die Profi-Ansicht gilt nur bis zum Verlassen."""
+        self.simple_mode = True
         self.simple_active = False  # beim Öffnen neu anwenden (Startwerkzeug „Räume“)
 
     def set_simple_mode(self, value):
-        self.simple_mode = bool(value)
-        try:
-            from utils.helpers import load_settings, save_settings
-            settings = load_settings()
-            settings['editor_simple'] = self.simple_wanted()
-            save_settings(settings)
-        except Exception:
-            pass
+        self.simple_mode = bool(value)  # nicht gespeichert: beim nächsten Öffnen wieder einfach
         self.sync_simple_mode()
         if not self.simple_wanted():
             self.status = 'Alle Werkzeuge sichtbar. „Einfache Ansicht“ blendet sie wieder aus.'
