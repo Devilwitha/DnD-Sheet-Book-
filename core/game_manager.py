@@ -249,14 +249,21 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         return spot is None or chebyshev(to_pos, spot) >= chebyshev(from_pos, spot)
 
     @settles
+    def exploring(self, actor):
+        """Erkunden: Außerhalb des Kampfs (kein Zug läuft) gehen Helden frei, ohne Bewegungsgrenze."""
+        return isinstance(actor, Character) and self.get_current_turn_info()['name'] is None
+
     def move_object(self, obj_name, to_pos, *, dm_override=False, rng=random):
-        """Validates fully, then moves. Returns (success, reason); failures change nothing."""
+        """Validates fully, then moves. Returns (success, reason); failures change nothing.
+        Außerhalb des Kampfs gehen Helden beliebig weit (exploring); Fallen und Gefahren wirken weiter,
+        Gelegenheitsangriffe gibt es ohne Kampf nicht."""
         actor = self.get_character_or_enemy_by_name(obj_name)
+        exploring = not dm_override and self.exploring(actor)
         if not dm_override and isinstance(actor, Character) and actor.hit_points <= 0:
             return False, 'Bei 0 TP kann die Figur nicht selbst handeln. Der DM kann eingreifen.'
         if not dm_override and actor is not None and conditions.speed_factor(actor) == 0:
             return False, f"{obj_name} kann sich nicht bewegen ({', '.join(conditions.labels(actor, False))})."
-        if not dm_override and obj_name != self.get_current_turn_info()['name']:
+        if not dm_override and not exploring and obj_name != self.get_current_turn_info()['name']:
             self.logger(f'Error: {obj_name} tried to move out of turn.')
             return False, 'Cannot move out of turn.'
         md = self.map_data
@@ -293,7 +300,13 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             return False, f'{obj_name} ist verängstigt und geht nicht näher an {conditions.fear_source(actor)} heran.'
         budget = self.turn_action_state.get('movement_left', 0)
         profile = self.move_profile(actor)  # Gelände: schwieriges Gelände, Schwimmen, Gruben (core/terrain.py)
-        if not dm_override:
+        if exploring:
+            route = find_path(md, from_pos, to_pos, profile)
+            cost = path_cost(md, route, profile) if route else None
+            if cost is None:
+                return False, 'Kein Weg dorthin.'
+            self.turn_action_state.pop('hazards', None)  # jeder Gang zählt neu (Braunschimmel u. Ä.)
+        elif not dm_override:
             cost = self._path_cost(from_pos, to_pos, budget, profile)
             if cost is None:
                 return False, 'Target not reachable with remaining movement.'
@@ -303,7 +316,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         if avoid:  # um entdeckte Fallen und Gefahren herum, wenn die Bewegung reicht (game_traps.py, game_hazards.py)
             around = find_path(md, from_pos, to_pos, dict(profile or {}, avoid=avoid))
             longer = path_cost(md, around, profile) if around else None
-            if around and (dm_override or (longer is not None and longer <= budget)):
+            if around and (dm_override or (longer is not None and (exploring or longer <= budget))):
                 path = around
                 cost = longer if not dm_override else None
         path = path or find_path(md, from_pos, to_pos, profile) or find_path(md, from_pos, to_pos) or [from_pos, to_pos]
@@ -314,7 +327,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             self.carry(from_pos, to_pos)  # mit Reiter oder Reittier (core/game_mounts.py)
             stop = len(path) - 1
         else:
-            stop, events = self.walk_path(obj_name, path, rng)  # Gelegenheitsangriffe unterwegs
+            stop, events = self.walk_path(obj_name, path, rng, exploring=exploring)  # Gelegenheitsangriffe
         walked = path[:stop + 1]
         self.last_move = {'name': obj_name, 'path': walked, 'events': events, 'stopped': stop < len(path) - 1}
         self.open_doors(walked[1:] if len(walked) > 1 else walked)

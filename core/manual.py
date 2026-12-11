@@ -358,6 +358,11 @@ CHAPTERS = [
         ('p', 'Auf der Karte siehst du die Umgebung, soweit dein Held sie sieht. Unten steht deine **Figurenkarte** mit '
               'Bild, TP, RK, Bewegung und Angriffen, darunter die Aktionen. Bist du am Zug, zeigt die Statuszeile das an '
               'und **Bewegen** ist gleich aktiv.'),
+        ('p', '**Erkunden**: Solange kein Kampf läuft (keine Initiative), bewegst du deine Figur frei: Feld antippen, '
+              'und sie geht auf dem kürzesten Weg dorthin, ohne Grenze für die Bewegung. Türen öffnen sich unterwegs, '
+              'Fallen und Gefahren wie Spinnweben oder Gelbschimmel wirken trotzdem, und Gegner sehen dich, wenn du in '
+              'ihre Sicht kommst. Gelegenheitsangriffe gibt es erst im Kampf. Sobald die Spielleitung Initiative '
+              'würfelt, gilt wieder die normale Zugreihenfolge.'),
         ('list', ['**Bewegen**: ein markiertes Feld antippen; die Figur läuft hin. Bewegung kannst du über den Zug verteilen.',
                   '**Angreifen**: einen rot markierten Gegner antippen. Dann **Angriff automatisch würfeln** oder deine '
                   'eigenen Würfelergebnisse eintragen. Optionen wie Göttlicher Schlag, Rücksichtsloser Angriff oder '

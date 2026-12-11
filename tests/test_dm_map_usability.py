@@ -21,7 +21,8 @@ def test_dm_moves_and_attacks_without_turn_budget_or_range(combat):
     assert result['success'] and result['damage'] == 2
     assert gm.get_current_turn_info()['name'] == ('Goblin #1' if combat else None)
     assert gm.turn_action_state == state
-    assert not gm.move_object(p.name, (1, 3))[0]
+    # Ohne Kampf erkunden Helden frei (ohne Bewegungsgrenze); im Kampf nur im eigenen Zug.
+    assert gm.move_object(p.name, (1, 3))[0] is (not combat)
     assert not gm.handle_attack(p.name, 'Goblin #1')['success']
 
 

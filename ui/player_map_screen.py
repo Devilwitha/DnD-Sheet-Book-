@@ -221,9 +221,16 @@ class PlayerMapScreen(Screen):
             self._feedback = ''  # Hinweis „stellt gerade auf“ gilt nicht mehr
         self.is_my_turn = bool(self.current_turn_name and self.app.character and not self.map_setup and
                                self.current_turn_name == self.app.character.name)
-        if not self.is_my_turn:
+        if self.exploring:
+            if not getattr(self, '_roaming', False):  # Erkunden beginnt: Antippen läuft dorthin
+                self._roaming = True
+                if not self.is_down():
+                    self.action_mode = 'move'
+        elif not self.is_my_turn:
+            self._roaming = False
             self.action_mode = 'inspect'
         elif not was_my_turn:
+            self._roaming = False
             # Neuer eigener Zug: die alte Meldung („Zug beendet …“) gehört zum letzten Zug.
             if not self._pending:
                 self._feedback = ''
@@ -231,6 +238,13 @@ class PlayerMapScreen(Screen):
                 # Zu Beginn des eigenen Zugs gleich „Bewegen“: Antippen eines Feldes läuft dorthin.
                 self.action_mode = 'move'
         self.update_ui()
+
+    @property
+    def exploring(self):
+        """Erkunden: Karte da, kein Kampf, keine Aufstellung – die eigene Figur geht frei (Host prüft den Weg)."""
+        return bool(getattr(self, 'map_data', None) and not getattr(self, 'current_turn_name', None)
+                    and not getattr(self, 'map_setup', False)
+                    and getattr(getattr(self, 'app', None), 'character', None) is not None)
 
     def show_turn_popup(self):
         # The persistent status bar announces the turn without blocking map touches.
@@ -277,10 +291,11 @@ class PlayerMapScreen(Screen):
             status = 'Die Spielleitung stellt gerade die Helden auf. Die Karte erscheint, sobald sie freigegeben wird.'
         elif not self.map_data:
             status = 'Die Spielleitung muss zuerst eine Karte laden.'
-        elif not self.current_turn_name:
-            status = 'Kampf noch nicht gestartet: Die Spielleitung würfelt Initiative.'
         elif pos is None:
             status = 'Deine Figur fehlt auf der Karte. Die Spielleitung kann sie platzieren.'
+        elif not self.current_turn_name:
+            status = ('Erkunden: Tippe ein Feld an, dann geht deine Figur dorthin. Der Kampf beginnt, wenn die '
+                      'Spielleitung Initiative würfelt.')
         elif self.is_my_turn and self.is_down():
             status = ('Du bist K.O. (0 TP) | Todesrettungswurf gewürfelt: Zug beenden'
                       if self.turn_action_state.get('death_save_done')
@@ -302,7 +317,9 @@ class PlayerMapScreen(Screen):
         self.ids.turn_status_label.text = status
         down = self.is_down()
         active = self.is_my_turn and pos is not None and not self._pending
-        self.ids.move_button.disabled = not active or down or self.turn_action_state.get('movement_left', 0) <= 0
+        roam = self.exploring and pos is not None and not self._pending
+        self.ids.move_button.disabled = (not roam and (not active or self.turn_action_state.get('movement_left', 0) <= 0)
+                                         ) or down
         self.ids.attack_button.disabled = not active or down or not self.can_attack()
         self.ids.interact_button.disabled = not active or down
         self._update_spell_button(active, down)
@@ -425,7 +442,8 @@ class PlayerMapScreen(Screen):
     def select_action(self, mode):
         if self._pending:
             return
-        if not self.is_my_turn or self.my_position() is None:
+        roam = self.exploring and mode in ('move', 'inspect')
+        if not (self.is_my_turn or roam) or self.my_position() is None:
             self.update_ui()
             return
         self.action_mode = mode
@@ -440,7 +458,8 @@ class PlayerMapScreen(Screen):
         tile = (self.map_data or {}).get('tiles', {}).get((row, col))
         if not tile or self._pending:
             return
-        if self.action_mode == 'inspect' or not self.is_my_turn:
+        roam = self.exploring and self.action_mode == 'move' and not tile.get('object') and not self.is_down()
+        if not roam and (self.action_mode == 'inspect' or not self.is_my_turn):
             from core import map_look
             self._feedback = (f"{tile['object']} auf {tile['mount']}" if tile.get('object') and tile.get('mount')
                               else tile.get('object') or map_look.describe(tile, dm=False))

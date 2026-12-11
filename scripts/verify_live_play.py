@@ -1,5 +1,6 @@
 """Real Kivy + TCP integration, disposable data, no user campaign mutations."""
 import json
+import re
 import os
 from pathlib import Path
 from queue import Empty
@@ -153,7 +154,9 @@ class CheckApp(DnDApp):
         messages = self.messages()
         assert self.gm.enemies[0].hp == 37
         assert self.gm.turn_action_state['attacks_left'] == 0
-        assert any(m['type'] == 'ACTION_RESULT' and '3 Schaden' in m['payload']['message'] for m in messages)
+        # „3 Schaden“ oder mit Schadensart „3 Wucht-Schaden“
+        assert any(m['type'] == 'ACTION_RESULT' and re.search(r'\b3 (\w+-)?Schaden', m['payload']['message'])
+                   for m in messages)
         self.record('Client attack applied with actual damage, action budget and visible result')
         self.client.send_to_dm('END_TURN', {})
 
@@ -165,13 +168,14 @@ class CheckApp(DnDApp):
         self.dm.handle_left_click(1, 1)
         assert self.gm.find_object_pos('Livetest') == (1, 1)
         self.dm.select_map_action('attack')
-        budget = dict(self.gm.turn_action_state)
+        attacks = self.gm.turn_action_state.get('attacks_left', 0)
         self.dm.handle_left_click(0, 2)
-        assert self.gm.turn_action_state == budget
+        # Mit „Regeln prüfen“ verbraucht der Angriff über die Leitung den Angriff des Zugs wie beim Spieler.
+        assert self.gm.turn_action_state.get('attacked') and self.gm.turn_action_state['attacks_left'] == attacks - 1
         self.record('Host action buttons move and attack for the connected player')
         self.dm.select_map_action('move')
         panel = next(w for w in self.dm.walk() if isinstance(w, TabbedPanel))
-        panel.switch_to(next(t for t in panel.tab_list if t.text == 'Karte'))
+        panel.switch_to(next(t for t in panel.tab_list if t.text == 'Spiel'))
 
     def capture_host(self):
         self.root.export_to_png(str(OUT / 'host-map-1280.png'))

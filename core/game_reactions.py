@@ -81,15 +81,16 @@ class ReactionRules:
             out.append((other, profile))
         return sorted(out, key=lambda pair: pair[0].name)
 
-    def walk_path(self, name, path, rng=None):
-        """Geht ``path`` Feld für Feld und löst Gelegenheitsangriffe aus.
+    def walk_path(self, name, path, rng=None, exploring=False):
+        """Geht ``path`` Feld für Feld und löst Gelegenheitsangriffe aus (beim Erkunden außerhalb des Kampfs nicht).
 
         Die Figur steht danach auf dem letzten erreichten Feld (oder ist besiegt). Liefert (Index des Endfelds,
         Ereignisse wie bei auto_turn: {'type': 'attack', ..., 'opportunity': True})."""
         tiles = self.map_data['tiles']
         mover = self.get_character_or_enemy_by_name(name)
         events = []
-        free = (self.turn_action_state or {}).get('disengaged') and self.get_current_turn_info()['name'] == name
+        free = exploring or ((self.turn_action_state or {}).get('disengaged')
+                             and self.get_current_turn_info()['name'] == name)
         partner = self.partner_of(name)  # Gespann: Reiter und Reittier bewegen sich zusammen (core/game_mounts.py)
         for i in range(len(path) - 1):
             ahead = self.trap_at(path[i + 1])
@@ -114,7 +115,7 @@ class ReactionRules:
                     if partner and self.partner_of(name) != partner:
                         return i, events  # das Reittier ist gefallen oder der Reiter herunter
             self.carry(path[i], path[i + 1])
-            if mover is not None and getattr(self, 'readied', None):  # Bereithalten: betritt die Reichweite
+            if not exploring and mover is not None and getattr(self, 'readied', None):  # Bereithalten
                 for other, profile in self.readied_attackers(mover, path[i], path[i + 1]):
                     self.use_reaction(other)
                     self.end_ready(other)

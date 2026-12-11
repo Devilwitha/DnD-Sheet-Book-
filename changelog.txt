@@ -1,3 +1,10 @@
+0.60.0-local.1 (11.12.2026)
+- Erkunden: Solange kein Kampf läuft, bewegen Spieler ihre eigene Figur frei. Feld antippen genügt, die Figur geht auf dem kürzesten Weg dorthin, ohne Grenze für die Bewegung. Die Statuszeile zeigt „Erkunden“.
+  - Türen öffnen sich unterwegs, Fallen, Dungeon-Gefahren, dünnes Eis und Gelände wirken wie im Kampf. Gegner bemerken Versteckte, die in ihre Sicht kommen.
+  - Gelegenheitsangriffe und bereitgehaltene Aktionen gibt es erst im Kampf. Gegner bewegt außerhalb des Kampfs weiter nur die Spielleitung.
+  - Mit der Initiative gilt wieder die Zugreihenfolge.
+- Prüfskript für das Live-Spiel an die aktuellen Meldungen („3 Wucht-Schaden“), Regeln und Reiter angepasst.
+
 0.59.0-local.1 (11.12.2026)
 - Beispielkampagnen zum Sofortspielen („Beispielkampagne hinzufügen“ unter Kampagnen & Spielabende und beim Start als DM):
   - Die Schatten von Eichenfurt (Stufe 1–3, 4 Abende): Schlägerei im Gasthaus, Banditenlager im Wald, Gruft unter der Kapelle und das Ritual eines Kultisten.
