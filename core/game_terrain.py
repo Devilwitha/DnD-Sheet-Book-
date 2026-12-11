@@ -28,6 +28,7 @@ class TerrainRules:
         """Bewegungsprofil der Figur (core/terrain.profile_for) mit den Geisterwächtern ihrer Gegner."""
         if figure is None:
             return {}
+        through = self.pass_tiles(figure)  # Überrennen, Durchschlüpfen (core/game_options.py)
         steed = self.get_character_or_enemy_by_name(self.mount_of(figure.name)) if self.ride_of(figure.name) else None
         if steed is not None:  # beritten: Wege des Reittiers (Fliegen, Schwimmen …), core/game_mounts.py
             figure = steed
@@ -38,7 +39,10 @@ class TerrainRules:
                 caster = self.get_character_or_enemy_by_name(zone.get('by'))
                 if caster is not None and caster is not figure and self.is_opponent(caster, figure):
                     hindered.add(caster.name)
-        return terrain.profile_for(figure, hindered, environment.weather(self.map_data))
+        out = terrain.profile_for(figure, hindered, environment.weather(self.map_data))
+        if through:
+            out['through'] = through
+        return out
 
     def profile_of(self, name):
         return self.move_profile(self.get_character_or_enemy_by_name(name))

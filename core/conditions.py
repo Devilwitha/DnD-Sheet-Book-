@@ -67,6 +67,10 @@ CONDITIONS = {
     'caged': ('Gefangen', 'In einem Kraftkäfig: kann sich nicht hinausbewegen.'),
     'slimed': ('Grünschleim', 'Ätzender Schleim klebt an der Figur: 1W10 Säure zu Beginn jedes Zugs, bis ihn jemand '
                               'abkratzt (Benutzen, Aktion) oder Feuer, Kälte oder gleißendes Licht ihn trifft.'),
+    # Optionale Regeln (core/optional_rules.py): Systemschock und Entwaffnen
+    'shaken': ('Erschüttert', 'Systemschock: keine Reaktionen, Nachteil bei Angriffen und Attributswürfen.'),
+    'reeling': ('Benommen', 'Systemschock: keine Reaktionen.'),
+    'disarmed': ('Entwaffnet', 'Die Waffe liegt am Boden: Die Figur kämpft ohne sie, bis die Dauer abläuft.'),
 }
 # Zustände, deren Rettungswurf-SG ohne Wurf am Zugende gespeichert wird (Beherrschen: neuer Wurf bei Schaden)
 HOLD_DC = ('dominated',)
@@ -104,7 +108,9 @@ _IMPLIES = {'paralyzed': ('incapacitated',), 'petrified': ('incapacitated',), 's
             'unconscious': ('incapacitated', 'prone')}
 _NO_MOVE = ('grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious', 'levitated', 'enclosed',
             'caged')
-_ATTACKER_DIS = ('blinded', 'frightened', 'poisoned', 'prone', 'restrained')
+_ATTACKER_DIS = ('blinded', 'frightened', 'poisoned', 'prone', 'restrained', 'shaken')
+_CHECK_DIS = ('poisoned', 'shaken')  # Nachteil bei Attributswürfen
+NO_REACTION = ('slowed', 'confused', 'shaken', 'reeling')
 _TARGET_ADV = ('blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious', 'outlined')
 _AUTO_CRIT = ('paralyzed', 'unconscious')
 _FAIL_STR_DEX = ('paralyzed', 'petrified', 'stunned', 'unconscious')
@@ -161,6 +167,9 @@ def normalize(value):
             dc = raw.get('dc')
             if type(dc) is int and 1 <= dc <= 40:
                 entry['dc'] = dc
+        weapon = raw.get('weapon')
+        if key == 'disarmed' and isinstance(weapon, str) and 0 < len(weapon) <= 60:
+            entry['weapon'] = weapon  # Entwaffnen: diese Waffe liegt am Boden
         extra = _affliction_fields(key, raw)
         if extra is None:
             continue
@@ -531,6 +540,20 @@ def attack_mode(attacker, target, distance=None, sees=None):
     if 'prone' in theirs and 'unconscious' not in theirs and distance is not None:  # Bewusstlos: Vorteil (oben)
         (adv if distance <= 1 else dis).append(f'Liegend ({target.name})')
     return adv, dis
+
+
+def check_disadvantage(figure):
+    """Gründe für Nachteil bei Attributswürfen (Vergiftet, Erschüttert, Erschöpfung ab Stufe 1)."""
+    keys = active_keys(figure)
+    out = [name(key) for key in _CHECK_DIS if key in keys]
+    if exhaustion(figure) >= 1:
+        out.append(f'{EXHAUSTION_NAME} {exhaustion(figure)}')
+    return out
+
+
+def disarmed_weapons(figure):
+    """Namen der Waffen, die der Figur gerade aus der Hand geschlagen sind."""
+    return {e['weapon'] for e in entries(figure) if e['key'] == 'disarmed' and e.get('weapon')}
 
 
 def combine(adv, dis):

@@ -212,6 +212,8 @@ class PlayerMapScreen(Screen):
             self.round_number = rnd
         self.current_turn_name = game_state.get('current_turn')
         self.turn_action_state = game_state.get('turn_action_state') or {}
+        from core import optional_rules
+        self.optional_rules = optional_rules.parse(game_state.get('optional_rules'))
         pos = game_state.get('current_turn_pos')
         self.current_turn_pos = tuple(pos) if pos is not None else None
         was_my_turn = getattr(self, 'is_my_turn', False)
@@ -418,15 +420,21 @@ class PlayerMapScreen(Screen):
         character = getattr(self.app, 'character', None)
         if character is None:
             return None
+        from core import optional_rules
+        through = optional_rules.through_tiles(self.map_data, (self.turn_action_state or {}).get('pass_through'))
         ride = (self.turn_action_state or {}).get('ride_profile')
         if (self.turn_action_state or {}).get('riding') and isinstance(ride, str):
-            return {key: True for key in ride.split()}  # beritten: Wege des Reittiers (core/game_mounts.py)
-        from core import terrain
-        try:
-            from core import environment
-            return terrain.profile_for(character, weather=environment.weather(self.map_data))
-        except (AttributeError, TypeError, ValueError):
-            return None
+            out = {key: True for key in ride.split()}  # beritten: Wege des Reittiers (core/game_mounts.py)
+        else:
+            from core import terrain
+            try:
+                from core import environment
+                out = terrain.profile_for(character, weather=environment.weather(self.map_data))
+            except (AttributeError, TypeError, ValueError):
+                return None
+        if through and getattr(self, 'is_my_turn', False):
+            out['through'] = through  # Überrennen, Durchschlüpfen: einmal durch das Feld des Gegners
+        return out
 
     def update_map_widget(self):
         pos = self.my_position()
@@ -698,7 +706,8 @@ class PlayerMapScreen(Screen):
                 self.select_action('feature')
             else:
                 self._send('USE_FEATURE', {'feature': entry['key'], 'option': entry['option']})
-        return open_feature_picker(self.app.character, self.turn_action_state, picked)
+        return open_feature_picker(self.app.character, self.turn_action_state, picked,
+                                   rules=getattr(self, 'optional_rules', ()))
 
     def end_turn(self):
         if self.is_my_turn:

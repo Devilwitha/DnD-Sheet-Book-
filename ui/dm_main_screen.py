@@ -121,7 +121,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         super(DMMainScreen, self).__init__(**kwargs)
         self.app = App.get_running_app()
         self.network_manager = self.app.network_manager
-        self.game_manager = GameManager(logger_func=self.log_message)
+        self.game_manager = self.fresh_game_manager()
         self.update_event = None
         self.selected_object = None
         self.highlighted_tiles = []
@@ -1516,6 +1516,24 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
         # This is now handled internally by game_manager on roll_initiative and end_turn
         pass
 
+    def fresh_game_manager(self):
+        """Neuer Spielstand mit den optionalen Regeln aus den Einstellungen dieses Geräts."""
+        from utils.helpers import load_settings
+        manager = GameManager(logger_func=self.log_message)
+        manager.set_optional_rules(load_settings().get('optional_rules', ''))
+        return manager
+
+    def open_optional_rules(self):
+        """Leitung → Optionale Regeln: Flankieren, Entwaffnen, Überrennen, Durchschlüpfen, Massiver Schaden."""
+        from ui.optional_rules_dialog import open_optional_rules
+
+        def changed(rules):
+            from core import optional_rules
+            self.game_manager.set_optional_rules(rules)
+            self.log_message(f'Optionale Regeln: {optional_rules.summary(rules)}.')
+            self.broadcast_game_state()
+        return open_optional_rules(self.game_manager.optional_rules, changed)
+
     def broadcast_game_state(self):
         current_turn_info = self.game_manager.get_current_turn_info()
         _visible, known = self.party_known()
@@ -1530,6 +1548,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             'round': getattr(self.game_manager, 'round_number', 0),
             'figures': {n: i for n, i in self.figure_infos(public=True).items() if n in known},
             'map_setup': bool(self.in_map_setup()),
+            'optional_rules': list(getattr(self.game_manager, 'optional_rules', ())),
         }
         self.network_manager.broadcast_message("GAME_STATE_UPDATE", state)
         with self.network_manager.lock:
@@ -2081,7 +2100,8 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             else:
                 self.dm_use_feature(name, None)
         state = self.game_manager.turn_action_state if rules else {'attacks_left': 1}
-        return open_feature_picker(hero, state, picked, title=f'{name}: Fähigkeit einsetzen')
+        return open_feature_picker(hero, state, picked, title=f'{name}: Fähigkeit einsetzen',
+                                   rules=self.game_manager.optional_rules)
 
     def dm_use_feature(self, name, pos):
         choice = getattr(self, '_feature_choice', None) or {}
@@ -2361,7 +2381,7 @@ class DMMainScreen(MapSetupMixin, CharacterAuthority, ArchiveController, Screen)
             popup.dismiss()
             self.app.dm_session_active = False
             self.network_manager.stop_server()
-            self.game_manager = GameManager(logger_func=self.log_message)
+            self.game_manager = self.fresh_game_manager()
             self.session_roster = {}
             self.session_metadata = {}
             self.dm_selected_attacker = None

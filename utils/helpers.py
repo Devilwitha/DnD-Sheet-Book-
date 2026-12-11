@@ -80,6 +80,8 @@ def load_settings():
         'ui_corner_radius': 12,
         # Karteneditor: auf Kampfkarten nur die wichtigsten Werkzeuge zeigen
         'editor_simple': True,
+        # Optionale Kampfregeln der Spielleitung (core/optional_rules.py), durch Kommas getrennt
+        'optional_rules': '',
     }
     if not os.path.exists(SETTINGS_FILE):
         return defaults

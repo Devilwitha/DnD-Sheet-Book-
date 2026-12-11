@@ -290,6 +290,9 @@ CHAPTERS = [
                   '**Verfolgungsjagd**: Helden und Gegner der Sitzung als Fliehende oder Verfolger einteilen, '
                   'Vorsprung und Gelände (Stadt oder Wildnis) wählen; dann läuft, spurtet oder gibt jeder in '
                   'Initiative-Reihenfolge auf.',
+                  '**Optionale Regeln**: Varianten für den Kampf einzeln einschalten: Flankieren, Entwaffnen, '
+                  'Überrennen, Durchschlüpfen und Massiver Schaden. Die Wahl bleibt auf deinem Gerät gespeichert und '
+                  'gilt sofort für alle am Tisch.',
                   '**Sitzung speichern** sichert den Stand, **Ganze Sitzung beenden** schließt den Abend.',
                   '**Sitzungsarchiv und DM-Notizen**: Notizen und das vollständige Journal.']),
         ('p', 'Im Reiter Spiel zeigt **Ereignisse** die letzten Würfe und Aktionen.'),
@@ -423,6 +426,19 @@ CHAPTERS = [
                   'Klassenmerkmale und Unterklassen aller zwölf Klassen, z. B. Kampfrausch, Hinterhältiger Angriff, '
                   'Göttlicher Schlag, Ki, Metamagie, Tiergestalt und Schreckensinvokationen.',
                   'Packen und Stoßen statt eines Angriffs.',
+                  'Optionale Regeln (Spielleitung, **Optionale Regeln**), jede einzeln: **Flankieren** gibt Vorteil '
+                  'im Nahkampf, wenn ein kampffähiger Verbündeter genau gegenüber neben dem Ziel steht (auch für '
+                  'Gegner). **Entwaffnen** ersetzt einen Angriff: Waffenangriff gegen Athletik oder Akrobatik des '
+                  'Ziels, das bei zweihändiger Waffe oder größerer Gestalt Vorteil hat und bei kleinerer Nachteil; '
+                  'gelingt es, kämpft das Ziel bis zum Ende seines nächsten Zugs ohne seine Waffe. **Überrennen** '
+                  '(Athletik gegen Athletik, Größe gibt Vorteil oder Nachteil) und **Durchschlüpfen** (Akrobatik '
+                  'gegen Akrobatik) kosten die Aktion oder die Bonusaktion; gelingt es, darfst du in diesem Zug einmal '
+                  'durch das Feld des Gegners laufen (es zählt als schwieriges Gelände). Bei Gleichstand misslingt '
+                  'der Versuch. **Massiver Schaden**: Wer auf einen Schlag mindestens die Hälfte seiner maximalen TP '
+                  'verliert und noch steht, würfelt Konstitution gegen SG 15. Misslingt das, folgt ein Systemschock '
+                  '(W10): 1 auf 0 TP, 2–3 auf 0 TP, aber stabil, 4–5 betäubt, 6–7 erschüttert (keine Reaktionen, '
+                  'Nachteil bei Angriffen und Attributswürfen), 8–10 benommen (keine Reaktionen), jeweils bis zum '
+                  'Ende des nächsten eigenen Zugs.',
                   'Gelegenheitsangriffe: Wer die Nahkampfreichweite eines Gegners verlässt, wird einmal angegriffen '
                   '(Reaktion, die App würfelt). **Rückzug** (Aktion; Schurken und Mönche auch als Bonusaktion) '
                   'verhindert das für den ganzen Zug.',

@@ -20,6 +20,7 @@ from core.game_lairs import LairRules
 from core.game_siege import SiegeRules
 from core.game_hazards import HazardRules
 from core.game_features import FeatureRules
+from core.game_options import OptionalRules
 from core.game_reactions import ReactionRules
 from core.game_terrain import TerrainRules
 from core.game_vision import VisionRules
@@ -27,7 +28,7 @@ from utils.visibility import line_of_sight
 
 class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, StandardActions, MonsterRules,
                   TerrainRules, MountRules, AfflictionRules, ObjectRules, TrapRules, LairRules,
-                  SiegeRules, HazardRules):
+                  SiegeRules, HazardRules, OptionalRules):
     """
     Manages the core game logic, state, and rules, decoupled from the UI.
     """
@@ -53,6 +54,7 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         self.breath = {}  # Name -> Runden unter Wasser
         self.terrain_events = []  # Stürze und Ersticken für die Karte
         self.mounts = {}  # Reiter -> {'mount': Reittier, 'mode': 'gelenkt'|'eigenständig'} (core/game_mounts.py)
+        self.optional_rules = []  # von der Spielleitung eingeschaltete optionale Regeln (core/optional_rules.py)
 
     def get_character_or_enemy_by_name(self, name):
         """Retrieves a character or enemy instance by its unique name."""
@@ -322,6 +324,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         path = path or find_path(md, from_pos, to_pos, profile) or find_path(md, from_pos, to_pos) or [from_pos, to_pos]
         if path[0] != from_pos:
             path = [from_pos] + path
+        full = path
+        if not dm_override:
+            path = self.hop_path(path, obj_name)  # über durchquerte Figuren hinweg (core/game_options.py)
         events = []
         if dm_override:
             self.carry(from_pos, to_pos)  # mit Reiter oder Reittier (core/game_mounts.py)
@@ -329,6 +334,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         else:
             stop, events = self.walk_path(obj_name, path, rng, exploring=exploring)  # Gelegenheitsangriffe
         walked = path[:stop + 1]
+        if not dm_override:
+            self.used_pass(full, walked[-1])  # Überrennen, Durchschlüpfen: nur einmal (core/game_options.py)
         self.last_move = {'name': obj_name, 'path': walked, 'events': events, 'stopped': stop < len(path) - 1}
         self.open_doors(walked[1:] if len(walked) > 1 else walked)
         if not dm_override:
@@ -478,6 +485,9 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
         helped = self.help_mode(attacker, target)  # Helfen: der nächste Angriff eines Verbündeten
         if helped:
             adv.append(helped)
+        flank = self.flanking_mode(attacker, target, attack_info, distance)  # optionale Regel (core/game_options.py)
+        if flank:
+            adv.append(flank)
         self.feature_modes(attacker, target, attack_info, opts, adv, dis)
         if distance is not None:
             self.terrain_modes(attacker, target, attack_info, distance, adv, dis)  # Unterwasserkampf
@@ -1042,7 +1052,8 @@ class GameManager(AbilityRules, VisionRules, FeatureRules, ReactionRules, Standa
             # Finesse (bessere von ST/GE) und Reichweite von Fernkampf-/Wurfwaffen
             from core.rules import weapon_profile
             return weapon_profile(attacker)
-        cands = [a for a in (getattr(attacker, 'attacks', None) or []) if isinstance(a, dict)]
+        cands = self.usable_attacks(attacker, [a for a in (getattr(attacker, 'attacks', None) or [])
+                                               if isinstance(a, dict)])  # Entwaffnen: Waffe liegt am Boden
         if attack_name:
             for a in cands:
                 if a.get('name') == attack_name:

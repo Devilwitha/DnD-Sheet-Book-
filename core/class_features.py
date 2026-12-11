@@ -1228,8 +1228,9 @@ def _channel_cost(figure):
     return f"{resource_left(figure, 'channel')}/{resource_max(figure, 'channel')} bis zur Rast"
 
 
-def actions(figure):
-    """Alle Klassenaktionen dieser Figur mit Beschreibung (ohne Prüfung des Zugs)."""
+def actions(figure, rules=()):
+    """Alle Klassenaktionen dieser Figur mit Beschreibung (ohne Prüfung des Zugs). ``rules``: eingeschaltete
+    optionale Regeln (Entwaffnen, Überrennen, Durchschlüpfen)."""
     if not is_hero(figure):
         return []
     lv = class_levels(figure)
@@ -1435,10 +1436,27 @@ def actions(figure):
     if effect(figure, ETHEREAL) is not None:
         out.append(_entry('ethereal_end', 'Ätherischsein beenden', ACTION, 'Zurück auf die materielle Ebene.'))
     out += _ride_entries(figure)
+    out += _optional_entries(rules)
     if wild_shape(figure):
-        out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'dash', 'disengage', 'dodge',
+        out = [e for e in out if e['key'] in ('wild_shape_end', 'grapple', 'shove', 'overrun', 'tumble', 'dash',
+                                              'disengage', 'dodge',
                                               'haste_action', 'light_off', 'retreat_dash', 'help', 'hide',
                                               'search', 'ready')]
+    return out
+
+
+def _optional_entries(rules):
+    """Aktionen der optionalen Regeln, die die Spielleitung eingeschaltet hat (core/optional_rules.py)."""
+    from core import optional_rules
+    on = set(optional_rules.parse(rules))
+    out = []
+    if 'disarm' in on:
+        out.append(_entry('disarm', 'Entwaffnen', ATTACK, optional_rules.RULES['disarm'][1], target='foe'))
+    for key in ('overrun', 'tumble'):
+        if key in on:
+            name, text = optional_rules.RULES[key]
+            out.append(_entry(key, name, ACTION, text, option=0, target='foe'))
+            out.append(_entry(key, f'{name} (Bonusaktion)', BONUS, text, option=1, target='foe'))
     return out
 
 
@@ -1473,13 +1491,13 @@ def wild_shape_limit_text(druid_level):
     return cr + ('' if rule[2] else ', ohne Flug' + ('' if rule[3] else ' und Schwimmen'))
 
 
-def find_action(figure, key, option=None):
+def find_action(figure, key, option=None, rules=()):
     if key == 'wild_shape' and type(option) is int:  # jede Tierart ist eine Option derselben Aktion
         entry = next((e for e in actions(figure) if e['key'] == 'wild_shape'), None)
         if entry and any(index == option for index, _n, _d in wild_shape_beasts(figure)):
             return dict(entry, option=option)
         return None
-    for entry in actions(figure):
+    for entry in actions(figure, rules):
         if entry['key'] == key and (entry['option'] == option or entry['option'] is None and option is None):
             return entry
     return None

@@ -1,3 +1,13 @@
+0.61.0-local.1 (11.12.2026)
+- Optionale Regeln für den Kampf (Leitung › Optionale Regeln), jede einzeln einschaltbar und auf dem DM-Gerät gespeichert:
+  - Flankieren: Vorteil im Nahkampf, wenn ein kampffähiger Verbündeter genau gegenüber neben dem Ziel steht. Gilt auch für Gegner.
+  - Entwaffnen (statt eines Angriffs): Waffenangriff gegen Athletik oder Akrobatik des Ziels. Zweihändige Waffen und größere Gegner halten besser fest, kleinere schlechter. Gelingt es, kämpft das Ziel bis zum Ende seines nächsten Zugs ohne seine Waffe.
+  - Überrennen (Athletik, Größe zählt) und Durchschlüpfen (Akrobatik) als Aktion oder Bonusaktion: Gelingt es, darf der Held in diesem Zug einmal durch das Feld des Gegners laufen. Das Feld kostet doppelte Bewegung.
+  - Massiver Schaden: Wer auf einen Schlag mindestens die Hälfte seiner maximalen TP verliert, würfelt Konstitution gegen SG 15, sonst Systemschock (W10): 0 TP, 0 TP aber stabil, betäubt, erschüttert oder benommen.
+- Neue Zustände „Erschüttert“ (keine Reaktionen, Nachteil bei Angriffen und Attributswürfen), „Benommen“ (keine Reaktionen) und „Entwaffnet“.
+- Vergiftet, Erschüttert und Erschöpfung geben jetzt auch Nachteil bei Packen und Stoßen.
+- Spieler sehen Entwaffnen, Überrennen und Durchschlüpfen unter „Fähigkeit einsetzen“, sobald die Spielleitung sie einschaltet. Spieler und DM brauchen dieselbe Version.
+
 0.60.0-local.1 (11.12.2026)
 - Erkunden: Solange kein Kampf läuft, bewegen Spieler ihre eigene Figur frei. Feld antippen genügt, die Figur geht auf dem kürzesten Weg dorthin, ohne Grenze für die Bewegung. Die Statuszeile zeigt „Erkunden“.
   - Türen öffnen sich unterwegs, Fallen, Dungeon-Gefahren, dünnes Eis und Gelände wirken wie im Kampf. Gegner bemerken Versteckte, die in ihre Sicht kommen.

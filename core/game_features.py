@@ -78,7 +78,7 @@ class FeatureRules:
     def reaction_used(self, figure):
         """Reaktion verbraucht, (überrascht) noch nicht verfügbar oder durch Verlangsamen gesperrt."""
         return (figure.name in getattr(self, 'reactions', {}) or figure.name in getattr(self, 'surprised', ())
-                or conditions.has(figure, 'slowed') or conditions.has(figure, 'confused') or self.time_frozen(figure))
+                or any(conditions.has(figure, key) for key in conditions.NO_REACTION) or self.time_frozen(figure))
 
     def time_stopper(self):
         """Figur, die gerade im Zeitstopp ihre Züge nacheinander nimmt, oder None."""
@@ -268,6 +268,7 @@ class FeatureRules:
         self.affliction_after_damage(figure, rng)  # Gackerfieber, Verwirrung im Wahnsinn
         self.death_ward(figure)
         self.share_bond(figure, damage, rng)
+        self.massive_damage(figure, damage, rng)  # optionale Regel: Systemschock (core/game_options.py)
         if not isinstance(figure, Character):
             return
         if figure.hit_points <= 0 and cf.relentless_ready(figure):
@@ -723,7 +724,7 @@ class FeatureRules:
             return {'success': False, 'reason': 'Nur Helden haben Klassenmerkmale.'}
         if not isinstance(key, str) or (option is not None and type(option) is not int):
             return {'success': False, 'reason': 'Ungültiges Merkmal.'}
-        entry = cf.find_action(actor, key, option)
+        entry = cf.find_action(actor, key, option, getattr(self, 'optional_rules', ()))
         handler = getattr(self, f'_feature_{key}', None)
         if entry is None or handler is None:
             return {'success': False, 'reason': 'Dieses Merkmal hat die Figur nicht.'}
@@ -1252,9 +1253,17 @@ class FeatureRules:
         return max(combat.save_bonus(figure, abilities[s]) for s in skills)
 
     def _contest(self, actor, target, rng):
-        mine = race_traits.luck(actor, rng.randint(1, 20), rng)[0] + self._check_bonus(actor, ('Athletik',))
-        theirs = race_traits.luck(target, rng.randint(1, 20), rng)[0] + self._check_bonus(target, ('Athletik', 'Akrobatik'))
+        mine = self.check_die(actor, rng) + self._check_bonus(actor, ('Athletik',))
+        theirs = self.check_die(target, rng) + self._check_bonus(target, ('Athletik', 'Akrobatik'))
         return mine >= theirs, f'Athletik {mine} gegen {theirs}'
+
+    @staticmethod
+    def check_die(figure, rng, adv=(), dis=()):
+        """W20 eines Attributswurfs mit Vorteil/Nachteil (Gründe) und Nachteil durch Zustände (Vergiftet …)."""
+        mode = conditions.combine(list(adv), list(dis) + conditions.check_disadvantage(figure))
+        if mode == conditions.NORMAL:
+            return race_traits.luck(figure, rng.randint(1, 20), rng)[0]
+        return race_traits.d20(figure, rng, mode)[0]
 
     def _feature_grapple(self, actor, entry, option, pos, dm_override, rng):
         target, problem = self._foe_at(actor, pos, 1, dm_override)

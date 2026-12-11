@@ -252,12 +252,16 @@ class Costs:
         self.profile = profile or {}
         self.zones = zone_costs(map_data, self.profile)
         self.avoid = set(self.profile.get('avoid') or ())  # entdeckte Fallen meiden (core/game_traps.py)
+        self.through = {tuple(p) for p in self.profile.get('through') or ()}  # Überrennen, Durchschlüpfen
 
     def step(self, src, dst):
         """Bewegung (Felder) für den Schritt src → dst zwischen Nachbarfeldern, None wenn er nicht geht."""
         tile = self.tiles.get(dst)
-        if not isinstance(tile, dict) or tile_blocks(tile) or dst in self.avoid:
+        if not isinstance(tile, dict) or dst in self.avoid:
             return None
+        crowded = tile_blocks(tile)
+        if crowded and not (dst in self.through and not tile_blocks(dict(tile, object=None))):
+            return None  # nur die Figur selbst darf man durchqueren, nicht Wand oder Möbel
         p = self.profile
         air = p.get('air')
         if not air:
@@ -278,6 +282,8 @@ class Costs:
         factor = max(factor, self.zones.get(tuple(dst), 1))
         if ground and deep_water(tile) and not p.get('easy_swim'):
             factor += 1  # Schwimmen ohne Schwimmbewegung
+        if crowded:
+            factor = max(factor, 2)  # das Feld einer anderen Kreatur zählt als schwieriges Gelände
         return factor
 
     def walk(self, path):

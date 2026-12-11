@@ -36,9 +36,10 @@ def blocked(entry, turn_state, my_turn=True, character=None):
     return ''
 
 
-def open_feature_picker(character, turn_state, on_pick, title='Fähigkeit einsetzen', my_turn=True):
-    """on_pick(Eintrag aus core.class_features.actions) – mit 'key', 'option' und 'target'."""
-    entries = cf.actions(character)
+def open_feature_picker(character, turn_state, on_pick, title='Fähigkeit einsetzen', my_turn=True, rules=()):
+    """on_pick(Eintrag aus core.class_features.actions) – mit 'key', 'option' und 'target'. ``rules``: von der
+    Spielleitung eingeschaltete optionale Regeln (Entwaffnen, Überrennen, Durchschlüpfen)."""
+    entries = cf.actions(character, rules)
     box = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(4))
     grid = GridLayout(cols=1, spacing=dp(10), size_hint_y=None)
     grid.bind(minimum_height=grid.setter('height'))

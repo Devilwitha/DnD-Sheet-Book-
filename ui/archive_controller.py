@@ -165,8 +165,7 @@ class ArchiveController:
             self.checkpoint_archive('Vor neuer Sitzung', strict=True)
         self.detach_journal()
         self.app.dm_session_active = False
-        from core.game_manager import GameManager
-        self.game_manager = GameManager(logger_func=self.log_message)
+        self.game_manager = self.fresh_game_manager()  # mit den optionalen Regeln dieses Geräts
         self.session_roster = {}
         self.session_metadata = {}
         self.ids.log_output.text = ''
