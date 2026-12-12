@@ -1,0 +1,8 @@
+# Für die Einrichtung per Kommandozeile (npx wrangler deploy). Im Browser geht es ohne diese Datei,
+# siehe README.md. Den Token als Secret setzen: npx wrangler secret put GITHUB_TOKEN
+name = "dnd-fehlerberichte"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GITHUB_REPO = "Devilwitha/DnD-Sheet-Book-"

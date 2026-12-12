@@ -42,6 +42,32 @@ class OptionsScreen(SystemActionsMixin, Screen):
         tile = self.ids.get('keyboard_tile')
         if tile is not None and 'keyboard_tile' not in hidden:
             self.load_keyboard_switch(tile.ids.switch)
+        tile = self.ids.get('crash_report_tile')
+        if tile is not None:
+            self.load_crash_report_switch(tile)
+
+    def load_crash_report_switch(self, tile):
+        """Schalter „Fehlerberichte senden“; ausgegraut, solange kein Server eingerichtet ist."""
+        from utils import crash_report
+        from utils.helpers import load_settings
+        available = bool(crash_report.report_url())
+        tile.disabled = not available
+        if not available:
+            tile.subtitle = 'Noch nicht verfügbar: Der Server für Fehlerberichte ist nicht eingerichtet.'
+        self._loading_crash_reports = True
+        try:
+            tile.ids.switch.active = available and bool(load_settings().get(crash_report.SETTING, False))
+        finally:
+            self._loading_crash_reports = False
+
+    def toggle_crash_reports(self, value):
+        if getattr(self, '_loading_crash_reports', False) is True:
+            return
+        from utils import crash_report
+        from utils.helpers import load_settings, save_settings
+        settings = load_settings()
+        settings[crash_report.SETTING] = bool(value)
+        save_settings(settings)
 
     def hide_unavailable(self, features):
         """Kacheln ohne Funktion auf diesem Gerät ganz entfernen (keine leeren Lücken).

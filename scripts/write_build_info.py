@@ -8,10 +8,13 @@ Aufruf (in der CI vor dem Bauen): python scripts/write_build_info.py <art>
 <art> ist z. B. release, debug oder windows.
 """
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Adresse des Relay-Servers für Fehlerberichte (Repo-Variable CRASH_REPORT_URL, siehe server/crash-relay)
+URL = re.compile(r'^https://[A-Za-z0-9.\-]+(/[A-Za-z0-9._\-/]*)?$')
 
 
 def build_lines(env, kind, now):
@@ -21,8 +24,14 @@ def build_lines(env, kind, now):
         'commit': env.get('GITHUB_SHA', ''),
         'kind': kind,
         'date': now.strftime('%d.%m.%Y %H:%M UTC'),
+        'report_url': report_url(env.get('CRASH_REPORT_URL', '')),
     }
     return [f'{key}={value}' for key, value in values.items() if value]
+
+
+def report_url(value):
+    value = (value or '').strip()
+    return value if URL.match(value) else ''
 
 
 def main(argv):

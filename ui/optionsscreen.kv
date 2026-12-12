@@ -92,6 +92,12 @@
                     text: theme.tile_text('Technische Logs exportieren', 'Diagnose-Datei für Fehlerberichte erstellen', theme.palette.revision)
                     on_press: root.export_logs()
 
+                SwitchTile:
+                    id: crash_report_tile
+                    title: 'Fehlerberichte senden'
+                    subtitle: 'Nach einem Fehler automatisch Version, System, Gerätemodell und Codestellen senden, keine Spieltexte. Die Berichte sind auf GitHub öffentlich.'
+                    on_active: root.toggle_crash_reports(self.active)
+
                 Button:
                     text: 'Zurück'
                     on_press: app.change_screen('main')

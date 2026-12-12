@@ -455,7 +455,16 @@ class DnDApp(App):
         Window.bind(on_keyboard=self._on_keyboard)
 
         root.add_widget(sm)
+        # Fehlerberichte (Opt-in) erst nach dem Start senden, damit nichts die Oberfläche bremst.
+        Clock.schedule_once(self._send_crash_reports, 8)
         return root
+
+    def _send_crash_reports(self, _dt):
+        try:
+            from utils import crash_report
+            crash_report.send_pending_on_start(load_settings())
+        except Exception as e:
+            _record('crash_report_start', e)
 
     def _install_theme_background(self, root):
         """Farbverlauf des Schemas hinter allen Bildschirmen; folgt einem Schemawechsel."""

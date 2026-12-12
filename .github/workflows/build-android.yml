@@ -99,6 +99,8 @@ jobs:
       # Schritt 6.3: Build-Kennung (Lauf, Branch, Commit) für „Gerät und System“.
       # buildozer packt build_info.txt mit ein (source.include_exts enthält txt).
       - name: Write build info
+        env:
+          CRASH_REPORT_URL: ${{ vars.CRASH_REPORT_URL }}
         run: python scripts/write_build_info.py "${{ steps.signing.outputs.mode }}"
 
       # Schritt 7: Build mit Buildozer (korrigierte Reihenfolge)

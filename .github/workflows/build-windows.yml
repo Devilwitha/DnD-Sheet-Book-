@@ -31,6 +31,8 @@ jobs:
 
       # Build-Kennung (Lauf, Branch, Commit) für „Gerät und System“
       - name: Write build info
+        env:
+          CRASH_REPORT_URL: ${{ vars.CRASH_REPORT_URL }}
         run: python scripts/write_build_info.py windows
 
       - name: Build with PyInstaller

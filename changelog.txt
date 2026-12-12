@@ -1,3 +1,8 @@
+0.66.0-local.1 (12.12.2026)
+- Neu: automatische Fehlerberichte (Optionen › „Fehlerberichte senden“, standardmäßig aus). Ist der Schalter an, meldet die App beim nächsten Start Fehler aus der letzten Sitzung; „Technische Logs exportieren“ sendet zusätzlich sofort. Gesendet werden nur Version, System, Gerätemodell, Fehlerklasse und Codestellen, keine Spieltexte, Namen oder Dateipfade.
+- Die Berichte landen als GitHub-Issue (öffentlich, Label „crash-report“). Gleiche Fehler werden zusammengefasst. Eine automatische Aufgabe prüft sie alle zwei Stunden, behebt echte Fehler mit Test und veröffentlicht die Korrektur als neue Version.
+- Der Server dafür (server/crash-relay) läuft als kostenloser Cloudflare Worker und nimmt nur streng formatierte Logzeilen an. Solange er nicht eingerichtet ist, bleibt der Schalter ausgegraut.
+
 0.65.0-local.1 (12.12.2026)
 - „Gerät und System“ ausgebaut, in Abschnitten (auf breiten Bildschirmen zweispaltig):
   - App: Version, ob als APK, Windows-Programm oder aus dem Quellcode, Build (Lauf, Branch, Commit, Zeit), auf Android zusätzlich Signatur (Release oder Debug), Paket, Versionscode, Ziel-API, Installations- und Update-Datum und woher die App installiert wurde.

@@ -740,6 +740,9 @@ CHAPTERS = [
                   'Speicher und Netzwerk (mit lokaler Adresse); **Infos kopieren** legt alles für einen Fehlerbericht '
                   'in die Zwischenablage.',
                   '**Technische Logs exportieren**: eine Diagnose-Datei für Fehlerberichte.',
+                  '**Fehlerberichte senden** (standardmäßig aus): meldet Fehler beim nächsten Start automatisch. Gesendet werden '
+                  'nur Version, System, Gerätemodell und Codestellen, keine Spieltexte. Die Berichte sind auf GitHub öffentlich; '
+                  'echte Fehler werden automatisch behoben und als neue Version veröffentlicht.',
                   '**Handbuch**: erstellt dieses Handbuch als PDF und öffnet es.']),
         ('img', 'phone_design', 'Design und Hintergründe.'),
         ('pc', 'Am PC gibt es zusätzlich **App neu starten** und den Schalter für die **Bildschirmtastatur** '
