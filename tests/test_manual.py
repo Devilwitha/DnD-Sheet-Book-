@@ -9,12 +9,14 @@ import pytest
 from core import manual
 from utils import manual_pdf
 
-KINDS = {'p', 'h', 'list', 'steps', 'img', 'pair', 'pc', 'android', 'tip'}
+KINDS = {'p', 'h', 'list', 'steps', 'img', 'pair', 'pc', 'android', 'tip', 'table'}
 
 
 def texts(block):
     if block[0] in ('list', 'steps'):
         return block[1]
+    if block[0] == 'table':
+        return block[1] + [cell for row in block[2] for cell in row]
     return [block[-1]]
 
 
@@ -31,6 +33,12 @@ def test_chapters_are_well_formed():
                 assert len(block) == 3 and block[2]
             elif kind == 'pair':
                 assert len(block) == 4 and block[3]
+            elif kind == 'table':
+                assert len(block) == 3 and isinstance(block[1], list) and block[2], block[:2]
+                assert all(isinstance(cell, str) and cell for cell in block[1])
+                for row in block[2]:
+                    assert isinstance(row, list) and len(row) == len(block[1]), row
+                    assert all(isinstance(cell, str) and cell for cell in row), row
             else:
                 assert len(block) == 2 and isinstance(block[1], str) and block[1]
 
@@ -62,8 +70,8 @@ def test_manual_covers_pc_android_and_all_main_areas():
     kinds = {block[0] for chapter in manual.CHAPTERS for block in chapter['blocks']}
     assert {'pc', 'android', 'tip'} <= kinds
     titles = ' '.join(chapter['title'] for chapter in manual.CHAPTERS)
-    for word in ('Installation', 'Charakter', 'Stufenaufstieg', 'Spielleitung', 'Spieler', 'Karten', 'Daten',
-                 'Optionen', 'Problemen'):
+    for word in ('Installation', 'Schnellstart', 'Bedienung', 'Grundbegriffe', 'Charakter', 'Stufenaufstieg',
+                 'Spielleitung', 'Spieler', 'Karten', 'Zustände', 'Daten', 'Optionen', 'Fehlerberichte', 'Problemen'):
         assert word in titles
     everything = ' '.join(text for chapter in manual.CHAPTERS for block in chapter['blocks'] for text in texts(block))
     assert '**Handbuch**' in everything
@@ -74,6 +82,40 @@ def test_images_are_packaged_for_windows_and_android():
     exts = next(line for line in Path('buildozer.spec').read_text(encoding='utf-8').splitlines()
                 if line.startswith('source.include_exts'))
     assert 'jpg' in exts.split('=')[1].split(',')
+
+
+def test_condition_tables_list_every_condition_from_the_app():
+    from core.conditions import CONDITIONS, EXHAUSTION_LEVELS
+    chapter = next(c for c in manual.CHAPTERS if c['title'] == 'Zustände im Überblick')
+    tables = [block for block in chapter['blocks'] if block[0] == 'table']
+    names = {row[0] for table in tables for row in table[2]}
+    assert names >= {name for name, _ in CONDITIONS.values()}
+    assert set(manual.BASIC_CONDITIONS) <= set(CONDITIONS)
+    assert len(manual.exhaustion_rows()) == len(EXHAUSTION_LEVELS)
+
+
+def test_tables_get_a_repeating_header_and_fitting_columns():
+    from reportlab.platypus import Table
+    block = ('table', ['Name', 'Beschreibung'], [['Kurz', 'Ein deutlich längerer Text ' * 6], ['A', 'B']])
+    table = manual_pdf._table(block, manual_pdf._styles(), 480)
+    assert isinstance(table, Table) and table.repeatRows == 1
+    widths = manual_pdf.column_widths(block[1], block[2], 480)
+    assert abs(sum(widths) - 480) < 1 and widths[0] < widths[1]
+
+
+def test_table_columns_never_break_inside_a_word():
+    styles = manual_pdf._styles()
+    measure = manual_pdf._measure(styles)
+    for chapter in manual.CHAPTERS:
+        for block in chapter['blocks']:
+            if block[0] != 'table':
+                continue
+            widths = manual_pdf.column_widths(block[1], block[2], 480, measure)
+            assert abs(sum(widths) - 480) < 1
+            for col, width in enumerate(widths):
+                words = [(word, True) for word in block[1][col].split()]
+                words += [(word, False) for row in block[2] for word in row[col].replace('**', '').split()]
+                assert all(measure(word, head) + manual_pdf.CELL_PADDING <= width for word, head in words),                     (block[1][col], width)
 
 
 def test_markup_escapes_and_bolds():
@@ -93,7 +135,7 @@ def test_pdf_has_title_contents_every_chapter_and_every_image(tmp_path):
     target = manual_pdf.build_manual(tmp_path / 'handbuch.pdf', '9.9.9')
     assert rl_config.useA85 == ascii85
     reader = pypdf.PdfReader(str(target))
-    assert 15 <= len(reader.pages) <= 40
+    assert 30 <= len(reader.pages) <= 70
     title = reader.pages[0].extract_text()
     assert 'Handbuch' in title and '9.9.9' in title
     contents = ' '.join(reader.pages[1].extract_text().split())
@@ -401,12 +443,14 @@ def test_manual_button_builds_with_the_app_version():
 
 
 def test_phone_pictures_stand_beside_their_text_and_take_their_heading():
-    from reportlab.platypus import ImageAndFlowables, KeepTogether, Paragraph
+    from reportlab.platypus import CondPageBreak, ImageAndFlowables, KeepTogether, Paragraph
     blocks = [('h', 'Schritt 1'), ('img', 'phone_creator_1', 'Bild 1'), ('p', 'Text 1'),
               ('h', 'Schritt 2'), ('img', 'phone_creator_2', 'Bild 2'), ('p', 'Text 2'),
               ('img', 'pc_main', 'Breit'), ('h', 'Ende')]
     story = manual_pdf._blocks(blocks, manual_pdf._styles(), 480, 720)
-    first, second, wide, end = story
+    breaks = [flowable for flowable in story if isinstance(flowable, CondPageBreak)]
+    first, second, wide, end = [flowable for flowable in story if not isinstance(flowable, CondPageBreak)]
+    assert len(breaks) == 1 and story[-2] is breaks[0]   # die Überschrift „Ende“ steht nie allein unten
     assert isinstance(first, ImageAndFlowables) and isinstance(second, ImageAndFlowables)
     assert [f.getPlainText() for f in first._content] == ['Schritt 1', 'Text 1']
     assert [f.getPlainText() for f in second._content] == ['Schritt 2', 'Text 2']

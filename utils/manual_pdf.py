@@ -2,7 +2,7 @@
 
 Titelseite, Inhaltsverzeichnis mit Seitenzahlen, je Kapitel eine neue Seite, Bilder aus assets/manual
 (PC-Ansicht über die ganze Breite, Handy-Ansicht rechts mit dem folgenden Text daneben, zwei Bilder auch
-nebeneinander) und farbige Kästen für Hinweise zu Windows-PC, Android und Tipps. Das fertige PDF wird je App-Version einmal erzeugt und zwischengespeichert.
+nebeneinander), Tabellen und farbige Kästen für Hinweise zu Windows-PC, Android und Tipps. Das fertige PDF wird je App-Version einmal erzeugt und zwischengespeichert.
 """
 import os
 import re
@@ -19,6 +19,7 @@ MUTED = '#667080'
 BOXES = {'pc': ('Windows-PC', '#e8f0fb', '#3b6fc2'), 'android': ('Android', '#e6f5ea', '#2e8a4a'),
          'tip': ('Tipp', '#fff4d6', '#b07a1c')}
 TEXT_BLOCKS = ('p', 'h', 'list', 'steps') + tuple(BOXES)  # dürfen neben einem Handy-Bild stehen
+HEADING_ROOM = 100   # pt (gut 3,5 cm): weniger Platz unten auf der Seite, dann beginnt eine Überschrift neu
 SIDE_WIDTH = 0.25     # Breite eines Handy-Bildes neben Text, Anteil der Textbreite
 MAX_HEIGHT = 0.45     # höchstens so viel der Seitenhöhe für ein Bild
 GAP = 14
@@ -102,6 +103,9 @@ def _styles():
         'caption': ParagraphStyle('Caption', parent=body, fontSize=9, leading=12, alignment=TA_CENTER,
                                   textColor=HexColor(MUTED), spaceBefore=3, spaceAfter=12),
         'box': ParagraphStyle('Box', parent=body, fontSize=10, leading=14, spaceAfter=0),
+        'cell': ParagraphStyle('Cell', parent=body, fontSize=9.5, leading=12.5, spaceAfter=0),
+        'cell_head': ParagraphStyle('CellHead', parent=body, fontName=bold, fontSize=9.5, leading=12.5, spaceAfter=0,
+                                    textColor=HexColor(ACCENT)),
         'toc': ParagraphStyle('TOC', parent=body, fontSize=12, leading=20),
         'toc_title': ParagraphStyle('TOCTitle', parent=body, fontName=bold, fontSize=18, leading=24, spaceAfter=12,
                                     textColor=HexColor(ACCENT)),
@@ -166,6 +170,57 @@ def _box(kind, text, styles, width=None):
     return table
 
 
+CELL_PADDING = 10   # links und rechts je 5 pt
+
+
+def column_widths(header, rows, width, measure=None):
+    """Spaltenbreiten wie eine Browser-Tabelle: Jede Spalte bekommt mindestens ihr längstes Wort (nichts wird
+    mitten im Wort umbrochen), der übrige Platz geht an die Spalten, die ohne Umbruch am meisten bräuchten.
+    measure(text, head) gibt die Textbreite in pt; ohne Angabe wird nach Zeichenzahl geschätzt."""
+    measure = measure or (lambda text, head: len(text) * 5.2)
+    shortest, natural = [], []
+    for col, title in enumerate(header):
+        cells = [(str(title).replace('**', ''), True)] + [(str(row[col]).replace('**', ''), False) for row in rows]
+        shortest.append(max(measure(word, head) for text, head in cells for word in (text.split() or [''])))
+        natural.append(max(measure(text, head) for text, head in cells))
+    shortest = [w + CELL_PADDING + 2 for w in shortest]
+    natural = [max(w + CELL_PADDING + 2, low) for w, low in zip(natural, shortest)]
+    if sum(natural) <= width:   # passt ohne Umbruch: Rest gleichmäßig verteilen
+        extra = (width - sum(natural)) / len(natural)
+        return [w + extra for w in natural]
+    if sum(shortest) >= width:  # zu eng selbst für die Wörter: notfalls anteilig schrumpfen
+        return [width * w / sum(shortest) for w in shortest]
+    need = [high - low for high, low in zip(natural, shortest)]
+    spare = width - sum(shortest)
+    return [low + spare * more / sum(need) for low, more in zip(shortest, need)]
+
+
+def _measure(styles):
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    cell, head = styles['cell'], styles['cell_head']
+    return lambda text, is_head: stringWidth(text, (head if is_head else cell).fontName,
+                                             (head if is_head else cell).fontSize) * (1.0 if is_head else 1.04)
+
+
+def _table(block, styles, width):
+    """Tabelle mit Kopfzeile (Akzentfarbe) und abwechselnd getönten Zeilen; bricht über Seiten um."""
+    from reportlab.lib.colors import HexColor
+    from reportlab.platypus import Paragraph, Table, TableStyle
+    _kind, header, rows = block
+    data = [[Paragraph(markup(cell), styles['cell_head']) for cell in header]]
+    data += [[Paragraph(markup(cell), styles['cell']) for cell in row] for row in rows]
+    table = Table(data, colWidths=column_widths(header, rows, width, _measure(styles)), repeatRows=1)
+    commands = [('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('LINEBELOW', (0, 0), (-1, 0), 1.2, HexColor(ACCENT)),
+                ('LINEBELOW', (0, 1), (-1, -1), 0.3, HexColor('#d5d8e0')),
+                ('LEFTPADDING', (0, 0), (-1, -1), 5), ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+                ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]
+    commands += [('BACKGROUND', (0, row), (-1, row), HexColor('#f3f1fb')) for row in range(2, len(data), 2)]
+    table.setStyle(TableStyle(commands))
+    table.spaceBefore, table.spaceAfter = 4, 12
+    return table
+
+
 def _text(block, styles):
     from reportlab.platypus import ListFlowable, ListItem, Paragraph
     kind = block[0]
@@ -216,13 +271,13 @@ def _blocks(blocks, styles, width, height):
     """Blöcke eines Kapitels als Flowables. Ein Handy-Bild (hochkant) steht rechts, die Textblöcke danach
     fließen links daneben bis zum nächsten Bild; eine Überschrift direkt davor kommt mit in die Spalte.
     Querformat-Bilder nehmen die ganze Breite."""
-    from reportlab.platypus import ImageAndFlowables, KeepTogether, Paragraph
+    from reportlab.platypus import CondPageBreak, ImageAndFlowables, KeepTogether, Paragraph
     story = []
     index = 0
 
     def opens_picture(at):
-        """Überschrift, auf die gleich ein Bild folgt: gehört zu diesem Bild."""
-        return (blocks[at][0] == 'h' and at + 1 < len(blocks) and blocks[at + 1][0] in ('img', 'pair'))
+        """Überschrift, auf die gleich ein Bild oder eine Tabelle folgt: gehört dazu, nicht neben ein Bild davor."""
+        return (blocks[at][0] == 'h' and at + 1 < len(blocks) and blocks[at + 1][0] in ('img', 'pair', 'table'))
 
     while index < len(blocks):
         block = blocks[index]
@@ -234,6 +289,8 @@ def _blocks(blocks, styles, width, height):
         else:
             heading = None
         if kind in TEXT_BLOCKS:
+            if kind == 'h':   # keine Überschrift allein unten auf der Seite
+                story.append(CondPageBreak(HEADING_ROOM))
             story.append(_text(block, styles))
         elif kind == 'img':
             size = _size(block[1])
@@ -259,6 +316,8 @@ def _blocks(blocks, styles, width, height):
             flowable = _pair(block[1:3], block[3], styles, width, height)
             if flowable is not None:
                 story.append(flowable)
+        elif kind == 'table':
+            story.append(_table(block, styles, width))
         else:
             raise ValueError(f'Unbekannter Handbuch-Block: {kind}')
     return story
@@ -279,7 +338,8 @@ def build_manual(target, version=''):
     class Document(BaseDocTemplate):
         def afterFlowable(self, flowable):
             if getattr(flowable, 'style', None) is styles['chapter']:
-                self.notify('TOCEntry', (0, flowable.getPlainText(), self.page))
+                # Das Inhaltsverzeichnis liest den Eintrag wieder als Markup: & (D&D) muss maskiert sein.
+                self.notify('TOCEntry', (0, escape(flowable.getPlainText()), self.page))
 
     def footer(canvas, doc):
         if doc.page == 1:

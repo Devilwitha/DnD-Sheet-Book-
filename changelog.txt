@@ -1,3 +1,11 @@
+0.67.0-local.1 (12.12.2026)
+- Handbuch (Optionen › Handbuch) deutlich ausführlicher, jetzt 22 statt 16 Kapitel auf rund 47 Seiten:
+  - Neu: „Schnellstart: der erste Spielabend“ (allein ausprobieren und mit Freunden spielen, Schritt für Schritt), „Bedienung: PC, Handy und Klapp-Handy“ (Steuerung im Vergleich, Außen- und Innendisplay mit Bildern, Bildschirmgrößen), „D&D-Grundbegriffe“ (Würfel, Attribute, SG, Vorteil, RK, TP, Aktionen, Zauberplätze und mehr), „Tipps für Spielleitungen“, „Zustände im Überblick“ (alle Zustände, Erschöpfung und Zauberzustände aus den Regeltexten der App) sowie „Fehlerberichte und Datenschutz“.
+  - Charaktererstellung mit Tabellen zu allen Klassen (Trefferwürfel, wichtigste Attribute, Spielweise, Einstieg) und Völkern (Boni, Bewegung, Besonderheiten), Charakterbogen mit einer Tabelle der wichtigsten Werte.
+  - Das lange Regelkapitel ist in Abschnitte gegliedert (Angriff, Völker und Klassen, Zauber, Monster, Fallen, Gelände, Reisen, Gifte, Optionale Regeln, Rast).
+  - Mehr zu Verbindung, Umzug auf ein neues Gerät und Hilfe bei Problemen.
+- PDF: Tabellen mit wiederholter Kopfzeile, Spaltenbreiten ohne Umbruch mitten im Wort; Überschriften stehen nie mehr allein unten auf einer Seite. „D&D“ erscheint im Inhaltsverzeichnis richtig.
+
 0.66.0-local.1 (12.12.2026)
 - Neu: automatische Fehlerberichte (Optionen › „Fehlerberichte senden“, standardmäßig aus). Ist der Schalter an, meldet die App beim nächsten Start Fehler aus der letzten Sitzung; „Technische Logs exportieren“ sendet zusätzlich sofort. Gesendet werden nur Version, System, Gerätemodell, Fehlerklasse und Codestellen, keine Spieltexte, Namen oder Dateipfade.
 - Die Berichte landen als GitHub-Issue (öffentlich, Label „crash-report“). Gleiche Fehler werden zusammengefasst. Eine automatische Aufgabe prüft sie alle zwei Stunden, behebt echte Fehler mit Test und veröffentlicht die Korrektur als neue Version.
