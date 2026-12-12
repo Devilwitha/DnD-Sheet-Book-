@@ -135,3 +135,12 @@ def test_inventory_buttons_move_below_in_narrow_columns():
     assert stack_buttons(340, icon + buttons, 170)       # halbe Spalte, Innendisplay hochkant
     assert stack_buttons(400, icon + buttons, 170)       # Außendisplay
     assert not stack_buttons(620, icon + buttons, 170)   # PC
+
+
+def test_balance_keeps_order_and_evens_out_columns():
+    from utils.screen_fit import balance
+    # Gerät und System: App, Gerät, Bildschirm, Speicher, Netzwerk (Zeilen + Überschrift)
+    assert balance([13, 12, 9, 6, 4], 2) == [0, 1, 1, 0, 0]
+    assert balance([13, 12, 9], 1) == [0, 0, 0]
+    assert balance([], 2) == []
+    assert balance([5, 5], 0) == [0, 0]

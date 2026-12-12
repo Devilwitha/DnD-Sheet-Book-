@@ -5,12 +5,16 @@ Hochformat. Dort steht die Liste in einer halb so breiten Spalte, und vier Knöp
 dem Text ließen dem Gegenstandsnamen nur wenige Buchstaben Platz.
 
 ``AdaptiveGrid``: Knopflisten (z. B. Zauberbuch) mit mehr Spalten, sobald Platz ist.
+
+``AdaptiveColumns``: Karten unterschiedlicher Höhe (z. B. „Gerät und System“) in einer
+oder mehreren Spalten, jede Spalte oben bündig. Ein GridLayout richtet kürzere Karten
+am unteren Rand der Zeile aus und ließe darüber Lücken.
 """
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
 
-from utils.screen_fit import columns
+from utils.screen_fit import balance, columns
 
 
 def stack_buttons(row_width, fixed_width, min_text):
@@ -80,3 +84,44 @@ class AdaptiveGrid(GridLayout):
 
     def _update_cols(self, *_args):
         self.cols = columns(self.width, self.min_col, self.max_cols)
+
+
+class AdaptiveColumns(BoxLayout):
+    """Karten in so vielen Spalten, wie bei ``min_col`` Mindestbreite passen, nach Höhe verteilt."""
+
+    def __init__(self, min_col=None, max_cols=2, **kwargs):
+        kwargs.setdefault('size_hint_y', None)
+        kwargs.setdefault('spacing', dp(12))
+        super().__init__(orientation='horizontal', **kwargs)
+        self.min_col = dp(360) if min_col is None else min_col
+        self.max_cols = max_cols
+        self.cards = []
+        self.boxes = []
+        self.bind(width=self._arrange)
+
+    def set_cards(self, cards):
+        """Karten mit Gewicht (geschätzte Höhe, z. B. Zeilenzahl): ``[(widget, weight), ...]``."""
+        self.cards = list(cards)
+        self.boxes = []
+        self._arrange()
+
+    def _arrange(self, *_args):
+        count = columns(self.width, self.min_col, self.max_cols)
+        if self.boxes and len(self.boxes) == count:
+            return
+        for card, _weight in self.cards:
+            if card.parent is not None:
+                card.parent.remove_widget(card)
+        self.clear_widgets()
+        self.boxes = []
+        for _ in range(count):
+            box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=self.spacing, pos_hint={'top': 1})
+            box.bind(minimum_height=box.setter('height'), height=self._resize)
+            self.add_widget(box)
+            self.boxes.append(box)
+        for (card, _weight), column in zip(self.cards, balance([w for _c, w in self.cards], count)):
+            self.boxes[column].add_widget(card)
+        self._resize()
+
+    def _resize(self, *_args):
+        self.height = max([box.height for box in self.boxes] or [0])

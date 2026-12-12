@@ -1,3 +1,14 @@
+0.65.0-local.1 (12.12.2026)
+- „Gerät und System“ ausgebaut, in Abschnitten (auf breiten Bildschirmen zweispaltig):
+  - App: Version, ob als APK, Windows-Programm oder aus dem Quellcode, Build (Lauf, Branch, Commit, Zeit), auf Android zusätzlich Signatur (Release oder Debug), Paket, Versionscode, Ziel-API, Installations- und Update-Datum und woher die App installiert wurde.
+  - Gerät: echtes Modell (bisher auf Android leer), Android- und One-UI-Version, Sicherheitspatch, Firmware, Kernel, Prozessor, Arbeitsspeicher und Akku; am PC auch die CPU-Auslastung.
+  - Bildschirm: App-Fenster in Pixeln und dp, ganzes Display, Pixeldichte, Schriftgröße, Bildwiederholrate, Fensterklasse und wie die Spielkarte ihre Leiste anordnet. Beim Auf- und Zuklappen aktualisiert sich die Seite.
+  - Speicher: freier Speicher, gespeicherte Daten, Programmdateien, APK-Größe; am PC der Datenordner.
+  - Netzwerk: lokale Adresse(n) für das Spiel im WLAN und die Protokollversion.
+  - „Infos kopieren“ legt alles als Text in die Zwischenablage, etwa für einen Fehlerbericht.
+  - „Aktueller Branch: N/A“ entfällt; APK und Windows-Paket bringen ihre Build-Kennung jetzt mit (scripts/write_build_info.py).
+- Langsame Angaben (Ordnergrößen, CPU-Auslastung) werden im Hintergrund nachgetragen. Bisher blockierte die Seite am PC beim Öffnen eine Sekunde.
+
 0.64.0-local.1 (12.12.2026)
 - Oberfläche für Klapp-Handys (Galaxy Z Fold 8 und Fold 8 Ultra) überarbeitet, gilt auch für alle anderen Geräte:
   - Spielerkarte auf dem Außendisplay: Die Karte ist doppelt so hoch wie bisher (bisher nur etwa ein Sechstel des Bildschirms). Die Aktionsknöpfe stehen in drei Spalten, die Figurenkarte ist schmaler, die Zoom-Knöpfe kleiner. Im Querformat passt die Leiste wieder neben die Karte, statt über den Rand zu ragen.

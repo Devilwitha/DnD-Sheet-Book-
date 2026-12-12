@@ -70,3 +70,19 @@ def columns(width, min_col, max_cols=3):
     if min_col <= 0:
         return 1
     return max(1, min(max_cols, int(width // min_col)))
+
+
+def balance(weights, cols):
+    """Spalte (0 bis ``cols`` - 1) für jeden Abschnitt, damit die Spalten etwa gleich hoch werden.
+
+    Die Reihenfolge bleibt erhalten; jeder Abschnitt kommt in die bisher niedrigste
+    Spalte (bei Gleichstand die linke). ``weights`` schätzt die Höhe, z. B. die Zeilenzahl.
+    """
+    cols = max(1, int(cols))
+    heights = [0.0] * cols
+    result = []
+    for weight in weights:
+        column = heights.index(min(heights))
+        result.append(column)
+        heights[column] += weight
+    return result

@@ -1,66 +1,117 @@
-import os
-import sys
-import platform
-import subprocess
-from kivy.uix.screenmanager import Screen
+"""„Gerät und System“: App, Gerät, Bildschirm, Speicher und Netzwerk.
+
+Die Angaben sammelt utils/device_info.py. Langsame Werte (Ordnergrößen,
+CPU-Auslastung, Netzwerkadressen) stehen zuerst als „…“ da und werden im
+Hintergrund nachgetragen. „Infos kopieren“ legt alles als Text in die
+Zwischenablage, etwa für einen Fehlerbericht. Beim Auf- und Zuklappen eines
+Klapp-Handys (oder Ändern der Fenstergröße) liest die Seite die Werte neu.
+"""
+import threading
+
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.core.window import Window
+from kivy.uix.screenmanager import Screen
+
+from ui.adaptive import AdaptiveColumns  # noqa: F401  (kv: Spalten der Abschnitte)
+from utils import device_info
 from utils.helpers import apply_background, apply_styles_to_widget
 
-class ModelScreen(Screen):
-    """Screen to display model and other static system information."""
+PENDING = '…'
+COPY_TEXT = 'Infos kopieren'
+
+
+class DeviceInfoScreen(Screen):
+    """Gemeinsame Seite für Handy und PC (kv-Regel in modelscreen.kv)."""
+
     def __init__(self, **kwargs):
-        super(ModelScreen, self).__init__(**kwargs)
+        super().__init__(**kwargs)
         self.app = App.get_running_app()
+        self.sections = []
+        self.values = {}
+        self._pending_labels = {}
+        self._generation = 0
+        self._reload = Clock.create_trigger(self._reload_now, 0.4)
 
     def on_pre_enter(self, *args):
         apply_background(self)
-        apply_styles_to_widget(self)
         self.load_info()
+        apply_styles_to_widget(self)
+
+    def on_enter(self, *args):
+        Window.bind(size=self._on_window_size)
+
+    def on_leave(self, *args):
+        Window.unbind(size=self._on_window_size)
+
+    def _on_window_size(self, *_args):
+        self._reload()
+
+    def _reload_now(self, *_args):
+        self.load_info()
+        apply_styles_to_widget(self)
+
+    def view(self):
+        """Fensterwerte aus Kivy für device_info.collect."""
+        from kivy.metrics import Metrics, dp
+        return {'width': Window.width, 'height': Window.height, 'unit': dp(1),
+                'density': Metrics.density, 'dpi': Metrics.dpi, 'fontscale': Metrics.fontscale}
 
     def load_info(self):
-        self.ids.model.text = f"Modell: {self.get_model()}"
-        self.ids.os_version.text = f"Betriebssystem: {self.get_os_version()}"
-        self.ids.resolution.text = f"Auflösung: {self.get_screen_resolution()}"
-        self.ids.git_branch.text = f"Aktueller Branch: {self.get_git_branch()}"
-        self.ids.folder_size.text = f"Größe des App-Ordners: {self.get_folder_size()} MB"
+        self._generation += 1
+        self.sections = device_info.collect(self.view())
+        self.values = {}
+        self._render()
+        pending = device_info.lazy_rows(self.sections)
+        if pending:
+            threading.Thread(target=self.resolve, args=(self._generation, pending),
+                             name='device-info', daemon=True).start()
 
-    def get_model(self):
-        """Liest das Modell des Systems."""
-        if sys.platform.startswith('linux'):
-            try:
-                with open('/proc/cpuinfo', 'r') as f:
-                    for line in f:
-                        if line.startswith('Model'):
-                            return line.split(':')[1].strip()
-            except FileNotFoundError:
-                return platform.processor()
-        return platform.processor()
+    def _render(self):
+        from kivy.factory import Factory
+        container = self.ids.sections
+        self._pending_labels = {}
+        cards = []
+        # Eigenschaften aus kv-Klassen (title, label, value) gibt es erst nach dem Erzeugen.
+        for title, rows in self.sections:
+            card = Factory.InfoSection()
+            card.title = title
+            for label, value in rows:
+                lazy = isinstance(value, device_info.Lazy)
+                pair = Factory.InfoPair()
+                pair.label, pair.value = label, PENDING if lazy else value
+                if lazy:
+                    self._pending_labels[(title, label)] = pair
+                card.add_widget(pair)
+            cards.append((card, len(rows) + 2))
+        container.set_cards(cards)
 
-    def get_os_version(self):
-        """Gibt die Betriebssystemversion zurück."""
-        return f"{platform.system()} {platform.release()}"
+    def resolve(self, generation, pending):
+        """Hintergrund: langsame Werte einzeln berechnen und sofort anzeigen."""
+        for key, lazy in pending:
+            value = lazy.resolve()
+            Clock.schedule_once(lambda _dt, k=key, v=value: self.apply_values(generation, {k: v}))
 
-    def get_screen_resolution(self):
-        """Gibt die Bildschirmauflösung zurück."""
-        return f"{Window.width}x{Window.height}"
+    def apply_values(self, generation, values):
+        if generation != self._generation:
+            return  # inzwischen neu geladen
+        self.values.update(values)
+        for key, value in values.items():
+            pair = self._pending_labels.get(key)
+            if pair is not None:
+                pair.value = value
 
-    def get_git_branch(self):
-        """Gibt den aktuellen Git-Branch zurück."""
-        try:
-            return subprocess.check_output(['git', 'rev-parse', '--abbrev-ref', 'HEAD']).strip().decode('utf-8')
-        except Exception:
-            return "N/A"
-
-    def get_folder_size(self):
-        """Berechnet die Größe des aktuellen Ordners."""
-        total_size = 0
-        for dirpath, dirnames, filenames in os.walk('.'):
-            for f in filenames:
-                fp = os.path.join(dirpath, f)
-                if not os.path.islink(fp):
-                    total_size += os.path.getsize(fp)
-        return round(total_size / (1024 * 1024), 2)  # Umrechnung in MB
+    def copy_info(self):
+        from kivy.core.clipboard import Clipboard
+        Clipboard.copy(device_info.as_text(self.sections, self.values, PENDING))
+        button = getattr(self.ids, 'copy_button', None)
+        if button is not None:
+            button.text = 'Kopiert'
+            Clock.schedule_once(lambda _dt: setattr(button, 'text', COPY_TEXT), 2)
 
     def go_back(self):
         self.app.go_back_screen()
+
+
+class ModelScreen(DeviceInfoScreen):
+    """Geräteseite (Android und alle Systeme ohne eigene Systeminfo)."""

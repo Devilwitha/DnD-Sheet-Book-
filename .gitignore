@@ -21,5 +21,6 @@ bin/
 *.char
 
 # Laufzeitdateien
+build_info.txt
 android_log.txt
 .app_closed_cleanly

@@ -736,7 +736,9 @@ CHAPTERS = [
                   '(auch eigene) und durchsichtige Knöpfe. Änderungen wirken sofort.',
                   '**Daten übertragen**: siehe Kapitel „Daten sichern und übertragen“.',
                   '**Nach Updates suchen** und **Änderungen**: neue Version laden und lesen, was neu ist.',
-                  '**Über die App**: Version, Mitwirkende und Lizenzen. **Gerät und System**: Angaben zum Gerät.',
+                  '**Über die App**: Version, Mitwirkende und Lizenzen. **Gerät und System**: App-Build, Gerät, Bildschirm, '
+                  'Speicher und Netzwerk (mit lokaler Adresse); **Infos kopieren** legt alles für einen Fehlerbericht '
+                  'in die Zwischenablage.',
                   '**Technische Logs exportieren**: eine Diagnose-Datei für Fehlerberichte.',
                   '**Handbuch**: erstellt dieses Handbuch als PDF und öffnet es.']),
         ('img', 'phone_design', 'Design und Hintergründe.'),

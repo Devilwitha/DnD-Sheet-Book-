@@ -96,6 +96,11 @@ jobs:
             echo "mode=debug" >> "$GITHUB_OUTPUT"
           fi
 
+      # Schritt 6.3: Build-Kennung (Lauf, Branch, Commit) für „Gerät und System“.
+      # buildozer packt build_info.txt mit ein (source.include_exts enthält txt).
+      - name: Write build info
+        run: python scripts/write_build_info.py "${{ steps.signing.outputs.mode }}"
+
       # Schritt 7: Build mit Buildozer (korrigierte Reihenfolge)
       # JCenter ist abgeschaltet. Die Gradle-Vorlage von python-for-android
       # v2024.01.21 nennt nur google() und jcenter(); Abhängigkeiten des Android

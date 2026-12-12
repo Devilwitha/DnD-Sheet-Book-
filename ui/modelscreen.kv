@@ -1,6 +1,49 @@
 #:import dp kivy.metrics.dp
+#:import theme ui.theme
+#:import fit utils.screen_fit
 
-<ModelScreen>:
+# Abschnitt der Seite „Gerät und System“ (Karte mit Überschrift).
+<InfoSection@ThemedCard>:
+    title: ''
+    orientation: 'vertical'
+    size_hint_y: None
+    height: self.minimum_height
+    padding: dp(16), dp(8), dp(16), dp(14)
+    spacing: dp(2)
+    GroupHeading:
+        text: root.title
+        height: dp(30)
+        text_size: self.width, self.height
+
+# Eine Angabe: Bezeichnung links (gedämpft), Wert rechts, beide umbrechend und oben bündig.
+<InfoPair@BoxLayout>:
+    label: ''
+    value: ''
+    size_hint_y: None
+    spacing: dp(10)
+    height: max(key_label.height, value_label.height) + dp(8)
+    Label:
+        id: key_label
+        text: root.label
+        font_size: '14sp'
+        color: theme.color('MUTED', 1, theme.palette.revision)
+        size_hint: None, None
+        width: min(dp(150), root.width * 0.38)
+        height: self.texture_size[1]
+        text_size: self.width, None
+        halign: 'left'
+        pos_hint: {'top': 1}
+    Label:
+        id: value_label
+        text: root.value
+        font_size: '15sp'
+        size_hint_y: None
+        height: self.texture_size[1]
+        text_size: self.width, None
+        halign: 'left'
+        pos_hint: {'top': 1}
+
+<DeviceInfoScreen>:
     BoxLayout:
         orientation: 'vertical'
         padding: dp(16)
@@ -12,43 +55,25 @@
         ScrollView:
             do_scroll_x: False
             bar_width: dp(4)
-            AnchorLayout:
-                anchor_x: 'center'
-                anchor_y: 'top'
+            BoxLayout:
+                orientation: 'vertical'
                 size_hint_y: None
-                height: info_card.height
-                ThemedCard:
-                    id: info_card
-                    orientation: 'vertical'
-                    size_hint: None, None
-                    width: min(root.width - dp(32), dp(640))
-                    height: self.minimum_height
-                    padding: dp(18)
-                    spacing: dp(6)
+                height: self.minimum_height
+                padding: fit.side_pad(self.width, 1040, dp(1)), 0
+                AdaptiveColumns:
+                    id: sections
 
-                    InfoText:
-                        id: model
-                        text: 'Modell: '
-
-                    InfoText:
-                        id: os_version
-                        text: 'Betriebssystem: '
-
-                    InfoText:
-                        id: resolution
-                        text: 'Auflösung: '
-
-                    InfoText:
-                        id: git_branch
-                        text: 'Aktueller Branch: '
-
-                    InfoText:
-                        id: folder_size
-                        text: 'Größe des App-Ordners: '
-
-        Button:
-            text: 'Zurück'
-            on_press: root.go_back()
-            font_size: '17sp'
+        BoxLayout:
             size_hint_y: None
             height: dp(52)
+            spacing: dp(12)
+            padding: fit.side_pad(self.width, 1040, dp(1)), 0
+            Button:
+                id: copy_button
+                text: 'Infos kopieren'
+                on_press: root.copy_info()
+                font_size: '17sp'
+            Button:
+                text: 'Zurück'
+                on_press: root.go_back()
+                font_size: '17sp'

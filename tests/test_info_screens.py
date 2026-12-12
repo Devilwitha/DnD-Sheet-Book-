@@ -57,48 +57,84 @@ def test_version_includes_bundled_credits(test_app, tmp_path):
     with patch('ui.version_screen.resource_path', return_value=str(version)):
         assert VersionScreen().get_version_info() == '1.2.3\n\nCode by Example'
 
-@patch('ui.model_screen.ModelScreen.get_model', return_value="Test Model")
-@patch('ui.model_screen.ModelScreen.get_os_version', return_value="Test OS")
-@patch('ui.model_screen.ModelScreen.get_screen_resolution', return_value="1920x1080")
-@patch('ui.model_screen.ModelScreen.get_git_branch', return_value="test-branch")
-@patch('ui.model_screen.ModelScreen.get_folder_size', return_value=123.45)
-def test_model_screen(mock_get_folder_size, mock_get_git_branch, mock_get_screen_resolution, mock_get_os_version, mock_get_model, test_app):
-    from kivy.lang import Builder
-    Builder.load_file('ui/modelscreen.kv')
+class _Card:
+    def __init__(self):
+        self.title = ''
+        self.children = []
 
-    screen = ModelScreen()
-    screen.on_pre_enter()
+    def add_widget(self, widget):
+        self.children.append(widget)
 
-    assert screen.ids.model.text == "Modell: Test Model"
-    assert screen.ids.os_version.text == "Betriebssystem: Test OS"
-    assert screen.ids.resolution.text == "Auflösung: 1920x1080"
-    assert screen.ids.git_branch.text == "Aktueller Branch: test-branch"
-    assert screen.ids.folder_size.text == "Größe des App-Ordners: 123.45 MB"
 
-@patch('ui.system_info_screen.SystemInfoScreen.get_model', return_value="Test Model")
-@patch('ui.system_info_screen.SystemInfoScreen.get_os_version', return_value="Test OS")
-@patch('ui.system_info_screen.SystemInfoScreen.get_screen_resolution', return_value="1920x1080")
-@patch('ui.system_info_screen.SystemInfoScreen.get_folder_size', return_value=123.45)
-@patch('ui.system_info_screen.SystemInfoScreen.get_cpu_temperature', return_value="42.0°C")
-@patch('psutil.cpu_percent', return_value=50.0)
-@patch('psutil.virtual_memory')
-@patch('psutil.disk_usage')
-def test_system_info_screen(mock_disk_usage, mock_virtual_memory, mock_cpu_percent, mock_get_cpu_temperature, mock_get_folder_size, mock_get_screen_resolution, mock_get_os_version, mock_get_model, test_app):
-    # Configure the mocks for psutil
-    mock_virtual_memory.return_value = MagicMock(total=8 * 1024**3, used=4 * 1024**3, percent=50)
-    mock_disk_usage.return_value = MagicMock(total=500 * 1024**3, used=250 * 1024**3, percent=50)
+class _Pair:
+    label = value = ''
 
-    from kivy.lang import Builder
-    Builder.load_file('ui/systeminfoscreen.kv')
 
-    screen = SystemInfoScreen()
-    screen.on_pre_enter()
+SECTIONS = [('App', [('Version', '1.2.3'), ('Läuft als', 'Android-App (APK)')]),
+            ('Speicher', [('Programmdateien', None)])]
 
-    assert screen.ids.raspberry_model.text == "Modell: Test Model"
-    assert screen.ids.os_version.text == "Betriebssystem: Test OS"
-    assert screen.ids.resolution.text == "Auflösung: 1920x1080"
-    assert screen.ids.folder_size.text == "Größe des App-Ordners: 123.45 MB"
-    assert screen.ids.cpu_usage.text == "CPU-Auslastung: 50.0%"
-    assert screen.ids.cpu_temp.text == "CPU-Temperatur: 42.0°C"
-    assert screen.ids.memory_usage.text == "RAM-Nutzung: 4.0 GB / 8.0 GB (50%)"
-    assert screen.ids.disk_usage.text == "Festplattennutzung: 250.0 GB / 500.0 GB (50%)"
+
+def _device_screen(monkeypatch, cls):
+    import sys
+    import types
+    from utils import device_info
+    sections = [(title, [(label, device_info.Lazy(lambda: '80,2 MB') if value is None else value)
+                         for label, value in rows]) for title, rows in SECTIONS]
+    monkeypatch.setattr(device_info, 'collect', lambda view: sections)
+    monkeypatch.setitem(sys.modules, 'kivy.factory',
+                        types.SimpleNamespace(Factory=types.SimpleNamespace(InfoSection=_Card, InfoPair=_Pair)))
+    started = []
+    monkeypatch.setattr('threading.Thread', lambda target, args, **kw: types.SimpleNamespace(
+        start=lambda: started.append((target, args))))
+    screen = cls()
+    screen.ids.sections = MagicMock()
+    screen.ids.copy_button = types.SimpleNamespace(text='Infos kopieren')
+    screen.view = lambda: {}
+    return screen, started
+
+
+@pytest.mark.parametrize('module, name', [('ui.model_screen', 'ModelScreen'),
+                                          ('ui.system_info_screen', 'SystemInfoScreen')])
+def test_device_screen_renders_sections_and_fills_slow_values(monkeypatch, test_app, module, name):
+    import importlib
+    cls = getattr(importlib.import_module(module), name)
+    screen, started = _device_screen(monkeypatch, cls)
+    screen.load_info()
+
+    cards = screen.ids.sections.set_cards.call_args[0][0]
+    assert [card.title for card, _weight in cards] == ['App', 'Speicher']
+    pairs = cards[0][0].children
+    assert [(p.label, p.value) for p in pairs] == [('Version', '1.2.3'), ('Läuft als', 'Android-App (APK)')]
+    slow = cards[1][0].children[0]
+    assert (slow.label, slow.value) == ('Programmdateien', '…')
+
+    # Hintergrund: der Thread berechnet die langsamen Werte; angezeigt wird nur der aktuelle Stand.
+    target, (generation, pending) = started[0]
+    assert [key for key, _lazy in pending] == [('Speicher', 'Programmdateien')]
+    screen.apply_values(generation - 1, {('Speicher', 'Programmdateien'): 'alt'})
+    assert slow.value == '…'
+    screen.apply_values(generation, {('Speicher', 'Programmdateien'): '80,2 MB'})
+    assert slow.value == '80,2 MB'
+
+
+def test_device_screen_copies_everything(monkeypatch, test_app):
+    import sys
+    import types
+    from ui.model_screen import ModelScreen
+    screen, _started = _device_screen(monkeypatch, ModelScreen)
+    copied = []
+    monkeypatch.setitem(sys.modules, 'kivy.core.clipboard',
+                        types.SimpleNamespace(Clipboard=types.SimpleNamespace(copy=copied.append)))
+    screen.load_info()
+    screen.copy_info()
+    assert copied[0].splitlines() == ['Gerät und System', '', 'App', 'Version: 1.2.3',
+                                      'Läuft als: Android-App (APK)', '', 'Speicher', 'Programmdateien: …']
+    assert screen.ids.copy_button.text == 'Kopiert'
+
+
+def test_device_page_kv_uses_shared_rule():
+    from pathlib import Path
+    model = Path('ui/modelscreen.kv').read_text(encoding='utf-8')
+    system = Path('ui/systeminfoscreen.kv').read_text(encoding='utf-8')
+    assert '<DeviceInfoScreen>:' in model and 'AdaptiveColumns:' in model
+    assert '<SystemInfoScreen>' not in system
