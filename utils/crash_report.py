@@ -11,6 +11,10 @@ Fehlertexte, Spieltexte, Namen oder Dateipfade. Server und App prüfen dasselbe 
 (``LINE_PATTERN`` steht gleich in server/crash-relay/worker.js); Zeilen mit freiem Text
 bleiben lokal.
 
+Einzige Ausnahme: „Problem melden“ (``report_message``). Dort schreibt der Nutzer selbst eine
+Beschreibung und tippt auf „Senden“. Der Server legt sie mit dem Label ``user-report`` an;
+die automatische Fehlerbehebung liest nur ``crash-report`` und bekommt freien Text so nie zu sehen.
+
 Netzwerk nur im Hintergrund-Thread, pyjnius nur im Hauptthread (``gather_meta``).
 """
 import json
@@ -34,7 +38,7 @@ LOG_FILES = ('diagnostic.log.3', 'diagnostic.log.2', 'diagnostic.log.1', 'diagno
 STATE_FILE = 'report_state.json'
 SETTING = 'crash_reports_enabled'
 FIELDS = {
-    'kind': r'^(crash|export)$',
+    'kind': r'^(crash|export|report)$',
     'version': r'^[0-9A-Za-z.+\-]{1,40}$',
     'build': r'^[0-9a-f]{0,40}$',
     'platform': r'^[a-z0-9]{1,16}$',
@@ -46,12 +50,33 @@ _ALLOWED = {
     'system': re.compile(r'[^A-Za-z0-9 .()\-]'),
     'device': re.compile(r'[^A-Za-z0-9 .()+\-]'),
 }
+# Beschreibung bei „Problem melden“ (Feld ``text``, nur bei kind=report): freier Text ohne Steuerzeichen
+# (außer Zeilenumbruch), ohne unsichtbare Format- und Richtungszeichen und ohne einzelne Surrogate.
+# Server und worker.js prüfen dieselbe Liste; Länge in Zeichen (Codepoints), ohne Leerraum am Rand.
+TEXT_FORBIDDEN = (r'\x00-\x09\x0b-\x1f\x7f-\x9f\xad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f'
+                  r'\ufeff\ufff9-\ufffb\ud800-\udfff')
+TEXT = re.compile('[^' + TEXT_FORBIDDEN + ']*')
+MIN_TEXT = 5
+MAX_TEXT = 1000
 
 
 def clean(field, value):
     """Wert auf die erlaubten Zeichen und Länge kürzen (wie der Server es verlangt)."""
     value = ' '.join(_ALLOWED[field].sub('', str(value or '')).split())
     return value[:40 if field == 'system' else 48]
+
+
+def clean_text(text):
+    """Beschreibung säubern: Zeilenenden vereinheitlichen, verbotene Zeichen weg, höchstens MAX_TEXT Zeichen."""
+    text = str(text or '').replace('\r\n', '\n').replace('\r', '\n').replace('\t', ' ')
+    text = re.sub('[' + TEXT_FORBIDDEN + ']', '', text)
+    text = '\n'.join(line.rstrip() for line in text.split('\n'))
+    return re.sub(r'\n{3,}', '\n\n', text).strip()[:MAX_TEXT].strip()
+
+
+def valid_text(text):
+    return (isinstance(text, str) and len(text) <= MAX_TEXT and len(text.strip()) >= MIN_TEXT
+            and TEXT.fullmatch(text) is not None)
 
 
 def report_url(build_info=None):
@@ -134,21 +159,28 @@ def gather_meta():
     return meta
 
 
-def build_payload(kind, lines, meta, install):
+def build_payload(kind, lines, meta, install, text=None):
     payload = {'kind': kind, 'install': install, 'lines': list(lines)[-MAX_LINES:]}
     for key in ('version', 'build', 'platform', 'system', 'device'):
         payload[key] = meta.get(key, '')
+    if text is not None:
+        payload['text'] = text
     return payload
 
 
 def valid_payload(payload):
-    """Dieselben Regeln wie der Server: unbekannte Felder oder freier Text werden abgelehnt."""
-    if set(payload) != set(FIELDS) | {'lines'}:
+    """Dieselben Regeln wie der Server: unbekannte Felder oder freier Text werden abgelehnt.
+
+    Nur eine Meldung (kind=report) trägt eine Beschreibung (``text``) und darf ohne Logzeilen kommen."""
+    report = payload.get('kind') == 'report'
+    if set(payload) != set(FIELDS) | {'lines'} | ({'text'} if report else set()):
         return False
     if not all(isinstance(payload[key], str) and re.match(rule, payload[key]) for key, rule in FIELDS.items()):
         return False
+    if report and not valid_text(payload['text']):
+        return False
     lines = payload['lines']
-    return (isinstance(lines, list) and 0 < len(lines) <= MAX_LINES
+    return (isinstance(lines, list) and (0 if report else 1) <= len(lines) <= MAX_LINES
             and all(isinstance(line, str) and len(line) <= 600 and LINE.match(line) for line in lines))
 
 
@@ -190,6 +222,19 @@ def report_now(meta, url, folder=None, sender=send):
         return None
     answer = sender(build_payload('export', lines, meta, state['install']), url)
     state['last'] = max(state['last'], lines[-1][:23])
+    save_state(folder, state)
+    return answer
+
+
+def report_message(meta, url, text, folder=None, sender=send):
+    """„Problem melden“: eine selbst geschriebene Beschreibung mit den letzten Logzeilen senden, auch wenn
+    die App keinen Fehler bemerkt hat. Gilt als eigene Zustimmung, braucht also den Schalter nicht.
+
+    Lässt ``last`` unverändert: Fehler in diesen Zeilen meldet der Start weiterhin als crash-report."""
+    folder = folder or logs_dir()
+    state = load_state(folder)
+    answer = sender(build_payload('report', read_lines(folder)[-MAX_LINES:], meta, state['install'],
+                                  clean_text(text)), url)
     save_state(folder, state)
     return answer
 

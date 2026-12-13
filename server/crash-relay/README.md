@@ -88,7 +88,8 @@ Antwort `{"ok":true,"issue":"https://github.com/…/issues/…"}`. Das Test-Issu
 ## Was angenommen wird
 
 - Nur die Felder `kind`, `version`, `build`, `platform`, `system`, `device`, `install`, `lines`
-  mit festen Mustern (siehe `FIELDS` in `worker.js` und `utils/crash_report.py`).
+  mit festen Mustern (siehe `FIELDS` in `worker.js` und `utils/crash_report.py`); bei Meldungen
+  zusätzlich `text`, siehe unten.
 - Höchstens 60 Logzeilen im Format `Zeit STUFE ereignis schlüssel=wert …`. Werte ohne
   Leerzeichen, ohne `/`, `@` oder Backticks: Fehlertexte, Namen, Pfade oder Links passen nicht hinein.
 - Höchstens 6 Berichte pro Absender und Stunde, höchstens 3 verschiedene Fehler pro Bericht;
@@ -99,3 +100,21 @@ Antwort `{"ok":true,"issue":"https://github.com/…/issues/…"}`. Das Test-Issu
   gesalzen im Arbeitsspeicher).
 
 Die Issues sind im öffentlichen Repo öffentlich sichtbar.
+
+## Meldungen mit Beschreibung („Problem melden“)
+
+Unter **Optionen › Problem melden** schreibt jemand selbst, was nicht stimmt, auch ohne Fehler in
+den Logs. Die App sendet dann `kind: "report"` mit dem zusätzlichen Feld `text`:
+
+- 5 bis 1000 Zeichen, Zeilenumbrüche erlaubt; keine Steuerzeichen, Tabulatoren, unsichtbaren
+  Format- oder Richtungszeichen (`TEXT_FORBIDDEN`, gleich in App, `relay.py` und `worker.js`).
+- Logzeilen wie oben, aber auch keine (frische Installation).
+- Daraus wird ein Issue mit dem Label `user-report` und dem Titel `Meldung: <Plattform> <Version>
+  [sig:…]`. Der Text steht nie im Titel, sondern als eingerückter Codeblock im Issue: GitHub zeigt
+  ihn wörtlich, ohne Markdown, Links oder @-Erwähnungen. Dieselbe Meldung vom selben Gerät noch
+  einmal ergibt kein zweites Issue.
+- Eigene Bremse: höchstens 3 Meldungen pro Absender und Stunde, beim eigenen Server höchstens 20
+  insgesamt.
+
+Die automatische Claude-Aufgabe liest nur `crash-report`. Meldungen sind freier Text von irgendwem
+und dürfen ihr keine Anweisungen geben; sie liest und bearbeitet der Entwickler selbst.

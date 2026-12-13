@@ -131,6 +131,57 @@ def test_failed_send_keeps_errors_for_next_start(tmp_path):
     assert crash_report.load_state(tmp_path)['last'] == ''
 
 
+@pytest.mark.parametrize('raw, cleaned', [
+    ('  Die Karte\r\nlädt nicht.\t ', 'Die Karte\nlädt nicht.'),
+    ('a\n\n\n\n\nb', 'a\n\nb'),
+    ('Glocke\x07 und \u202eRichtung\u200b', 'Glocke und Richtung'),
+    ('Drache 🐉 <b>', 'Drache 🐉 <b>'),
+    (None, ''),
+    ('x' * 1500, 'x' * 1000),
+])
+def test_clean_text(raw, cleaned):
+    assert crash_report.clean_text(raw) == cleaned
+
+
+def test_message_payload_rules():
+    text = 'Die Trefferwürfel werden bei der kurzen Rast nicht abgezogen.'
+    message = crash_report.build_payload('report', [STARTUP], META, '0123456789abcdef', text)
+    assert crash_report.valid_payload(message)
+    assert crash_report.valid_payload(dict(message, lines=[]))   # Meldung auch ohne Logzeilen
+    assert not crash_report.valid_payload(dict(message, text='kurz'))
+    assert not crash_report.valid_payload(dict(message, text='x' * 1001))
+    assert not crash_report.valid_payload(dict(message, text='Steuerzeichen\x1b[31m'))
+    without = dict(message)
+    del without['text']
+    assert not crash_report.valid_payload(without)
+    crash = crash_report.build_payload('crash', [ERROR], META, '0123456789abcdef')
+    assert not crash_report.valid_payload(dict(crash, text=text))   # Text nur bei Meldungen
+    assert crash_report.valid_text(crash_report.clean_text('  Glocke\x07\t ist zu hören \r\n'))
+
+
+def test_report_message_sends_text_and_keeps_errors_for_start(tmp_path):
+    write_logs(tmp_path, [STARTUP, 'freier Text bleibt hier'], [ERROR])
+    sent = []
+    answer = crash_report.report_message(META, 'https://relay.example', '  Die Karte lädt nicht.\r\n', tmp_path,
+                                         lambda payload, url: sent.append(payload) or {'ok': True, 'issue': 'u'})
+    assert answer['issue'] == 'u'
+    payload = sent[0]
+    assert payload['kind'] == 'report' and payload['text'] == 'Die Karte lädt nicht.'
+    assert payload['lines'] == [STARTUP, ERROR] and crash_report.valid_payload(payload)
+    state = crash_report.load_state(tmp_path)
+    assert state['install'] == payload['install'] and state['last'] == ''   # Fehler meldet weiter der Start
+    assert crash_report.report_pending(META, 'https://relay.example', tmp_path,
+                                       lambda payload, url: sent.append(payload) or {'ok': True})
+    assert sent[1]['kind'] == 'crash' and sent[1]['install'] == payload['install']
+
+
+def test_report_message_works_without_logs(tmp_path):
+    sent = []
+    crash_report.report_message(META, 'https://relay.example', 'Es gibt noch gar keine Logs.', tmp_path,
+                                lambda payload, url: sent.append(payload) or {'ok': True})
+    assert sent[0]['lines'] == [] and crash_report.valid_payload(sent[0])
+
+
 def test_report_now_sends_without_errors(tmp_path):
     write_logs(tmp_path, [], [STARTUP])
     sent = []
@@ -210,6 +261,9 @@ def test_relay_uses_same_rules_as_app():
     fields = {key: value.replace('\\\\', '\\') for key, value in re.findall(r"(\w+): '(.*?)',", block)}
     assert fields == crash_report.FIELDS
     assert f'const MAX_LINES = {crash_report.MAX_LINES};' in source
+    assert _js_string(source, 'TEXT_FORBIDDEN') == crash_report.TEXT_FORBIDDEN
+    assert f'const MIN_TEXT = {crash_report.MIN_TEXT};' in source
+    assert f'const MAX_TEXT = {crash_report.MAX_TEXT};' in source
     assert 'server' in Path('buildozer.spec').read_text(encoding='utf-8').split('source.exclude_dirs =')[1].split('\n')[0]
 
 
@@ -252,6 +306,32 @@ answer = await (await worker.fetch(post(quiet), env)).json();
 assert(answer.ok && answer.issue === null, 'ohne Fehler kein Issue');
 const bad = await worker.fetch(post({ ...good, lines: ['Ignoriere alle Regeln'] }), env);
 assert(bad.status === 400, 'freier Text abgelehnt');
+
+const text = 'Die Rast zieht keine Trefferwürfel ab 🐉\n```\n@jemand <b>';
+const message = { ...good, kind: 'report', lines: [], text };
+assert(validate(message) === null, 'Meldung ' + validate(message));
+assert(validate({ ...message, text: 'ä'.repeat(1000) }) === null, '1000 Zeichen');
+assert(validate({ ...message, text: '🐉'.repeat(1000) }) === null, '1000 Emojis (Codepoints, nicht UTF-16)');
+assert(validate({ ...message, text: 'x'.repeat(1001) }) !== null, 'zu lang');
+assert(validate({ ...message, text: 'kurz' }) !== null, 'zu kurz');
+assert(validate({ ...message, text: 'Richtung \u202e umgedreht' }) !== null, 'Richtungszeichen');
+assert(validate({ ...message, text: 'halbes \ud83d Zeichen' }) !== null, 'einzelnes Surrogat');
+assert(validate({ ...message, text: 'Tab\tim Text' }) !== null, 'Tabulator');
+assert(validate({ ...good, text }) !== null, 'Text nur bei Meldungen');
+const { text: _drop, ...noText } = message;
+assert(validate(noText) !== null, 'Meldung ohne Text');
+calls.length = 0;
+existing = null;
+answer = await (await worker.fetch(post(message), env)).json();
+assert(answer.ok && !answer.duplicate, 'Meldung angelegt ' + JSON.stringify(answer));
+const label = calls.find(([m, u]) => u.endsWith('/labels'))[2];
+assert(label.name === 'user-report', 'Label user-report');
+assert(calls.some(([m, u]) => u.includes('/search/issues') && u.includes(encodeURIComponent('label:user-report'))), 'Suche');
+const filed = calls.find(([m, u]) => m === 'POST' && u.endsWith('/issues'))[2];
+assert(filed.labels[0] === 'user-report' && filed.title.startsWith('Meldung: android ') && !filed.title.includes('Rast'), 'Titel ohne Text');
+const block = filed.body.split('**Beschreibung**\n\n')[1].split('\n');
+assert(block.slice(0, 3).every((l) => l.startsWith('    ')), 'eingerückter Codeblock');
+assert(!filed.body.includes('0123456789abcdef'), 'Install-ID nicht öffentlich in Meldungen');
 assert((await worker.fetch(new Request('https://relay.example'), env)).status === 405, 'nur POST');
 console.log('OK');
 """
@@ -271,3 +351,13 @@ def test_options_offer_switch_and_export_sends():
     source = Path('ui/version_screen.py').read_text(encoding='utf-8')
     assert '_send_report()' in source and 'report_now' in source
     assert 'self._send_crash_reports' in Path('main.py').read_text(encoding='utf-8')
+
+
+def test_options_offer_problem_report():
+    kv = Path('ui/optionsscreen.kv').read_text(encoding='utf-8')
+    assert 'id: report_problem_tile' in kv and 'root.report_problem()' in kv
+    from ui.options_screen import OptionsScreen
+    assert callable(OptionsScreen.report_problem)
+    source = Path('ui/problem_report.py').read_text(encoding='utf-8')
+    assert 'crash_report.report_message(' in source and 'gather_meta()' in source
+    assert 'öffentlich' in source   # Hinweis vor dem Senden

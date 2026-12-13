@@ -1147,6 +1147,8 @@ CHAPTERS = [
                   'Speicher und Netzwerk (mit lokaler Adresse); **Infos kopieren** legt alles für einen Fehlerbericht '
                   'in die Zwischenablage.',
                   '**Technische Logs exportieren**: eine Diagnose-Datei für Fehlerberichte.',
+                  '**Problem melden**: beschreibe in eigenen Worten, was nicht stimmt, auch wenn die App keinen Fehler '
+                  'bemerkt hat. Siehe Kapitel „Fehlerberichte und Datenschutz“.',
                   '**Fehlerberichte senden** (standardmäßig aus): meldet Fehler beim nächsten Start automatisch. Gesendet werden '
                   'nur Version, System, Gerätemodell und Codestellen, keine Spieltexte. Die Berichte sind auf GitHub öffentlich; '
                   'echte Fehler werden automatisch behoben und als neue Version veröffentlicht.',
@@ -1165,6 +1167,7 @@ CHAPTERS = [
                   'den Knopf tippst.',
                   '**Fehlerberichte senden**: nur wenn du den Schalter einschaltest (standardmäßig aus), siehe '
                   'unten.',
+                  '**Problem melden**: nur wenn du eine Beschreibung schreibst und auf **Senden** tippst.',
                   'Sonst nie.']),
         ('h', 'Fehlerberichte'),
         ('p', 'Mit **Optionen › Fehlerberichte senden** meldet die App Fehler aus der letzten Sitzung beim '
@@ -1181,8 +1184,21 @@ CHAPTERS = [
                   'und veröffentlicht die Korrektur als neue Version. Du bekommst sie über **Nach Updates '
                   'suchen**.',
                   'Ausschalten geht jederzeit mit demselben Schalter.']),
-        ('tip', 'Willst du einen Fehler lieber selbst melden? **Optionen › Gerät und System › Infos kopieren** '
-                'legt die Angaben zu App und Gerät in die Zwischenablage.'),
+        ('h', 'Problem melden'),
+        ('p', 'Manches ist falsch, ohne dass die App einen Fehler bemerkt: ein Wert stimmt nicht, ein Knopf tut '
+              'nichts, etwas sieht seltsam aus. Dafür gibt es **Optionen › Problem melden**. Beschreibe, was du '
+              'gemacht hast, was passiert ist und was du erwartet hättest, und tippe auf **Senden**.'),
+        ('list', ['Dafür muss der Schalter **Fehlerberichte senden** nicht eingeschaltet sein: Das Senden '
+                  'selbst ist deine Zustimmung.',
+                  'Mitgesendet werden dieselben Angaben wie bei einem Fehlerbericht: Version, System, '
+                  'Gerätemodell und die letzten technischen Logzeilen, keine Spieltexte.',
+                  'Deine Beschreibung erscheint **öffentlich** im GitHub-Projekt der App. Schreibe keine Namen, '
+                  'Adressen oder anderen persönlichen Angaben hinein.',
+                  'Meldungen liest der Entwickler selbst; die automatische Fehlerbehebung bearbeitet nur '
+                  'Fehlerberichte.',
+                  'Höchstens 1000 Zeichen und drei Meldungen pro Stunde.']),
+        ('tip', 'Klappt das Senden nicht, bleibt dein Text im Fenster stehen. **Optionen › Gerät und System › '
+                'Infos kopieren** legt die Angaben zu App und Gerät in die Zwischenablage, etwa für eine E-Mail.'),
     ]},
     {'title': 'Hilfe bei Problemen', 'blocks': [
         ('h', 'Die Spieler finden die Sitzung nicht'),
@@ -1193,8 +1209,9 @@ CHAPTERS = [
         ('p', 'Der Held bleibt in der Sitzung. Einfach erneut beitreten – die Spielleitung lässt den Spieler wieder zu, '
               'und der Stand ist wie vorher.'),
         ('h', 'Etwas funktioniert nicht wie erwartet'),
-        ('p', 'Unter **Optionen › Technische Logs exportieren** erstellt die App eine Diagnose-Datei mit den technischen '
-              'Meldungen der App (ohne Charakterbögen und Notizen). Sie hilft bei der Fehlersuche.'),
+        ('p', 'Beschreibe es unter **Optionen › Problem melden**. Unter **Optionen › Technische Logs exportieren** '
+              'erstellt die App außerdem eine Diagnose-Datei mit den technischen Meldungen der App (ohne '
+              'Charakterbögen und Notizen). Sie hilft bei der Fehlersuche.'),
         ('h', 'Die App stürzt ab oder hängt'),
         ('list', ['App beenden und neu starten. Spielstände sichert die App laufend; in einer Sitzung lädt die '
                   'Spielleitung den letzten Stand über **Sitzung laden**.',

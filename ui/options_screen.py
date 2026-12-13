@@ -100,6 +100,11 @@ class OptionsScreen(SystemActionsMixin, Screen):
         from ui.version_screen import export_logs
         export_logs()
 
+    def report_problem(self):
+        """Eigene Beschreibung senden, wenn etwas nicht stimmt (ui/problem_report.py)."""
+        from ui.problem_report import open_problem_report
+        open_problem_report()
+
     def open_manual(self):
         """Handbuch als PDF erstellen, speichern und öffnen (ui/manual_export.py)."""
         from ui.manual_export import open_manual

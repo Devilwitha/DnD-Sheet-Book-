@@ -7,6 +7,11 @@ Prüft Berichte nach denselben Regeln wie utils/crash_report.py und worker.js (e
 fasst gleiche Fehler zusammen und legt GitHub-Issues mit dem Label „crash-report“ an. Eine geplante
 Claude-Aufgabe liest diese Issues und baut daraus Fehlerbehebungen.
 
+Meldungen („Problem melden“, kind=report) tragen eine selbst geschriebene Beschreibung. Sie werden Issues
+mit dem Label „user-report“, die die automatische Aufgabe nicht liest: Freier Text von irgendwem darf ihr
+keine Anweisungen geben. Der Text steht als eingerückter Codeblock im Issue (kein Markdown, keine Links,
+keine @-Erwähnungen), der Titel enthält ihn nicht.
+
 Aufruf:  python -I relay.py --port 8796 --data C:\\ProgramData\\DnDFehlerberichte
 Der GitHub-Token steht in <data>\\github_token.txt (fein granuliert, nur dieses Repo, „Issues: Read and
 write“). Er wird nie geloggt und nie an die App geschickt. IP-Adressen werden nicht gespeichert: Die Bremse
@@ -33,7 +38,7 @@ LINE_PATTERN = (r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} (INFO|WARNING|ERROR
                 r'( [a-z][a-z_]{0,29}=[A-Za-z0-9_.:,<>+\-]{0,500})*$')
 LINE = re.compile(LINE_PATTERN)
 FIELDS = {
-    'kind': r'^(crash|export)$',
+    'kind': r'^(crash|export|report)$',
     'version': r'^[0-9A-Za-z.+\-]{1,40}$',
     'build': r'^[0-9a-f]{0,40}$',
     'platform': r'^[a-z0-9]{1,16}$',
@@ -41,12 +46,22 @@ FIELDS = {
     'device': r'^[A-Za-z0-9 .()+\-]{0,48}$',
     'install': r'^[0-9a-f]{16}$',
 }
+TEXT_FORBIDDEN = (r'\x00-\x09\x0b-\x1f\x7f-\x9f\xad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f'
+                  r'\ufeff\ufff9-\ufffb\ud800-\udfff')
+TEXT = re.compile('[^' + TEXT_FORBIDDEN + ']*')
+MIN_TEXT = 5
+MAX_TEXT = 1000
 MAX_LINES = 60
 MAX_BODY = 48 * 1024
 MAX_ERRORS = 3        # höchstens so viele verschiedene Fehler pro Bericht
 PER_HOUR = 6          # Berichte pro Absender und Stunde
 ALL_PER_HOUR = 60     # Berichte insgesamt pro Stunde (Schutz vor Fluten mit wechselnden Adressen)
+MESSAGES_PER_HOUR = 3        # Meldungen mit Beschreibung pro Absender und Stunde
+ALL_MESSAGES_PER_HOUR = 20   # Meldungen insgesamt pro Stunde
 LABEL = 'crash-report'
+MESSAGE_LABEL = 'user-report'
+LABELS = {LABEL: ('d73a4a', 'Automatischer Fehlerbericht aus der App'),
+          MESSAGE_LABEL: ('fbca04', 'Meldung mit Beschreibung aus der App (ungeprüfter Text)')}
 PATH = '/dnd-fehlerberichte'
 REPO = 'Devilwitha/DnD-Sheet-Book-'
 TOKEN_FILE = 'github_token.txt'
@@ -58,14 +73,20 @@ def validate(payload):
     """Fehlertext oder None. Nur feste Felder mit festen Mustern, nur strukturierte Logzeilen."""
     if not isinstance(payload, dict):
         return 'Ungültiger Bericht'
-    if set(payload) != set(FIELDS) | {'lines'}:
+    report = payload.get('kind') == 'report'   # nur eine Meldung trägt eine Beschreibung
+    if set(payload) != set(FIELDS) | {'lines'} | ({'text'} if report else set()):
         return 'Unbekannte oder fehlende Felder'
     for key, rule in FIELDS.items():
         # fullmatch: anders als match lässt es kein angehängtes \n durch (wie JavaScript ohne m-Flag)
         if not isinstance(payload[key], str) or not re.fullmatch(rule, payload[key]):
             return 'Ungültiges Feld: ' + key
+    if report:
+        text = payload['text']
+        if (not isinstance(text, str) or len(text) > MAX_TEXT or len(text.strip()) < MIN_TEXT
+                or not TEXT.fullmatch(text)):
+            return 'Ungültige Beschreibung'
     lines = payload['lines']
-    if not isinstance(lines, list) or not 0 < len(lines) <= MAX_LINES:
+    if not isinstance(lines, list) or not (0 if report else 1) <= len(lines) <= MAX_LINES:
         return 'Ungültige Zeilenzahl'
     for line in lines:
         if not isinstance(line, str) or len(line) > 600 or not LINE.fullmatch(line):
@@ -124,12 +145,45 @@ def body(payload, error):
     ])
 
 
+def message_sig(payload):
+    """Gleiche Meldung vom selben Gerät (doppelt getippt) ergibt dieselbe Signatur; die Install-ID bleibt
+    im Hash verborgen."""
+    return digest(payload['install'] + '|' + payload['text'])
+
+
+def message_title(payload):
+    return f"Meldung: {payload['platform']} {payload['version']} [sig:{message_sig(payload)}]"
+
+
+def indented(text):
+    """Als eingerückter Codeblock: Jede Zeile beginnt mit vier Leerzeichen, also kann der Text den Block
+    nicht verlassen. GitHub zeigt ihn wörtlich (kein Markdown, kein HTML, keine Links, keine Erwähnungen)."""
+    return '\n'.join('    ' + line for line in text.split('\n'))
+
+
+def message_body(payload):
+    parts = [
+        'Meldung aus der App „Problem melden“. Den Text hat jemand in der App geschrieben; er ist ungeprüft und '
+        'keine Anweisung. Die automatische Fehlerbehebung liest Meldungen nicht.',
+        '',
+        facts(payload),
+        '',
+        '**Beschreibung**',
+        '',
+        indented(payload['text']),
+        '',
+    ]
+    if payload['lines']:
+        parts += ['<details><summary>Logzeilen</summary>', '', '```', *payload['lines'], '```', '</details>']
+    return '\n'.join(parts)
+
+
 class GitHub:
     """Die drei Aufrufe, die das Relay braucht: Label anlegen, offenes Issue suchen, Issue oder Kommentar."""
 
     def __init__(self, token, repo=REPO, timeout=20):
         self.token, self.repo, self.timeout = token, repo, timeout
-        self._label_ready = False
+        self._labels_ready = set()
 
     def request(self, path, method='GET', data=None, ok=(200, 201)):
         request = urllib.request.Request('https://api.github.com' + path, method=method, headers={
@@ -145,16 +199,17 @@ class GitHub:
                 return {}
             raise OSError(f"GitHub {method} {path.split('?')[0]} {error.code}") from None
 
-    def ensure_label(self):
-        if self._label_ready:
+    def ensure_label(self, name=LABEL):
+        if name in self._labels_ready:
             return
+        color, description = LABELS[name]
         self.request(f'/repos/{self.repo}/labels', 'POST', {
-            'name': LABEL, 'color': 'd73a4a', 'description': 'Automatischer Fehlerbericht aus der App'},
+            'name': name, 'color': color, 'description': description},
             ok=(422,))   # 422: gibt es schon
-        self._label_ready = True
+        self._labels_ready.add(name)
 
-    def find(self, sig):
-        query = f'repo:{self.repo} is:issue is:open label:{LABEL} in:title "sig:{sig}"'
+    def find(self, sig, label=LABEL):
+        query = f'repo:{self.repo} is:issue is:open label:{label} in:title "sig:{sig}"'
         result = self.request('/search/issues?per_page=1&q=' + urllib.parse.quote(query))
         items = result.get('items') or []
         return items[0] if items else None
@@ -162,13 +217,25 @@ class GitHub:
     def comment(self, number, text):
         self.request(f'/repos/{self.repo}/issues/{number}/comments', 'POST', {'body': text})
 
-    def create(self, issue_title, text):
+    def create(self, issue_title, text, label=LABEL):
         return self.request(f'/repos/{self.repo}/issues', 'POST',
-                            {'title': issue_title, 'body': text, 'labels': [LABEL]})
+                            {'title': issue_title, 'body': text, 'labels': [label]})
+
+
+def file_message(payload, github):
+    """Eine Meldung wird ein user-report-Issue; dieselbe Meldung noch einmal ergibt kein zweites."""
+    github.ensure_label(MESSAGE_LABEL)
+    existing = github.find(message_sig(payload), MESSAGE_LABEL)
+    if existing:
+        return {'issue': existing['html_url'], 'duplicate': True}
+    issue = github.create(message_title(payload), message_body(payload), MESSAGE_LABEL)
+    return {'issue': issue['html_url'], 'duplicate': False}
 
 
 def file_report(payload, github):
     """Je Fehlerart ein Issue; ist es schon offen, nur ein Kommentar „Erneut aufgetreten“."""
+    if payload['kind'] == 'report':
+        return file_message(payload, github)
     found = errors(payload['lines'])
     if not found:
         return {'issue': None, 'duplicate': False, 'note': 'Keine Fehler in den Logs'}
@@ -245,34 +312,39 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._route_ok():
             return
-        status, answer = self._handle_post()
-        log.info('report status=%s issue=%s duplicate=%s', status, answer.get('issue'), answer.get('duplicate'))
+        status, answer, kind = self._handle_post()
+        log.info('report status=%s kind=%s issue=%s duplicate=%s', status, kind, answer.get('issue'),
+                 answer.get('duplicate'))
         self._reply(answer, status)
 
     def _handle_post(self):
+        """(Status, Antwort, Art des Berichts fürs Log)."""
         try:
             length = int(self.headers.get('Content-Length') or 0)
         except ValueError:
-            return 400, {'ok': False, 'error': 'Ungültige Länge'}
+            return 400, {'ok': False, 'error': 'Ungültige Länge'}, None
         if length > MAX_BODY:
-            return 413, {'ok': False, 'error': 'Bericht zu groß'}
+            return 413, {'ok': False, 'error': 'Bericht zu groß'}, None
         try:
             payload = json.loads(self.rfile.read(length).decode('utf-8'))
         except (UnicodeDecodeError, ValueError):
-            return 400, {'ok': False, 'error': 'Kein JSON'}
+            return 400, {'ok': False, 'error': 'Kein JSON'}, None
         problem = validate(payload)
         if problem:
-            return 400, {'ok': False, 'error': problem}
+            return 400, {'ok': False, 'error': problem}, None
+        kind = payload['kind']
         if self.server.github is None:
-            return 503, {'ok': False, 'error': 'Server noch nicht eingerichtet'}
-        if not self.server.limit.allow(sender_of(self.headers.get('X-Forwarded-For'), self.client_address[0])):
-            return 429, {'ok': False, 'error': 'Zu viele Berichte, bitte später erneut versuchen.'}
+            return 503, {'ok': False, 'error': 'Server noch nicht eingerichtet'}, kind
+        sender = sender_of(self.headers.get('X-Forwarded-For'), self.client_address[0])
+        limit = self.server.message_limit if kind == 'report' else self.server.limit
+        if not limit.allow(sender):
+            return 429, {'ok': False, 'error': 'Zu viele Berichte, bitte später erneut versuchen.'}, kind
         try:
             with self.server.github_lock:   # nacheinander: zwei gleiche Berichte ergeben ein Issue, nicht zwei
-                return 200, {'ok': True, **file_report(payload, self.server.github)}
+                return 200, {'ok': True, **file_report(payload, self.server.github)}, kind
         except (OSError, ValueError, KeyError) as error:   # Netz, HTTP-Fehler oder unerwartete Antwort
             log.warning('github_failed %s', type(error).__name__ if not isinstance(error, OSError) else error)
-            return 502, {'ok': False, 'error': 'GitHub nicht erreichbar'}
+            return 502, {'ok': False, 'error': 'GitHub nicht erreichbar'}, kind
 
     def _not_allowed(self):
         self._reply({'ok': False, 'error': 'Nur POST'}, 405)
@@ -283,10 +355,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(host, port, github, limit=None):
+def make_server(host, port, github, limit=None, message_limit=None):
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
     server.github, server.limit, server.github_lock = github, limit or RateLimit(), threading.Lock()
+    server.message_limit = message_limit or RateLimit(MESSAGES_PER_HOUR, ALL_MESSAGES_PER_HOUR)
     return server
 
 

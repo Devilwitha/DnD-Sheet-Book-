@@ -92,6 +92,11 @@
                     text: theme.tile_text('Technische Logs exportieren', 'Diagnose-Datei für Fehlerberichte erstellen', theme.palette.revision)
                     on_press: root.export_logs()
 
+                MenuTile:
+                    id: report_problem_tile
+                    text: theme.tile_text('Problem melden', 'Beschreiben, was nicht stimmt – auch ohne Fehlermeldung', theme.palette.revision)
+                    on_press: root.report_problem()
+
                 SwitchTile:
                     id: crash_report_tile
                     title: 'Fehlerberichte senden'

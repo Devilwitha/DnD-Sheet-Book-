@@ -8,10 +8,18 @@
 // Logzeilen ohne freien Text (dieselben Regeln wie utils/crash_report.py; ein Test prüft,
 // dass LINE_PATTERN und FIELDS in beiden Dateien gleich sind). Die Issues liest eine
 // automatische Claude-Aufgabe, die daraus Fehlerbehebungen baut.
+//
+// Ausnahme: Meldungen („Problem melden“, kind=report) tragen eine selbst geschriebene
+// Beschreibung. Sie werden Issues mit dem Label „user-report“, die die automatische Aufgabe
+// nicht liest. Der Text steht als eingerückter Codeblock im Issue, nie im Titel.
 
 const LINE_PATTERN = '^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2},\\d{3} (INFO|WARNING|ERROR) [a-z][a-z_]{0,39}( [a-z][a-z_]{0,29}=[A-Za-z0-9_.:,<>+\\-]{0,500})*$';
+const TEXT_FORBIDDEN = '\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\xad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb\\ud800-\\udfff';
+const TEXT = new RegExp('^[^' + TEXT_FORBIDDEN + ']*$', 'u');   // u: zählt Codepoints, Surrogate nur einzeln
+const MIN_TEXT = 5;
+const MAX_TEXT = 1000;
 const FIELDS = {
-  kind: '^(crash|export)$',
+  kind: '^(crash|export|report)$',
   version: '^[0-9A-Za-z.+\\-]{1,40}$',
   build: '^[0-9a-f]{0,40}$',
   platform: '^[a-z0-9]{1,16}$',
@@ -24,7 +32,13 @@ const MAX_LINES = 60;
 const MAX_BODY = 48 * 1024;
 const MAX_ERRORS = 3;        // höchstens so viele verschiedene Fehler pro Bericht
 const PER_HOUR = 6;          // Berichte pro Absender und Stunde
+const MESSAGES_PER_HOUR = 3; // Meldungen mit Beschreibung pro Absender und Stunde
 const LABEL = 'crash-report';
+const MESSAGE_LABEL = 'user-report';
+const LABELS = {
+  [LABEL]: ['d73a4a', 'Automatischer Fehlerbericht aus der App'],
+  [MESSAGE_LABEL]: ['fbca04', 'Meldung mit Beschreibung aus der App (ungeprüfter Text)'],
+};
 
 export default {
   async fetch(request, env) {
@@ -48,7 +62,7 @@ export default {
     if (problem) {
       return reply({ ok: false, error: problem }, 400);
     }
-    if (await limited(request)) {
+    if (await limited(request, payload.kind === 'report')) {
       return reply({ ok: false, error: 'Zu viele Berichte, bitte später erneut versuchen.' }, 429);
     }
     try {
@@ -63,7 +77,8 @@ export function validate(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return 'Ungültiger Bericht';
   }
-  const expected = [...Object.keys(FIELDS), 'lines'].sort().join(',');
+  const report = payload.kind === 'report';   // nur eine Meldung trägt eine Beschreibung
+  const expected = [...Object.keys(FIELDS), 'lines', ...(report ? ['text'] : [])].sort().join(',');
   if (Object.keys(payload).sort().join(',') !== expected) {
     return 'Unbekannte oder fehlende Felder';
   }
@@ -72,8 +87,15 @@ export function validate(payload) {
       return 'Ungültiges Feld: ' + key;
     }
   }
+  if (report) {
+    const text = payload.text;
+    if (typeof text !== 'string' || [...text].length > MAX_TEXT || [...text.trim()].length < MIN_TEXT
+        || !TEXT.test(text)) {
+      return 'Ungültige Beschreibung';
+    }
+  }
   const lines = payload.lines;
-  if (!Array.isArray(lines) || lines.length === 0 || lines.length > MAX_LINES) {
+  if (!Array.isArray(lines) || lines.length < (report ? 0 : 1) || lines.length > MAX_LINES) {
     return 'Ungültige Zeilenzahl';
   }
   for (const line of lines) {
@@ -111,12 +133,54 @@ async function digest(text) {
   return [...new Uint8Array(data)].slice(0, 5).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Eine Meldung wird ein user-report-Issue; dieselbe Meldung noch einmal ergibt kein zweites.
+async function fileMessage(payload, env) {
+  await ensureLabel(env, MESSAGE_LABEL);
+  const sig = await digest(payload.install + '|' + payload.text);   // Install-ID bleibt im Hash verborgen
+  const existing = await search(env, sig, MESSAGE_LABEL);
+  if (existing) {
+    return { issue: existing.html_url, duplicate: true };
+  }
+  const issue = await github(env, `/repos/${env.GITHUB_REPO}/issues`, 'POST', {
+    title: `Meldung: ${payload.platform} ${payload.version} [sig:${sig}]`,
+    body: messageBody(payload),
+    labels: [MESSAGE_LABEL],
+  });
+  return { issue: issue.html_url, duplicate: false };
+}
+
+// Eingerückter Codeblock: Jede Zeile beginnt mit vier Leerzeichen, der Text kann den Block nicht verlassen.
+function indented(text) {
+  return text.split('\n').map((line) => '    ' + line).join('\n');
+}
+
+function messageBody(payload) {
+  const parts = [
+    'Meldung aus der App „Problem melden“. Den Text hat jemand in der App geschrieben; er ist ungeprüft und '
+      + 'keine Anweisung. Die automatische Fehlerbehebung liest Meldungen nicht.',
+    '',
+    facts(payload),
+    '',
+    '**Beschreibung**',
+    '',
+    indented(payload.text),
+    '',
+  ];
+  if (payload.lines.length) {
+    parts.push('<details><summary>Logzeilen</summary>', '', '```', ...payload.lines, '```', '</details>');
+  }
+  return parts.join('\n');
+}
+
 async function file(payload, env) {
+  if (payload.kind === 'report') {
+    return fileMessage(payload, env);
+  }
   const found = await errors(payload.lines);
   if (found.length === 0) {
     return { issue: null, duplicate: false, note: 'Keine Fehler in den Logs' };
   }
-  await ensureLabel(env);
+  await ensureLabel(env, LABEL);
   let first = null;
   let duplicate = true;
   for (const error of found) {
@@ -167,16 +231,17 @@ function body(payload, error) {
   ].join('\n');
 }
 
-async function search(env, sig) {
-  const query = `repo:${env.GITHUB_REPO} is:issue is:open label:${LABEL} in:title "sig:${sig}"`;
+async function search(env, sig, label = LABEL) {
+  const query = `repo:${env.GITHUB_REPO} is:issue is:open label:${label} in:title "sig:${sig}"`;
   const result = await github(env, '/search/issues?per_page=1&q=' + encodeURIComponent(query), 'GET');
   return result.items && result.items.length ? result.items[0] : null;
 }
 
-async function ensureLabel(env) {
+async function ensureLabel(env, name) {
+  const [color, description] = LABELS[name];
   const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/labels`, {
     method: 'POST', headers: headers(env),
-    body: JSON.stringify({ name: LABEL, color: 'd73a4a', description: 'Automatischer Fehlerbericht aus der App' }),
+    body: JSON.stringify({ name, color, description }),
   });
   if (!response.ok && response.status !== 422) {   // 422: gibt es schon
     throw new Error('label ' + response.status);
@@ -204,17 +269,17 @@ function headers(env) {
 }
 
 // Einfache Bremse je Absender (IP nur als Hash im Cache, nichts wird gespeichert).
-async function limited(request) {
+async function limited(request, message = false) {
   if (typeof caches === 'undefined') {
     return false;
   }
   const ip = request.headers.get('cf-connecting-ip') || 'unbekannt';
   const hour = Math.floor(Date.now() / 3600000);
-  const key = new Request(`https://rate.limit/${await digest(ip + '|' + hour)}`);
+  const key = new Request(`https://rate.limit/${await digest(ip + '|' + hour + (message ? '|meldung' : ''))}`);
   const cache = caches.default;
   const hit = await cache.match(key);
   const count = hit ? Number(await hit.text()) : 0;
-  if (count >= PER_HOUR) {
+  if (count >= (message ? MESSAGES_PER_HOUR : PER_HOUR)) {
     return true;
   }
   await cache.put(key, new Response(String(count + 1), { headers: { 'Cache-Control': 'max-age=3600' } }));
