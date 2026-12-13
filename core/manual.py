@@ -1194,8 +1194,8 @@ CHAPTERS = [
                   'Gerätemodell und die letzten technischen Logzeilen, keine Spieltexte.',
                   'Deine Beschreibung erscheint **öffentlich** im GitHub-Projekt der App. Schreibe keine Namen, '
                   'Adressen oder anderen persönlichen Angaben hinein.',
-                  'Meldungen liest der Entwickler selbst; die automatische Fehlerbehebung bearbeitet nur '
-                  'Fehlerberichte.',
+                  'Der Entwickler liest jede Meldung. Was er freigibt, setzt die automatische Aufgabe um und '
+                  'veröffentlicht es wie eine Fehlerkorrektur als neue Version.',
                   'Höchstens 1000 Zeichen und drei Meldungen pro Stunde.']),
         ('tip', 'Klappt das Senden nicht, bleibt dein Text im Fenster stehen. **Optionen › Gerät und System › '
                 'Infos kopieren** legt die Angaben zu App und Gerät in die Zwischenablage, etwa für eine E-Mail.'),

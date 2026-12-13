@@ -116,5 +116,9 @@ den Logs. Die App sendet dann `kind: "report"` mit dem zusätzlichen Feld `text`
 - Eigene Bremse: höchstens 3 Meldungen pro Absender und Stunde, beim eigenen Server höchstens 20
   insgesamt.
 
-Die automatische Claude-Aufgabe liest nur `crash-report`. Meldungen sind freier Text von irgendwem
-und dürfen ihr keine Anweisungen geben; sie liest und bearbeitet der Entwickler selbst.
+Meldungen sind freier Text von irgendwem und dürfen der automatischen Claude-Aufgabe keine
+Anweisungen geben. Sie bearbeitet eine Meldung deshalb erst, wenn der Entwickler sie gelesen und von
+Hand das Label `freigegeben` gesetzt hat (das Relay legt das Label nur an, setzt es aber nie). Die
+Aufgabe prüft dabei, dass das Issue vom Relay stammt und das Label vom Besitzer des Repos gesetzt
+wurde, liest nur den Issue-Text (keine Kommentare) und behebt nur das beschriebene Verhalten. Mit dem
+Label `needs-human` lässt sie ein Issue in Ruhe.

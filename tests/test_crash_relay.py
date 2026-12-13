@@ -176,6 +176,24 @@ def test_messages_become_user_reports_not_crash_reports():
     assert crash['issue'].endswith('/3') and github.issues[2]['labels'] == [relay.LABEL]
 
 
+def test_labels_are_prepared_at_start_without_crashing():
+    class Labels:
+        def __init__(self, fail=False):
+            self.names, self.fail = [], fail
+
+        def ensure_label(self, name):
+            if self.fail:
+                raise OSError('GitHub POST /labels 403')
+            self.names.append(name)
+
+    ok = Labels()
+    relay.prepare_labels(ok)
+    assert ok.names == ['crash-report', 'user-report', 'freigegeben']
+    relay.prepare_labels(Labels(fail=True))   # ohne Netz startet das Relay trotzdem
+    assert relay.APPROVED_LABEL not in (relay.LABEL, relay.MESSAGE_LABEL)
+    assert 'freigegeben' in relay.message_body(message())
+
+
 def test_rate_limit_per_sender_and_overall():
     now = [7200.0]
     limit = relay.RateLimit(per_sender=2, overall=3, clock=lambda: now[0])
@@ -328,9 +346,10 @@ def test_github_client_builds_the_right_requests(monkeypatch):
     assert not any(request.full_url.endswith('/labels') for request in sent[3:])   # Label nur einmal
     del sent[:]
     assert relay.file_report(message(), github)['issue'].endswith('/5')
-    labels, search, create = sent
+    labels, approved, search, create = sent
     assert json.loads(labels.data)['name'] == 'user-report' and 'label%3Auser-report' in search.full_url
-    assert json.loads(create.data)['labels'] == ['user-report']
+    assert json.loads(approved.data)['name'] == 'freigegeben'   # nur angelegt …
+    assert json.loads(create.data)['labels'] == ['user-report']   # … nie gesetzt: das macht der Entwickler
     assert json.loads(create.data)['title'].startswith('Meldung: ')
 
 

@@ -13,7 +13,8 @@ bleiben lokal.
 
 Einzige Ausnahme: „Problem melden“ (``report_message``). Dort schreibt der Nutzer selbst eine
 Beschreibung und tippt auf „Senden“. Der Server legt sie mit dem Label ``user-report`` an;
-die automatische Fehlerbehebung liest nur ``crash-report`` und bekommt freien Text so nie zu sehen.
+die automatische Fehlerbehebung bearbeitet sie erst, wenn der Entwickler sie geprüft und mit dem Label
+``freigegeben`` versehen hat. Ungeprüfter freier Text kann ihr so keine Anweisungen geben.
 
 Netzwerk nur im Hintergrund-Thread, pyjnius nur im Hauptthread (``gather_meta``).
 """

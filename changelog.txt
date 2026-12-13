@@ -1,3 +1,8 @@
+0.69.1-local.1 (13.12.2026)
+- Meldungen aus „Problem melden“ können jetzt auch automatisch umgesetzt werden: Der Entwickler liest jede Meldung und gibt sinnvolle mit dem GitHub-Label „freigegeben“ frei. Die automatische Aufgabe bearbeitet dann auch diese und veröffentlicht die Korrektur als neue Version (im Changelog mit „Meldung #…“). Ungeprüfte Meldungen bleiben unangetastet.
+- Die automatische Aufgabe prüft dabei, dass das Issue vom Server stammt und das Label vom Besitzer des Projekts gesetzt wurde, liest keine Kommentare und behebt nur das beschriebene Verhalten, mit Test. Der Server legt das Label „freigegeben“ selbst an, setzt es aber nie.
+- Handbuch: Das Kapitel „Fehlerberichte und Datenschutz“ beschreibt die Freigabe.
+
 0.69.0-local.1 (13.12.2026)
 - Neu: Optionen › „Problem melden“. Wenn etwas nicht stimmt, die App aber keinen Fehler bemerkt (falscher Wert, Knopf ohne Wirkung, seltsame Anzeige), beschreibst du es in eigenen Worten (bis 1000 Zeichen) und tippst auf „Senden“. Mitgeschickt werden Version, System, Gerätemodell und die letzten technischen Logzeilen, keine Spieltexte. Der Schalter „Fehlerberichte senden“ muss dafür nicht an sein; vor dem Senden weist die App darauf hin, dass die Meldung öffentlich ist. Klappt das Senden nicht, bleibt der Text im Fenster stehen.
 - Der Server legt Meldungen als GitHub-Issue mit dem Label „user-report“ an. Der Text erscheint wörtlich als Codeblock, nie im Titel, ohne Links oder Erwähnungen; Steuer- und unsichtbare Zeichen werden abgelehnt. Höchstens 3 Meldungen pro Absender und 20 insgesamt pro Stunde. Die automatische Fehlerbehebung liest weiterhin nur „crash-report“: Freier Text von irgendwem soll ihr keine Anweisungen geben können.
