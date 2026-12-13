@@ -3,6 +3,7 @@
   - Pixel: gröbere Pixel (85 × 85 statt 128 × 128), damit es deutlicher nach Pixelgrafik aussieht. Das Gesicht liegt vor allem im Grundton, Licht nur oben an der Stirn, Schatten nur am Rand; die harte Kante, die das Gesicht in eine helle und eine dunkle Hälfte teilte, ist weg.
   - Realistisch: weiche Licht- und Schattenflecken wie gemalt (Augenhöhlen, Brauenbogen, Wangenknochen, Nase, unter Nase und Unterlippe, Kinn), Glanz auf Nasenspitze und Unterlippe. Haarsträhnen bleiben sichtbar, die Augen sind etwas größer, die Augenbrauen bestehen aus feinen Härchen.
   - Skizze: jede Kante wird ein einzelner Bleistiftstrich statt einer Doppellinie; Augen sehen nicht mehr wie Brillen aus.
+  - Zeichnung: Haare mit Glanzbogen wie im Zeichentrick statt eines hellen Flecks und mit wenigen, weichen Strähnenlinien.
   - Schuppen der Drachenblütigen sind im Pixelstil und in der Skizze größer und nur noch am Rand des Kopfs angedeutet, statt das Gesicht mit Streifen zu füllen.
 
 0.70.0-local.1 (13.12.2026)

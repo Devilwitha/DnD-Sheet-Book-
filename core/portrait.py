@@ -126,11 +126,12 @@ _BANDS = {
 # Pixel: im Gesicht vor allem der Grundton, Licht nur oben an der Stirn, Schatten nur am Rand (sonst teilt
 # eine harte Kante das Gesicht in eine helle und eine dunkle Hälfte).
 _PIXEL_BANDS = dict(_BANDS, skin=(0.0, 0.3, 1.25, 1.65))
-# Zeichnung: Grundton und ein klarer Schatten, Licht nur bei Haar, Metall und Augen.
+# Zeichnung: Grundton und ein klarer Schatten, Licht nur bei Metall und Augen (Haar bekommt statt eines hellen
+# Flecks einen Glanzbogen, siehe _hair_front).
 _CEL_BANDS = {
     'matte': (0.0, 0.0, 1.02, 9.0),
     'skin': (0.0, 0.0, 0.88, 9.0),
-    'hair': (0.0, 0.2, 0.98, 9.0),
+    'hair': (0.0, 0.0, 0.98, 9.0),
     'shiny': (0.24, 0.24, 0.9, 9.0),
     'soft': (0.0, 0.62, 1.25, 9.0),
 }
@@ -1617,8 +1618,10 @@ def _strands(p, geo, mask, pal, origin, mode='flow', tufts=True):
             light.append([(x - 2, y) for x, y in path[1:max(3, len(path) * 2 // 3)]])
         if exited and tufts and i % 3 != 1:
             tips.append((path[-1], (dx, dy)))
+    if p.style == 'zeichnung':  # Zeichentrick: wenige, weiche Linien statt vieler dunkler Strähnen
+        light, dark = light[::2], dark[::3]
     p.stroke(light, pal.hair[3], 1, clip=mask, smooth=False)
-    p.stroke(dark, pal.hair[0], 1, clip=mask, smooth=False)
+    p.stroke(dark, pal.hair[1] if p.style == 'zeichnung' else pal.hair[0], 1, clip=mask, smooth=False)
     if tips:
         tuft = union(*[poly(tapered([(x - dx * 4, y - dy * 4), (x + dx * 3, y + dy * 3),
                                      (x + dx * 8 + dy * 1.5, y + dy * 8 - dx * 1.5)], 6, 1, 3), smooth=False)
@@ -1771,7 +1774,7 @@ def _hair_front(p, geo, look, pal, covered, head):
             m = poly(geo.hs(pts), smooth=smooth)
             p.shade(m, pal.hair, 'hair', light=(0.3, 0.2), reach=1.05)
             sleek = spec.get('sleek') or spec.get('fringe')
-            if sleek and spec.get('shine', True):
+            if (sleek or p.style == 'zeichnung') and spec.get('shine', True):  # Zeichnung: Glanzbogen
                 _shine(p, geo, m, pal)
             if spec.get('fringe'):
                 _strands(p, geo, m, pal, (0.0, -1.0), mode='down', tufts=True)
