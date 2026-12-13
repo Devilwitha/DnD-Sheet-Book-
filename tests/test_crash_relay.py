@@ -269,6 +269,110 @@ def test_skip_only_touches_open_reports(issue):
     assert not github.added and not github.removed and not github.comments
 
 
+NOW = relay.timestamp('2026-12-13T18:00:00Z')
+
+
+def iso(seconds_before_now):
+    import time as _time
+    return _time.strftime('%Y-%m-%dT%H:%M:%SZ', _time.gmtime(NOW - seconds_before_now))
+
+
+class SweepGitHub(SkipGitHub):
+    """Offene Issues mit Ereignissen und Commits auf beta, wie der Aufräumer sie abfragt."""
+
+    def __init__(self, events=None, commits=(), **issues):
+        super().__init__(**issues)
+        for number, issue in self.state.items():
+            issue.setdefault('number', number)
+            issue.setdefault('created_at', iso(10 * 3600))
+        self.issue_events, self.commits, self.queries = events or {}, list(commits), []
+
+    def open_issues(self, labels):
+        self.queries.append(labels)
+        wanted = set(labels.split(','))
+        return [issue for issue in self.state.values()
+                if issue['state'] == 'open' and wanted <= {label['name'] for label in issue['labels']}]
+
+    def events(self, number):
+        return self.issue_events.get(number, [])
+
+    def commit_messages(self, branch, since):
+        assert branch == 'beta'
+        return [message for message, at in self.commits if relay.timestamp(at) >= since]
+
+
+def approved_at(seconds_before_now):
+    return [{'event': 'labeled', 'label': {'name': 'user-report'}, 'created_at': iso(10 * 3600)},
+            {'event': 'labeled', 'label': {'name': 'freigegeben'}, 'created_at': iso(seconds_before_now)}]
+
+
+def test_sweep_marks_approved_reports_nobody_fixed():
+    github = SweepGitHub(events={47: approved_at(5 * 3600)}, n47=labelled('user-report', 'freigegeben'))
+    assert relay.sweep(github, NOW) == [47]
+    assert github.added == [(47, 'needs-human')] and github.removed == [(47, 'freigegeben')]
+    assert 'nicht umgesetzt' in github.comments[0][1] and 'needs-human' in github.comments[0][1]
+    assert relay.sweep(github, NOW) == [] and len(github.comments) == 1   # markiert: kein zweites Mal
+    assert github.queries[:2] == ['crash-report', 'user-report,freigegeben']
+
+
+def test_sweep_waits_for_the_next_run():
+    github = SweepGitHub(events={47: approved_at(relay.STALE_AFTER - 60)}, n47=labelled('user-report', 'freigegeben'))
+    assert relay.sweep(github, NOW) == [] and not github.comments
+
+
+@pytest.mark.parametrize('message, marked', [
+    ('Fix short rest hit dice (0.69.3-local.1)\n\nFixes #47', []),
+    ('Revert something\n\nFixes #470', [47]),   # #470 ist ein anderes Issue
+])
+def test_sweep_leaves_issues_with_a_fix_commit(message, marked):
+    github = SweepGitHub(events={47: approved_at(5 * 3600)}, commits=[(message, iso(4 * 3600))],
+                         n47=labelled('user-report', 'freigegeben'))
+    assert relay.sweep(github, NOW) == marked
+
+
+def test_sweep_handles_crash_reports_and_ignores_the_rest():
+    github = SweepGitHub(n12=labelled('crash-report'), n13=labelled('crash-report', 'needs-human'),
+                         n14=labelled('user-report'), n15=labelled('crash-report', pull_request={}),
+                         n16=labelled('crash-report', created_at=iso(3600)))
+    assert relay.sweep(github, NOW) == [12]
+    assert github.added == [(12, 'needs-human')] and github.removed == []
+
+
+def test_retry_after_removing_needs_human_starts_the_clock_again():
+    events = approved_at(9 * 3600) + [
+        {'event': 'labeled', 'label': {'name': 'needs-human'}, 'created_at': iso(6 * 3600)},
+        {'event': 'unlabeled', 'label': {'name': 'needs-human'}, 'created_at': iso(3600)}]
+    github = SweepGitHub(events={47: events}, n47=labelled('user-report', 'freigegeben'))
+    assert relay.due_since(github.state[47], events) == NOW - 3600
+    assert relay.sweep(github, NOW) == []
+    assert relay.sweep(github, NOW + relay.STALE_AFTER) == [47]
+
+
+def test_sweep_thread_survives_github_errors(monkeypatch):
+    class Stop(Exception):
+        pass
+
+    calls, sleeps = [], []
+
+    def fake_sweep(github, now=None):
+        calls.append(github)
+        if len(calls) == 1:
+            raise OSError('GitHub GET /issues 502')
+        return [47]
+
+    def fake_sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) > 2:
+            raise Stop
+
+    monkeypatch.setattr(relay, 'sweep', fake_sweep)
+    monkeypatch.setattr(relay.time, 'sleep', fake_sleep)
+    server = type('Server', (), {'github': 'gh', 'github_lock': threading.Lock()})()
+    with pytest.raises(Stop):
+        relay.sweep_forever(server, every=600, first=60)
+    assert sleeps == [60, 600, 600] and len(calls) == 2   # Fehler im ersten Durchgang, zweiter läuft trotzdem
+
+
 def test_secret_file_must_look_like_a_key(tmp_path):
     assert relay.read_secret(tmp_path) == ''
     (tmp_path / relay.SECRET_FILE).write_text(SECRET + '\n', encoding='utf-8')
@@ -440,6 +544,8 @@ def test_github_client_builds_the_right_requests(monkeypatch):
             raise urllib.error.HTTPError(request.full_url, 422, 'exists', {}, None)
         if '/search/issues' in request.full_url:
             return Response({'items': []})
+        if '/commits?' in request.full_url or '/events?' in request.full_url or '/issues?' in request.full_url:
+            return Response([])
         return Response({'html_url': 'https://github.com/x/y/issues/5', 'number': 5})
 
     monkeypatch.setattr(relay.urllib.request, 'urlopen', urlopen)
@@ -461,7 +567,13 @@ def test_github_client_builds_the_right_requests(monkeypatch):
     github.issue(47)
     github.add_label(47, 'needs-human')
     github.remove_label(47, 'freigegeben')
-    read, add, remove = sent
+    github.open_issues('user-report,freigegeben')
+    github.events(47)
+    github.commit_messages('beta', relay.timestamp('2026-12-13T13:00:01Z'))
+    read, add, remove, listed, events, commits = sent
+    assert 'labels=user-report%2Cfreigegeben' in listed.full_url and 'state=open' in listed.full_url
+    assert events.full_url.endswith('/issues/47/events?per_page=100')
+    assert 'sha=beta' in commits.full_url and 'since=2026-12-13T13%3A00%3A01Z' in commits.full_url
     assert read.get_method() == 'GET' and read.full_url.endswith('/repos/Owner/Repo/issues/47')
     assert add.get_method() == 'POST' and add.full_url.endswith('/issues/47/labels')
     assert json.loads(add.data) == {'labels': ['needs-human']}

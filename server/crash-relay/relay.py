@@ -13,11 +13,16 @@ sie geprüft und mit dem Label „freigegeben“ versehen hat: Freier Text von i
 Anweisungen geben. Der Text steht als eingerückter Codeblock im Issue (kein Markdown, keine Links,
 keine @-Erwähnungen), der Titel enthält ihn nicht. Das Relay legt die Labels an, setzt „freigegeben“ aber nie.
 
-Übersprungene Issues (POST /dnd-fehlerberichte/skip, nur mit dem geheimen Schlüssel aus fixer_secret.txt):
-Die automatische Aufgabe meldet jedes Issue, das sie bewusst nicht umsetzt, samt kurzem Grund. Das Relay
-setzt „needs-human“, nimmt „freigegeben“ weg und schreibt den Grund als Kommentar. So prüft die Aufgabe
-nicht bei jedem Lauf dieselben Issues; die Cloud-Umgebung selbst darf auf GitHub weder kommentieren noch
-Labels ändern.
+Liegengebliebene Issues räumt das Relay selbst auf (sweep, alle 10 Minuten): Ist ein offener
+Fehlerbericht oder eine freigegebene Meldung seit mehr als gut drei Stunden fällig (angelegt, freigegeben
+oder „needs-human“ wieder entfernt) und erwähnt kein Commit auf beta seither „#Nummer“, hat die
+automatische Aufgabe das Issue bewusst nicht umgesetzt. Das Relay setzt dann „needs-human“, nimmt
+„freigegeben“ weg und schreibt einen Kommentar. So prüft die Aufgabe nicht bei jedem Lauf dieselben Issues,
+und sie muss dafür nichts senden: Die Cloud-Umgebung erreicht diesen Server nicht und darf auf GitHub
+weder kommentieren noch Labels ändern. Wer „needs-human“ wieder entfernt, gibt dem Issue einen neuen Versuch.
+
+Zusätzlich (POST /dnd-fehlerberichte/skip, nur mit dem geheimen Schlüssel aus fixer_secret.txt) kann eine
+Aufgabe, die diesen Server erreicht, ein Issue sofort samt Grund als übersprungen melden.
 
 Aufruf:  python -I relay.py --port 8796 --data C:\\ProgramData\\DnDFehlerberichte
 Der GitHub-Token steht in <data>\\github_token.txt (fein granuliert, nur dieses Repo, „Issues: Read and
@@ -25,6 +30,7 @@ write“). Er wird nie geloggt und nie an die App geschickt. IP-Adressen werden 
 zählt nur gesalzene Hashes im Arbeitsspeicher, das Log enthält keine Adressen.
 """
 import argparse
+import calendar
 import hashlib
 import hmac
 import json
@@ -61,6 +67,7 @@ MIN_TEXT = 5
 MAX_TEXT = 1000
 MAX_LINES = 60
 MAX_BODY = 48 * 1024
+DRAIN_LIMIT = 1024 * 1024   # so viel ungelesenen Rumpf holt der Server vor einer Antwort höchstens ab
 MAX_ERRORS = 3        # höchstens so viele verschiedene Fehler pro Bericht
 PER_HOUR = 6          # Berichte pro Absender und Stunde
 ALL_PER_HOUR = 60     # Berichte insgesamt pro Stunde (Schutz vor Fluten mit wechselnden Adressen)
@@ -78,6 +85,11 @@ SKIP_PATH = '/dnd-fehlerberichte/skip'
 SECRET_FILE = 'fixer_secret.txt'
 MAX_REASON = 300
 SKIPS_PER_HOUR = 30   # Meldungen „übersprungen“ pro Absender und Stunde (auch Fehlversuche mit falschem Schlüssel)
+# Aufräumen (sweep): Die Aufgabe läuft alle zwei Stunden; ein Lauf braucht bis zum Fix-Commit höchstens etwa
+# eine Stunde. Nach 3¼ Stunden ohne Commit hat sie das Issue also sicher mindestens einmal übersprungen.
+STALE_AFTER = 3 * 3600 + 15 * 60
+SWEEP_EVERY = 600
+BRANCH = 'beta'
 PATH = '/dnd-fehlerberichte'
 REPO = 'Devilwitha/DnD-Sheet-Book-'
 TOKEN_FILE = 'github_token.txt'
@@ -241,6 +253,20 @@ class GitHub:
     def issue(self, number):
         return self.request(f'/repos/{self.repo}/issues/{number}', ok=(404, 410))   # weg: {} (gilt als nicht offen)
 
+    def open_issues(self, labels):
+        """Offene Issues, die alle Labels tragen (Komma = und)."""
+        query = urllib.parse.urlencode({'labels': labels, 'state': 'open', 'per_page': 100})
+        return self.request(f'/repos/{self.repo}/issues?{query}') or []
+
+    def events(self, number):
+        return self.request(f'/repos/{self.repo}/issues/{number}/events?per_page=100') or []
+
+    def commit_messages(self, branch, since):
+        query = urllib.parse.urlencode({'sha': branch, 'per_page': 100,
+                                        'since': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(since))})
+        return [item.get('commit', {}).get('message', '')
+                for item in self.request(f'/repos/{self.repo}/commits?{query}') or []]
+
     def add_label(self, number, name):
         self.request(f'/repos/{self.repo}/issues/{number}/labels', 'POST', {'labels': [name]})
 
@@ -316,12 +342,89 @@ def file_skip(payload, github):
         return None
     if SKIP_LABEL in labels:
         return {'issue': issue['html_url'], 'duplicate': True}
+    mark_for_human(github, number, labels, skip_comment(payload['reason']))
+    return {'issue': issue['html_url'], 'duplicate': False}
+
+
+def mark_for_human(github, number, labels, text):
+    """„needs-human“ setzen, „freigegeben“ wegnehmen, Kommentar schreiben: Die Aufgabe lässt das Issue dann liegen."""
     github.ensure_label(SKIP_LABEL)
     github.add_label(number, SKIP_LABEL)
     if APPROVED_LABEL in labels:
         github.remove_label(number, APPROVED_LABEL)
-    github.comment(number, skip_comment(payload['reason']))
-    return {'issue': issue['html_url'], 'duplicate': False}
+    github.comment(number, text)
+
+
+def label_names(issue):
+    return {label.get('name') for label in issue.get('labels') or [] if isinstance(label, dict)}
+
+
+def timestamp(text):
+    """GitHub-Zeit „2026-12-13T13:00:01Z“ als Sekunden seit 1970 (UTC)."""
+    return calendar.timegm(time.strptime(text, '%Y-%m-%dT%H:%M:%SZ'))
+
+
+def due_since(issue, events):
+    """Seit wann die Aufgabe das Issue bearbeiten soll: Anlage, letzte Freigabe oder zuletzt entferntes
+    „needs-human“ (neuer Versuch), je nachdem, was später war."""
+    since = timestamp(issue['created_at'])
+    for event in events:
+        name = (event.get('label') or {}).get('name')
+        if (event.get('event'), name) in (('labeled', APPROVED_LABEL), ('unlabeled', SKIP_LABEL)):
+            since = max(since, timestamp(event['created_at']))
+    return since
+
+
+def stale_comment(hours):
+    return '\n'.join([
+        f'Die automatische Fehlerbehebung hat dieses Issue nicht umgesetzt: Seit über {hours} Stunden gibt es '
+        f'keinen Commit dafür auf {BRANCH}, obwohl sie alle zwei Stunden läuft. Den Grund nennt die '
+        'Zusammenfassung ihres Laufs (Benachrichtigung bzw. claude.ai).',
+        '',
+        f'Solange das Label „{SKIP_LABEL}“ gesetzt ist, bearbeitet sie es nicht mehr. Für einen neuen Versuch '
+        f'„{SKIP_LABEL}“ entfernen (bei Meldungen zusätzlich „{APPROVED_LABEL}“ wieder setzen).',
+    ])
+
+
+def sweep(github, now=None):
+    """Liegengebliebene Issues markieren, damit die Aufgabe nicht jeden Lauf dieselben prüft.
+
+    Betrachtet werden offene Fehlerberichte und freigegebene Meldungen ohne „needs-human“. Ist eines seit
+    STALE_AFTER fällig und steht auf beta kein Commit mit seiner Nummer, hat mindestens ein ganzer Lauf es
+    übersprungen (die Cloud-Umgebung kann selbst weder kommentieren noch Labels setzen). Gibt die markierten
+    Nummern zurück."""
+    now = time.time() if now is None else now
+    issues = github.open_issues(LABEL) + github.open_issues(f'{MESSAGE_LABEL},{APPROVED_LABEL}')
+    marked, seen = [], set()
+    for issue in issues:
+        number, labels = issue.get('number'), label_names(issue)
+        if number in seen or 'pull_request' in issue or SKIP_LABEL in labels:
+            continue
+        seen.add(number)
+        since = due_since(issue, github.events(number))
+        if now - since < STALE_AFTER:
+            continue
+        pattern = re.compile(rf'#{number}(?!\d)')
+        if any(pattern.search(message) for message in github.commit_messages(BRANCH, since)):
+            continue   # behoben und wartet auf CI oder main; GitHub schließt es mit „Fixes #…“
+        mark_for_human(github, number, labels, stale_comment(STALE_AFTER // 3600))
+        marked.append(number)
+    return marked
+
+
+def sweep_forever(server, every=SWEEP_EVERY, first=60):
+    """Hintergrund-Thread: zuerst nach ``first`` Sekunden, dann alle ``every`` Sekunden aufräumen."""
+    delay = first
+    while True:
+        time.sleep(delay)
+        delay = every
+        try:
+            with server.github_lock:
+                marked = sweep(server.github)
+            if marked:
+                log.info('sweep marked=%s', ','.join(str(number) for number in marked))
+        except (OSError, ValueError, KeyError) as error:
+            log.warning('sweep_failed %s', type(error).__name__ if not isinstance(error, OSError) else error)
 
 
 class RateLimit:
@@ -360,8 +463,27 @@ def sender_of(forwarded, peer):
 class Handler(BaseHTTPRequestHandler):
     server_version = 'dnd-fehlerberichte'
     sys_version = ''
+    timeout = 30   # wer den angekündigten Rumpf nicht schickt, hält keinen Thread fest
+    _body_done = False
+
+    def _drain(self):
+        """Ungelesenen Rumpf (begrenzt) verwerfen. Schließt der Server die Verbindung, während noch Daten des
+        Absenders ungelesen sind, bricht Windows sie ab (RST), und die Antwort käme nie an."""
+        if self._body_done:
+            return
+        self._body_done = True
+        try:
+            remaining = min(max(int(self.headers.get('Content-Length') or 0), 0), DRAIN_LIMIT)
+        except ValueError:
+            return
+        while remaining > 0:
+            chunk = self.rfile.read(min(remaining, 64 * 1024))
+            if not chunk:
+                break
+            remaining -= len(chunk)
 
     def _reply(self, data, status=200):
+        self._drain()
         raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -403,16 +525,15 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return None, (400, {'ok': False, 'error': 'Ungültige Länge'})
         if length > MAX_BODY:
-            return None, (413, {'ok': False, 'error': 'Bericht zu groß'})
+            return None, (413, {'ok': False, 'error': 'Bericht zu groß'})   # _reply holt den Rest ab
+        self._body_done = True
         try:
             return json.loads(self.rfile.read(length).decode('utf-8')), None
         except (UnicodeDecodeError, ValueError):
             return None, (400, {'ok': False, 'error': 'Kein JSON'})
 
     def _handle_skip(self):
-        """Die automatische Aufgabe meldet ein übersprungenes Issue. Bremse vor der Schlüsselprüfung: Raten lohnt nicht.
-
-        Den Rumpf zuerst lesen: Eine Antwort, während der Absender noch sendet, bricht unter Windows die Verbindung ab."""
+        """Die automatische Aufgabe meldet ein übersprungenes Issue. Bremse vor der Schlüsselprüfung: Raten lohnt nicht."""
         payload, failure = self._read_json()
         if not self.server.secret or self.server.github is None:
             return 503, {'ok': False, 'error': 'Nicht eingerichtet'}
@@ -525,6 +646,8 @@ def main(argv=None):
     server = make_server(args.host, args.port, github, secret=secret)
     log.info('start host=%s port=%s ready=%s skip=%s', args.host, server.server_address[1], github is not None,
              bool(secret))
+    if github is not None:
+        threading.Thread(target=sweep_forever, args=(server,), name='sweep', daemon=True).start()
     try:
         server.serve_forever()
     finally:

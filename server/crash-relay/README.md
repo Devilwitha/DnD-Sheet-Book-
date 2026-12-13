@@ -123,10 +123,27 @@ Aufgabe prüft dabei, dass das Issue vom Relay stammt und das Label vom Besitzer
 wurde, liest nur den Issue-Text (keine Kommentare) und behebt nur das beschriebene Verhalten. Mit dem
 Label `needs-human` lässt sie ein Issue in Ruhe.
 
-## Übersprungene Issues (nur Variante A)
+## Liegengebliebene Issues (nur Variante A)
 
-Die Cloud-Umgebung der Aufgabe darf auf GitHub weder kommentieren noch Labels ändern. Damit sie nicht
-bei jedem Lauf dieselben Issues prüft, meldet sie jedes Issue, das sie bewusst nicht umsetzt, dem Relay:
+Die Cloud-Umgebung der Aufgabe darf auf GitHub weder kommentieren noch Labels ändern und erreicht
+diesen Server nicht. Damit sie trotzdem nicht bei jedem Lauf dieselben Issues prüft, räumt das Relay
+selbst auf: Alle 10 Minuten (erstmals eine Minute nach dem Start) holt es die offenen Issues mit
+`crash-report` und die mit `user-report` plus `freigegeben`.
+
+- Fällig ist ein Issue seit dem spätesten dieser Zeitpunkte: angelegt, `freigegeben` gesetzt,
+  `needs-human` entfernt.
+- Ist das mehr als 3¼ Stunden her und erwähnt keine Commit-Nachricht auf `beta` seither `#Nummer`,
+  hat die Aufgabe das Issue bewusst liegen lassen (sie schreibt `#Nummer` in jeden Fix-Commit).
+- Dann setzt das Relay `needs-human`, nimmt `freigegeben` weg und schreibt einen kurzen Kommentar.
+  Das Log zeigt `sweep marked=…`.
+- Issues mit `needs-human` und ungeprüfte Meldungen ohne `freigegeben` fasst es nicht an.
+
+Für einen neuen Versuch `needs-human` entfernen (und bei Meldungen `freigegeben` setzen): Die Frist
+beginnt dann von vorn. Warum die Aufgabe ein Issue liegen ließ, steht in der Zusammenfassung ihres Laufs.
+
+### Sofort melden (optional)
+
+Eine Aufgabe, die diesen Server erreicht, kann ein Issue auch sofort samt Grund melden:
 
 ```sh
 curl -X POST https://www.bollisoft.ch/dnd-fehlerberichte/skip \
@@ -134,11 +151,10 @@ curl -X POST https://www.bollisoft.ch/dnd-fehlerberichte/skip \
   -d '{"issue": 47, "reason": "Testmeldung ohne beschriebenes Problem."}'
 ```
 
-Das Relay setzt dann `needs-human`, nimmt `freigegeben` weg und schreibt den Grund (5 bis 300 Zeichen,
-als Codeblock) als Kommentar ins Issue. Es tut das nur bei offenen Issues mit `crash-report` oder
-`user-report` und nur einmal pro Issue; höchstens 30 Anfragen pro Absender und Stunde, auch
-Fehlversuche. Für einen neuen Versuch `needs-human` entfernen (und bei Meldungen `freigegeben` setzen).
+Das Relay schreibt den Grund (5 bis 300 Zeichen, als Codeblock) dann gleich als Kommentar. Es tut das
+nur bei offenen Issues mit `crash-report` oder `user-report` und nur einmal pro Issue; höchstens 30
+Anfragen pro Absender und Stunde, auch Fehlversuche.
 
 Der Schlüssel liegt in `C:\ProgramData\DnDFehlerberichte\fixer_secret.txt`. `install.ps1` erzeugt ihn
-einmal (32 Zufallsbytes als Hex) und lässt ihn danach unverändert; derselbe Wert steht in der
-Anleitung der Cloud-Aufgabe. Ohne die Datei antwortet `/skip` mit 503.
+einmal (32 Zufallsbytes als Hex) und lässt ihn danach unverändert. Ohne die Datei antwortet `/skip`
+mit 503.

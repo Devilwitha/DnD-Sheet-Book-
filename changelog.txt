@@ -1,3 +1,7 @@
+0.69.3-local.1 (13.12.2026)
+- Liegengebliebene Fehlerberichte und Meldungen markiert jetzt der Server selbst: Alle 10 Minuten schaut er nach offenen Berichten und freigegebenen Meldungen, die die automatische Aufgabe vor mehr als gut drei Stunden hätte bearbeiten sollen. Gibt es seither keinen Fix-Commit, der das Issue nennt, setzt er „needs-human“, nimmt „freigegeben“ weg und schreibt einen Kommentar. So prüft die Aufgabe nicht bei jedem Lauf dieselben Issues, und sie muss dafür nichts mehr an den Server senden (das ging aus ihrer Cloud-Umgebung nicht). Wird „needs-human“ entfernt, beginnt die Frist von vorn.
+- Der Server beantwortet abgelehnte Anfragen (zu groß, falsche Adresse oder Methode) jetzt zuverlässig mit einer Fehlermeldung, statt die Verbindung abzubrechen.
+
 0.69.2-local.1 (13.12.2026)
 - Übersprungene Fehlerberichte und Meldungen werden jetzt automatisch markiert: Setzt die automatische Aufgabe ein Issue bewusst nicht um (etwa eine Testmeldung), meldet sie es dem Server. Der setzt das Label „needs-human“, nimmt „freigegeben“ weg und schreibt den Grund als Kommentar ins Issue. So prüft die Aufgabe nicht bei jedem Lauf dieselben Issues, und der Entwickler sieht, warum etwas liegen blieb.
 - Der Server nimmt diese Meldung nur mit einem geheimen Schlüssel an (server/crash-relay/install.ps1 erzeugt ihn), nur für offene Berichte und Meldungen und höchstens 30-mal pro Stunde.
