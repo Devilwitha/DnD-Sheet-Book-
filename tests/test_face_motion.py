@@ -34,6 +34,12 @@ def _count(image, rgb):
     return sum(1 for i in range(0, len(data), 3) if data[i:i + 3] == target)
 
 
+def _draw(look, race='mensch', mood='idle', stage=0, glance=0, frame=0):
+    """Zeichnung vor der Nachbearbeitung des Stils (Rastern im Pixelstil): Mimik, Blick und Wunden lassen sich
+    so Bildpunkt für Bildpunkt prüfen."""
+    return portrait.portrait(look, appearance.race_profile(race), mood, stage, glance, frame, finish=False)
+
+
 def _pupil(look, glance=0, side=-1):
     geo = _geo(look, glance=glance)
     ex, ey = geo.F(side * geo.eye_u, geo.eye_v)
@@ -63,10 +69,10 @@ def test_plain_face_equals_portrait_and_every_variant_renders(race):
 
 def test_glance_turns_the_head_like_doom():
     look = _look(accessory='keins', beard='keiner', hair_style='kurz', eye_shape='rund')
-    base = appearance.render(look)
+    base = _draw(look)
     body = base.crop((0, 214, 256, 256))
     for glance in (-1, 1):
-        face = appearance.render_face(look, glance=glance)
+        face = _draw(look, glance=glance)
         assert _changed_box(base, face)
         assert face.crop((0, 214, 256, 256)) == body  # nur Kopf und Hals drehen sich, der Körper bleibt
         x, y = _pupil(look, glance)
@@ -74,15 +80,15 @@ def test_glance_turns_the_head_like_doom():
         assert _rgb(base, x, y) != portrait.DARK
     for stage in range(5):
         for mood in ('idle', 'blink'):
-            assert appearance.render_face(look, 'mensch', mood, stage, -1) != \
-                appearance.render_face(look, 'mensch', mood, stage, 1)
+            assert _draw(look, 'mensch', mood, stage, -1) != \
+                _draw(look, 'mensch', mood, stage, 1)
 
 
 def test_blink_only_touches_the_eyes():
     look = _look(accessory='keins', beard='keiner', eye_shape='rund')
     geo = _geo(look)
-    base = appearance.render(look)
-    blink = appearance.render_face(look, mood='blink')
+    base = _draw(look)
+    blink = _draw(look, mood='blink')
     x0, y0, x1, y1 = _changed_box(base, blink)
     left, top = geo.F(-geo.eye_u - 0.35, geo.eye_v - 0.3)
     right, bottom = geo.F(geo.eye_u + 0.35, geo.eye_v + 0.2)
@@ -93,15 +99,15 @@ def test_blink_only_touches_the_eyes():
 def test_pain_attack_heal_and_unconscious_faces():
     look = _look(accessory='keins', beard='keiner', eye_shape='rund')
     geo = _geo(look)
-    pain = appearance.render_face(look, mood='pain')
+    pain = _draw(look, mood='pain')
     assert _rgb(pain, geo.fx, geo.mouth_y + 1) == portrait.DARK  # Mund weit auf
-    attack = appearance.render_face(look, mood='attack')
+    attack = _draw(look, mood='attack')
     assert _rgb(attack, geo.fx + 3, geo.mouth_y - 2) == portrait.WHITE  # Zähne gefletscht
-    heal = appearance.render_face(look, mood='heal')
+    heal = _draw(look, mood='heal')
     assert _rgb(heal, 44, 72) == portrait.HEAL_CORE  # grüne Funken
-    assert appearance.render_face(look, mood='heal', frame=1) != heal
-    down = appearance.render_face(look, stage=5)
-    base = appearance.render(look)
+    assert _draw(look, mood='heal', frame=1) != heal
+    down = _draw(look, stage=5)
+    base = _draw(look)
     assert _rgb(down, *_pupil(look)) != portrait.DARK  # Augen zu
     cheek = geo.F(-0.6, 0.62)
     assert _rgb(down, *cheek) != _rgb(base, *cheek)  # graue Haut
@@ -110,13 +116,13 @@ def test_pain_attack_heal_and_unconscious_faces():
 def test_wounds_and_pallor_stay_on_skin():
     look = _look(accessory='keins', beard='keiner', hair_style='kurz')
     geo = _geo(look)
-    base = appearance.render(look)
+    base = _draw(look)
     hair = geo.H(0, -1.08)
     for stage in range(1, 5):
-        image = appearance.render_face(look, stage=stage)
+        image = _draw(look, stage=stage)
         assert image.crop((0, 214, 256, 256)) == base.crop((0, 214, 256, 256)), stage  # Kleidung bleibt
         assert _rgb(image, *hair) == _rgb(base, *hair), stage  # Haare bleiben
-    heavy, light = appearance.render_face(look, stage=4), appearance.render_face(look, stage=1)
+    heavy, light = _draw(look, stage=4), _draw(look, stage=1)
     assert _count(heavy, portrait.BLOOD) > _count(light, portrait.BLOOD) > 0
 
 
@@ -124,12 +130,12 @@ def test_eye_patch_stays_put():
     look = _look(accessory='augenklappe', beard='keiner')
     geo = _geo(look)
     center = geo.F(-geo.eye_u, geo.eye_v)
-    base = appearance.render(look)
+    base = _draw(look)
     patch = set(portrait.ramp((54, 44, 50)))
     assert _rgb(base, *center) in patch
     for mood in ('blink', 'pain', 'attack'):
-        assert _rgb(appearance.render_face(look, mood=mood), *center) == _rgb(base, *center)
-        turned = appearance.render_face(look, mood=mood, glance=-1)
+        assert _rgb(_draw(look, mood=mood), *center) == _rgb(base, *center)
+        turned = _draw(look, mood=mood, glance=-1)
         moved = _geo(look, glance=-1).F(-geo.eye_u, geo.eye_v)
         assert _rgb(turned, *moved) in patch  # dreht sich mit dem Gesicht
 

@@ -104,6 +104,31 @@
                     height: self.minimum_height
 
                     SectionLabel:
+                        text: 'Charakterbilder'
+
+                    Label:
+                        text: 'Stil der Bilder von Helden und Gegnern. Gilt nur auf diesem Gerät.'
+                        color: theme.color('MUTED', 1, theme.palette.revision)
+                        font_size: '14sp'
+                        size_hint_y: None
+                        height: self.texture_size[1] + dp(6)
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                    GridLayout:
+                        id: portrait_style_grid
+                        cols: 4 if root.width > dp(700) else 2
+                        spacing: dp(10)
+                        size_hint_y: None
+                        height: self.minimum_height
+
+                ThemedCard:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+
+                    SectionLabel:
                         text: 'Hintergrundbilder'
 
                     SettingRow:

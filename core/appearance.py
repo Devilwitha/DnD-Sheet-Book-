@@ -1,4 +1,4 @@
-"""Aussehen von Figuren, je nach Rasse: Charakterbilder in 256 × 256 im 16-Bit-Stil.
+"""Aussehen von Figuren, je nach Rasse: Charakterbilder in 256 × 256 (Stil wählbar, Standard 16-Bit-Pixel).
 
 Ein Aussehen ist ein kleines Wörterbuch mit Auswahlwerten (Hautton, Gesichtsform,
 Augen, Brauen, Nase, Mund, Frisur, Haarfarbe, Bart, Hörner, Merkmal, Kleidung,
@@ -10,6 +10,9 @@ daraus eine Textur (ui/avatar.py). Ohne Pillow gibt es die alten 32 × 32 Pixel.
 Gegner bekommen über ``enemy_image()`` eigene, aus dem Namen abgeleitete Bilder:
 menschenähnliche (Goblin, Ork, Grottenschrat …) im selben Stil wie Helden, Tiere und
 Monster als 32 × 32-Sprites (``enemy_sprite()``, core/monster_sprites.py).
+
+Den Stil der großen Bilder (Pixel, Realistisch, Zeichnung, Skizze) wählt man in den
+Optionen; ``set_style()`` setzt ihn für dieses Gerät. Er ist Teil jedes Cache-Schlüssels.
 """
 import hashlib
 import random
@@ -22,6 +25,22 @@ except ImportError:  # pragma: no cover - Pillow fehlt
 
 SIZE = 32  # Monster-Sprites; auch das Raster für kleine Bewegungen im lebendigen Bild
 PORTRAIT = 256
+
+STYLES = ('pixel', 'realistisch', 'zeichnung', 'skizze')
+STYLE_LABELS = {'pixel': 'Pixel', 'realistisch': 'Realistisch', 'zeichnung': 'Zeichnung', 'skizze': 'Skizze'}
+DEFAULT_STYLE = 'pixel'
+_style = DEFAULT_STYLE
+
+
+def set_style(style):
+    """Stil der Charakterbilder setzen (Unbekanntes ergibt den Pixelstil); gibt den gültigen Stil zurück."""
+    global _style
+    _style = style if style in STYLES else DEFAULT_STYLE
+    return _style
+
+
+def style():
+    return _style
 
 
 def _c(value):
@@ -838,9 +857,9 @@ def sprite_rows(look, race=''):
     return _CACHE[key]
 
 
-def render(look, race=''):
-    """Charakterbild 256 × 256 im 16-Bit-Stil (PIL-Bild, RGBA); ohne Pillow das kleine Sprite (sprite_rows)."""
-    return render_face(look, race)
+def render(look, race='', style=None):
+    """Charakterbild 256 × 256 im gewählten Stil (PIL-Bild, RGBA); ohne Pillow das kleine Sprite (sprite_rows)."""
+    return render_face(look, race, style=style)
 
 
 def health_stage(ratio):
@@ -857,9 +876,10 @@ def health_stage(ratio):
     return 4
 
 
-def render_face(look, race='', mood='idle', stage=0, glance=0, frame=0):
+def render_face(look, race='', mood='idle', stage=0, glance=0, frame=0, style=None):
     """Wie render(), aber mit Mimik (MOODS), Verletzungsstufe (health_stage), Blickrichtung (-1, 0, 1)
-    und Bildnummer (0/1, Funken beim Heilen). Ohne Mimik und Verletzung gleich render()."""
+    und Bildnummer (0/1, Funken beim Heilen). Ohne Mimik und Verletzung gleich render().
+    ``style``: einer aus STYLES, sonst der mit set_style() gewählte."""
     profile = race_profile(race)
     look = normalize(look, race)
     mood = mood if mood in MOODS else 'idle'
@@ -871,8 +891,9 @@ def render_face(look, race='', mood='idle', stage=0, glance=0, frame=0):
         return sprite_rows(look, race)
     if mood != 'heal':
         frame = 0
-    key = look_key(look, race) + (mood, stage, glance, frame)
-    return _cached_image(key, lambda: _portrait.portrait(look, profile, mood, stage, glance, frame))
+    style = style if style in STYLES else _style
+    key = look_key(look, race) + (mood, stage, glance, frame, style)
+    return _cached_image(key, lambda: _portrait.portrait(look, profile, mood, stage, glance, frame, style))
 
 
 def enemy_profile_key(name):
@@ -941,8 +962,9 @@ def enemy_image(name):
         return _cached_image(('enemy-img', key), lambda: rows_image(enemy_sprite(name)), 96)
     seed = key or base
     look, profile = _enemy_look(data, seed)
-    return _cached_image(('enemy-img', 'humanoid', seed),
-                         lambda: _portrait.portrait(look, profile), 96)
+    style = _style
+    return _cached_image(('enemy-img', 'humanoid', seed, style),
+                         lambda: _portrait.portrait(look, profile, style=style), 96)
 
 
 def enemy_sprite(name):

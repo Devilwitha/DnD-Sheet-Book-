@@ -580,7 +580,9 @@ class EditorCanvas(StencilView):
     def _figure(self, name):
         """Seite und Sprite einer Kartenfigur: Gegner aus der Gegnerliste, sonst Held."""
         cache = self.__dict__.setdefault('_figures', {})
-        if name not in cache:
+        from core import appearance
+        key = (name, appearance.style())  # nach einem Stilwechsel neue Bilder
+        if key not in cache:
             base = name.split('#')[0].strip()
             try:
                 from utils.data_manager import ENEMY_DATA
@@ -599,8 +601,8 @@ class EditorCanvas(StencilView):
                 Logger.exception('EditorCanvas: figure sprite failed')
             if len(cache) > 256:
                 cache.clear()
-            cache[name] = ('enemy' if enemy else 'player', texture)
-        return cache[name]
+            cache[key] = ('enemy' if enemy else 'player', texture)
+        return cache[key]
 
     def _hero_look(self, name):
         """Aussehen eines Helden aus der laufenden Sitzung oder Vorbereitung, falls bekannt."""

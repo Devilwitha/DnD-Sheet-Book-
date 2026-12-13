@@ -82,6 +82,8 @@ def load_settings():
         'editor_simple': True,
         # Optionale Kampfregeln der Spielleitung (core/optional_rules.py), durch Kommas getrennt
         'optional_rules': '',
+        # Stil der Charakterbilder (core/appearance.STYLES), nur auf diesem Gerät
+        'portrait_style': 'pixel',
     }
     if not os.path.exists(SETTINGS_FILE):
         return defaults

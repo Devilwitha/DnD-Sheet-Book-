@@ -108,9 +108,10 @@ class MapGridWidget(Widget):
         return {'side': 'enemy' if '#' in str(name) else 'neutral'}
 
     def _texture_for(self, name, info):
-        texture = self._textures.get(name)
+        from ui import avatar
+        key = (name, avatar.appearance.style())  # nach einem Stilwechsel neue Bilder
+        texture = self._textures.get(key)
         if texture is None:
-            from ui import avatar
             try:
                 if info.get('race') or info.get('side') == 'player':
                     texture = avatar.character_texture(info.get('look') or {}, str(info.get('race') or ''))
@@ -118,7 +119,7 @@ class MapGridWidget(Widget):
                     texture = avatar.enemy_texture(info.get('enemy') or name)
             except Exception:
                 texture = False
-            self._textures[name] = texture
+            self._textures[key] = texture
         return texture or None
 
     # ------------------------------------------------------------ geometrie

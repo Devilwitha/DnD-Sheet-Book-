@@ -1,17 +1,30 @@
-"""Charakterbilder in 256 × 256 Pixeln im 16-Bit-Stil (Pillow, ohne Kivy).
+"""Charakterbilder in 256 × 256 Pixeln (Pillow, ohne Kivy), in vier Stilen.
 
 Jedes Teil (Kopf, Haare, Kleidung, Schmuck …) wird als Maske gezeichnet und mit
-einer kleinen Farbrampe schattiert: fünf Töne vom tiefen, ins Blaue verschobenen
-Schatten bis zum warmen Glanzlicht, in harten Stufen mit Raster-Dithering an den
-Übergängen und mit dunkler Kante, wie bei Pixelbildern der 16-Bit-Zeit. Das Licht
-kommt von links oben. Zum Schluss bekommt die Figur eine dunkle Umrisslinie.
+einer kleinen Farbrampe schattiert: fünf Töne vom tiefen Schatten bis zum
+Glanzlicht. Das Licht kommt von links oben. Zum Schluss bekommt die Figur eine
+dunkle Umrisslinie.
 
 ``portrait(look, profile, ...)`` erwartet ein bereinigtes Aussehen
 (core/appearance.normalize) und das Rassen- oder Gegnerprofil; Mimik,
 Verletzungsstufe, Blickrichtung und Bildnummer wie bei
 core/appearance.render_face.
+
+Stile (``style``, in den Optionen wählbar):
+- „pixel“ (Standard): harte Farbstufen mit ins Blaue verschobenen Schatten und dunklen Kanten, danach auf
+  128 × 128 große Pixel gerastert (feine dunkle Linien und helle Punkte bleiben erhalten) mit einem Umriss
+  von einem Pixel, wie Pixelbilder der 16-Bit-Zeit.
+- „realistisch“: fließende Übergänge statt Stufen, natürliche Farben, feiner, weicher Umriss, glatte Kanten.
+- „zeichnung“: Cel-Shading wie in einem Zeichentrick: ein Grundton und ein klarer Schatten, kräftige Farben,
+  größerer Kopf, große Augen mit Glanzlichtern, brauner Umriss, glatte Kanten.
+- „skizze“: Bleistift auf Papier: Konturen, Schraffur je nach Helligkeit und ein Hauch der Farben.
+Alle Stile zeichnen dieselben Teile; der Stil ändert Farbrampe, Schattierung, Raster, Umriss, Proportionen
+und die Nachbearbeitung. Während ``portrait()`` läuft, gilt der Stil für den aufrufenden Thread.
 """
+import colorsys
 import math
+import random
+import threading
 from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -36,6 +49,15 @@ PALE = (172, 176, 166)
 GREY = (150, 158, 170)
 GEMS = ((214, 52, 72), (60, 120, 220), (60, 180, 110), (150, 80, 210))
 
+STYLES = ('pixel', 'realistisch', 'zeichnung', 'skizze')
+_RIMS = ('pixel', 'zeichnung')  # Stile mit dunkler Kante um jedes Teil
+_CURRENT = threading.local()
+
+
+def _style():
+    """Stil des Bildes, das dieser Thread gerade zeichnet (außerhalb von portrait() immer „pixel“)."""
+    return getattr(_CURRENT, 'style', 'pixel')
+
 
 def _c(value):
     value = str(value).lstrip('#')
@@ -54,14 +76,37 @@ def _rgba(color):
     return (int(color[0]), int(color[1]), int(color[2]), 255)
 
 
-@lru_cache(maxsize=512)
 def ramp(color):
-    """Fünf Töne einer Farbe: tief, Schatten, Grund, Licht, Glanz. Schatten kühler, Lichter wärmer."""
-    color = tuple(int(v) for v in color[:3])
-    deep = _mix(_mul(color, 0.42), (40, 24, 80), 0.3)
-    shadow = _mix(_mul(color, 0.7), (60, 44, 112), 0.16)
-    light = _mix(_mul(color, 1.1), (255, 238, 200), 0.2)
-    high = _mix(color, (255, 250, 232), 0.6)
+    """Fünf Töne einer Farbe: tief, Schatten, Grund, Licht, Glanz. Schatten kühler, Lichter wärmer.
+
+    Im Stil „zeichnung“ kräftiger mit warmen Schatten, im Stil „realistisch“ mit natürlichen Schatten."""
+    return _ramp(tuple(int(v) for v in color[:3]), _style())
+
+
+def _vivid(color, saturation=1.18, value=1.07):
+    """Kräftiger und etwas heller, gleicher Farbton."""
+    h, s, v = colorsys.rgb_to_hsv(*(c / 255.0 for c in color))
+    return tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(h, min(1.0, s * saturation), min(1.0, v * value)))
+
+
+@lru_cache(maxsize=1024)
+def _ramp(color, style):
+    if style == 'zeichnung':
+        color = _vivid(color)
+        deep = _mix(_mul(color, 0.52), (90, 40, 70), 0.2)
+        shadow = _mix(_mul(color, 0.74), (150, 70, 110), 0.12)
+        light = _mix(color, (255, 248, 230), 0.22)
+        high = _mix(color, (255, 255, 245), 0.62)
+    elif style == 'realistisch':
+        deep = _mix(_mul(color, 0.46), (52, 30, 40), 0.16)
+        shadow = _mix(_mul(color, 0.72), (104, 62, 70), 0.1)
+        light = _mix(_mul(color, 1.06), (255, 240, 222), 0.14)
+        high = _mix(color, (255, 250, 240), 0.45)
+    else:
+        deep = _mix(_mul(color, 0.42), (40, 24, 80), 0.3)
+        shadow = _mix(_mul(color, 0.7), (60, 44, 112), 0.16)
+        light = _mix(_mul(color, 1.1), (255, 238, 200), 0.2)
+        high = _mix(color, (255, 250, 232), 0.6)
     return (deep, shadow, color, light, high)
 
 
@@ -78,6 +123,16 @@ _BANDS = {
     'shiny': (0.22, 0.5, 0.84, 1.12),
     'soft': (0.0, 0.66, 1.12, 1.6),
 }
+# Pixel: weniger Schatten im Gesicht (die Rasterung macht Übergänge ohnehin härter).
+_PIXEL_BANDS = dict(_BANDS, skin=(0.0, 0.5, 1.12, 1.5))
+# Zeichnung: Grundton und ein klarer Schatten, Licht nur bei Haar, Metall und Augen.
+_CEL_BANDS = {
+    'matte': (0.0, 0.0, 1.02, 9.0),
+    'skin': (0.0, 0.0, 0.88, 9.0),
+    'hair': (0.0, 0.2, 0.98, 9.0),
+    'shiny': (0.24, 0.24, 0.9, 9.0),
+    'soft': (0.0, 0.62, 1.25, 9.0),
+}
 
 
 @lru_cache(maxsize=1)
@@ -92,23 +147,38 @@ def _bayer():
     return img
 
 
-@lru_cache(maxsize=1)
-def _bayer16():
-    img = Image.new('L', (S, S))
-    img.putdata([_B4[(y % 4) * 4 + x % 4] for y in range(S) for x in range(S)])
-    return img
-
-
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=64)
 def _pattern(density):
-    """Rastermaske: etwa der Anteil ``density`` (in Sechzehnteln) der Pixel ist gesetzt."""
-    level = int(round(density * 16))
-    return _bayer16().point([255 if v < level else 0 for v in range(256)])
+    """Gleichmäßig halb deckende Maske (Anteil ``density``): als Clip werden Linien und Flächen zum Schleier."""
+    return Image.new('L', (S, S), int(round(min(1.0, max(0.0, density)) * 200)))
 
 
-@lru_cache(maxsize=256)
-def _luts(colors, kind):
-    limits = [t * 181 for t in _BANDS[kind]]
+def _smooth_luts(colors, kind):
+    """Fließender Verlauf durch die Töne (Stil „realistisch“): jeder Ton in der Mitte seiner Stufe."""
+    l0, l1, l2, l3 = (t * 181 for t in _BANDS[kind])
+    deep, shadow, base, light, high = colors
+    stops = ([(0.0, high)] if l0 > 0 else []) + [((l0 + l1) / 2, light), ((l1 + l2) / 2, base),
+                                                 ((l2 + l3) / 2, shadow), (l3 + (l3 - l2) / 2, deep)]
+    table = []
+    for v in range(256):
+        if v <= stops[0][0]:
+            table.append(stops[0][1])
+            continue
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            if v <= b:
+                table.append(_mix(ca, cb, (v - a) / (b - a)))
+                break
+        else:
+            table.append(stops[-1][1])
+    return tuple([c[i] for c in table] for i in range(3))
+
+
+@lru_cache(maxsize=512)
+def _luts(colors, kind, style='pixel'):
+    if style in ('realistisch', 'skizze'):
+        return _smooth_luts(colors, kind)
+    bands = _CEL_BANDS if style == 'zeichnung' else _PIXEL_BANDS if style == 'pixel' else _BANDS
+    limits = [t * 181 for t in bands[kind]]
     deep, shadow, base, light, high = colors
     table = []
     for v in range(256):
@@ -227,9 +297,12 @@ def tapered(points, w0, w1, steps=6):
 class Painter:
     def __init__(self):
         self.img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+        self.style = _style()
 
-    def shade(self, mask, colors, kind='matte', light=(0.3, 0.24), reach=1.16, rim=True, box=None, dither=True):
-        """Maske mit einer Farbrampe in harten Stufen schattieren (Licht von links oben)."""
+    def shade(self, mask, colors, kind='matte', light=(0.3, 0.24), reach=1.16, rim=True, box=None):
+        """Maske mit einer Farbrampe schattieren (Licht von links oben): harte Stufen (Pixel), Grundton und ein
+        Schatten (Zeichnung) oder fließend (Realistisch, Skizze). Dunkle Kanten je Teil im Pixelstil und in der
+        Zeichnung; im realistischen Stil dunkeln die Ränder jedes Teils sanft ab, damit es rund wirkt."""
         bbox = mask.getbbox()
         if not bbox:
             return
@@ -243,13 +316,22 @@ class Painter:
         grad = _radial().transform((x1 - x0, y1 - y0), _AFFINE,
                                    (k / rx, 0, k + (x0 - lx) * k / rx, 0, k / ry, k + (y0 - ly) * k / ry),
                                    resample=_BILINEAR, fillcolor=255)
-        if dither:
-            grad = ImageChops.add(grad, _bayer().crop(bbox), 1.0, -DITHER)
-        luts = _luts(tuple(tuple(c) for c in colors), kind)
+        luts = _luts(tuple(tuple(c) for c in colors), kind, self.style)
         rgb = Image.merge('RGB', [grad.point(lut) for lut in luts])
         self.img.paste(rgb, (x0, y0), mask.crop(bbox))
-        if rim:
-            self.rim(mask, colors[0])
+        if self.style == 'realistisch':
+            self.volume(mask, colors[0], bbox)
+        if rim and self.style in _RIMS:
+            # Im Pixelstil dunkler, damit die Linie die Rasterung übersteht (wie die Umrisse in Pixelbildern).
+            self.rim(mask, _mix(colors[0], OUTLINE, 0.45) if self.style == 'pixel' else colors[0])
+
+    def volume(self, mask, color, bbox):
+        """Ränder eines Teils weich abdunkeln, unten rechts stärker (Licht von links oben)."""
+        x0, y0, x1, y1 = max(0, bbox[0] - 8), max(0, bbox[1] - 8), min(S, bbox[2] + 8), min(S, bbox[3] + 8)
+        part = mask.crop((x0, y0, x1, y1))
+        inner = ImageChops.offset(part.filter(ImageFilter.GaussianBlur(7)), -4, -4)
+        edge = ImageChops.subtract(part, inner).point([int(v * 0.62) for v in range(256)])
+        self.img.paste(_rgba(color), (x0, y0, x1, y1), edge)
 
     def rim(self, mask, color, px=1):
         bbox = mask.getbbox()
@@ -267,8 +349,9 @@ class Painter:
         self.img.paste(_rgba(color), (0, 0, S, S), mask.point([int(v * alpha) for v in range(256)]))
 
     def dither(self, mask, color, density):
+        """Bartstoppeln, Wangenschatten, Leuchten: als zarter Farbschleier (Anteil ``density``)."""
         if density > 0:
-            self.flat(inter(mask, _pattern(density)), color)
+            self.blend(mask, color, min(1.0, density * 0.8))
 
     def stroke(self, paths, color, width=2, clip=None, smooth=True):
         mask = lines(paths, width, smooth)
@@ -285,9 +368,126 @@ class Painter:
         return self.img.getchannel('A').point(_BINARY)
 
     def outline(self, color=OUTLINE):
+        """Dunkle Umrisslinie um die Figur: in der Zeichnung braun, im realistischen Stil fein und halb deckend.
+        Im Pixelstil zieht _pixelate() den Umriss nach der Rasterung."""
+        if self.style == 'pixel':
+            return
         alpha = self.alpha()
+        if self.style == 'realistisch':
+            wide = alpha.filter(ImageFilter.GaussianBlur(1.0)).point(_THICK)
+            self.blend(ImageChops.subtract(wide, alpha), (44, 30, 34), 0.65)
+            return
+        if self.style == 'zeichnung':
+            color = (70, 38, 44)
         wide = alpha.filter(ImageFilter.GaussianBlur(1.5)).point(_THICK)
         self.flat(ImageChops.subtract(wide, alpha), color)
+
+
+# --------------------------------------------------------------------------
+# Nachbearbeitung der Stile
+
+def _smooth(img, soft=False):
+    """Glatte Kanten: doppelt vergrößern, Treppenstufen mit einem Medianfilter runden, glatt verkleinern
+    (vorher mit Alpha multipliziert, damit keine dunklen Säume entstehen). ``soft``: etwas weicher gemalt und
+    danach leicht nachgeschärft (realistisch)."""
+    big = img.convert('RGBa').resize((S * 2, S * 2), Image.Resampling.NEAREST).filter(ImageFilter.MedianFilter(5))
+    if soft:
+        big = big.filter(ImageFilter.GaussianBlur(0.9))
+    out = big.resize((S, S), Image.Resampling.LANCZOS).convert('RGBA')
+    if soft:
+        out = out.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
+    return out
+
+
+BLOCK = 2  # Pixelstil: so viele Bildpunkte je Seite ergeben ein Pixel (256 / 2 = 128 Pixel)
+
+
+def _pixelate(img, palette, block=BLOCK):
+    """Pixelkunst: Mittelwert je Block (feine Linien werden zu Zwischentönen statt zu verschwinden), leicht
+    nachgeschärft und ohne Dithering auf die Palette (ein Bild im Modus „P“) gebracht. Deckend ist ein Block ab
+    halber Deckung. Dazu ein dunkler Umriss von einem Pixel; zurück auf 256 × 256 vergrößert."""
+    n = S // block
+    small = img.convert('RGBa').resize((n, n), Image.Resampling.BOX).convert('RGBA')
+    sharp = small.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1, percent=80, threshold=0))
+    out = sharp.quantize(palette=palette, dither=Image.Dither.NONE).convert('RGBA')
+    alpha = small.getchannel('A').point([0] * 128 + [255] * 128)
+    out.putalpha(alpha)
+    ring = ImageChops.subtract(alpha.filter(ImageFilter.MaxFilter(3)), alpha)
+    out.paste(_rgba(OUTLINE), (0, 0, n, n), ring)
+    return out.resize((S, S), Image.Resampling.NEAREST)
+
+
+@lru_cache(maxsize=1)
+def _skin_noise():
+    rng = random.Random(11)
+    img = Image.new('L', (S, S))
+    img.putdata([rng.randint(236, 255) for _ in range(S * S)])
+    return img.filter(ImageFilter.GaussianBlur(0.6)).point(lambda v: min(255, v + 6))
+
+
+def _grain_skin(img):
+    """Feine, unregelmäßige Struktur wie Haut und Stoff (realistisch)."""
+    rgb = ImageChops.multiply(img.convert('RGB'), Image.merge('RGB', [_skin_noise()] * 3))
+    out = rgb.convert('RGBA')
+    out.putalpha(img.getchannel('A'))
+    return out
+
+
+PAPER = (246, 244, 238)
+GRAPHITE = (52, 50, 56)
+
+
+@lru_cache(maxsize=8)
+def _hatch(spacing, direction):
+    """Schraffur: parallele Linien im Abstand ``spacing``, schräg nach rechts (1) oder links (-1) oben."""
+    img = Image.new('L', (S, S))
+    img.putdata([255 if (x + direction * y) % spacing == 0 else 0 for y in range(S) for x in range(S)])
+    return img
+
+
+@lru_cache(maxsize=1)
+def _grain():
+    """Gleichbleibendes Rauschen für den Bleistiftstrich (gleiches Bild bei jedem Aufruf)."""
+    rng = random.Random(7)
+    img = Image.new('L', (S, S))
+    img.putdata([rng.randint(190, 255) for _ in range(S * S)])
+    return img
+
+
+def _band(lum, low, high):
+    """Maske der Pixel mit Helligkeit in [low, high)."""
+    return lum.point([255 if low <= v < high else 0 for v in range(256)])
+
+
+def _sketch(img):
+    """Bleistiftskizze aus dem fertig gezeichneten Bild: Konturen an Farbwechseln, Schraffur je nach Helligkeit,
+    Papier mit einem Hauch der ursprünglichen Farben."""
+    alpha = img.getchannel('A').point(_BINARY)
+    rgb = img.convert('RGB')
+    lum = rgb.convert('L')
+    edges = ImageChops.darker(lum.filter(ImageFilter.FIND_EDGES).point([0] * 22 + [255] * 234), alpha)
+    dark = _band(lum, 0, 22)
+    hatch = ImageChops.lighter(
+        ImageChops.darker(_band(lum, 0, 100), _hatch(6, 1)),
+        ImageChops.lighter(ImageChops.darker(_band(lum, 0, 65), _hatch(3, 1)),
+                           ImageChops.darker(_band(lum, 0, 40), _hatch(5, -1))))
+    hatch = ImageChops.multiply(hatch, Image.new('L', (S, S), 130))
+    lines_ = ImageChops.lighter(ImageChops.lighter(edges, dark), hatch)
+    lines_ = ImageChops.lighter(lines_, ImageChops.multiply(shift(edges, 1, 1), Image.new('L', (S, S), 80)))
+    pencil = ImageChops.multiply(ImageChops.darker(lines_, alpha), _grain())
+    paper = Image.blend(Image.new('RGB', (S, S), PAPER), rgb, 0.18)
+    paper.paste(GRAPHITE, (0, 0, S, S), pencil)
+    out = paper.convert('RGBA')
+    out.putalpha(alpha)
+    return out
+
+
+def _blush(p, geo, pal, head, strength):
+    """Rosige Wangen (Zeichnung deutlich, realistisch leicht)."""
+    color = _mix(pal.base, (232, 96, 108), 0.55)
+    for side in (-1, 1):
+        x, y = geo.F(side * 0.56, 0.5)
+        p.blend(inter(ellipse(x, y, 0.2 * geo.rx, 0.1 * geo.ry), head), color, strength)
 
 
 # --------------------------------------------------------------------------
@@ -309,13 +509,26 @@ _EYES = {  # Breite (Kopfbreite), Höhe (Kopfhöhe), äußere Ecke höher, Rundu
     'gross': (0.49, 0.26, 0.0, 0.8, 0.95),
     'leuchtend': (0.47, 0.17, 2.0, 1.2, 0.75),
 }
+# Zeichnung: größerer, runderer Kopf und große, runde Augen.
+_CEL_HEAD_SIZES = {'normal': (53, 62, 102), 'breit': (58, 60, 104), 'rund': (56, 59, 105), 'klein': (48, 54, 112)}
+_CEL_EYES = {name: (w * 1.12, h * 1.55, lift * 0.5, upk * 0.85, min(1.0, lowk * 1.1))
+             for name, (w, h, lift, upk, lowk) in _EYES.items()}
+
+
+_PIXEL_EYES = {name: (w * 1.1, h * 1.3, lift, upk, lowk) for name, (w, h, lift, upk, lowk) in _EYES.items()}
+
+
+def _eye_table():
+    return {'zeichnung': _CEL_EYES, 'pixel': _PIXEL_EYES}.get(_style(), _EYES)
 
 
 class Geo:
     """Wo Kopf und Gesicht liegen. H() für den Kopf, F() für das Gesicht (bei Blickwendung weiter verschoben)."""
 
     def __init__(self, profile, look, glance=0):
-        rx, ry, cy = _HEAD_SIZES.get(profile.get('head', 'normal'), _HEAD_SIZES['normal'])
+        cel = _style() == 'zeichnung'
+        sizes = _CEL_HEAD_SIZES if cel else _HEAD_SIZES
+        rx, ry, cy = sizes.get(profile.get('head', 'normal'), sizes['normal'])
         self.rx, self.ry, self.cy = float(rx), float(ry), float(cy)
         snout = bool(profile.get('snout'))
         self.glance = glance
@@ -339,6 +552,15 @@ class Geo:
         self.mouth_y = self.cy + 0.86 * self.ry
         self.sw = {'breit': 1.08, 'klein': 0.92}.get(profile.get('head'), 1.0)
         self.snout = snout
+        if cel and not snout:  # kürzeres, runderes Kinn; Augen tiefer und näher zusammen
+            self.chin_v, self.chin_w, self.jaw_v = min(self.chin_v, 1.1), max(self.chin_w, 0.4), min(self.jaw_v, 0.8)
+            self.chin = self.cy + self.chin_v * self.ry
+            self.eye_v, self.eye_u = 0.24, 0.43
+            self.eye_y = self.cy + self.eye_v * self.ry
+            self.brow_v = self.eye_v - 0.3
+            self.brow_y = self.cy + self.brow_v * self.ry
+            self.nose_y = self.cy + 0.62 * self.ry
+            self.mouth_y = self.cy + 0.84 * self.ry
 
     def H(self, u, v):
         return (self.cx + u * self.rx, self.cy + v * self.ry)
@@ -740,7 +962,8 @@ def _scales(p, geo, head, s):
 
 
 def _eye_curves(geo, side, shape):
-    w, h, lift, upk, lowk = _EYES.get(shape, _EYES['rund'])
+    eyes = _eye_table()
+    w, h, lift, upk, lowk = eyes.get(shape, eyes['rund'])
     ex, ey = geo.F(side * geo.eye_u, geo.eye_v)
     w, h = w * geo.rx, h * geo.ry
     upper, lower = [], []
@@ -798,6 +1021,11 @@ def _eye(p, geo, look, profile, pal, side, mood, stage):
             p.flat(inter(ellipse(cx, cy, r * 0.45, r * 0.45), mask), DARK)
         p.flat(inter(rect(cx - r * 0.55, cy - r * 0.55, cx - r * 0.55 + 1, cy - r * 0.55 + 1), mask), WHITE)
         p.flat(inter(rect(cx + r * 0.35, cy + r * 0.3, cx + r * 0.35, cy + r * 0.3), mask), pal.eye[4])
+        if p.style == 'zeichnung':  # großes und kleines Glanzlicht
+            p.flat(inter(ellipse(cx - r * 0.38, cy - r * 0.4, r * 0.3, r * 0.3), mask), WHITE)
+            p.flat(inter(ellipse(cx + r * 0.38, cy + r * 0.38, r * 0.13, r * 0.13), mask), WHITE)
+        elif p.style == 'realistisch':
+            p.blend(inter(ellipse(cx - r * 0.35, cy - r * 0.38, r * 0.2, r * 0.2), mask), WHITE, 0.85)
     top = upper if mood != 'attack' else [(x, max(y, ey - h * 0.15)) for x, y in upper]
     if mood == 'heal':
         bottom = [(x, min(y, ey + h * 0.95 - math.sqrt(max(0.0, 1 - ((x - ex) / (w * 0.7)) ** 2)) * h * 0.62))
@@ -1869,8 +2097,56 @@ def _sparkles(p, frame):
 COVERING = ('kapuze', 'helm', 'hoernerhelm', 'spitzhut', 'kopftuch', 'federhut', 'kettenhaube')
 
 
-def portrait(look, profile, mood='idle', stage=0, glance=0, frame=0):
-    """Charakterbild 256 × 256 (RGBA) aus bereinigtem Aussehen und Rassen-/Gegnerprofil."""
+def portrait(look, profile, mood='idle', stage=0, glance=0, frame=0, style='pixel', finish=True):
+    """Charakterbild 256 × 256 (RGBA) aus bereinigtem Aussehen und Rassen-/Gegnerprofil im Stil ``style``
+    (STYLES; Unbekanntes zeichnet im Pixelstil). ``finish=False`` liefert die Zeichnung vor der Nachbearbeitung
+    des Stils (Rastern, Glätten), etwa um Mimik und Wunden genau zu prüfen."""
+    before = _style()
+    _CURRENT.style = style if style in STYLES else 'pixel'
+    try:
+        img = _draw(look, profile, mood, stage, glance, frame)
+        return _finish(img, look, profile) if finish else img
+    finally:
+        _CURRENT.style = before
+
+
+def _finish(img, look, profile):
+    style = _style()
+    if style == 'pixel':
+        return _pixelate(img, _stable_palette(look, profile))
+    if style == 'realistisch':
+        return _smooth(_grain_skin(img), soft=True)
+    if style == 'zeichnung':
+        return _smooth(img)
+    return img
+
+
+_PALETTES = {}
+
+
+def _stable_palette(look, profile, colors=40):
+    """Palette des Pixelstils je Figur: aus dem ruhigen Bild, dazu Blässe, Blut, Funken und Augenweiß. Dieselbe
+    für jede Mimik und Verletzung, damit Kleidung und Haare beim Blinzeln oder Bluten nicht die Farbe wechseln."""
+    key = (tuple(sorted(look.items())), repr(sorted(profile.items())), colors)
+    palette = _PALETTES.get(key)
+    if palette is None:
+        calm = _draw(look, profile, 'idle', 0, 0, 0).convert('RGB')
+        found = calm.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        rgb = found.getpalette()[:3 * colors]
+        extra = [c for stage in (3, 4, 5) for c in Pal(look, profile, stage).skin]
+        extra += [OUTLINE, DARK, WHITE, BLOOD, BLOOD_DARK, (240, 120, 120), _mix(WHITE, (226, 120, 120), 0.45),
+                  HEAL_GLOW, HEAL_CORE, (200, 90, 100)]
+        rgb += [v for c in extra for v in c]
+        rgb += rgb[:3] * (256 - len(rgb) // 3)  # Rest mit der ersten Farbe füllen, nicht mit Schwarz
+        palette = Image.new('P', (1, 1))
+        palette.putpalette(rgb)
+        if len(_PALETTES) > 64:
+            _PALETTES.clear()
+        _PALETTES[key] = palette
+    return palette
+
+
+def _draw(look, profile, mood, stage, glance, frame):
     geo = Geo(profile, look, glance)
     pal = Pal(look, profile, stage)
     p = Painter()
@@ -1886,6 +2162,8 @@ def portrait(look, profile, mood='idle', stage=0, glance=0, frame=0):
     hair_mask = _hair_front_mask(geo, look, acc in COVERING) if hair_ok and not hooded else None
     skin, head = _skin(p, geo, look, profile, pal, hide_ears=hooded, hair_mask=hair_mask)
     _outfit_front(p, geo, look, pal, skin)
+    if p.style in ('zeichnung', 'realistisch') and not profile.get('snout'):
+        _blush(p, geo, pal, head, 0.24 if p.style == 'zeichnung' else 0.1)
     if profile.get('snout'):
         _snout(p, geo, look, profile, pal, mood, stage, head)
     for side in (-1, 1):
@@ -1911,14 +2189,18 @@ def portrait(look, profile, mood='idle', stage=0, glance=0, frame=0):
     if profile.get('horns') == 'tiefling' and acc == 'kapuze':
         _horns(p, geo, look, profile, pal)
     p.outline()
-    if mood == 'heal':
+    if p.style == 'skizze':
+        p.img = _sketch(p.img)
+    if mood == 'heal':  # nach der Skizze: Die grünen Funken bleiben farbig
         _sparkles(p, frame)
     return p.img
 
 
 @lru_cache(maxsize=16)
-def backdrop(base, glow, size=96):
-    """Hintergrund für das Bildfeld: dunkler Rand, hellere Mitte, in Stufen gerastert wie ein 16-Bit-Menü."""
+def backdrop(base, glow, size=96, smooth=False):
+    """Hintergrund für das Bildfeld: dunkler Rand, hellere Mitte, in Stufen gerastert wie ein 16-Bit-Menü.
+
+    Mit ``smooth`` (alle Stile außer Pixel) ein fließender Verlauf ohne Raster."""
     base, glow = tuple(base[:3]), tuple(glow[:3])
     center = _mix(_mix(base, glow, 0.28), (255, 255, 255), 0.04)
     edge = _mul(base, 0.62)
@@ -1927,6 +2209,7 @@ def backdrop(base, glow, size=96):
     r = size * 0.62
     grad = _radial().transform((size, size), _AFFINE, (k / r, 0, k - size * 0.5 * k / r, 0, k / r,
                                                       k - size * 0.42 * k / r), resample=_BILINEAR, fillcolor=255)
-    grad = ImageChops.add(grad, _bayer().crop((0, 0, size, size)), 1.0, -DITHER)
-    luts = _luts((tones[4], tones[3], tones[2], tones[1], tones[0]), 'soft')
+    if not smooth:
+        grad = ImageChops.add(grad, _bayer().crop((0, 0, size, size)), 1.0, -DITHER)
+    luts = _luts((tones[4], tones[3], tones[2], tones[1], tones[0]), 'soft', 'realistisch' if smooth else 'pixel')
     return Image.merge('RGB', [grad.point(lut) for lut in luts]).convert('RGBA')

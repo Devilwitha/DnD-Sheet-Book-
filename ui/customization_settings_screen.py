@@ -2,6 +2,7 @@ from kivy.metrics import dp
 import os
 import sys
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
@@ -15,6 +16,17 @@ from utils.helpers import (
     create_styled_popup
 )
 
+def _style_preview(**kwargs):
+    """Antippbares Vorschaubild eines Bildstils."""
+    from kivy.uix.behaviors import ButtonBehavior
+    from kivy.uix.image import Image
+
+    class StylePreview(ButtonBehavior, Image):
+        pass
+
+    return StylePreview(**kwargs)
+
+
 class CustomizationSettingsScreen(BackgroundChoiceMixin, Screen):
     """
     Screen for managing UI customization settings.
@@ -23,6 +35,7 @@ class CustomizationSettingsScreen(BackgroundChoiceMixin, Screen):
         super(CustomizationSettingsScreen, self).__init__(**kwargs)
         self.app = App.get_running_app()
         self._loading = False
+        self._preview_queue = []
 
     def on_pre_enter(self, *args):
         apply_background(self)
@@ -39,6 +52,7 @@ class CustomizationSettingsScreen(BackgroundChoiceMixin, Screen):
         finally:
             self._loading = False
         self.build_preset_buttons(settings.get('ui_theme', theme.DEFAULT_PRESET))
+        self.build_style_buttons(settings.get('portrait_style'))
         self.ids.transparency_slider.value = settings.get('button_transparency', 1.0)
         self.ids.transparency_label.text = f"Button Transparenz: {int(self.ids.transparency_slider.value * 100)}%"
         self.ids.transparency_switch.active = settings.get('transparency_enabled', True)
@@ -60,6 +74,51 @@ class CustomizationSettingsScreen(BackgroundChoiceMixin, Screen):
                             background_color=theme.tame(accent[:3], 0.85, 0.66) + (1,))
             button.bind(on_release=lambda _btn, k=key: self.select_preset(k))
             grid.add_widget(button)
+
+    # ---------- Charakterbilder: Stil ----------
+    PREVIEW_SEED = 'Vorschau'
+
+    def build_style_buttons(self, active):
+        """Je Stil ein Vorschaubild und eine Taste; die Bilder entstehen nacheinander, eins pro Bild."""
+        from core import appearance
+        active = active if active in appearance.STYLES else appearance.style()
+        grid = self.ids.portrait_style_grid
+        grid.clear_widgets()
+        self._preview_queue = []
+        for key in appearance.STYLES:
+            label = appearance.STYLE_LABELS[key]
+            cell = BoxLayout(orientation='vertical', spacing=dp(4), size_hint_y=None, height=dp(176))
+            picture = _style_preview(fit_mode='contain', size_hint_y=None, height=dp(128))
+            picture.bind(on_release=lambda _img, k=key: self.select_portrait_style(k))
+            button = Button(text=f'[b][u]{label}[/u][/b]' if key == active else label, markup=True,
+                            size_hint_y=None, height=dp(44), font_size='16sp')
+            button.bind(on_release=lambda _btn, k=key: self.select_portrait_style(k))
+            cell.add_widget(picture)
+            cell.add_widget(button)
+            grid.add_widget(cell)
+            self._preview_queue.append((picture, key))
+        Clock.schedule_once(self._next_preview, 0)
+
+    def _next_preview(self, _dt=None):
+        if not self._preview_queue:
+            return
+        picture, key = self._preview_queue.pop(0)
+        from core import appearance
+        from ui import avatar
+        try:
+            look = appearance.default_appearance('Mensch', self.PREVIEW_SEED)
+            picture.texture = avatar.character_texture(look, 'Mensch', style=key)
+        except Exception:  # Vorschau ist Beiwerk: ein Fehler darf die Einstellungen nicht blockieren
+            pass
+        if self._preview_queue:
+            Clock.schedule_once(self._next_preview, 0)
+
+    def select_portrait_style(self, key):
+        from ui import avatar
+        settings = load_settings()
+        settings['portrait_style'] = avatar.apply_style(key)
+        save_settings(settings)
+        self.build_style_buttons(settings['portrait_style'])
 
     def _apply_design(self, settings):
         save_settings(settings)

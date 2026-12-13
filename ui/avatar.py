@@ -1,9 +1,13 @@
 """Charakterbilder als Kivy-Texturen: Figurenansicht und Ausweiskarte für Charaktere.
 
-Die Bilder kommen aus core/appearance.py (256 × 256 im 16-Bit-Stil, Tiere und
-Monster 32 × 32). Vergrößert wird mit ``nearest``-Filter, damit die Pixel scharf
-bleiben; große Bilder werden über Mipmaps sauber verkleinert (Kartenfiguren).
-Das Bildfeld hat wie ein Spiel-Icon einen dunklen, gerasterten Verlauf mit Rahmen.
+Die Bilder kommen aus core/appearance.py (256 × 256 im gewählten Stil, Tiere und
+Monster 32 × 32). Im Pixelstil wird mit ``nearest``-Filter vergrößert, damit die
+Pixel scharf bleiben, in den anderen Stilen weich; große Bilder werden über Mipmaps
+sauber verkleinert (Kartenfiguren). Das Bildfeld hat wie ein Spiel-Icon einen
+dunklen Verlauf mit Rahmen (im Pixelstil gerastert, bei der Skizze wie Papier).
+
+``apply_style()`` wechselt den Stil: Texturen werden neu erzeugt und alle Bilder neu
+gezeichnet.
 
 Mit ``live=True`` bewegt sich das Bild (ui/face_motion.py): Blick, Blinzeln,
 Atmen, Verletzungen je nach Lebenspunkten und Mimik bei Schmerz, Heilung und
@@ -23,9 +27,35 @@ from ui.face_motion import FaceMotion
 
 _TEXTURES = {}
 _BACKDROPS = {}
+PAPER_BACKDROP = ((222, 220, 212), (250, 249, 245))  # Rand und Mitte des Bildfelds im Stil „Skizze“
 
 
-def _texture(key, picture_factory):
+try:
+    from kivy.event import EventDispatcher
+
+    class _StyleState(EventDispatcher):
+        revision = NumericProperty(0)
+except Exception:  # Tests mit nachgebildetem Kivy
+    class _StyleState:
+        revision = 0
+
+        def bind(self, **_callbacks):
+            pass
+
+
+portrait_style = _StyleState()
+
+
+def apply_style(style):
+    """Stil der Charakterbilder wechseln (core/appearance.STYLES) und alle Bilder neu zeichnen."""
+    style = appearance.set_style(style)
+    _TEXTURES.clear()
+    _BACKDROPS.clear()
+    portrait_style.revision += 1
+    return style
+
+
+def _texture(key, picture_factory, style=None):
     texture = _TEXTURES.get(key)
     if texture is None:
         if len(_TEXTURES) > 160:
@@ -35,27 +65,34 @@ def _texture(key, picture_factory):
         large = size > 64
         texture = Texture.create(size=(size, size), colorfmt='rgba', mipmap=large)
         texture.blit_buffer(appearance.to_rgba_bytes(picture), colorfmt='rgba', bufferfmt='ubyte')
-        texture.mag_filter = 'nearest'
+        smooth = large and (style or appearance.style()) != 'pixel'
+        texture.mag_filter = 'linear' if smooth else 'nearest'
         texture.min_filter = 'linear_mipmap_linear' if large else 'nearest'
         _TEXTURES[key] = texture
     return texture
 
 
 def backdrop_texture():
-    """Hintergrund des Bildfelds aus den Farben des Designs (dunkler Rand, hellere Mitte, gerastert)."""
-    base = tuple(int(v * 255) for v in theme.color('SURFACE_HIGH')[:3])
-    glow = tuple(int(v * 255) for v in theme.accent()[:3])
-    key = (base, glow)
+    """Hintergrund des Bildfelds aus den Farben des Designs (dunkler Rand, hellere Mitte; im Pixelstil gerastert,
+    bei der Skizze wie Papier)."""
+    style = appearance.style()
+    if style == 'skizze':
+        base, glow = PAPER_BACKDROP
+    else:
+        base = tuple(int(v * 255) for v in theme.color('SURFACE_HIGH')[:3])
+        glow = tuple(int(v * 255) for v in theme.accent()[:3])
+    smooth = style != 'pixel'
+    key = (base, glow, smooth)
     texture = _BACKDROPS.get(key)
     if texture is None:
         try:
             from core.portrait import backdrop
         except ImportError:
             return None
-        picture = backdrop(base, glow)
+        picture = backdrop(base, glow, smooth=smooth)
         texture = Texture.create(size=picture.size, colorfmt='rgba')
         texture.blit_buffer(appearance.to_rgba_bytes(picture), colorfmt='rgba', bufferfmt='ubyte')
-        texture.mag_filter = texture.min_filter = 'nearest'
+        texture.mag_filter = texture.min_filter = 'linear' if smooth else 'nearest'
         if len(_BACKDROPS) > 8:
             _BACKDROPS.clear()
         _BACKDROPS[key] = texture
@@ -68,22 +105,26 @@ def look_of(character):
                                 getattr(character, 'character_id', '') or getattr(character, 'name', ''))
 
 
-def character_texture(look, race):
+def character_texture(look, race, style=None):
+    """Charakterbild als Textur; ``style`` nur für Vorschauen, sonst der gewählte Stil."""
     look = appearance.normalize(look, race)
-    key = ('char', appearance.race_key(race), tuple(sorted(look.items())))
-    return _texture(key, lambda: appearance.render(look, race))
+    style = style if style in appearance.STYLES else appearance.style()
+    key = ('char', appearance.race_key(race), tuple(sorted(look.items())), style)
+    return _texture(key, lambda: appearance.render(look, race, style=style), style)
 
 
 def face_texture(look, race, mood='idle', stage=0, glance=0, frame=0):
     """Lebendiges Gesicht: Mimik, Verletzungsstufe, Blickrichtung, Bildnummer (siehe appearance.render_face)."""
     look = appearance.normalize(look, race)
-    key = ('face', appearance.race_key(race), tuple(sorted(look.items())), mood, stage, glance, frame)
-    return _texture(key, lambda: appearance.render_face(look, race, mood, stage, glance, frame))
+    style = appearance.style()
+    key = ('face', appearance.race_key(race), tuple(sorted(look.items())), mood, stage, glance, frame, style)
+    return _texture(key, lambda: appearance.render_face(look, race, mood, stage, glance, frame, style), style)
 
 
 def enemy_texture(name):
     base = str(name or '').split('#')[0].strip().casefold()
-    return _texture(('enemy', base), lambda: appearance.enemy_image(name))
+    style = appearance.style()
+    return _texture(('enemy', base, style), lambda: appearance.enemy_image(name), style)
 
 
 def texture_for(figure):
@@ -115,6 +156,7 @@ class AvatarView(Widget):
         self.bind(pos=self._redraw, size=self._redraw, look=self._redraw, race=self._redraw, enemy=self._redraw,
                   shape=self._redraw, ring_color=self._redraw, backdrop=self._redraw, live=self._live_changed)
         theme.palette.bind(revision=self._redraw)
+        portrait_style.bind(revision=self._redraw)
         self._live_changed()
 
     def _live_changed(self, *_):

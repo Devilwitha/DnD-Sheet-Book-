@@ -407,7 +407,10 @@ class DnDApp(App):
 
         # Farbschema vor den kv-Dateien setzen: Die Regeln lesen es beim Aufbau.
         from ui import theme
-        theme.apply_settings(load_settings())
+        settings = load_settings()
+        theme.apply_settings(settings)
+        from core import appearance
+        appearance.set_style(settings.get('portrait_style'))
 
         for name in KV_FILES:
             Builder.load_file(resource_path('ui/%s.kv' % name))

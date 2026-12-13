@@ -1,3 +1,9 @@
+0.70.0-local.1 (13.12.2026)
+- Neu: Optionen › Design und Hintergründe › „Charakterbilder“. Du wählst, wie Helden und Gegner gezeichnet werden: Pixel (Standard), Realistisch, Zeichnung oder Skizze. Jeder Stil hat ein Vorschaubild; die Wahl wirkt sofort auf Charakterbogen, Karte und Kampf und gilt nur auf diesem Gerät, andere Spieler behalten ihren eigenen Stil.
+- Pixel ist neu gezeichnet und jetzt echte Pixelgrafik: 128 × 128 Bildpunkte, eine feste Farbpalette je Figur ohne Rastermuster, klare dunkle Umrandung und größere Augen. Kleidung behält ihre Farben auch bei Mimik und Verletzungen.
+- Realistisch: weiche Schattierung mit Volumen, feine Hautstruktur und sanfte Umrisse. Zeichnung: flächige Schatten wie im Zeichentrick, farbige Linien, große Augen mit Glanzlichtern und rosige Wangen. Skizze: Bleistiftlinien und Schraffur auf Papier, das Bildfeld wird dafür hell.
+- Handbuch: Die Bildstile stehen im Kapitel Optionen.
+
 0.69.3-local.1 (13.12.2026)
 - Liegengebliebene Fehlerberichte und Meldungen markiert jetzt der Server selbst: Alle 10 Minuten schaut er nach offenen Berichten und freigegebenen Meldungen, die die automatische Aufgabe vor mehr als gut drei Stunden hätte bearbeiten sollen. Gibt es seither keinen Fix-Commit, der das Issue nennt, setzt er „needs-human“, nimmt „freigegeben“ weg und schreibt einen Kommentar. So prüft die Aufgabe nicht bei jedem Lauf dieselben Issues, und sie muss dafür nichts mehr an den Server senden (das ging aus ihrer Cloud-Umgebung nicht). Wird „needs-human“ entfernt, beginnt die Frist von vorn.
 - Der Server beantwortet abgelehnte Anfragen (zu groß, falsche Adresse oder Methode) jetzt zuverlässig mit einer Fehlermeldung, statt die Verbindung abzubrechen.
