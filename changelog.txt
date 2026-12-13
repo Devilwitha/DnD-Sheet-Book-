@@ -1,3 +1,7 @@
+0.69.2-local.1 (13.12.2026)
+- Übersprungene Fehlerberichte und Meldungen werden jetzt automatisch markiert: Setzt die automatische Aufgabe ein Issue bewusst nicht um (etwa eine Testmeldung), meldet sie es dem Server. Der setzt das Label „needs-human“, nimmt „freigegeben“ weg und schreibt den Grund als Kommentar ins Issue. So prüft die Aufgabe nicht bei jedem Lauf dieselben Issues, und der Entwickler sieht, warum etwas liegen blieb.
+- Der Server nimmt diese Meldung nur mit einem geheimen Schlüssel an (server/crash-relay/install.ps1 erzeugt ihn), nur für offene Berichte und Meldungen und höchstens 30-mal pro Stunde.
+
 0.69.1-local.1 (13.12.2026)
 - Meldungen aus „Problem melden“ können jetzt auch automatisch umgesetzt werden: Der Entwickler liest jede Meldung und gibt sinnvolle mit dem GitHub-Label „freigegeben“ frei. Die automatische Aufgabe bearbeitet dann auch diese und veröffentlicht die Korrektur als neue Version (im Changelog mit „Meldung #…“). Ungeprüfte Meldungen bleiben unangetastet.
 - Die automatische Aufgabe prüft dabei, dass das Issue vom Server stammt und das Label vom Besitzer des Projekts gesetzt wurde, liest keine Kommentare und behebt nur das beschriebene Verhalten, mit Test. Der Server legt das Label „freigegeben“ selbst an, setzt es aber nie.

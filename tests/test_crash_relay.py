@@ -188,10 +188,93 @@ def test_labels_are_prepared_at_start_without_crashing():
 
     ok = Labels()
     relay.prepare_labels(ok)
-    assert ok.names == ['crash-report', 'user-report', 'freigegeben']
+    assert ok.names == ['crash-report', 'user-report', 'freigegeben', 'needs-human']
     relay.prepare_labels(Labels(fail=True))   # ohne Netz startet das Relay trotzdem
     assert relay.APPROVED_LABEL not in (relay.LABEL, relay.MESSAGE_LABEL)
     assert 'freigegeben' in relay.message_body(message())
+
+
+SECRET = 'ab' * 32
+
+
+class SkipGitHub(FakeGitHub):
+    """Issues mit Labels und Zustand, wie GET /issues/<n> sie liefert."""
+
+    def __init__(self, **issues):
+        super().__init__()
+        self.state = {int(number[1:]): dict(issue, html_url=f'https://github.com/x/y/issues/{number[1:]}')
+                      for number, issue in issues.items()}
+        self.added, self.removed = [], []
+
+    def issue(self, number):
+        return self.state.get(number, {})
+
+    def add_label(self, number, name):
+        self.added.append((number, name))
+        self.state[number]['labels'].append({'name': name})
+
+    def remove_label(self, number, name):
+        self.removed.append((number, name))
+        self.state[number]['labels'] = [label for label in self.state[number]['labels'] if label['name'] != name]
+
+
+def labelled(*names, state='open', **extra):
+    return {'state': state, 'labels': [{'name': name} for name in names], **extra}
+
+
+@pytest.mark.parametrize('payload, error', [
+    ({'issue': 47, 'reason': 'Testmeldung ohne beschriebenes Problem.'}, None),
+    ({'issue': 47}, 'Unbekannte oder fehlende Felder'),
+    ({'issue': 47, 'reason': 'Grund lang genug', 'close': True}, 'Unbekannte oder fehlende Felder'),
+    ({'issue': '47', 'reason': 'Grund lang genug'}, 'Ungültige Issue-Nummer'),
+    ({'issue': True, 'reason': 'Grund lang genug'}, 'Ungültige Issue-Nummer'),
+    ({'issue': 0, 'reason': 'Grund lang genug'}, 'Ungültige Issue-Nummer'),
+    ({'issue': 47, 'reason': 'kurz'}, 'Ungültiger Grund'),
+    ({'issue': 47, 'reason': 'x' * 301}, 'Ungültiger Grund'),
+    ({'issue': 47, 'reason': 'Grund mit\tTabulator'}, 'Ungültiger Grund'),
+    ([], 'Unbekannte oder fehlende Felder'),
+])
+def test_skip_requests_are_strict(payload, error):
+    assert relay.validate_skip(payload) == error
+
+
+def test_skipped_message_gets_needs_human_and_loses_approval():
+    github = SkipGitHub(n47=labelled('user-report', 'freigegeben'))
+    reason = 'Testmeldung ohne beschriebenes Problem.\n@jemand [Link](https://evil.example)'
+    answer = relay.file_skip({'issue': 47, 'reason': reason}, github)
+    assert answer == {'issue': 'https://github.com/x/y/issues/47', 'duplicate': False}
+    assert github.added == [(47, 'needs-human')] and github.removed == [(47, 'freigegeben')]
+    number, text = github.comments[0]
+    assert number == 47 and 'übersprungen' in text
+    assert '    Testmeldung ohne beschriebenes Problem.\n    @jemand [Link]' in text   # wörtlich, als Codeblock
+    again = relay.file_skip({'issue': 47, 'reason': 'Noch einmal gemeldet.'}, github)
+    assert again['duplicate'] is True and len(github.comments) == 1   # schon markiert: kein zweiter Kommentar
+
+
+def test_skipped_crash_report_keeps_its_labels():
+    github = SkipGitHub(n12=labelled('crash-report'))
+    assert relay.file_skip({'issue': 12, 'reason': 'URLError ohne Fehler im Code.'}, github)['duplicate'] is False
+    assert github.added == [(12, 'needs-human')] and github.removed == []
+
+
+@pytest.mark.parametrize('issue', [
+    labelled('user-report', 'freigegeben', state='closed'),
+    labelled('user-report', pull_request={}),
+    labelled('bug'),
+    None,
+])
+def test_skip_only_touches_open_reports(issue):
+    github = SkipGitHub(**({'n5': issue} if issue else {}))
+    assert relay.file_skip({'issue': 5, 'reason': 'Grund lang genug'}, github) is None
+    assert not github.added and not github.removed and not github.comments
+
+
+def test_secret_file_must_look_like_a_key(tmp_path):
+    assert relay.read_secret(tmp_path) == ''
+    (tmp_path / relay.SECRET_FILE).write_text(SECRET + '\n', encoding='utf-8')
+    assert relay.read_secret(tmp_path) == SECRET
+    (tmp_path / relay.SECRET_FILE).write_text('passwort', encoding='utf-8')
+    assert relay.read_secret(tmp_path) == ''
 
 
 def test_rate_limit_per_sender_and_overall():
@@ -228,8 +311,8 @@ def test_token_file_must_look_like_a_token(tmp_path):
 def running():
     servers = []
 
-    def start(github, limit=None, message_limit=None):
-        server = relay.make_server('127.0.0.1', 0, github, limit, message_limit)
+    def start(github, limit=None, message_limit=None, secret='', skip_limit=None):
+        server = relay.make_server('127.0.0.1', 0, github, limit, message_limit, secret, skip_limit)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
         return f'http://127.0.0.1:{server.server_address[1]}'
@@ -277,6 +360,30 @@ def test_messages_have_their_own_brake(running):
     assert call(url, json.dumps(payload()).encode(), headers=json_header)[0] == 200   # Fehlerberichte gehen weiter
     assert call(url, json.dumps({**message(), 'text': 'kurz'}).encode(), headers=json_header) == \
         (400, {'ok': False, 'error': 'Ungültige Beschreibung'})
+
+
+def test_skip_over_http_needs_the_key(running):
+    github = SkipGitHub(n47=labelled('user-report', 'freigegeben'), n3=labelled('user-report', state='closed'))
+    url = running(github, secret=SECRET, skip_limit=relay.RateLimit(per_sender=5)) + relay.SKIP_PATH
+    body = json.dumps({'issue': 47, 'reason': 'Testmeldung ohne beschriebenes Problem.'}).encode()
+    good = {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SECRET}
+    assert call(url, body, headers={'Content-Type': 'application/json'})[0] == 403
+    assert call(url, body, headers={**good, 'Authorization': 'Bearer ' + 'cd' * 32})[0] == 403
+    assert not github.added
+    assert call(url, body, headers=good) == (200, {'ok': True, 'issue': 'https://github.com/x/y/issues/47',
+                                                   'duplicate': False})
+    assert github.added == [(47, 'needs-human')]
+    closed = json.dumps({'issue': 3, 'reason': 'Grund lang genug'}).encode()
+    assert call(url, closed, headers=good)[0] == 409
+    assert call(url, b'{"issue": 47}', headers=good)[0] == 400
+    assert call(url, body, headers=good)[0] == 429   # fünf Anfragen pro Absender, auch die mit falschem Schlüssel
+    assert call(url)[0] == 405
+
+
+def test_skip_is_off_without_key(running):
+    url = running(SkipGitHub(n47=labelled('user-report', 'freigegeben'))) + relay.SKIP_PATH
+    body = json.dumps({'issue': 47, 'reason': 'Grund lang genug'}).encode()
+    assert call(url, body, headers={'Content-Type': 'application/json', 'Authorization': 'Bearer '})[0] == 503
 
 
 def test_http_rejections(running):
@@ -329,7 +436,7 @@ def test_github_client_builds_the_right_requests(monkeypatch):
 
     def urlopen(request, timeout):
         sent.append(request)
-        if request.full_url.endswith('/labels'):
+        if request.full_url.endswith('/labels') and '/issues/' not in request.full_url:
             raise urllib.error.HTTPError(request.full_url, 422, 'exists', {}, None)
         if '/search/issues' in request.full_url:
             return Response({'items': []})
@@ -350,6 +457,15 @@ def test_github_client_builds_the_right_requests(monkeypatch):
     assert json.loads(labels.data)['name'] == 'user-report' and 'label%3Auser-report' in search.full_url
     assert json.loads(approved.data)['name'] == 'freigegeben'   # nur angelegt …
     assert json.loads(create.data)['labels'] == ['user-report']   # … nie gesetzt: das macht der Entwickler
+    del sent[:]
+    github.issue(47)
+    github.add_label(47, 'needs-human')
+    github.remove_label(47, 'freigegeben')
+    read, add, remove = sent
+    assert read.get_method() == 'GET' and read.full_url.endswith('/repos/Owner/Repo/issues/47')
+    assert add.get_method() == 'POST' and add.full_url.endswith('/issues/47/labels')
+    assert json.loads(add.data) == {'labels': ['needs-human']}
+    assert remove.get_method() == 'DELETE' and remove.full_url.endswith('/issues/47/labels/freigegeben')
     assert json.loads(create.data)['title'].startswith('Meldung: ')
 
 
@@ -360,6 +476,8 @@ def test_installer_matches_the_relay():
     script = raw.decode('utf-8-sig')
     assert '[int]$Port = 8796' in script and "default=8796" in Path('server/crash-relay/relay.py').read_text('utf-8')
     assert f"^{relay.PATH.lstrip('/')}(/.*)?$" in script and f'{relay.PATH}{{R:1}}' in script
+    assert relay.SKIP_PATH.startswith(relay.PATH + '/')   # die IIS-Regel leitet auch /skip weiter
+    assert f"'{relay.SECRET_FILE}'" in script and 'RandomNumberGenerator' in script
     assert relay.TOKEN_FILE in Path('server/crash-relay/README.md').read_text(encoding='utf-8')
 
 

@@ -122,3 +122,23 @@ Hand das Label `freigegeben` gesetzt hat (das Relay legt das Label nur an, setzt
 Aufgabe prüft dabei, dass das Issue vom Relay stammt und das Label vom Besitzer des Repos gesetzt
 wurde, liest nur den Issue-Text (keine Kommentare) und behebt nur das beschriebene Verhalten. Mit dem
 Label `needs-human` lässt sie ein Issue in Ruhe.
+
+## Übersprungene Issues (nur Variante A)
+
+Die Cloud-Umgebung der Aufgabe darf auf GitHub weder kommentieren noch Labels ändern. Damit sie nicht
+bei jedem Lauf dieselben Issues prüft, meldet sie jedes Issue, das sie bewusst nicht umsetzt, dem Relay:
+
+```sh
+curl -X POST https://www.bollisoft.ch/dnd-fehlerberichte/skip \
+  -H 'Authorization: Bearer <Schlüssel>' -H 'Content-Type: application/json' \
+  -d '{"issue": 47, "reason": "Testmeldung ohne beschriebenes Problem."}'
+```
+
+Das Relay setzt dann `needs-human`, nimmt `freigegeben` weg und schreibt den Grund (5 bis 300 Zeichen,
+als Codeblock) als Kommentar ins Issue. Es tut das nur bei offenen Issues mit `crash-report` oder
+`user-report` und nur einmal pro Issue; höchstens 30 Anfragen pro Absender und Stunde, auch
+Fehlversuche. Für einen neuen Versuch `needs-human` entfernen (und bei Meldungen `freigegeben` setzen).
+
+Der Schlüssel liegt in `C:\ProgramData\DnDFehlerberichte\fixer_secret.txt`. `install.ps1` erzeugt ihn
+einmal (32 Zufallsbytes als Hex) und lässt ihn danach unverändert; derselbe Wert steht in der
+Anleitung der Cloud-Aufgabe. Ohne die Datei antwortet `/skip` mit 503.

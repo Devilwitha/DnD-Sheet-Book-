@@ -36,6 +36,14 @@ Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
     Where-Object { $_.CommandLine -like "*$DataDir\relay.py*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Copy-Item -Force (Join-Path $PSScriptRoot 'relay.py') (Join-Path $DataDir 'relay.py')
+# Schlüssel der automatischen Claude-Aufgabe für /dnd-fehlerberichte/skip (übersprungene Issues markieren).
+# Einmal erzeugt, danach unverändert; denselben Wert in der Anleitung der Cloud-Aufgabe eintragen.
+$secretFile = Join-Path $DataDir 'fixer_secret.txt'
+if (-not (Test-Path $secretFile)) {
+    $bytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    [System.IO.File]::WriteAllText($secretFile, (($bytes | ForEach-Object { $_.ToString('x2') }) -join ''))
+}
 
 $action = New-ScheduledTaskAction -Execute $Python -WorkingDirectory $DataDir `
     -Argument "-I `"$DataDir\relay.py`" --port $Port --data `"$DataDir`""

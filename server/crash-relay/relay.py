@@ -13,6 +13,12 @@ sie geprüft und mit dem Label „freigegeben“ versehen hat: Freier Text von i
 Anweisungen geben. Der Text steht als eingerückter Codeblock im Issue (kein Markdown, keine Links,
 keine @-Erwähnungen), der Titel enthält ihn nicht. Das Relay legt die Labels an, setzt „freigegeben“ aber nie.
 
+Übersprungene Issues (POST /dnd-fehlerberichte/skip, nur mit dem geheimen Schlüssel aus fixer_secret.txt):
+Die automatische Aufgabe meldet jedes Issue, das sie bewusst nicht umsetzt, samt kurzem Grund. Das Relay
+setzt „needs-human“, nimmt „freigegeben“ weg und schreibt den Grund als Kommentar. So prüft die Aufgabe
+nicht bei jedem Lauf dieselben Issues; die Cloud-Umgebung selbst darf auf GitHub weder kommentieren noch
+Labels ändern.
+
 Aufruf:  python -I relay.py --port 8796 --data C:\\ProgramData\\DnDFehlerberichte
 Der GitHub-Token steht in <data>\\github_token.txt (fein granuliert, nur dieses Repo, „Issues: Read and
 write“). Er wird nie geloggt und nie an die App geschickt. IP-Adressen werden nicht gespeichert: Die Bremse
@@ -20,6 +26,7 @@ zählt nur gesalzene Hashes im Arbeitsspeicher, das Log enthält keine Adressen.
 """
 import argparse
 import hashlib
+import hmac
 import json
 import logging
 import logging.handlers
@@ -62,9 +69,15 @@ ALL_MESSAGES_PER_HOUR = 20   # Meldungen insgesamt pro Stunde
 LABEL = 'crash-report'
 MESSAGE_LABEL = 'user-report'
 APPROVED_LABEL = 'freigegeben'   # setzt nur der Entwickler von Hand; erst dann bearbeitet die Aufgabe eine Meldung
+SKIP_LABEL = 'needs-human'       # setzt das Relay, wenn die Aufgabe ein Issue übersprungen hat
 LABELS = {LABEL: ('d73a4a', 'Automatischer Fehlerbericht aus der App'),
           MESSAGE_LABEL: ('fbca04', 'Meldung mit Beschreibung aus der App (ungeprüfter Text)'),
-          APPROVED_LABEL: ('0e8a16', 'Vom Entwickler geprüft: die automatische Aufgabe darf die Meldung bearbeiten')}
+          APPROVED_LABEL: ('0e8a16', 'Vom Entwickler geprüft: die automatische Aufgabe darf die Meldung bearbeiten'),
+          SKIP_LABEL: ('5319e7', 'Von der automatischen Aufgabe übersprungen: ein Mensch muss entscheiden')}
+SKIP_PATH = '/dnd-fehlerberichte/skip'
+SECRET_FILE = 'fixer_secret.txt'
+MAX_REASON = 300
+SKIPS_PER_HOUR = 30   # Meldungen „übersprungen“ pro Absender und Stunde (auch Fehlversuche mit falschem Schlüssel)
 PATH = '/dnd-fehlerberichte'
 REPO = 'Devilwitha/DnD-Sheet-Book-'
 TOKEN_FILE = 'github_token.txt'
@@ -225,6 +238,15 @@ class GitHub:
         return self.request(f'/repos/{self.repo}/issues', 'POST',
                             {'title': issue_title, 'body': text, 'labels': [label]})
 
+    def issue(self, number):
+        return self.request(f'/repos/{self.repo}/issues/{number}', ok=(404, 410))   # weg: {} (gilt als nicht offen)
+
+    def add_label(self, number, name):
+        self.request(f'/repos/{self.repo}/issues/{number}/labels', 'POST', {'labels': [name]})
+
+    def remove_label(self, number, name):
+        self.request(f'/repos/{self.repo}/issues/{number}/labels/{urllib.parse.quote(name)}', 'DELETE', ok=(404,))
+
 
 def file_message(payload, github):
     """Eine Meldung wird ein user-report-Issue; dieselbe Meldung noch einmal ergibt kein zweites."""
@@ -256,6 +278,50 @@ def file_report(payload, github):
             url = github.create(title(error), body(payload, error))['html_url']
         first = first or url
     return {'issue': first, 'duplicate': duplicate}
+
+
+def validate_skip(payload):
+    """Fehlertext oder None: genau {"issue": Nummer, "reason": kurzer Text ohne Steuerzeichen}."""
+    if not isinstance(payload, dict) or set(payload) != {'issue', 'reason'}:
+        return 'Unbekannte oder fehlende Felder'
+    number = payload['issue']
+    if not isinstance(number, int) or isinstance(number, bool) or not 0 < number < 10_000_000:
+        return 'Ungültige Issue-Nummer'
+    reason = payload['reason']
+    if (not isinstance(reason, str) or len(reason) > MAX_REASON or len(reason.strip()) < MIN_TEXT
+            or not TEXT.fullmatch(reason)):
+        return 'Ungültiger Grund'
+    return None
+
+
+def skip_comment(reason):
+    return '\n'.join([
+        'Die automatische Fehlerbehebung hat dieses Issue übersprungen. Ihr Grund:',
+        '',
+        indented(reason),
+        '',
+        f'Solange das Label „{SKIP_LABEL}“ gesetzt ist, bearbeitet sie es nicht mehr. Für einen neuen Versuch '
+        f'„{SKIP_LABEL}“ entfernen (bei Meldungen zusätzlich „{APPROVED_LABEL}“ wieder setzen).',
+    ])
+
+
+def file_skip(payload, github):
+    """Übersprungenes Issue markieren. Nur offene Berichte oder Meldungen; schon markierte bleiben, wie sie sind.
+
+    Gibt None zurück, wenn das Issue nicht passt (geschlossen, Pull Request, kein Bericht)."""
+    number = payload['issue']
+    issue = github.issue(number)
+    labels = {label.get('name') for label in issue.get('labels') or [] if isinstance(label, dict)}
+    if issue.get('state') != 'open' or 'pull_request' in issue or not labels & {LABEL, MESSAGE_LABEL}:
+        return None
+    if SKIP_LABEL in labels:
+        return {'issue': issue['html_url'], 'duplicate': True}
+    github.ensure_label(SKIP_LABEL)
+    github.add_label(number, SKIP_LABEL)
+    if APPROVED_LABEL in labels:
+        github.remove_label(number, APPROVED_LABEL)
+    github.comment(number, skip_comment(payload['reason']))
+    return {'issue': issue['html_url'], 'duplicate': False}
 
 
 class RateLimit:
@@ -304,36 +370,77 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def _route_ok(self):
-        if urllib.parse.urlsplit(self.path).path.rstrip('/') == PATH:
-            return True
+    def _route(self):
+        path = urllib.parse.urlsplit(self.path).path.rstrip('/')
+        if path in (PATH, SKIP_PATH):
+            return path
         self._reply({'ok': False, 'error': 'Nicht gefunden'}, 404)
-        return False
+        return None
 
     def do_GET(self):
-        if self._route_ok():
+        path = self._route()
+        if path == PATH:
             self._reply({'ok': True, 'service': 'dnd-fehlerberichte', 'ready': self.server.github is not None})
+        elif path == SKIP_PATH:
+            self._not_allowed()
 
     def do_POST(self):
-        if not self._route_ok():
-            return
-        status, answer, kind = self._handle_post()
-        log.info('report status=%s kind=%s issue=%s duplicate=%s', status, kind, answer.get('issue'),
-                 answer.get('duplicate'))
-        self._reply(answer, status)
+        path = self._route()
+        if path == SKIP_PATH:
+            status, answer = self._handle_skip()
+            log.info('skip status=%s issue=%s duplicate=%s', status, answer.get('issue'), answer.get('duplicate'))
+            self._reply(answer, status)
+        elif path == PATH:
+            status, answer, kind = self._handle_post()
+            log.info('report status=%s kind=%s issue=%s duplicate=%s', status, kind, answer.get('issue'),
+                     answer.get('duplicate'))
+            self._reply(answer, status)
 
-    def _handle_post(self):
-        """(Status, Antwort, Art des Berichts fürs Log)."""
+    def _read_json(self):
+        """(Daten, None) oder (None, (Status, Antwort))."""
         try:
             length = int(self.headers.get('Content-Length') or 0)
         except ValueError:
-            return 400, {'ok': False, 'error': 'Ungültige Länge'}, None
+            return None, (400, {'ok': False, 'error': 'Ungültige Länge'})
         if length > MAX_BODY:
-            return 413, {'ok': False, 'error': 'Bericht zu groß'}, None
+            return None, (413, {'ok': False, 'error': 'Bericht zu groß'})
         try:
-            payload = json.loads(self.rfile.read(length).decode('utf-8'))
+            return json.loads(self.rfile.read(length).decode('utf-8')), None
         except (UnicodeDecodeError, ValueError):
-            return 400, {'ok': False, 'error': 'Kein JSON'}, None
+            return None, (400, {'ok': False, 'error': 'Kein JSON'})
+
+    def _handle_skip(self):
+        """Die automatische Aufgabe meldet ein übersprungenes Issue. Bremse vor der Schlüsselprüfung: Raten lohnt nicht.
+
+        Den Rumpf zuerst lesen: Eine Antwort, während der Absender noch sendet, bricht unter Windows die Verbindung ab."""
+        payload, failure = self._read_json()
+        if not self.server.secret or self.server.github is None:
+            return 503, {'ok': False, 'error': 'Nicht eingerichtet'}
+        if not self.server.skip_limit.allow(sender_of(self.headers.get('X-Forwarded-For'), self.client_address[0])):
+            return 429, {'ok': False, 'error': 'Zu viele Anfragen'}
+        given = self.headers.get('Authorization') or ''
+        if not hmac.compare_digest(given.encode('utf-8'), ('Bearer ' + self.server.secret).encode('utf-8')):
+            return 403, {'ok': False, 'error': 'Nicht erlaubt'}
+        if failure:
+            return failure
+        problem = validate_skip(payload)
+        if problem:
+            return 400, {'ok': False, 'error': problem}
+        try:
+            with self.server.github_lock:
+                answer = file_skip(payload, self.server.github)
+        except (OSError, ValueError, KeyError) as error:
+            log.warning('github_failed %s', type(error).__name__ if not isinstance(error, OSError) else error)
+            return 502, {'ok': False, 'error': 'GitHub nicht erreichbar'}
+        if answer is None:
+            return 409, {'ok': False, 'error': 'Kein offener Bericht und keine offene Meldung'}
+        return 200, {'ok': True, **answer}
+
+    def _handle_post(self):
+        """(Status, Antwort, Art des Berichts fürs Log)."""
+        payload, failure = self._read_json()
+        if failure:
+            return (*failure, None)
         problem = validate(payload)
         if problem:
             return 400, {'ok': False, 'error': problem}, None
@@ -370,12 +477,22 @@ def prepare_labels(github):
             log.warning('label_failed %s %s', name, error)
 
 
-def make_server(host, port, github, limit=None, message_limit=None):
+def make_server(host, port, github, limit=None, message_limit=None, secret='', skip_limit=None):
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
     server.github, server.limit, server.github_lock = github, limit or RateLimit(), threading.Lock()
     server.message_limit = message_limit or RateLimit(MESSAGES_PER_HOUR, ALL_MESSAGES_PER_HOUR)
+    server.secret, server.skip_limit = secret, skip_limit or RateLimit(SKIPS_PER_HOUR, SKIPS_PER_HOUR)
     return server
+
+
+def read_secret(data_dir):
+    """Schlüssel der automatischen Aufgabe für /skip; leer, wenn er fehlt oder nicht wie einer aussieht."""
+    try:
+        secret = (Path(data_dir) / SECRET_FILE).read_text(encoding='utf-8').strip()
+    except OSError:
+        return ''
+    return secret if re.fullmatch(r'[0-9a-f]{32,128}', secret) else ''
 
 
 def read_token(data_dir):
@@ -404,8 +521,10 @@ def main(argv=None):
     github = GitHub(token, args.repo) if token else None
     if github is not None:
         prepare_labels(github)
-    server = make_server(args.host, args.port, github)
-    log.info('start host=%s port=%s ready=%s', args.host, server.server_address[1], github is not None)
+    secret = read_secret(args.data)
+    server = make_server(args.host, args.port, github, secret=secret)
+    log.info('start host=%s port=%s ready=%s skip=%s', args.host, server.server_address[1], github is not None,
+             bool(secret))
     try:
         server.serve_forever()
     finally:
