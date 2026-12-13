@@ -12,8 +12,8 @@ core/appearance.render_face.
 
 Stile (``style``, in den Optionen wählbar):
 - „pixel“ (Standard): harte Farbstufen mit ins Blaue verschobenen Schatten und dunklen Kanten, danach auf
-  128 × 128 große Pixel gerastert (feine dunkle Linien und helle Punkte bleiben erhalten) mit einem Umriss
-  von einem Pixel, wie Pixelbilder der 16-Bit-Zeit.
+  85 × 85 große Pixel gerastert (je 3 × 3 Bildpunkte; feine dunkle Linien und helle Punkte bleiben erhalten)
+  mit einem Umriss von einem Pixel, wie Pixelbilder der 16-Bit-Zeit.
 - „realistisch“: fließende Übergänge statt Stufen, natürliche Farben, feiner, weicher Umriss, glatte Kanten.
 - „zeichnung“: Cel-Shading wie in einem Zeichentrick: ein Grundton und ein klarer Schatten, kräftige Farben,
   größerer Kopf, große Augen mit Glanzlichtern, brauner Umriss, glatte Kanten.
@@ -123,8 +123,9 @@ _BANDS = {
     'shiny': (0.22, 0.5, 0.84, 1.12),
     'soft': (0.0, 0.66, 1.12, 1.6),
 }
-# Pixel: weniger Schatten im Gesicht (die Rasterung macht Übergänge ohnehin härter).
-_PIXEL_BANDS = dict(_BANDS, skin=(0.0, 0.5, 1.12, 1.5))
+# Pixel: im Gesicht vor allem der Grundton, Licht nur oben an der Stirn, Schatten nur am Rand (sonst teilt
+# eine harte Kante das Gesicht in eine helle und eine dunkle Hälfte).
+_PIXEL_BANDS = dict(_BANDS, skin=(0.0, 0.3, 1.25, 1.65))
 # Zeichnung: Grundton und ein klarer Schatten, Licht nur bei Haar, Metall und Augen.
 _CEL_BANDS = {
     'matte': (0.0, 0.0, 1.02, 9.0),
@@ -345,6 +346,13 @@ class Painter:
     def flat(self, mask, color):
         self.img.paste(_rgba(color), (0, 0, S, S), mask)
 
+    def soft(self, mask, color, alpha, blur, clip=None):
+        """Weicher Licht- oder Schattenfleck: unscharfe Maske, auf ``clip`` begrenzt (realistisch)."""
+        blurred = mask.filter(ImageFilter.GaussianBlur(blur))
+        if clip is not None:
+            blurred = ImageChops.multiply(blurred, clip)
+        self.blend(blurred, color, alpha)
+
     def blend(self, mask, color, alpha):
         self.img.paste(_rgba(color), (0, 0, S, S), mask.point([int(v * alpha) for v in range(256)]))
 
@@ -388,18 +396,21 @@ class Painter:
 
 def _smooth(img, soft=False):
     """Glatte Kanten: doppelt vergrößern, Treppenstufen mit einem Medianfilter runden, glatt verkleinern
-    (vorher mit Alpha multipliziert, damit keine dunklen Säume entstehen). ``soft``: etwas weicher gemalt und
-    danach leicht nachgeschärft (realistisch)."""
-    big = img.convert('RGBa').resize((S * 2, S * 2), Image.Resampling.NEAREST).filter(ImageFilter.MedianFilter(5))
+    (vorher mit Alpha multipliziert, damit keine dunklen Säume entstehen). ``soft`` (realistisch): nur ein kleiner
+    Median, damit Haarsträhnen und weiche Verläufe bleiben, dazu weich gezeichnet und leicht nachgeschärft."""
+    big = img.convert('RGBa').resize((S * 2, S * 2), Image.Resampling.NEAREST)
+    big = big.filter(ImageFilter.MedianFilter(3 if soft else 5))
     if soft:
-        big = big.filter(ImageFilter.GaussianBlur(0.9))
+        big = big.filter(ImageFilter.GaussianBlur(1.1))
     out = big.resize((S, S), Image.Resampling.LANCZOS).convert('RGBA')
     if soft:
-        out = out.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
+        out = out.filter(ImageFilter.UnsharpMask(radius=1.0, percent=70, threshold=1))
     return out
 
 
-BLOCK = 2  # Pixelstil: so viele Bildpunkte je Seite ergeben ein Pixel (256 / 2 = 128 Pixel)
+# Pixelstil: so viele Bildpunkte je Seite ergeben ein Pixel (256 // 3 = 85 Pixel; beim Vergrößern wird eine
+# Reihe und eine Spalte 4 Bildpunkte breit).
+BLOCK = 3
 
 
 def _pixelate(img, palette, block=BLOCK):
@@ -460,12 +471,14 @@ def _band(lum, low, high):
 
 
 def _sketch(img):
-    """Bleistiftskizze aus dem fertig gezeichneten Bild: Konturen an Farbwechseln, Schraffur je nach Helligkeit,
-    Papier mit einem Hauch der ursprünglichen Farben."""
+    """Bleistiftskizze aus dem fertig gezeichneten Bild: Striche, wo ein Bildpunkt deutlich dunkler ist als seine
+    Umgebung (so wird jede Kante und jede feine Linie ein einzelner Strich, keine Doppellinie), Schraffur je nach
+    Helligkeit, Papier mit einem Hauch der ursprünglichen Farben."""
     alpha = img.getchannel('A').point(_BINARY)
     rgb = img.convert('RGB')
     lum = rgb.convert('L')
-    edges = ImageChops.darker(lum.filter(ImageFilter.FIND_EDGES).point([0] * 22 + [255] * 234), alpha)
+    local = lum.filter(ImageFilter.BoxBlur(2))
+    edges = ImageChops.darker(ImageChops.subtract(local, lum).point([0] * 8 + [255] * 248), alpha)
     dark = _band(lum, 0, 22)
     hatch = ImageChops.lighter(
         ImageChops.darker(_band(lum, 0, 100), _hatch(6, 1)),
@@ -473,7 +486,6 @@ def _sketch(img):
                            ImageChops.darker(_band(lum, 0, 40), _hatch(5, -1))))
     hatch = ImageChops.multiply(hatch, Image.new('L', (S, S), 130))
     lines_ = ImageChops.lighter(ImageChops.lighter(edges, dark), hatch)
-    lines_ = ImageChops.lighter(lines_, ImageChops.multiply(shift(edges, 1, 1), Image.new('L', (S, S), 80)))
     pencil = ImageChops.multiply(ImageChops.darker(lines_, alpha), _grain())
     paper = Image.blend(Image.new('RGB', (S, S), PAPER), rgb, 0.18)
     paper.paste(GRAPHITE, (0, 0, S, S), pencil)
@@ -518,8 +530,12 @@ _CEL_EYES = {name: (w * 1.12, h * 1.55, lift * 0.5, upk * 0.85, min(1.0, lowk * 
 _PIXEL_EYES = {name: (w * 1.1, h * 1.3, lift, upk, lowk) for name, (w, h, lift, upk, lowk) in _EYES.items()}
 
 
+# Realistisch: etwas größere Augen, damit Augenweiß und Iris bei dieser Bildgröße zu sehen sind.
+_REAL_EYES = {name: (w * 1.08, h * 1.4, lift, upk, lowk) for name, (w, h, lift, upk, lowk) in _EYES.items()}
+
+
 def _eye_table():
-    return {'zeichnung': _CEL_EYES, 'pixel': _PIXEL_EYES}.get(_style(), _EYES)
+    return {'zeichnung': _CEL_EYES, 'pixel': _PIXEL_EYES, 'realistisch': _REAL_EYES}.get(_style(), _EYES)
 
 
 class Geo:
@@ -951,13 +967,19 @@ def _modelling(p, geo, pal, head, profile):
 
 
 def _scales(p, geo, head, s):
+    """Schuppen als Bögen. Im Pixelstil und in der Skizze größer und nur am Rand des Kopfs angedeutet: feine,
+    gleichmäßige Bögen würden dort zu Streifen."""
+    coarse = p.style in ('pixel', 'skizze')
+    dy, dx, w, h = (9, 12, 11, 7) if coarse else (6, 8, 7, 5)
     marks = blank()
     draw = ImageDraw.Draw(marks)
-    for row, y in enumerate(range(int(geo.top), int(geo.chin) + 6, 6)):
-        off = 4 if row % 2 else 0
-        for x in range(int(geo.cx - geo.rx * 1.2) + off, int(geo.cx + geo.rx * 1.2), 8):
-            draw.arc((x, y, x + 7, y + 5), 30, 150, fill=255)
+    for row, y in enumerate(range(int(geo.top), int(geo.chin) + dy, dy)):
+        off = dx // 2 if row % 2 else 0
+        for x in range(int(geo.cx - geo.rx * 1.2) + off, int(geo.cx + geo.rx * 1.2), dx):
+            draw.arc((x, y, x + w, y + h), 30, 150, fill=255, width=2 if p.style == 'pixel' else 1)
     area = minus(head, ellipse(*geo.F(0, geo.eye_v), 0.8 * geo.rx, 0.2 * geo.ry))
+    if coarse:
+        area = minus(area, ellipse(*geo.H(0, 0.05), 0.62 * geo.rx, 0.8 * geo.ry))
     p.flat(inter(marks, area), _mix(s[1], s[2], 0.35))
 
 
@@ -1056,9 +1078,61 @@ def _brows(p, geo, look, pal, mood, stage):
             y = by - arch * math.sin(math.pi * t) + lift * (1 - t) * (1 - t) - (2.5 * t if mood == 'attack' else 0)
             pts.append((x, y))
         brow = poly(tapered(pts, th0, th1, 3), smooth=False)
+        if p.style == 'realistisch':
+            _hairy_brow(p, brow, pts, side, pal.brow)
+            continue
         p.shade(brow, pal.brow, 'hair', light=(0.3, 0.1), reach=1.0)
         if style == 'buschig':
             p.dither(minus(shift(brow, 0, -2), brow), pal.brow[1], 0.5)
+
+
+def _hairy_brow(p, brow, pts, side, colors):
+    """Augenbraue aus feinen Härchen (realistisch): weicher, halb durchscheinender Grund und schräge Striche,
+    die nach außen flacher werden."""
+    p.soft(brow, colors[1], 0.6, 0.8)
+    hairs = []
+    for i in range(len(pts) - 1):
+        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+        lean = 3.0 + 2.0 * i / (len(pts) - 1)
+        for k in range(3):
+            t = (k + 0.5) / 3
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            hairs.append([(x - side * 1.0, y + 2.2), (x + side * lean, y - 1.8)])
+    p.blend(inter(lines(hairs, 1, smooth=False), brow.filter(ImageFilter.MaxFilter(3))), colors[0], 0.75)
+
+
+def _soft_face(p, geo, pal, head, profile, features=False, mood='idle', stage=0):
+    """Weiche Licht- und Schattenflecken wie gemalt (realistisch): Augenhöhlen, Brauenbogen, Wangenknochen und
+    Wangen, Stirn, Nasenflanke und -rücken, unter Nase und Unterlippe, Kinn. Mit ``features`` nach Nase und Mund:
+    Glanz auf Nasenspitze und Unterlippe. Licht von links oben, die rechte Seite bleibt dunkler."""
+    s = pal.skin
+    snout = profile.get('snout')
+
+    def spot(u, v, ru, rv, color, alpha, blur):
+        x, y = geo.F(u, v)
+        p.soft(ellipse(x, y, ru * geo.rx, rv * geo.ry), color, alpha, blur, head)
+
+    if features:
+        if not snout:
+            spot(-0.03, 0.57, 0.04, 0.03, s[4], 0.5, 1.5)
+            if mood not in ('pain', 'attack', 'heal') and stage < 5:
+                spot(-0.02, (geo.mouth_y - geo.cy) / geo.ry + 0.055, 0.06, 0.02, s[4], 0.32, 1.5)
+        return
+    for side in (-1, 1):
+        far = side > 0
+        spot(side * geo.eye_u, geo.eye_v - 0.05, 0.3, 0.17, s[0], 0.42 if far else 0.32, 4)
+        spot(side * geo.eye_u * 0.9, geo.brow_v - 0.14, 0.28, 0.08, s[4], 0.12 if far else 0.26, 3)
+        spot(side * 0.5, 0.42, 0.2, 0.1, s[4], 0.1 if far else 0.24, 5)
+        spot(side * 0.64, 0.66, 0.16, 0.16, s[0], 0.22 if far else 0.1, 6)
+    spot(-0.15, -0.48, 0.32, 0.2, s[4], 0.22, 7)
+    if snout:
+        spot(-0.1, 0.7, 0.18, 0.3, s[4], 0.2, 5)
+        return
+    spot(0.11, 0.42, 0.06, 0.2, s[0], 0.36, 2.5)
+    spot(-0.03, 0.34, 0.035, 0.18, s[4], 0.3, 2)
+    spot(0.03, 0.69, 0.14, 0.045, s[0], 0.38, 2)
+    spot(0.02, 1.0, 0.14, 0.04, s[0], 0.3, 2)
+    spot(-0.04, geo.chin_v - 0.16, 0.13, 0.07, s[4], 0.22, 3)
 
 
 def _nose(p, geo, look, profile, pal):
@@ -2164,6 +2238,8 @@ def _draw(look, profile, mood, stage, glance, frame):
     _outfit_front(p, geo, look, pal, skin)
     if p.style in ('zeichnung', 'realistisch') and not profile.get('snout'):
         _blush(p, geo, pal, head, 0.24 if p.style == 'zeichnung' else 0.1)
+    if p.style == 'realistisch':
+        _soft_face(p, geo, pal, head, profile)
     if profile.get('snout'):
         _snout(p, geo, look, profile, pal, mood, stage, head)
     for side in (-1, 1):
@@ -2173,6 +2249,8 @@ def _draw(look, profile, mood, stage, glance, frame):
     if not profile.get('snout'):
         _nose(p, geo, look, profile, pal)
         _mouth(p, geo, look, profile, pal, mood, stage)
+    if p.style == 'realistisch':
+        _soft_face(p, geo, pal, head, profile, True, mood, stage)
     _marks(p, geo, look, pal, head)
     _wounds(p, geo, stage, skin)
     _necklace(p, geo, look, pal)

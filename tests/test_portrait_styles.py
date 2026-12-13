@@ -87,7 +87,7 @@ def test_style_is_set_only_while_drawing_and_only_in_this_thread():
     assert portrait._style() == 'pixel'
 
 
-def test_pixel_style_is_made_of_two_by_two_blocks_from_one_palette():
+def test_pixel_style_is_made_of_square_blocks_from_one_palette():
     look, profile = _look('block-test'), appearance.race_profile('mensch')
     palette = portrait._stable_palette(look, profile)
     allowed = {tuple(palette.getpalette()[i:i + 3]) for i in range(0, 3 * 256, 3)}
