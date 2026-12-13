@@ -5,10 +5,43 @@ kleinen Server. Er prüft das Format, fasst gleiche Fehler zusammen und legt ein
 mit dem Label `crash-report` an. Eine geplante Claude-Aufgabe liest diese Issues, behebt den
 Fehler und veröffentlicht eine neue Version.
 
-Der Server läuft kostenlos als Cloudflare Worker. Den Zugangsschlüssel für GitHub kennt nur
-der Server, nicht die App: Aus einer APK lässt sich jeder eingebaute Schlüssel auslesen.
+Den Zugangsschlüssel für GitHub kennt nur der Server, nicht die App: Aus einer APK lässt sich
+jeder eingebaute Schlüssel auslesen. Es gibt zwei gleichwertige Varianten mit denselben Regeln:
 
-## Einrichten (einmalig, etwa 10 Minuten, geht auch am Handy im Browser)
+- **Eigener Windows-Server mit IIS** (`relay.py`, `install.ps1`), so läuft es auf bollisoft.ch.
+- **Cloudflare Worker** (`worker.js`), kostenlos und ohne eigenen Server.
+
+## Variante A: eigener Windows-Server mit IIS
+
+Voraussetzungen: Python 3.10 oder neuer, IIS mit URL Rewrite und Application Request Routing
+(Proxy eingeschaltet) und eine Website mit HTTPS-Zertifikat.
+
+1. GitHub-Token anlegen wie unten in Schritt 1 beschrieben.
+2. Als Administrator im Repo-Ordner ausführen (Pfad zur web.config der Website anpassen):
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File server\crash-relay\install.ps1 `
+       -WebConfig C:\Users\Administrator\Documents\web\web.config
+   ```
+
+   Das Skript kopiert `relay.py` nach `C:\ProgramData\DnDFehlerberichte` (nur SYSTEM und
+   Administratoren haben Zugriff), legt die geplante Aufgabe „DnD Fehlerberichte“ an (SYSTEM,
+   startet beim Hochfahren und prüft alle 5 Minuten, ob das Relay läuft) und fügt in die web.config
+   die Regel `DndFehlerberichteProxy` ein: `/dnd-fehlerberichte` → `http://127.0.0.1:8796`. Vorher
+   legt es eine Sicherung `web.config.vor-dnd-fehlerberichte-<Zeit>.bak` an.
+3. Den Token in `C:\ProgramData\DnDFehlerberichte\github_token.txt` speichern (nur der Token,
+   eine Zeile) und die Aufgabe neu starten:
+   `Stop-ScheduledTask 'DnD Fehlerberichte'; Start-ScheduledTask 'DnD Fehlerberichte'`.
+4. Prüfen: `https://www.bollisoft.ch/dnd-fehlerberichte` im Browser zeigt
+   `{"ok": true, "service": "dnd-fehlerberichte", "ready": true}`.
+
+Wichtig ist die genaue Adresse mit `www` und `https`: Eine Weiterleitung (etwa von `bollisoft.ch`
+auf `www.bollisoft.ch`) macht aus dem POST der App ein GET, und der Bericht ginge verloren.
+
+Nach Änderungen an `relay.py` das Skript erneut ausführen. Das Log liegt in
+`C:\ProgramData\DnDFehlerberichte\relay.log` (ohne IP-Adressen und ohne Token).
+
+## Variante B: Cloudflare Worker (einmalig, etwa 10 Minuten, geht auch am Handy im Browser)
 
 ### 1. GitHub-Token anlegen
 
@@ -58,9 +91,11 @@ Antwort `{"ok":true,"issue":"https://github.com/…/issues/…"}`. Das Test-Issu
   mit festen Mustern (siehe `FIELDS` in `worker.js` und `utils/crash_report.py`).
 - Höchstens 60 Logzeilen im Format `Zeit STUFE ereignis schlüssel=wert …`. Werte ohne
   Leerzeichen, ohne `/`, `@` oder Backticks: Fehlertexte, Namen, Pfade oder Links passen nicht hinein.
-- Höchstens 6 Berichte pro Absender und Stunde, höchstens 3 verschiedene Fehler pro Bericht.
+- Höchstens 6 Berichte pro Absender und Stunde, höchstens 3 verschiedene Fehler pro Bericht;
+  beim eigenen Server zusätzlich höchstens 60 Berichte pro Stunde insgesamt.
   Ein schon offener Fehler (gleiche Signatur) bekommt einen Kommentar statt eines neuen Issues.
 - Die Install-ID der App dient nur der Prüfung und erscheint nicht im Issue. IP-Adressen werden
-  nicht gespeichert (nur als Hash für die Bremse, eine Stunde im Cache).
+  nicht gespeichert (nur als Hash für die Bremse, eine Stunde im Cache bzw. beim eigenen Server
+  gesalzen im Arbeitsspeicher).
 
 Die Issues sind im öffentlichen Repo öffentlich sichtbar.

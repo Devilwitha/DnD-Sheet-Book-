@@ -1,3 +1,8 @@
+0.68.0-local.1 (13.12.2026)
+- Fehlerberichte funktionieren jetzt: Der Schalter Optionen › „Fehlerberichte senden“ ist nicht mehr ausgegraut. Die Berichte gehen an den Server des Entwicklers (https://www.bollisoft.ch/dnd-fehlerberichte), der sie prüft und als GitHub-Issue anlegt. Standardmäßig bleibt der Schalter aus.
+- Der Server (server/crash-relay/relay.py) läuft als kleiner Python-Dienst hinter IIS, startet beim Hochfahren automatisch und wird alle 5 Minuten überwacht (server/crash-relay/install.ps1). Er nimmt nur dieselben streng formatierten Logzeilen an wie bisher, speichert keine IP-Adressen und nimmt höchstens 6 Berichte pro Absender und 60 insgesamt pro Stunde an. Der Cloudflare Worker bleibt als Alternative im Repo.
+- Handbuch: Das Kapitel „Fehlerberichte und Datenschutz“ nennt jetzt den Server, an den die Berichte gehen.
+
 0.67.0-local.1 (12.12.2026)
 - Handbuch (Optionen › Handbuch) deutlich ausführlicher, jetzt 22 statt 16 Kapitel auf rund 47 Seiten:
   - Neu: „Schnellstart: der erste Spielabend“ (allein ausprobieren und mit Freunden spielen, Schritt für Schritt), „Bedienung: PC, Handy und Klapp-Handy“ (Steuerung im Vergleich, Außen- und Innendisplay mit Bildern, Bildschirmgrößen), „D&D-Grundbegriffe“ (Würfel, Attribute, SG, Vorteil, RK, TP, Aktionen, Zauberplätze und mehr), „Tipps für Spielleitungen“, „Zustände im Überblick“ (alle Zustände, Erschöpfung und Zauberzustände aus den Regeltexten der App) sowie „Fehlerberichte und Datenschutz“.

@@ -1174,13 +1174,13 @@ CHAPTERS = [
                   'character_sheet.py, Zeile 412“.',
                   '**Nicht gesendet** werden Fehlertexte, Spieltexte, die Namen von Helden und Spielern, Notizen, '
                   'Karten, Dateipfade und Netzwerkadressen.',
-                  'Die Berichte erscheinen als öffentliche Einträge („Issues“) im GitHub-Projekt der App. Gleiche '
-                  'Fehler werden zusammengefasst.',
+                  'Die Berichte gehen an den Server des Entwicklers (www.bollisoft.ch). Er prüft sie, speichert '
+                  'keine IP-Adressen und legt sie als öffentliche Einträge („Issues“) im GitHub-Projekt der App '
+                  'an. Gleiche Fehler werden zusammengefasst.',
                   'Eine automatische Aufgabe prüft neue Berichte alle zwei Stunden, behebt echte Fehler samt Test '
                   'und veröffentlicht die Korrektur als neue Version. Du bekommst sie über **Nach Updates '
                   'suchen**.',
-                  'Ausschalten geht jederzeit mit demselben Schalter. Ist er ausgegraut, ist der Server für '
-                  'Fehlerberichte noch nicht eingerichtet.']),
+                  'Ausschalten geht jederzeit mit demselben Schalter.']),
         ('tip', 'Willst du einen Fehler lieber selbst melden? **Optionen › Gerät und System › Infos kopieren** '
                 'legt die Angaben zu App und Gerät in die Zwischenablage.'),
     ]},

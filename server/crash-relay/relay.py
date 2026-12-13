@@ -1,0 +1,326 @@
+"""Relay für Fehlerberichte der App „DnD Lokal“ auf einem eigenen Server (nur Python-Standardbibliothek).
+
+Lauscht nur lokal (127.0.0.1); der Webserver davor (IIS mit Rewrite und ARR, siehe README.md) leitet
+https://www.bollisoft.ch/dnd-fehlerberichte hierher weiter und kümmert sich um HTTPS.
+
+Prüft Berichte nach denselben Regeln wie utils/crash_report.py und worker.js (ein Test vergleicht sie),
+fasst gleiche Fehler zusammen und legt GitHub-Issues mit dem Label „crash-report“ an. Eine geplante
+Claude-Aufgabe liest diese Issues und baut daraus Fehlerbehebungen.
+
+Aufruf:  python -I relay.py --port 8796 --data C:\\ProgramData\\DnDFehlerberichte
+Der GitHub-Token steht in <data>\\github_token.txt (fein granuliert, nur dieses Repo, „Issues: Read and
+write“). Er wird nie geloggt und nie an die App geschickt. IP-Adressen werden nicht gespeichert: Die Bremse
+zählt nur gesalzene Hashes im Arbeitsspeicher, das Log enthält keine Adressen.
+"""
+import argparse
+import hashlib
+import json
+import logging
+import logging.handlers
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+LINE_PATTERN = (r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} (INFO|WARNING|ERROR) [a-z][a-z_]{0,39}'
+                r'( [a-z][a-z_]{0,29}=[A-Za-z0-9_.:,<>+\-]{0,500})*$')
+LINE = re.compile(LINE_PATTERN)
+FIELDS = {
+    'kind': r'^(crash|export)$',
+    'version': r'^[0-9A-Za-z.+\-]{1,40}$',
+    'build': r'^[0-9a-f]{0,40}$',
+    'platform': r'^[a-z0-9]{1,16}$',
+    'system': r'^[A-Za-z0-9 .()\-]{0,40}$',
+    'device': r'^[A-Za-z0-9 .()+\-]{0,48}$',
+    'install': r'^[0-9a-f]{16}$',
+}
+MAX_LINES = 60
+MAX_BODY = 48 * 1024
+MAX_ERRORS = 3        # höchstens so viele verschiedene Fehler pro Bericht
+PER_HOUR = 6          # Berichte pro Absender und Stunde
+ALL_PER_HOUR = 60     # Berichte insgesamt pro Stunde (Schutz vor Fluten mit wechselnden Adressen)
+LABEL = 'crash-report'
+PATH = '/dnd-fehlerberichte'
+REPO = 'Devilwitha/DnD-Sheet-Book-'
+TOKEN_FILE = 'github_token.txt'
+
+log = logging.getLogger('dnd-fehlerberichte')
+
+
+def validate(payload):
+    """Fehlertext oder None. Nur feste Felder mit festen Mustern, nur strukturierte Logzeilen."""
+    if not isinstance(payload, dict):
+        return 'Ungültiger Bericht'
+    if set(payload) != set(FIELDS) | {'lines'}:
+        return 'Unbekannte oder fehlende Felder'
+    for key, rule in FIELDS.items():
+        # fullmatch: anders als match lässt es kein angehängtes \n durch (wie JavaScript ohne m-Flag)
+        if not isinstance(payload[key], str) or not re.fullmatch(rule, payload[key]):
+            return 'Ungültiges Feld: ' + key
+    lines = payload['lines']
+    if not isinstance(lines, list) or not 0 < len(lines) <= MAX_LINES:
+        return 'Ungültige Zeilenzahl'
+    for line in lines:
+        if not isinstance(line, str) or len(line) > 600 or not LINE.fullmatch(line):
+            return 'Ungültige Logzeile'
+    return None
+
+
+def digest(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:10]
+
+
+def errors(lines):
+    """Fehlerzeilen „… ERROR ereignis class=X frames=a.py:1:f,…“ → je Fehlerart eine Signatur."""
+    found = {}
+    for line in lines:
+        parts = line.split(' ')
+        if parts[2] != 'ERROR':
+            continue
+        event = parts[3]
+        fields = dict(part.split('=', 1) for part in parts[4:])
+        key = f"{event}|{fields.get('class', '')}|{fields.get('frames', '')}"
+        if key not in found:
+            found[key] = {'event': event, 'cls': fields.get('class') or 'Fehler', 'frames': fields.get('frames', ''),
+                          'line': line, 'sig': digest(key)}
+    return list(found.values())[:MAX_ERRORS]
+
+
+def facts(payload):
+    rows = [('Version', payload['version']), ('Build', payload['build'] or '–'), ('Plattform', payload['platform']),
+            ('System', payload['system'] or '–'), ('Gerät', payload['device'] or '–'), ('Art', payload['kind'])]
+    return '| Feld | Wert |\n|---|---|\n' + '\n'.join(f'| {key} | {value} |' for key, value in rows)
+
+
+def title(error):
+    last = error['frames'].split(',')[-1] or '?'
+    return f"Fehler: {error['cls']} bei {error['event']} ({last}) [sig:{error['sig']}]"
+
+
+def body(payload, error):
+    return '\n'.join([
+        'Automatischer Fehlerbericht der App (nur strukturierte Logzeilen, vom Relay geprüft).',
+        '',
+        facts(payload),
+        '',
+        '**Fehler**',
+        '```',
+        error['line'][24:],
+        '```',
+        '',
+        '<details><summary>Logzeilen</summary>',
+        '',
+        '```',
+        *payload['lines'],
+        '```',
+        '</details>',
+    ])
+
+
+class GitHub:
+    """Die drei Aufrufe, die das Relay braucht: Label anlegen, offenes Issue suchen, Issue oder Kommentar."""
+
+    def __init__(self, token, repo=REPO, timeout=20):
+        self.token, self.repo, self.timeout = token, repo, timeout
+        self._label_ready = False
+
+    def request(self, path, method='GET', data=None, ok=(200, 201)):
+        request = urllib.request.Request('https://api.github.com' + path, method=method, headers={
+            'Authorization': 'Bearer ' + self.token, 'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'dnd-crash-relay',
+            'Content-Type': 'application/json'},
+            data=None if data is None else json.dumps(data).encode('utf-8'))
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                return json.loads(response.read() or b'{}')
+        except urllib.error.HTTPError as error:
+            if error.code in ok:
+                return {}
+            raise OSError(f"GitHub {method} {path.split('?')[0]} {error.code}") from None
+
+    def ensure_label(self):
+        if self._label_ready:
+            return
+        self.request(f'/repos/{self.repo}/labels', 'POST', {
+            'name': LABEL, 'color': 'd73a4a', 'description': 'Automatischer Fehlerbericht aus der App'},
+            ok=(422,))   # 422: gibt es schon
+        self._label_ready = True
+
+    def find(self, sig):
+        query = f'repo:{self.repo} is:issue is:open label:{LABEL} in:title "sig:{sig}"'
+        result = self.request('/search/issues?per_page=1&q=' + urllib.parse.quote(query))
+        items = result.get('items') or []
+        return items[0] if items else None
+
+    def comment(self, number, text):
+        self.request(f'/repos/{self.repo}/issues/{number}/comments', 'POST', {'body': text})
+
+    def create(self, issue_title, text):
+        return self.request(f'/repos/{self.repo}/issues', 'POST',
+                            {'title': issue_title, 'body': text, 'labels': [LABEL]})
+
+
+def file_report(payload, github):
+    """Je Fehlerart ein Issue; ist es schon offen, nur ein Kommentar „Erneut aufgetreten“."""
+    found = errors(payload['lines'])
+    if not found:
+        return {'issue': None, 'duplicate': False, 'note': 'Keine Fehler in den Logs'}
+    github.ensure_label()
+    first, duplicate = None, True
+    for error in found:
+        existing = github.find(error['sig'])
+        if existing:
+            github.comment(existing['number'], 'Erneut aufgetreten.\n\n' + facts(payload))
+            url = existing['html_url']
+        else:
+            duplicate = False
+            url = github.create(title(error), body(payload, error))['html_url']
+        first = first or url
+    return {'issue': first, 'duplicate': duplicate}
+
+
+class RateLimit:
+    """Zählt Berichte je Absender (gesalzener Hash) und insgesamt, jeweils pro angefangener Stunde."""
+
+    def __init__(self, per_sender=PER_HOUR, overall=ALL_PER_HOUR, clock=time.time):
+        self.per_sender, self.overall, self.clock = per_sender, overall, clock
+        self.salt = secrets.token_hex(16)   # neu bei jedem Start: Hashes lassen sich nicht zurückrechnen
+        self.counts, self.lock = {}, threading.Lock()
+
+    def allow(self, sender):
+        hour = int(self.clock() // 3600)
+        key = (hour, hashlib.sha256((self.salt + sender).encode('utf-8')).hexdigest())
+        with self.lock:
+            self.counts = {k: v for k, v in self.counts.items() if k[0] == hour}
+            if self.counts.get((hour, '*'), 0) >= self.overall or self.counts.get(key, 0) >= self.per_sender:
+                return False
+            self.counts[key] = self.counts.get(key, 0) + 1
+            self.counts[(hour, '*')] = self.counts.get((hour, '*'), 0) + 1
+            return True
+
+
+def sender_of(forwarded, peer):
+    """Absender für die Bremse: der letzte Eintrag in X-Forwarded-For (den hängt IIS/ARR an; frühere
+    Einträge kann der Absender selbst fälschen), ohne Port; ohne Weiterleitung die Gegenstelle."""
+    last = (forwarded or '').split(',')[-1].strip()
+    if not last:
+        return peer
+    if last.startswith('['):                     # [IPv6]:Port
+        return last[1:last.find(']')] if ']' in last else last
+    if last.count(':') == 1:                     # IPv4:Port
+        return last.split(':')[0]
+    return last
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = 'dnd-fehlerberichte'
+    sys_version = ''
+
+    def _reply(self, data, status=200):
+        raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(raw)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _route_ok(self):
+        if urllib.parse.urlsplit(self.path).path.rstrip('/') == PATH:
+            return True
+        self._reply({'ok': False, 'error': 'Nicht gefunden'}, 404)
+        return False
+
+    def do_GET(self):
+        if self._route_ok():
+            self._reply({'ok': True, 'service': 'dnd-fehlerberichte', 'ready': self.server.github is not None})
+
+    def do_POST(self):
+        if not self._route_ok():
+            return
+        status, answer = self._handle_post()
+        log.info('report status=%s issue=%s duplicate=%s', status, answer.get('issue'), answer.get('duplicate'))
+        self._reply(answer, status)
+
+    def _handle_post(self):
+        try:
+            length = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            return 400, {'ok': False, 'error': 'Ungültige Länge'}
+        if length > MAX_BODY:
+            return 413, {'ok': False, 'error': 'Bericht zu groß'}
+        try:
+            payload = json.loads(self.rfile.read(length).decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            return 400, {'ok': False, 'error': 'Kein JSON'}
+        problem = validate(payload)
+        if problem:
+            return 400, {'ok': False, 'error': problem}
+        if self.server.github is None:
+            return 503, {'ok': False, 'error': 'Server noch nicht eingerichtet'}
+        if not self.server.limit.allow(sender_of(self.headers.get('X-Forwarded-For'), self.client_address[0])):
+            return 429, {'ok': False, 'error': 'Zu viele Berichte, bitte später erneut versuchen.'}
+        try:
+            with self.server.github_lock:   # nacheinander: zwei gleiche Berichte ergeben ein Issue, nicht zwei
+                return 200, {'ok': True, **file_report(payload, self.server.github)}
+        except (OSError, ValueError, KeyError) as error:   # Netz, HTTP-Fehler oder unerwartete Antwort
+            log.warning('github_failed %s', type(error).__name__ if not isinstance(error, OSError) else error)
+            return 502, {'ok': False, 'error': 'GitHub nicht erreichbar'}
+
+    def _not_allowed(self):
+        self._reply({'ok': False, 'error': 'Nur POST'}, 405)
+
+    do_PUT = do_DELETE = do_PATCH = _not_allowed
+
+    def log_message(self, format, *args):   # Standard-Log enthielte die IP-Adresse
+        pass
+
+
+def make_server(host, port, github, limit=None):
+    server = ThreadingHTTPServer((host, port), Handler)
+    server.daemon_threads = True
+    server.github, server.limit, server.github_lock = github, limit or RateLimit(), threading.Lock()
+    return server
+
+
+def read_token(data_dir):
+    path = Path(data_dir) / TOKEN_FILE
+    try:
+        token = path.read_text(encoding='utf-8').strip()
+    except OSError:
+        return ''
+    return token if re.fullmatch(r'(github_pat_|ghp_)[A-Za-z0-9_]{20,255}', token) else ''
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Relay für Fehlerberichte der App DnD Lokal')
+    parser.add_argument('--host', default='127.0.0.1')
+    parser.add_argument('--port', type=int, default=8796)
+    parser.add_argument('--data', default=os.path.join(os.environ.get('PROGRAMDATA', '.'), 'DnDFehlerberichte'))
+    parser.add_argument('--repo', default=REPO)
+    args = parser.parse_args(argv)
+    os.makedirs(args.data, exist_ok=True)
+    handler = logging.handlers.RotatingFileHandler(os.path.join(args.data, 'relay.log'), maxBytes=1_000_000,
+                                                   backupCount=3, encoding='utf-8')
+    handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s'))
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    token = read_token(args.data)
+    github = GitHub(token, args.repo) if token else None
+    server = make_server(args.host, args.port, github)
+    log.info('start host=%s port=%s ready=%s', args.host, server.server_address[1], github is not None)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

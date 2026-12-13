@@ -21,9 +21,10 @@ import threading
 import urllib.request
 from pathlib import Path
 
-# Adresse des Relay-Servers. Leer: noch nicht eingerichtet. Ein Build kann sie über
-# build_info.txt (report_url=…, aus der Repo-Variable CRASH_REPORT_URL) setzen.
-REPORT_URL = ''
+# Adresse des Relay-Servers (server/crash-relay/relay.py auf dem Server des Entwicklers). Genau so, mit www
+# und https: Eine Weiterleitung machte aus dem POST ein GET. Ein Build kann sie über build_info.txt
+# (report_url=…, aus der Repo-Variable CRASH_REPORT_URL) ersetzen; leer hieße: nicht eingerichtet.
+REPORT_URL = 'https://www.bollisoft.ch/dnd-fehlerberichte'
 
 LINE_PATTERN = (r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} (INFO|WARNING|ERROR) [a-z][a-z_]{0,39}'
                 r'( [a-z][a-z_]{0,29}=[A-Za-z0-9_.:,<>+\-]{0,500})*$')
