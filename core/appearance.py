@@ -11,8 +11,8 @@ Gegner bekommen über ``enemy_image()`` eigene, aus dem Namen abgeleitete Bilder
 menschenähnliche (Goblin, Ork, Grottenschrat …) im selben Stil wie Helden, Tiere und
 Monster als 32 × 32-Sprites (``enemy_sprite()``, core/monster_sprites.py).
 
-Den Stil der großen Bilder (Pixel, Realistisch, Zeichnung, Skizze) wählt man in den
-Optionen; ``set_style()`` setzt ihn für dieses Gerät. Er ist Teil jedes Cache-Schlüssels.
+Den Stil der großen Bilder (Pixel, Realistisch, Zeichnung, Skizze, Buntglas, Neon, Aquarell)
+wählt man in den Optionen; ``set_style()`` setzt ihn für dieses Gerät. Er ist Teil jedes Cache-Schlüssels.
 """
 import hashlib
 import random
@@ -26,8 +26,9 @@ except ImportError:  # pragma: no cover - Pillow fehlt
 SIZE = 32  # Monster-Sprites; auch das Raster für kleine Bewegungen im lebendigen Bild
 PORTRAIT = 256
 
-STYLES = ('pixel', 'realistisch', 'zeichnung', 'skizze')
-STYLE_LABELS = {'pixel': 'Pixel', 'realistisch': 'Realistisch', 'zeichnung': 'Zeichnung', 'skizze': 'Skizze'}
+STYLES = ('pixel', 'realistisch', 'zeichnung', 'skizze', 'buntglas', 'neon', 'aquarell')
+STYLE_LABELS = {'pixel': 'Pixel', 'realistisch': 'Realistisch', 'zeichnung': 'Zeichnung', 'skizze': 'Skizze',
+                'buntglas': 'Buntglas', 'neon': 'Neon', 'aquarell': 'Aquarell'}
 DEFAULT_STYLE = 'pixel'
 _style = DEFAULT_STYLE
 

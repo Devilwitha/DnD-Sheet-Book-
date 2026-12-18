@@ -1,4 +1,4 @@
-"""Wählbare Stile der Charakterbilder: Pixel, Realistisch, Zeichnung, Skizze."""
+"""Wählbare Stile der Charakterbilder: Pixel, Realistisch, Zeichnung, Skizze, Buntglas, Neon, Aquarell."""
 import sys
 import threading
 import time
@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from PIL import ImageChops
+from PIL import ImageChops, ImageFilter
 
 from core import appearance, portrait
 
@@ -58,7 +58,7 @@ def test_styles_look_different_and_unknown_means_pixel():
     for i, a in enumerate(portrait.STYLES):
         for b in portrait.STYLES[i + 1:]:
             assert _changed(images[a], images[b]), (a, b)
-    assert not _changed(images['pixel'], portrait.portrait(look, profile, style='aquarell'))
+    assert not _changed(images['pixel'], portrait.portrait(look, profile, style='oelbild'))
 
 
 def test_style_is_set_only_while_drawing_and_only_in_this_thread():
@@ -98,6 +98,53 @@ def test_pixel_style_is_made_of_square_blocks_from_one_palette():
         colours = {rgba[:3] for _count, rgba in image.getcolors(1 << 16) if rgba[3]}
         assert colours <= allowed, mood
     assert portrait._stable_palette(look, profile) is palette  # einmal je Aussehen berechnet
+
+
+def test_stained_glass_leads_cloth_but_keeps_the_face_in_one_piece():
+    img = portrait.Image.new('RGBA', (portrait.S, portrait.S), (0, 0, 0, 0))
+    img.paste((40, 90, 200, 255), (16, 16, 240, 240))
+    skin = portrait.rect(16, 16, 127, 239)
+    glass = portrait._glass(img, skin)
+    lead = portrait.Image.new('RGB', glass.size, portrait.LEAD)
+    leaded = ImageChops.difference(glass.convert('RGB'), lead).convert('L').point([255] + [0] * 255)
+
+    def count(box):
+        return sum(leaded.crop(box).tobytes()) // 255
+
+    assert count((40, 40, 110, 216)) == 0  # das Gesicht: ein Stück
+    assert count((146, 40, 216, 216)) > 300  # der Stoff: viele Stücke
+    assert glass.getpixel((8, 128))[3] == 0 and glass.getpixel((15, 128))[:3] == portrait.LEAD  # Bleirahmen
+
+
+def test_neon_glows_beyond_a_figure_that_stays_dark_between_the_tubes():
+    look, profile = _look(), appearance.race_profile('mensch')
+    drawing = portrait.portrait(look, profile, style='pixel', finish=False).getchannel('A').tobytes()
+    neon = portrait.portrait(look, profile, style='neon')
+    alpha = neon.getchannel('A').tobytes()
+    assert sum(1 for a, d in zip(alpha, drawing) if d == 0 and 0 < a < 255) > 2000  # Schein um die Figur
+    red, green, blue, _alpha = neon.split()
+    light = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    near = light.point([0] * 200 + [255] * 56).filter(ImageFilter.MaxFilter(9)).tobytes()
+    between = sorted(v for v, d, n in zip(light.tobytes(), drawing, near) if d == 255 and not n)
+    assert len(between) > 2000 and between[len(between) // 2] < 64
+
+
+def test_watercolour_runs_out_at_the_bottom_with_soft_edges():
+    look, profile = _look(), appearance.race_profile('mensch')
+    pixel = portrait.portrait(look, profile).getchannel('A')
+    water = portrait.portrait(look, profile, style='aquarell').getchannel('A')
+    bottom = (0, portrait.S - 12, portrait.S, portrait.S)
+    assert any(pixel.crop(bottom).tobytes()) and not any(water.crop(bottom).tobytes())
+    assert not any(water.crop((0, 0, portrait.S, 4)).tobytes())  # nichts vom unteren Rand rutscht nach oben
+    assert sum(1 for a in water.tobytes() if 0 < a < 255) > 1500  # ausgefranster, weicher Rand
+
+
+@pytest.mark.parametrize('style', ('skizze', 'buntglas', 'aquarell'))
+def test_healing_sparkles_stay_bright_green_after_the_style(style):
+    look, profile = _look(), appearance.race_profile('mensch')
+    image = portrait.portrait(look, profile, 'heal', style=style)
+    colours = {rgba[:3] for _count, rgba in image.getcolors(1 << 16)}
+    assert portrait.HEAL_GLOW in colours and portrait.HEAL_CORE in colours
 
 
 @pytest.mark.parametrize('style', portrait.STYLES)

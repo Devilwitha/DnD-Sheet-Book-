@@ -1,3 +1,11 @@
+0.71.0-local.1 (18.12.2026)
+- Drei neue Stile für Charakterbilder (Optionen › Design und Hintergründe › „Charakterbilder“), jeder mit eigenem Vorschaubild:
+  - Buntglas: wie ein Kirchenfenster. Leuchtende Glasstücke in Bleifassung, Kleidung und Haare in unregelmäßige Stücke geteilt; das Gesicht ist ein einziges Stück mit aufgemalten Augen, Brauen und Mund.
+  - Neon: wie Leuchtreklame. Die Kanten aller Teile leuchten als Röhren in ihrer Farbe, die Flächen bleiben fast schwarz, um die Figur liegt ein farbiger Schein. Das Bildfeld wird dafür dunkel.
+  - Aquarell: helle, durchscheinende Farbschichten mit dunklerem Wasserrand, Pigmentkorn und zarten Sepialinien. Die Farbe franst am Rand aus und läuft nach unten ins Papier aus; das Bildfeld wird hell wie Papier.
+- Heilfunken bleiben in Skizze, Buntglas und Aquarell klar grün, in Neon leuchten sie mit.
+- Handbuch: Die neuen Stile stehen im Kapitel Optionen.
+
 0.70.1-local.1 (13.12.2026)
 - Charakterbilder überarbeitet:
   - Pixel: gröbere Pixel (85 × 85 statt 128 × 128), damit es deutlicher nach Pixelgrafik aussieht. Das Gesicht liegt vor allem im Grundton, Licht nur oben an der Stirn, Schatten nur am Rand; die harte Kante, die das Gesicht in eine helle und eine dunkle Hälfte teilte, ist weg.

@@ -1141,8 +1141,8 @@ CHAPTERS = [
         ('img', 'phone_options', 'Die Optionen.'),
         ('list', ['**Design und Hintergründe**: Farbschema, Akzentfarbe, Eckenrundung, Schriftfarben, Hintergrundbilder '
                   '(auch eigene) und durchsichtige Knöpfe. Änderungen wirken sofort. Unter **Charakterbilder** wählst '
-                  'du, wie Helden und Gegner gezeichnet werden: Pixel, Realistisch, Zeichnung oder Skizze (gilt nur '
-                  'auf diesem Gerät).',
+                  'du, wie Helden und Gegner gezeichnet werden: Pixel, Realistisch, Zeichnung, Skizze, Buntglas, Neon '
+                  'oder Aquarell (gilt nur auf diesem Gerät).',
                   '**Daten übertragen**: siehe Kapitel „Daten sichern und übertragen“.',
                   '**Nach Updates suchen** und **Änderungen**: neue Version laden und lesen, was neu ist.',
                   '**Über die App**: Version, Mitwirkende und Lizenzen. **Gerät und System**: App-Build, Gerät, Bildschirm, '

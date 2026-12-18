@@ -27,7 +27,8 @@ from ui.face_motion import FaceMotion
 
 _TEXTURES = {}
 _BACKDROPS = {}
-PAPER_BACKDROP = ((222, 220, 212), (250, 249, 245))  # Rand und Mitte des Bildfelds im Stil „Skizze“
+PAPER_BACKDROP = ((222, 220, 212), (250, 249, 245))  # Rand und Mitte des Bildfelds bei Skizze und Aquarell
+NEON_BACKDROP = (12, 10, 24)  # Rand des Bildfelds im Stil „Neon“ (die Mitte leuchtet schwach in der Akzentfarbe)
 
 
 try:
@@ -74,10 +75,13 @@ def _texture(key, picture_factory, style=None):
 
 def backdrop_texture():
     """Hintergrund des Bildfelds aus den Farben des Designs (dunkler Rand, hellere Mitte; im Pixelstil gerastert,
-    bei der Skizze wie Papier)."""
+    bei Skizze und Aquarell wie Papier, bei Neon fast schwarz)."""
     style = appearance.style()
-    if style == 'skizze':
+    if style in ('skizze', 'aquarell'):
         base, glow = PAPER_BACKDROP
+    elif style == 'neon':
+        base = NEON_BACKDROP
+        glow = tuple(int(v * 255 * 0.4) for v in theme.accent()[:3])
     else:
         base = tuple(int(v * 255) for v in theme.color('SURFACE_HIGH')[:3])
         glow = tuple(int(v * 255) for v in theme.accent()[:3])

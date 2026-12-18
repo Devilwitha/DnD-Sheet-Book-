@@ -1,4 +1,4 @@
-"""Charakterbilder in 256 × 256 Pixeln (Pillow, ohne Kivy), in vier Stilen.
+"""Charakterbilder in 256 × 256 Pixeln (Pillow, ohne Kivy), in sieben Stilen.
 
 Jedes Teil (Kopf, Haare, Kleidung, Schmuck …) wird als Maske gezeichnet und mit
 einer kleinen Farbrampe schattiert: fünf Töne vom tiefen Schatten bis zum
@@ -18,6 +18,12 @@ Stile (``style``, in den Optionen wählbar):
 - „zeichnung“: Cel-Shading wie in einem Zeichentrick: ein Grundton und ein klarer Schatten, kräftige Farben,
   größerer Kopf, große Augen mit Glanzlichtern, brauner Umriss, glatte Kanten.
 - „skizze“: Bleistift auf Papier: Konturen, Schraffur je nach Helligkeit und ein Hauch der Farben.
+- „buntglas“: Kirchenfenster: leuchtende Glasstücke (Licht, Grund, Schatten; Kleidung und Haare zusätzlich in
+  unregelmäßige Zellen geteilt) in Bleifassung; das Gesicht ist ein Stück mit aufgemalten Zügen.
+- „neon“: Leuchtreklame: die Kanten aller Teile als Leuchtröhren in deren Farbe, fast schwarze Flächen, ein Schein
+  um die ganze Figur.
+- „aquarell“: Lasuren mit Wasserrand, Pigmentkorn und Papierweiß, zarte Sepialinien; die Farbe liegt etwas neben
+  der Vorzeichnung, franst am Rand aus und läuft nach unten ins Papier aus.
 Alle Stile zeichnen dieselben Teile; der Stil ändert Farbrampe, Schattierung, Raster, Umriss, Proportionen
 und die Nachbearbeitung. Während ``portrait()`` läuft, gilt der Stil für den aufrufenden Thread.
 """
@@ -27,7 +33,7 @@ import random
 import threading
 from functools import lru_cache
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 S = 256
 _AFFINE = Image.Transform.AFFINE
@@ -49,8 +55,8 @@ PALE = (172, 176, 166)
 GREY = (150, 158, 170)
 GEMS = ((214, 52, 72), (60, 120, 220), (60, 180, 110), (150, 80, 210))
 
-STYLES = ('pixel', 'realistisch', 'zeichnung', 'skizze')
-_RIMS = ('pixel', 'zeichnung')  # Stile mit dunkler Kante um jedes Teil
+STYLES = ('pixel', 'realistisch', 'zeichnung', 'skizze', 'buntglas', 'neon', 'aquarell')
+_RIMS = ('pixel', 'zeichnung', 'neon')  # Stile mit dunkler Kante um jedes Teil
 _CURRENT = threading.local()
 
 
@@ -91,13 +97,13 @@ def _vivid(color, saturation=1.18, value=1.07):
 
 @lru_cache(maxsize=1024)
 def _ramp(color, style):
-    if style == 'zeichnung':
+    if style in ('zeichnung', 'buntglas'):
         color = _vivid(color)
         deep = _mix(_mul(color, 0.52), (90, 40, 70), 0.2)
         shadow = _mix(_mul(color, 0.74), (150, 70, 110), 0.12)
         light = _mix(color, (255, 248, 230), 0.22)
         high = _mix(color, (255, 255, 245), 0.62)
-    elif style == 'realistisch':
+    elif style in ('realistisch', 'aquarell'):
         deep = _mix(_mul(color, 0.46), (52, 30, 40), 0.16)
         shadow = _mix(_mul(color, 0.72), (104, 62, 70), 0.1)
         light = _mix(_mul(color, 1.06), (255, 240, 222), 0.14)
@@ -135,6 +141,27 @@ _CEL_BANDS = {
     'shiny': (0.24, 0.24, 0.9, 9.0),
     'soft': (0.0, 0.62, 1.25, 9.0),
 }
+# Buntglas: Licht, Grund und Schatten als eigene Glasstücke; die Haut ein einziges Stück (Gesichter sind auf
+# Kirchenfenstern aufgemalt, nicht aus Stücken zusammengesetzt).
+_GLASS_BANDS = {
+    'matte': (0.0, 0.56, 1.08, 9.0),
+    'skin': (0.0, 0.0, 9.0, 9.0),
+    'hair': (0.0, 0.5, 1.02, 9.0),
+    'shiny': (0.0, 0.48, 0.96, 9.0),
+    'soft': (0.0, 0.66, 1.2, 9.0),
+}
+# Aquarell: Lasuren mit harten Rändern (Licht, Grund, Schatten); der Wasserrand liegt auf diesen Rändern.
+_WASH_BANDS = {
+    'matte': (0.0, 0.56, 1.06, 9.0),
+    'skin': (0.0, 0.3, 1.0, 9.0),
+    'hair': (0.0, 0.5, 1.0, 9.0),
+    'shiny': (0.2, 0.5, 0.95, 9.0),
+    'soft': (0.0, 0.66, 1.2, 9.0),
+}
+# Neon: nur der Grundton; die Kante jedes Teils wird zur Leuchtröhre.
+_FLAT_BANDS = dict.fromkeys(_BANDS, (0.0, 0.0, 9.0, 9.0))
+_STYLE_BANDS = {'pixel': _PIXEL_BANDS, 'zeichnung': _CEL_BANDS, 'buntglas': _GLASS_BANDS, 'neon': _FLAT_BANDS,
+                'aquarell': _WASH_BANDS}
 
 
 @lru_cache(maxsize=1)
@@ -179,7 +206,7 @@ def _smooth_luts(colors, kind):
 def _luts(colors, kind, style='pixel'):
     if style in ('realistisch', 'skizze'):
         return _smooth_luts(colors, kind)
-    bands = _CEL_BANDS if style == 'zeichnung' else _PIXEL_BANDS if style == 'pixel' else _BANDS
+    bands = _STYLE_BANDS.get(style, _BANDS)
     limits = [t * 181 for t in bands[kind]]
     deep, shadow, base, light, high = colors
     table = []
@@ -324,8 +351,12 @@ class Painter:
         if self.style == 'realistisch':
             self.volume(mask, colors[0], bbox)
         if rim and self.style in _RIMS:
-            # Im Pixelstil dunkler, damit die Linie die Rasterung übersteht (wie die Umrisse in Pixelbildern).
-            self.rim(mask, _mix(colors[0], OUTLINE, 0.45) if self.style == 'pixel' else colors[0])
+            # Im Pixelstil dunkler, damit die Linie die Rasterung übersteht (wie die Umrisse in Pixelbildern);
+            # bei Neon im Farbton des Teils, denn aus der Kante wird eine Leuchtröhre in dieser Farbe.
+            if self.style == 'pixel':
+                self.rim(mask, _mix(colors[0], OUTLINE, 0.45))
+            else:
+                self.rim(mask, _mul(colors[2], 0.4) if self.style == 'neon' else colors[0])
 
     def volume(self, mask, color, bbox):
         """Ränder eines Teils weich abdunkeln, unten rechts stärker (Licht von links oben)."""
@@ -378,8 +409,8 @@ class Painter:
 
     def outline(self, color=OUTLINE):
         """Dunkle Umrisslinie um die Figur: in der Zeichnung braun, im realistischen Stil fein und halb deckend.
-        Im Pixelstil zieht _pixelate() den Umriss nach der Rasterung."""
-        if self.style == 'pixel':
+        Im Pixelstil, bei Buntglas, Neon und Aquarell entsteht der Umriss erst in der Nachbearbeitung."""
+        if self.style in ('pixel', 'buntglas', 'neon', 'aquarell'):
             return
         alpha = self.alpha()
         if self.style == 'realistisch':
@@ -492,6 +523,169 @@ def _sketch(img):
     paper.paste(GRAPHITE, (0, 0, S, S), pencil)
     out = paper.convert('RGBA')
     out.putalpha(alpha)
+    return out
+
+
+_ANY = [0] + [255] * 255
+
+
+def _lines(rgb, threshold):
+    """Maske der Bildpunkte, die deutlich dunkler sind als ihre Umgebung (Kanten, Pupillen, feine Linien)."""
+    lum = rgb.convert('L')
+    return ImageChops.subtract(lum.filter(ImageFilter.BoxBlur(2)), lum).point([0] * threshold + [255] * (256 - threshold))
+
+
+def _seams(index):
+    """Grenzen zwischen Flächen verschiedener Nummer (Bild im Modus „L“ mit einer Nummer je Fläche)."""
+    return ImageChops.subtract(index.filter(ImageFilter.MaxFilter(3)), index.filter(ImageFilter.MinFilter(3))).point(_ANY)
+
+
+LEAD = (36, 34, 40)
+GRISAILLE = (58, 34, 28)
+SEPIA = (84, 56, 40)
+
+
+@lru_cache(maxsize=1)
+def _glass_cells(cell=34):
+    """Unregelmäßige Glasstücke (Voronoi-Zellen um verschobene Gitterpunkte, immer dieselben): ihre Grenzen als
+    Maske und je Stück eine etwas andere Helligkeit. In halber Auflösung berechnet, dann vergrößert."""
+    rng = random.Random(5)
+    half, c = S // 2, cell / 2.0
+    n = int(half // c) + 2
+    seeds = {(gx, gy): ((gx + rng.uniform(0.15, 0.85)) * c, (gy + rng.uniform(0.15, 0.85)) * c)
+             for gy in range(-1, n + 1) for gx in range(-1, n + 1)}
+    number = {key: i for i, key in enumerate(seeds)}
+    shade = {key: rng.randint(206, 255) for key in seeds}
+    labels, tints = [], []
+    for y in range(half):
+        gy = int(y // c)
+        for x in range(half):
+            gx = int(x // c)
+            best, found = 1e9, None
+            for key in ((gx - 1, gy - 1), (gx, gy - 1), (gx + 1, gy - 1), (gx - 1, gy), (gx, gy), (gx + 1, gy),
+                        (gx - 1, gy + 1), (gx, gy + 1), (gx + 1, gy + 1)):
+                sx, sy = seeds[key]
+                d = (sx - x) ** 2 + (sy - y) ** 2
+                if d < best:
+                    best, found = d, key
+            labels.append(number[found] % 251)
+            tints.append(shade[found])
+    index, tint = Image.new('L', (half, half)), Image.new('L', (half, half))
+    index.putdata(labels)
+    tint.putdata(tints)
+    border = _seams(index).resize((S, S), _BILINEAR).filter(ImageFilter.GaussianBlur(0.8)).point(
+        [0] * 70 + [255] * 186)
+    return border, tint.resize((S, S), Image.Resampling.NEAREST)
+
+
+def _glass(img, skin):
+    """Kirchenfenster: kräftige, durchscheinende Glasstücke in Bleifassung. Flächen verschiedener Farbe werden zu
+    Stücken, große Flächen (Kleidung, Haare) zusätzlich in unregelmäßige Zellen geteilt. Das Gesicht ist wie auf
+    echten Fenstern ein einziges Stück: Augen, Brauen und Mund sind dunkel aufgemalt."""
+    alpha = img.getchannel('A').point(_BINARY)
+    rgb = img.convert('RGB')
+    face = skin.filter(ImageFilter.MinFilter(5))
+    simple = rgb.filter(ImageFilter.MedianFilter(7))
+    found = simple.quantize(colors=20, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    seams = ImageChops.subtract(_seams(Image.frombytes('L', found.size, found.tobytes())), face)
+    border, tint = _glass_cells()
+    wide = alpha.filter(ImageFilter.MinFilter(15)).filter(ImageFilter.MaxFilter(15))  # ohne schmale Teile
+    pieces = ImageChops.subtract(wide, skin.filter(ImageFilter.MaxFilter(5)))
+    seams = ImageChops.lighter(seams, ImageChops.darker(border, pieces))
+    frame = ImageChops.subtract(alpha.filter(ImageFilter.MaxFilter(5)), alpha.filter(ImageFilter.MinFilter(3)))
+    lead = ImageChops.lighter(ImageChops.darker(seams, alpha), frame)
+    lead = lead.filter(ImageFilter.GaussianBlur(0.7)).point([max(0, min(255, (v - 100) * 3)) for v in range(256)])
+    coarse, _fine = _granulation()
+    mottle = ImageChops.multiply(tint, coarse.point([214 + v * 41 // 255 for v in range(256)]))
+    glass = ImageEnhance.Brightness(ImageEnhance.Color(rgb).enhance(1.5)).enhance(1.12)
+    glass = ImageChops.multiply(glass, Image.merge('RGB', [mottle] * 3))
+    pillow = lead.filter(ImageFilter.GaussianBlur(4)).point([255 - v * 9 // 20 for v in range(256)])
+    glass = ImageChops.multiply(glass, Image.merge('RGB', [pillow] * 3))
+    paint = ImageChops.darker(_lines(rgb, 12), alpha).filter(ImageFilter.GaussianBlur(0.5))
+    glass.paste(GRISAILLE, (0, 0, S, S), paint)
+    glass.paste(LEAD, (0, 0, S, S), lead)
+    shine = ImageChops.subtract(lead, shift(lead, 1, 1)).point([v * 2 // 5 for v in range(256)])
+    glass.paste((150, 150, 160), (0, 0, S, S), shine)  # Glanz an der Oberkante des Bleis
+    out = glass.convert('RGBA')
+    out.putalpha(ImageChops.lighter(alpha, frame))
+    return out
+
+
+NEON_DARK = (12, 10, 26)
+
+
+def _neon(img):
+    """Leuchtreklame: jede Kante und jede feine Linie leuchtet in der kräftigen Farbe ihres Teils, die Flächen
+    bleiben fast schwarz mit einem Hauch Farbe, ringsum ein farbiger Schein."""
+    alpha = img.getchannel('A').point(_BINARY)
+    rgb = img.convert('RGB')
+    tubes = ImageChops.lighter(ImageChops.darker(_lines(rgb, 10), alpha),
+                               ImageChops.subtract(alpha.filter(ImageFilter.MaxFilter(3)), alpha))
+    hue, sat, _value = rgb.filter(ImageFilter.MaxFilter(3)).convert('HSV').split()  # Farbe neben der Kante
+    sat = sat.point([min(255, v * 3 // 2 + 40) for v in range(256)])
+    color = Image.merge('HSV', (hue, sat, Image.new('L', (S, S), 255))).convert('RGB')
+    tube = Image.new('RGB', (S, S))
+    tube.paste(color, (0, 0, S, S), tubes)
+    glow = ImageChops.add(tube.filter(ImageFilter.GaussianBlur(2)), tube.filter(ImageFilter.GaussianBlur(7)))
+    body = Image.new('RGB', (S, S))
+    body.paste(Image.blend(Image.new('RGB', (S, S), NEON_DARK), rgb, 0.14), (0, 0, S, S), alpha)
+    lit = ImageChops.screen(ImageChops.add(body, glow), tube)
+    hot = tubes.filter(ImageFilter.GaussianBlur(0.6)).point([0] * 150 + [150] * 106)
+    lit.paste((255, 255, 255), (0, 0, S, S), hot)
+    strength = ImageChops.lighter(ImageChops.lighter(*glow.split()[:2]), glow.getchannel('B'))
+    alpha = ImageChops.lighter(alpha, strength.point([min(255, v * 3 // 2) for v in range(256)]))
+    return Image.merge('RGBa', (*lit.split(), alpha)).convert('RGBA')
+
+
+@lru_cache(maxsize=1)
+def _granulation():
+    """Papierkorn und Pigmentflecken (immer dieselben): grob (Wolken) und fein (Korn)."""
+    rng = random.Random(23)
+    coarse = Image.new('L', (24, 24))
+    coarse.putdata([rng.randint(0, 255) for _ in range(24 * 24)])
+    fine = Image.new('L', (S, S))
+    fine.putdata([rng.randint(0, 255) for _ in range(S * S)])
+    return coarse.resize((S, S), Image.Resampling.BICUBIC), fine.filter(ImageFilter.GaussianBlur(0.7))
+
+
+def _watercolor(img):
+    """Aquarell: helle, durchscheinende Lasuren (Licht, Grund und Schatten als eigene Schichten), die etwas neben
+    der Vorzeichnung liegen, mit dunklerem Wasserrand, wolkigem Pigment und Papierkorn; Glanzlichter bleiben
+    Papier. Zarte Sepialinien für Gesicht und Kanten; der Rand der Figur franst aus, nach unten läuft die Farbe
+    ins Papier aus."""
+    alpha = img.getchannel('A').point(_BINARY)
+    rgb = img.convert('RGB')
+    coarse, fine = _granulation()
+    base = img.convert('RGBa').filter(ImageFilter.GaussianBlur(3)).convert('RGB')
+    base.paste(rgb, (0, 0, S, S), alpha)
+    wash = Image.new('RGB', (S, S), PAPER)
+    wash.paste(base.filter(ImageFilter.MedianFilter(3)), (2, 1))  # Farbe etwas neben der Vorzeichnung
+    found = wash.quantize(colors=24, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    pools = _seams(Image.frombytes('L', found.size, found.tobytes())).filter(ImageFilter.GaussianBlur(1.5))
+    wash = Image.blend(ImageEnhance.Color(wash).enhance(1.3), Image.new('RGB', (S, S), PAPER), 0.2)
+    lift = wash.convert('L').point([0] * 226 + [min(255, (v - 226) * 8) for v in range(226, 256)])
+    wash.paste(PAPER, (0, 0, S, S), lift.filter(ImageFilter.GaussianBlur(1)))  # Glanzlichter: Papier
+    pigment = ImageChops.multiply(coarse.point([214 + v * 41 // 255 for v in range(256)]),
+                                  fine.point([232 + v * 23 // 255 for v in range(256)]))
+    pigment = ImageChops.multiply(pigment, pools.point([255 - min(44, v // 3) for v in range(256)]))
+    wash = ImageChops.multiply(wash, Image.merge('RGB', [pigment] * 3))
+    ragged = ImageChops.subtract(shift(alpha, 2, 1).filter(ImageFilter.GaussianBlur(2.5)),
+                                 coarse.point([v * 2 // 5 for v in range(256)]))
+    ragged = ragged.point([max(0, min(255, (v - 56) * 8)) for v in range(256)])
+    wave = coarse.crop((0, 120, S, 121)).resize((S, S))  # je Spalte gleich: welliger Pinselrand unten
+    fade = ImageChops.subtract(Image.linear_gradient('L').resize((S, S)).point(
+        [255 if v < 206 else max(0, 255 - (v - 206) * 9) for v in range(256)]), wave.point([v * 2 // 5 for v in range(256)]))
+    paint = ImageChops.multiply(ragged, fade.point([min(255, v * 2) for v in range(256)]))
+    rim = ImageChops.subtract(paint, paint.filter(ImageFilter.MinFilter(3))).filter(ImageFilter.GaussianBlur(0.8))
+    wash = ImageChops.multiply(wash, Image.merge('RGB', [rim.point([255 - v // 4 for v in range(256)])] * 3))
+    ink = ImageChops.darker(_lines(rgb, 34), alpha).filter(ImageFilter.GaussianBlur(0.35))
+    ink = ImageChops.multiply(ink, fine.point([120 + v * 135 // 255 for v in range(256)]))
+    ink = ImageChops.darker(ink, fade.filter(ImageFilter.GaussianBlur(4)))
+    out = Image.new('RGB', (S, S), PAPER)
+    out.paste(wash, (0, 0, S, S), paint)
+    out.paste(SEPIA, (0, 0, S, S), ink.point([v * 3 // 4 for v in range(256)]))
+    out = out.convert('RGBA')
+    out.putalpha(ImageChops.lighter(paint, ink))
     return out
 
 
@@ -2176,8 +2370,9 @@ COVERING = ('kapuze', 'helm', 'hoernerhelm', 'spitzhut', 'kopftuch', 'federhut',
 
 def portrait(look, profile, mood='idle', stage=0, glance=0, frame=0, style='pixel', finish=True):
     """Charakterbild 256 × 256 (RGBA) aus bereinigtem Aussehen und Rassen-/Gegnerprofil im Stil ``style``
-    (STYLES; Unbekanntes zeichnet im Pixelstil). ``finish=False`` liefert die Zeichnung vor der Nachbearbeitung
-    des Stils (Rastern, Glätten), etwa um Mimik und Wunden genau zu prüfen."""
+    (STYLES; Unbekanntes zeichnet im Pixelstil). ``finish=False`` liefert die Zeichnung vor dem Rastern
+    (Pixel) oder Glätten (Realistisch, Zeichnung), etwa um Mimik und Wunden genau zu prüfen; Skizze, Buntglas,
+    Neon und Aquarell bearbeitet schon das Zeichnen selbst."""
     before = _style()
     _CURRENT.style = style if style in STYLES else 'pixel'
     try:
@@ -2195,7 +2390,7 @@ def _finish(img, look, profile):
         return _smooth(_grain_skin(img), soft=True)
     if style == 'zeichnung':
         return _smooth(img)
-    return img
+    return img  # Skizze, Buntglas, Neon und Aquarell bearbeitet schon _draw() (vor den Funken)
 
 
 _PALETTES = {}
@@ -2270,9 +2465,17 @@ def _draw(look, profile, mood, stage, glance, frame):
     if profile.get('horns') == 'tiefling' and acc == 'kapuze':
         _horns(p, geo, look, profile, pal)
     p.outline()
+    if mood == 'heal' and p.style == 'neon':  # die Funken leuchten mit
+        _sparkles(p, frame)
     if p.style == 'skizze':
         p.img = _sketch(p.img)
-    if mood == 'heal':  # nach der Skizze: Die grünen Funken bleiben farbig
+    elif p.style == 'buntglas':
+        p.img = _glass(p.img, skin)
+    elif p.style == 'neon':
+        p.img = _neon(p.img)
+    elif p.style == 'aquarell':
+        p.img = _watercolor(p.img)
+    if mood == 'heal' and p.style != 'neon':  # nach Skizze, Glas und Aquarell: Die grünen Funken bleiben klar
         _sparkles(p, frame)
     return p.img
 
