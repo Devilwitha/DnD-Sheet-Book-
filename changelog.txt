@@ -1,3 +1,6 @@
+0.71.1-local.1 (19.12.2026)
+- DM-Lobby: Beim Starten eines vorbereiteten Spielabends blieb die Sitzungs-Zusammenfassung leer, obwohl der Rückblick des vorherigen Abends in den Sitzungsnotizen der Vorbereitung steht. Die Lobby zeigt jetzt die Zusammenfassung oder, falls keine da ist, die Sitzungsnotizen aus der Vorbereitung; ohne beides erscheint ein Hinweis statt eines leeren Feldes. (Meldung #49)
+
 0.71.0-local.1 (18.12.2026)
 - Drei neue Stile für Charakterbilder (Optionen › Design und Hintergründe › „Charakterbilder“), jeder mit eigenem Vorschaubild:
   - Buntglas: wie ein Kirchenfenster. Leuchtende Glasstücke in Bleifassung, Kleidung und Haare in unregelmäßige Stücke geteilt; das Gesicht ist ein einziges Stück mit aufgemalten Augen, Brauen und Mund.

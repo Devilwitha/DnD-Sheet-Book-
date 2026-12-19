@@ -29,6 +29,21 @@ BACKGROUND_CHUNK = 64 * 1024
 MAX_EVENTS_PER_FRAME = 64
 
 
+def lobby_summary_text(session):
+    """Text für das Feld „Sitzungs-Zusammenfassung“ in der DM-Lobby.
+
+    Vorbereitete Spielabende tragen den Rückblick des vorherigen Abends in den
+    Notizen (siehe CampaignStore.next_plan); ohne eigene Zusammenfassung werden
+    daher die Notizen angezeigt, statt das Feld leer zu lassen.
+    """
+    session = session if isinstance(session, dict) else {}
+    for key in ('summary', 'notes'):
+        text = session.get(key)
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    return 'Keine Zusammenfassung für diese Sitzung gefunden.'
+
+
 def _record(event, error):
     try:
         if diagnostics:
@@ -95,11 +110,10 @@ class DMLobbyScreen(Screen):
 
         if self.app.loaded_session_data:
             self.ids.lobby_title.text = 'DM Lobby (Geladene Sitzung)'
-            self.ids.summary_label.text = self.app.loaded_session_data.get(
-                'summary', 'Keine Zusammenfassung für diese Sitzung gefunden.')
+            self.ids.summary_label.text = lobby_summary_text(self.app.loaded_session_data)
         elif getattr(self.app, 'prepared_session_data', None):
             self.ids.lobby_title.text = 'DM Lobby (Vorbereitete Sitzung)'
-            self.ids.summary_label.text = ''
+            self.ids.summary_label.text = lobby_summary_text(self.app.prepared_session_data)
         else:
             self.ids.lobby_title.text = 'DM Lobby'
             self.ids.summary_label.text = ''
